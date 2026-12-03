@@ -1,3 +1,4 @@
+import { previewUrl } from "../lib/payload/previewUrl";
 import type { CollectionConfig } from "payload";
 
 import { publishedOrLoggedIn } from "../access/publishedOrLoggedIn";
@@ -12,11 +13,12 @@ export const Authors: CollectionConfig = {
   labels: { singular: "Author", plural: "Authors" },
   admin: {
     useAsTitle: "name",
+    preview: (doc, { req }) => previewUrl(doc.fullSlug, req),
     defaultColumns: ["name", "jobTitle", "fullSlug", "_status"],
     group: "Content",
   },
   access: { read: publishedOrLoggedIn },
-  versions: { drafts: { autosave: false }, maxPerDoc: 50 },
+  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
   hooks: { beforeChange: [setPublishDates] },
   fields: [
     // The author's `name` doubles as the story name, so storyFields skips its own name field.

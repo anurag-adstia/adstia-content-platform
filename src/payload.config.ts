@@ -15,6 +15,7 @@ import { Users } from "./collections/Users";
 import { defaultEditor } from "./fields/richText";
 import { SiteNavigation } from "./globals/SiteNavigation";
 import { SiteSchema } from "./globals/SiteSchema";
+import { previewUrl } from "./lib/payload/previewUrl";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -32,6 +33,18 @@ export default buildConfig({
     },
     meta: {
       titleSuffix: "- Affordable Plans CMS",
+    },
+    // Storyblok-style visual editing: the real page renders next to the form and refreshes on
+    // every (auto)save. See src/app/(frontend)/next/preview and LivePreviewListener.
+    livePreview: {
+      url: ({ data, req }) => previewUrl(data?.fullSlug, req),
+      collections: ["pages", "insurance-pages", "carrier-pages", "legal-pages", "authors"],
+      openByDefault: true,
+      breakpoints: [
+        { label: "Mobile", name: "mobile", width: 375, height: 667 },
+        { label: "Tablet", name: "tablet", width: 768, height: 1024 },
+        { label: "Desktop", name: "desktop", width: 1440, height: 900 },
+      ],
     },
   },
   // Content models ported from Storyblok. See docs/storyblok-to-payload.md for the mapping.

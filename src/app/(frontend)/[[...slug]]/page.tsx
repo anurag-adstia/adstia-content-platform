@@ -1,11 +1,12 @@
 import { getStoryblokApi, STORYBLOK_VERSION } from "@/lib/storyblok";
-import { StoryblokStory } from "@storyblok/react/rsc";
+import { StoryblokServerComponent, StoryblokStory } from "@storyblok/react/rsc";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { SEO_CONFIG } from "@/lib/seo.config";
 import { replaceShortcodes } from "@/utils/replaceShortcodes";
 import { proxyImage } from "@/utils/proxyImage";
 import { headers } from "next/headers";
+import { getPayloadStory } from "@/lib/payload/pages";
 
 interface PageProps {
   params: Promise<{ slug?: string[] }>;
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   }
 
   try {
-    const { data: rawData } = await fetchData(storySlug);
+    const { data: rawData } = await fetchStory(storySlug);
     const data = replaceShortcodes(rawData, {});
     const story = data.story;
     const content = story.content;
@@ -42,23 +43,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         ...SEO_CONFIG.openGraph,
         title,
         description,
-        images: image ? [{ url: `https://${headerList.get('host')}${image}`, alt: imageAlt || title }] : SEO_CONFIG.openGraph?.images,
+        images: image
+          ? [{ url: `https://${headerList.get("host")}${image}`, alt: imageAlt || title }]
+          : SEO_CONFIG.openGraph?.images,
       },
       twitter: {
         ...SEO_CONFIG.twitter,
         // @ts-ignore - Twitter metadata has slightly different structure in native API
         title,
         description,
-        images: image ? [`https://${headerList.get('host')}${image}`] : SEO_CONFIG.twitter?.images,
+        images: image ? [`https://${headerList.get("host")}${image}`] : SEO_CONFIG.twitter?.images,
       },
       robots: {
         index: !noIndex,
         follow: !noIndex,
       },
       alternates: {
-        canonical: headerList.get('x-url') || '',
+        canonical: headerList.get("x-url") || "",
       },
-
     };
   } catch (error) {
     return SEO_CONFIG;
@@ -76,7 +78,7 @@ export default async function Page({ params, searchParams }: PageProps) {
   }
 
   try {
-    const { data: rawData } = await fetchData(storySlug);
+    const { data: rawData, source } = await fetchStory(storySlug);
     const data = replaceShortcodes(rawData, resolvedSearchParams);
 
     // Inject story metadata into content so components can access it via 'blok'
@@ -93,13 +95,31 @@ export default async function Page({ params, searchParams }: PageProps) {
 
     return (
       <main id="main-content">
-        <StoryblokStory story={data.story} searchParams={resolvedSearchParams} />
+        {source === "payload" ? (
+          <StoryblokServerComponent blok={data.story.content} searchParams={resolvedSearchParams} />
+        ) : (
+          <StoryblokStory story={data.story} searchParams={resolvedSearchParams} />
+        )}
       </main>
     );
   } catch (error) {
     console.error(`Error fetching story for slug: ${storySlug}`, error);
     notFound();
   }
+}
+
+/**
+ * Payload first, then Storyblok. Pages created in Payload (or migrated to it) win; everything
+ * else keeps coming from Storyblok until the migration is done. Payload stories are converted
+ * to Storyblok's shape (see src/lib/payload/toStoryblok.ts) so the same components render them.
+ */
+async function fetchStory(
+  slug: string
+): Promise<{ data: { story: any }; source: "payload" | "storyblok" }> {
+  const payloadStory = await getPayloadStory(slug);
+  if (payloadStory) return { data: { story: payloadStory }, source: "payload" };
+  const { data } = await fetchData(slug);
+  return { data, source: "storyblok" };
 }
 
 async function fetchData(slug: string) {

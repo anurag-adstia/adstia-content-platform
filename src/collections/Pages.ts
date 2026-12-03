@@ -1,3 +1,4 @@
+import { previewUrl } from "../lib/payload/previewUrl";
 import type { CollectionConfig, Condition } from "payload";
 
 import { publishedOrLoggedIn } from "../access/publishedOrLoggedIn";
@@ -37,11 +38,12 @@ export const Pages: CollectionConfig = {
   labels: { singular: "Page", plural: "Pages" },
   admin: {
     useAsTitle: "name",
+    preview: (doc, { req }) => previewUrl(doc.fullSlug, req),
     defaultColumns: ["name", "pageType", "fullSlug", "_status", "updatedAt"],
     group: "Content",
   },
   access: { read: publishedOrLoggedIn },
-  versions: { drafts: { autosave: false }, maxPerDoc: 50 },
+  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
   hooks: { beforeChange: [setPublishDates] },
   fields: [
     ...storyFields(),
