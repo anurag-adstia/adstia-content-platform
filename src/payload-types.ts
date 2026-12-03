@@ -65,10 +65,44 @@ export interface Config {
   auth: {
     users: UserAuthOperations;
   };
-  blocks: {};
+  blocks: {
+    accordian: AccordionBlock;
+    button: ButtonBlock;
+    cardsWrapper: CardsWrapperBlock;
+    contentSection: ContentSectionBlock;
+    ctaBox: CtaBoxBlock;
+    faq: FaqBlock;
+    illustratedCard: IllustratedCardBlock;
+    insuranceCalculator: InsuranceCalculatorBlock;
+    logoCarousel: LogoCarouselBlock;
+    nestedContentSection: NestedContentSectionBlock;
+    prosconsBlok: ProsConsBlock;
+    quickFacts: QuickFactsBlock;
+    simpleTable: SimpleTableBlock;
+    sources: SourcesBlock;
+    tabs: TabsBlock;
+    chartBarGrouped: ChartBarGroupedBlock;
+    chartBarHorizontal: ChartBarHorizontalBlock;
+    chartCircle: ChartCircleBlock;
+    carrierCardWrapper: CarrierCardWrapperBlock;
+    carrierCardSmall: CarrierCardSmallBlock;
+    comparisonCarrierCard: ComparisonCarrierCardBlock;
+    DetailedCarrierCardItem: DetailedCarrierCardItemBlock;
+    mapCarrierCardItem: MapCarrierCardItemBlock;
+    reviewsCarrierCardItem: ReviewsCarrierCardItemBlock;
+    shortCarrierCardItem: ShortCarrierCardItemBlock;
+    smallCarrierCardGrid: SmallCarrierCardGridBlock;
+    homeHeroSection: HomeHeroSectionBlock;
+    pageSection: PageSectionBlock;
+  };
   collections: {
-    users: User;
+    pages: Page;
+    'insurance-pages': InsurancePage;
+    'carrier-pages': CarrierPage;
+    'legal-pages': LegalPage;
+    authors: Author;
     media: Media;
+    users: User;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -76,8 +110,13 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
-    users: UsersSelect<false> | UsersSelect<true>;
+    pages: PagesSelect<false> | PagesSelect<true>;
+    'insurance-pages': InsurancePagesSelect<false> | InsurancePagesSelect<true>;
+    'carrier-pages': CarrierPagesSelect<false> | CarrierPagesSelect<true>;
+    'legal-pages': LegalPagesSelect<false> | LegalPagesSelect<true>;
+    authors: AuthorsSelect<false> | AuthorsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -87,8 +126,14 @@ export interface Config {
     defaultIDType: number;
   };
   fallbackLocale: null;
-  globals: {};
-  globalsSelect: {};
+  globals: {
+    'site-navigation': SiteNavigation;
+    'site-schema': SiteSchema;
+  };
+  globalsSelect: {
+    'site-navigation': SiteNavigationSelect<false> | SiteNavigationSelect<true>;
+    'site-schema': SiteSchemaSelect<false> | SiteSchemaSelect<true>;
+  };
   locale: null;
   widgets: {
     collections: CollectionsWidget;
@@ -119,6 +164,1731 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "AccordionBlock".
+ */
+export interface AccordionBlock {
+  accordianItem?:
+    | {
+        Title: string;
+        answer?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'accordian';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ButtonBlock".
+ */
+export interface ButtonBlock {
+  ButtonText: string;
+  ButtonUrl?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'insurance-pages';
+          value: number | InsurancePage;
+        } | null)
+      | ({
+          relationTo: 'carrier-pages';
+          value: number | CarrierPage;
+        } | null)
+      | ({
+          relationTo: 'legal-pages';
+          value: number | LegalPage;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  variant?: ('primary' | 'secondary') | null;
+  buttonWidth?: ('auto' | 'full' | 'cta') | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'button';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages".
+ */
+export interface Page {
+  id: number;
+  /**
+   * Internal name (Storyblok story name). Fallback for the meta title.
+   */
+  name: string;
+  /**
+   * Last URL segment, e.g. gap-insurance
+   */
+  slug: string;
+  /**
+   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   */
+  fullSlug: string;
+  /**
+   * Set automatically on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set automatically on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Original Storyblok story UUID (set by the migration).
+   */
+  storyblokUuid?: string | null;
+  pageType: 'home' | 'about' | 'blog' | 'archive';
+  heroSection?: {
+    heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
+    heroStyle?: ('dark' | 'light') | null;
+    ctaType?: ('zipform' | 'link' | 'none') | null;
+    heading?: string | null;
+    subheading?: string | null;
+    image?: (number | null) | Media;
+    form?:
+      | {
+          label?: string | null;
+          buttonText?: string | null;
+          /**
+           * Forward the page's query string to the quiz.
+           */
+          passQueryString?: boolean | null;
+          id?: string | null;
+        }[]
+      | null;
+    button?: ButtonBlock[] | null;
+    heroHighlights?:
+      | {
+          icon?: (number | null) | Media;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    disclaimer?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    heroAuthor?: boolean | null;
+    heroBreadcrumb?: boolean | null;
+    heroDisclaimer?: boolean | null;
+    heroPublish?: boolean | null;
+  };
+  breadcrumbs?: {
+    disabled?: boolean | null;
+    position?: ('hero' | 'footer' | 'both') | null;
+    items?:
+      | {
+          label: string;
+          link?: {
+            type?: ('reference' | 'custom') | null;
+            newTab?: boolean | null;
+            reference?:
+              | ({
+                  relationTo: 'pages';
+                  value: number | Page;
+                } | null)
+              | ({
+                  relationTo: 'insurance-pages';
+                  value: number | InsurancePage;
+                } | null)
+              | ({
+                  relationTo: 'carrier-pages';
+                  value: number | CarrierPage;
+                } | null)
+              | ({
+                  relationTo: 'legal-pages';
+                  value: number | LegalPage;
+                } | null)
+              | ({
+                  relationTo: 'authors';
+                  value: number | Author;
+                } | null);
+            url?: string | null;
+            /**
+             * Optional anchor, without the #.
+             */
+            anchor?: string | null;
+          };
+          id?: string | null;
+        }[]
+      | null;
+  };
+  sections?: (HomeHeroSectionBlock | LogoCarouselBlock | PageSectionBlock)[] | null;
+  aboutSections?:
+    | {
+        type?: ('row' | 'col') | null;
+        layout?: ('1' | '2') | null;
+        bgColor?: ('dark' | 'medium' | 'light') | null;
+        sectionWrapper?:
+          | {
+              headline?: string | null;
+              headlineSize?: ('headingXL' | 'headingMD') | null;
+              textAlign?: ('left' | 'center' | 'right') | null;
+              subheadline?: {
+                root: {
+                  type: string;
+                  children: {
+                    type: any;
+                    version: number;
+                    [k: string]: unknown;
+                  }[];
+                  direction: ('ltr' | 'rtl') | null;
+                  format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                  indent: number;
+                  version: number;
+                };
+                [k: string]: unknown;
+              } | null;
+              paragraph?: {
+                root: {
+                  type: string;
+                  children: {
+                    type: any;
+                    version: number;
+                    [k: string]: unknown;
+                  }[];
+                  direction: ('ltr' | 'rtl') | null;
+                  format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+                  indent: number;
+                  version: number;
+                };
+                [k: string]: unknown;
+              } | null;
+              image?: (number | null) | Media;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  articleListing?:
+    | {
+        title?: string | null;
+        /**
+         * Story tag to list, e.g. reviews
+         */
+        tag?: string | null;
+        layout?: ('featured' | 'grid' | 'list') | null;
+        id?: string | null;
+      }[]
+    | null;
+  tagArchive?: {
+    title?: string | null;
+    intro?: string | null;
+    tag?: string | null;
+    limit?: number | null;
+  };
+  layout?: 'fixed-width' | null;
+  productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  seoImage?: (number | null) | Media;
+  preventIndex?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  alt?: string | null;
+  title?: string | null;
+  /**
+   * Original Storyblok asset id (set by the migration).
+   */
+  storyblokAssetId?: number | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "insurance-pages".
+ */
+export interface InsurancePage {
+  id: number;
+  /**
+   * Internal name (Storyblok story name). Fallback for the meta title.
+   */
+  name: string;
+  /**
+   * Last URL segment, e.g. gap-insurance
+   */
+  slug: string;
+  /**
+   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   */
+  fullSlug: string;
+  /**
+   * Set automatically on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set automatically on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Original Storyblok story UUID (set by the migration).
+   */
+  storyblokUuid?: string | null;
+  /**
+   * Listing tags, e.g. "reviews".
+   */
+  storyTags?: string[] | null;
+  heroSection?: {
+    heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
+    heroStyle?: ('dark' | 'light') | null;
+    ctaType?: ('zipform' | 'link' | 'none') | null;
+    heading?: string | null;
+    subheading?: string | null;
+    image?: (number | null) | Media;
+    form?:
+      | {
+          label?: string | null;
+          buttonText?: string | null;
+          /**
+           * Forward the page's query string to the quiz.
+           */
+          passQueryString?: boolean | null;
+          id?: string | null;
+        }[]
+      | null;
+    button?: ButtonBlock[] | null;
+    heroHighlights?:
+      | {
+          icon?: (number | null) | Media;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    disclaimer?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    heroAuthor?: boolean | null;
+    heroBreadcrumb?: boolean | null;
+    heroDisclaimer?: boolean | null;
+    heroPublish?: boolean | null;
+  };
+  breadcrumbs?: {
+    disabled?: boolean | null;
+    position?: ('hero' | 'footer' | 'both') | null;
+    items?:
+      | {
+          label: string;
+          link?: {
+            type?: ('reference' | 'custom') | null;
+            newTab?: boolean | null;
+            reference?:
+              | ({
+                  relationTo: 'pages';
+                  value: number | Page;
+                } | null)
+              | ({
+                  relationTo: 'insurance-pages';
+                  value: number | InsurancePage;
+                } | null)
+              | ({
+                  relationTo: 'carrier-pages';
+                  value: number | CarrierPage;
+                } | null)
+              | ({
+                  relationTo: 'legal-pages';
+                  value: number | LegalPage;
+                } | null)
+              | ({
+                  relationTo: 'authors';
+                  value: number | Author;
+                } | null);
+            url?: string | null;
+            /**
+             * Optional anchor, without the #.
+             */
+            anchor?: string | null;
+          };
+          id?: string | null;
+        }[]
+      | null;
+  };
+  pageSection?: PageSectionBlock[] | null;
+  contentSections?:
+    | {
+        bgColor?: ('dark' | 'medium' | 'light') | null;
+        padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  pageType?: 'insurance' | null;
+  productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
+  layout?: 'fixed-width' | null;
+  statePage?: boolean | null;
+  /**
+   * Two-letter state code, e.g. TX
+   */
+  stateList?: string | null;
+  tags?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  disableLastUpdated?: boolean | null;
+  showLastUpdatedBelowHero?: boolean | null;
+  lastEditorialUpdate?: string | null;
+  relatedMode?: ('auto' | 'manual') | null;
+  relatedCardLayout?: ('list' | 'grid') | null;
+  manualRelatedArticles?:
+    | (
+        | {
+            relationTo: 'insurance-pages';
+            value: number | InsurancePage;
+          }
+        | {
+            relationTo: 'carrier-pages';
+            value: number | CarrierPage;
+          }
+      )[]
+    | null;
+  author?: (number | Author)[] | null;
+  editor?: (number | Author)[] | null;
+  reviewer?: (number | Author)[] | null;
+  dataReviewer?: (number | Author)[] | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  seoImage?: (number | null) | Media;
+  preventIndex?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "carrier-pages".
+ */
+export interface CarrierPage {
+  id: number;
+  /**
+   * Internal name (Storyblok story name). Fallback for the meta title.
+   */
+  name: string;
+  /**
+   * Last URL segment, e.g. gap-insurance
+   */
+  slug: string;
+  /**
+   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   */
+  fullSlug: string;
+  /**
+   * Set automatically on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set automatically on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Original Storyblok story UUID (set by the migration).
+   */
+  storyblokUuid?: string | null;
+  /**
+   * Listing tags, e.g. "reviews".
+   */
+  storyTags?: string[] | null;
+  heroSection?: {
+    heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
+    heroStyle?: ('dark' | 'light') | null;
+    ctaType?: ('zipform' | 'link' | 'none') | null;
+    heading?: string | null;
+    subheading?: string | null;
+    image?: (number | null) | Media;
+    form?:
+      | {
+          label?: string | null;
+          buttonText?: string | null;
+          /**
+           * Forward the page's query string to the quiz.
+           */
+          passQueryString?: boolean | null;
+          id?: string | null;
+        }[]
+      | null;
+    button?: ButtonBlock[] | null;
+    heroHighlights?:
+      | {
+          icon?: (number | null) | Media;
+          text?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    disclaimer?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    heroAuthor?: boolean | null;
+    heroBreadcrumb?: boolean | null;
+    heroDisclaimer?: boolean | null;
+    heroPublish?: boolean | null;
+  };
+  breadcrumbs?: {
+    disabled?: boolean | null;
+    position?: ('hero' | 'footer' | 'both') | null;
+    items?:
+      | {
+          label: string;
+          link?: {
+            type?: ('reference' | 'custom') | null;
+            newTab?: boolean | null;
+            reference?:
+              | ({
+                  relationTo: 'pages';
+                  value: number | Page;
+                } | null)
+              | ({
+                  relationTo: 'insurance-pages';
+                  value: number | InsurancePage;
+                } | null)
+              | ({
+                  relationTo: 'carrier-pages';
+                  value: number | CarrierPage;
+                } | null)
+              | ({
+                  relationTo: 'legal-pages';
+                  value: number | LegalPage;
+                } | null)
+              | ({
+                  relationTo: 'authors';
+                  value: number | Author;
+                } | null);
+            url?: string | null;
+            /**
+             * Optional anchor, without the #.
+             */
+            anchor?: string | null;
+          };
+          id?: string | null;
+        }[]
+      | null;
+  };
+  pageSection?: PageSectionBlock[] | null;
+  contentSections?:
+    | {
+        bgColor?: ('dark' | 'medium' | 'light') | null;
+        padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  widgetContent?: {
+    carrierDescription?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    editorialReview?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+    howDriverFeelContent?: string | null;
+    prosCons?: ProsConsBlock[] | null;
+    tags?: string | null;
+  };
+  pageType?: 'insurance' | null;
+  productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
+  layout?: 'fixed-width' | null;
+  statePage?: boolean | null;
+  /**
+   * Two-letter state code, e.g. TX
+   */
+  stateList?: string | null;
+  tags?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  disableLastUpdated?: boolean | null;
+  showLastUpdatedBelowHero?: boolean | null;
+  lastEditorialUpdate?: string | null;
+  relatedMode?: ('auto' | 'manual') | null;
+  relatedCardLayout?: ('list' | 'grid') | null;
+  manualRelatedArticles?:
+    | (
+        | {
+            relationTo: 'insurance-pages';
+            value: number | InsurancePage;
+          }
+        | {
+            relationTo: 'carrier-pages';
+            value: number | CarrierPage;
+          }
+      )[]
+    | null;
+  author?: (number | Author)[] | null;
+  editor?: (number | Author)[] | null;
+  reviewer?: (number | Author)[] | null;
+  dataReviewer?: (number | Author)[] | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  seoImage?: (number | null) | Media;
+  preventIndex?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "legal-pages".
+ */
+export interface LegalPage {
+  id: number;
+  /**
+   * Internal name (Storyblok story name). Fallback for the meta title.
+   */
+  name: string;
+  /**
+   * Last URL segment, e.g. gap-insurance
+   */
+  slug: string;
+  /**
+   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   */
+  fullSlug: string;
+  /**
+   * Set automatically on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set automatically on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Original Storyblok story UUID (set by the migration).
+   */
+  storyblokUuid?: string | null;
+  title: string;
+  subtitle?: string | null;
+  effectiveDate?: string | null;
+  lastUpdated?: string | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  metaTitle?: string | null;
+  metaDescription?: string | null;
+  seoImage?: (number | null) | Media;
+  preventIndex?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authors".
+ */
+export interface Author {
+  id: number;
+  name: string;
+  /**
+   * Last URL segment, e.g. gap-insurance
+   */
+  slug: string;
+  /**
+   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   */
+  fullSlug: string;
+  /**
+   * Set automatically on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set automatically on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Original Storyblok story UUID (set by the migration).
+   */
+  storyblokUuid?: string | null;
+  jobTitle?: string | null;
+  profileImage?: (number | null) | Media;
+  shortBio?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  fullBio?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  credentials?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  expertise?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  linkedInURL?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'insurance-pages';
+          value: number | InsurancePage;
+        } | null)
+      | ({
+          relationTo: 'carrier-pages';
+          value: number | CarrierPage;
+        } | null)
+      | ({
+          relationTo: 'legal-pages';
+          value: number | LegalPage;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  twitterURL?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'insurance-pages';
+          value: number | InsurancePage;
+        } | null)
+      | ({
+          relationTo: 'carrier-pages';
+          value: number | CarrierPage;
+        } | null)
+      | ({
+          relationTo: 'legal-pages';
+          value: number | LegalPage;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  relatedArticleLayout?: ('list' | 'grid') | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionBlock".
+ */
+export interface PageSectionBlock {
+  title?: string | null;
+  bgColor?: ('dark' | 'medium' | 'light') | null;
+  padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+  paragraph?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'pageSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LogoCarouselBlock".
+ */
+export interface LogoCarouselBlock {
+  vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  logoCarouselItem?:
+    | {
+        image: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'logoCarousel';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TabsBlock".
+ */
+export interface TabsBlock {
+  /**
+   * 1-based index of the tab open by default.
+   */
+  defaultTab?: number | null;
+  items?:
+    | {
+        label: string;
+        content?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'tabs';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ContentSectionBlock".
+ */
+export interface ContentSectionBlock {
+  /**
+   * Anchor id used by the table of contents.
+   */
+  anchor?: string | null;
+  includeTableContent?: boolean | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'contentSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CarrierCardWrapperBlock".
+ */
+export interface CarrierCardWrapperBlock {
+  headline?: string | null;
+  description?: string | null;
+  carrierCard?:
+    | (
+        | DetailedCarrierCardItemBlock
+        | CarrierCardSmallBlock
+        | ComparisonCarrierCardBlock
+        | MapCarrierCardItemBlock
+        | ReviewsCarrierCardItemBlock
+        | ShortCarrierCardItemBlock
+        | SmallCarrierCardGridBlock
+      )[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'carrierCardWrapper';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "DetailedCarrierCardItemBlock".
+ */
+export interface DetailedCarrierCardItemBlock {
+  carrier_config?: {
+    /**
+     * Carrier path, e.g. /car-insurance/companies/geico
+     */
+    carrier?: string | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  carrierReference?: (number | CarrierPage)[] | null;
+  carrierLogo?: (number | null) | Media;
+  cardExpanded?: boolean | null;
+  editorial_overview?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  bestForTags?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  prosCons?: ProsConsBlock[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'DetailedCarrierCardItem';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ProsConsBlock".
+ */
+export interface ProsConsBlock {
+  prosTitle?: string | null;
+  consTitle?: string | null;
+  pros?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  cons?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'prosconsBlok';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CarrierCardSmallBlock".
+ */
+export interface CarrierCardSmallBlock {
+  carrierName?: {
+    /**
+     * Carrier path, e.g. /car-insurance/companies/geico
+     */
+    carrier?: string | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  logo?: (number | null) | Media;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  ButtonText?: string | null;
+  buttonURL?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'insurance-pages';
+          value: number | InsurancePage;
+        } | null)
+      | ({
+          relationTo: 'carrier-pages';
+          value: number | CarrierPage;
+        } | null)
+      | ({
+          relationTo: 'legal-pages';
+          value: number | LegalPage;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'carrierCardSmall';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ComparisonCarrierCardBlock".
+ */
+export interface ComparisonCarrierCardBlock {
+  comparsionItems?: {
+    /**
+     * Carrier paths, e.g. /car-insurance/companies/geico
+     */
+    carriers?: string[] | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'comparisonCarrierCard';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "MapCarrierCardItemBlock".
+ */
+export interface MapCarrierCardItemBlock {
+  carrier_config?: {
+    /**
+     * Carrier path, e.g. /car-insurance/companies/geico
+     */
+    carrier?: string | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'mapCarrierCardItem';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ReviewsCarrierCardItemBlock".
+ */
+export interface ReviewsCarrierCardItemBlock {
+  carrier_config?: {
+    /**
+     * Carrier path, e.g. /car-insurance/companies/geico
+     */
+    carrier?: string | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'reviewsCarrierCardItem';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ShortCarrierCardItemBlock".
+ */
+export interface ShortCarrierCardItemBlock {
+  carrier_config?: {
+    /**
+     * Carrier path, e.g. /car-insurance/companies/geico
+     */
+    carrier?: string | null;
+    vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  carrierReference?: (number | CarrierPage)[] | null;
+  carrierLogo?: (number | null) | Media;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  prosCons?: ProsConsBlock[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'shortCarrierCardItem';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SmallCarrierCardGridBlock".
+ */
+export interface SmallCarrierCardGridBlock {
+  smallCarrierCard?: CarrierCardSmallBlock[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'smallCarrierCardGrid';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SourcesBlock".
+ */
+export interface SourcesBlock {
+  title?: string | null;
+  hideAuthor?: boolean | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'sources';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HomeHeroSectionBlock".
+ */
+export interface HomeHeroSectionBlock {
+  heading?: string | null;
+  subheading?: string | null;
+  image?: (number | null) | Media;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'homeHeroSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CardsWrapperBlock".
+ */
+export interface CardsWrapperBlock {
+  cardGrid?: ('1' | '2' | '3' | '4') | null;
+  cardsStyle?: ('solid' | 'border') | null;
+  bgColor?: ('dark' | 'medium' | 'light') | null;
+  textAlign?: ('left' | 'center' | 'right') | null;
+  cards?:
+    | {
+        title?: string | null;
+        highlight?: string | null;
+        icon?: (number | null) | Media;
+        paragraph?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'cardsWrapper';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "CtaBoxBlock".
+ */
+export interface CtaBoxBlock {
+  variant?: ('simple' | 'zip') | null;
+  ctaLayout?: ('dark' | 'light') | null;
+  customHeading?: string | null;
+  customSubheading?: string | null;
+  logo?: (number | null) | Media;
+  logos?: (number | Media)[] | null;
+  form?:
+    | {
+        label?: string | null;
+        buttonText?: string | null;
+        /**
+         * Forward the page's query string to the quiz.
+         */
+        passQueryString?: boolean | null;
+        id?: string | null;
+      }[]
+    | null;
+  button?: ButtonBlock[] | null;
+  trustItems?:
+    | {
+        icon?: (number | null) | Media;
+        text?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'ctaBox';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FaqBlock".
+ */
+export interface FaqBlock {
+  faqItem?:
+    | {
+        question: string;
+        answer?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'faq';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "IllustratedCardBlock".
+ */
+export interface IllustratedCardBlock {
+  cardLayout?: ('list' | 'grid') | null;
+  cardColor?: ('dark' | 'medium' | 'light') | null;
+  illustratedCardItem?:
+    | {
+        title?: string | null;
+        icon?: (number | null) | Media;
+        paragraph?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'illustratedCard';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "InsuranceCalculatorBlock".
+ */
+export interface InsuranceCalculatorBlock {
+  title?: string | null;
+  subtitle?: string | null;
+  vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  theme?: ('dark' | 'light') | null;
+  showChart?: boolean | null;
+  ctaText?: string | null;
+  ctaUrl?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'insurance-pages';
+          value: number | InsurancePage;
+        } | null)
+      | ({
+          relationTo: 'carrier-pages';
+          value: number | CarrierPage;
+        } | null)
+      | ({
+          relationTo: 'legal-pages';
+          value: number | LegalPage;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  carrierLogos?: (number | Media)[] | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'insuranceCalculator';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "NestedContentSectionBlock".
+ */
+export interface NestedContentSectionBlock {
+  /**
+   * Anchor id used by the table of contents.
+   */
+  anchor?: string | null;
+  includeTableContent?: boolean | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'nestedContentSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "QuickFactsBlock".
+ */
+export interface QuickFactsBlock {
+  title?: string | null;
+  ariaLabel?: string | null;
+  excludeFromFeed?: boolean | null;
+  items?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'quickFacts';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "SimpleTableBlock".
+ */
+export interface SimpleTableBlock {
+  title?: string | null;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  table_data?: {
+    thead?:
+      | {
+          value?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+    tbody?:
+      | {
+          body?:
+            | {
+                value?: string | null;
+                id?: string | null;
+              }[]
+            | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  columns?:
+    | {
+        columnTitle?: string | null;
+        columnType?: ('text' | 'price' | 'rating') | null;
+        id?: string | null;
+      }[]
+    | null;
+  rows?:
+    | {
+        rowLabel?: string | null;
+        Badge?: string | null;
+        Link?: {
+          type?: ('reference' | 'custom') | null;
+          newTab?: boolean | null;
+          reference?:
+            | ({
+                relationTo: 'pages';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'insurance-pages';
+                value: number | InsurancePage;
+              } | null)
+            | ({
+                relationTo: 'carrier-pages';
+                value: number | CarrierPage;
+              } | null)
+            | ({
+                relationTo: 'legal-pages';
+                value: number | LegalPage;
+              } | null)
+            | ({
+                relationTo: 'authors';
+                value: number | Author;
+              } | null);
+          url?: string | null;
+          /**
+           * Optional anchor, without the #.
+           */
+          anchor?: string | null;
+        };
+        valueOne?: string | null;
+        valueTwo?: string | null;
+        valueThree?: string | null;
+        valueFour?: string | null;
+        valueFive?: string | null;
+        valueSix?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  highlightEven?: boolean | null;
+  variation?: string | null;
+  footnote?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'simpleTable';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ChartBarGroupedBlock".
+ */
+export interface ChartBarGroupedBlock {
+  title?: string | null;
+  /**
+   * Internal name to identify this chart in the editor.
+   */
+  fieldName?: string | null;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  chartLayout?: ('horizontal' | 'vertical') | null;
+  xAxisLabel?: string | null;
+  /**
+   * e.g. % or $
+   */
+  specialSymbol?: string | null;
+  seriesOneLabel?: string | null;
+  seriesTwoLabel?: string | null;
+  showValues?: boolean | null;
+  items?:
+    | {
+        label: string;
+        seriesOneValue?: number | null;
+        seriesOneColor?: string | null;
+        seriesTwoValue?: number | null;
+        seriesTwoColor?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  footnote?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'chartBarGrouped';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ChartBarHorizontalBlock".
+ */
+export interface ChartBarHorizontalBlock {
+  title?: string | null;
+  /**
+   * Internal name to identify this chart in the editor.
+   */
+  fieldName?: string | null;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  chartLayout?: ('horizontal' | 'vertical') | null;
+  xAxisLabel?: string | null;
+  showValues?: boolean | null;
+  items?:
+    | {
+        label: string;
+        value?: number | null;
+        color?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  footnote?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'chartBarHorizontal';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ChartCircleBlock".
+ */
+export interface ChartCircleBlock {
+  title?: string | null;
+  description?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * e.g. %
+   */
+  specialSymbol?: string | null;
+  showLegend?: boolean | null;
+  items?:
+    | {
+        label: string;
+        value?: number | null;
+        color?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  footnote?: string | null;
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'chartCircle';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
@@ -145,25 +1915,6 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: number;
-  alt: string;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -187,12 +1938,32 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: number | User;
+        relationTo: 'pages';
+        value: number | Page;
+      } | null)
+    | ({
+        relationTo: 'insurance-pages';
+        value: number | InsurancePage;
+      } | null)
+    | ({
+        relationTo: 'carrier-pages';
+        value: number | CarrierPage;
+      } | null)
+    | ({
+        relationTo: 'legal-pages';
+        value: number | LegalPage;
+      } | null)
+    | ({
+        relationTo: 'authors';
+        value: number | Author;
       } | null)
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -238,6 +2009,413 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "pages_select".
+ */
+export interface PagesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  fullSlug?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
+  pageType?: T;
+  heroSection?:
+    | T
+    | {
+        heroType?: T;
+        heroStyle?: T;
+        ctaType?: T;
+        heading?: T;
+        subheading?: T;
+        image?: T;
+        form?:
+          | T
+          | {
+              label?: T;
+              buttonText?: T;
+              passQueryString?: T;
+              id?: T;
+            };
+        button?: T | {};
+        heroHighlights?:
+          | T
+          | {
+              icon?: T;
+              text?: T;
+              id?: T;
+            };
+        disclaimer?: T;
+        heroAuthor?: T;
+        heroBreadcrumb?: T;
+        heroDisclaimer?: T;
+        heroPublish?: T;
+      };
+  breadcrumbs?:
+    | T
+    | {
+        disabled?: T;
+        position?: T;
+        items?:
+          | T
+          | {
+              label?: T;
+              link?:
+                | T
+                | {
+                    type?: T;
+                    newTab?: T;
+                    reference?: T;
+                    url?: T;
+                    anchor?: T;
+                  };
+              id?: T;
+            };
+      };
+  sections?: T | {};
+  aboutSections?:
+    | T
+    | {
+        type?: T;
+        layout?: T;
+        bgColor?: T;
+        sectionWrapper?:
+          | T
+          | {
+              headline?: T;
+              headlineSize?: T;
+              textAlign?: T;
+              subheadline?: T;
+              paragraph?: T;
+              image?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  articleListing?:
+    | T
+    | {
+        title?: T;
+        tag?: T;
+        layout?: T;
+        id?: T;
+      };
+  tagArchive?:
+    | T
+    | {
+        title?: T;
+        intro?: T;
+        tag?: T;
+        limit?: T;
+      };
+  layout?: T;
+  productType?: T;
+  metaTitle?: T;
+  metaDescription?: T;
+  seoImage?: T;
+  preventIndex?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "insurance-pages_select".
+ */
+export interface InsurancePagesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  fullSlug?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
+  storyTags?: T;
+  heroSection?:
+    | T
+    | {
+        heroType?: T;
+        heroStyle?: T;
+        ctaType?: T;
+        heading?: T;
+        subheading?: T;
+        image?: T;
+        form?:
+          | T
+          | {
+              label?: T;
+              buttonText?: T;
+              passQueryString?: T;
+              id?: T;
+            };
+        button?: T | {};
+        heroHighlights?:
+          | T
+          | {
+              icon?: T;
+              text?: T;
+              id?: T;
+            };
+        disclaimer?: T;
+        heroAuthor?: T;
+        heroBreadcrumb?: T;
+        heroDisclaimer?: T;
+        heroPublish?: T;
+      };
+  breadcrumbs?:
+    | T
+    | {
+        disabled?: T;
+        position?: T;
+        items?:
+          | T
+          | {
+              label?: T;
+              link?:
+                | T
+                | {
+                    type?: T;
+                    newTab?: T;
+                    reference?: T;
+                    url?: T;
+                    anchor?: T;
+                  };
+              id?: T;
+            };
+      };
+  pageSection?: T | {};
+  contentSections?:
+    | T
+    | {
+        bgColor?: T;
+        padding?: T;
+        contentSection?: T | {};
+        id?: T;
+      };
+  pageType?: T;
+  productType?: T;
+  layout?: T;
+  statePage?: T;
+  stateList?: T;
+  tags?:
+    | T
+    | {
+        item?: T;
+        id?: T;
+      };
+  disableLastUpdated?: T;
+  showLastUpdatedBelowHero?: T;
+  lastEditorialUpdate?: T;
+  relatedMode?: T;
+  relatedCardLayout?: T;
+  manualRelatedArticles?: T;
+  author?: T;
+  editor?: T;
+  reviewer?: T;
+  dataReviewer?: T;
+  metaTitle?: T;
+  metaDescription?: T;
+  seoImage?: T;
+  preventIndex?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "carrier-pages_select".
+ */
+export interface CarrierPagesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  fullSlug?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
+  storyTags?: T;
+  heroSection?:
+    | T
+    | {
+        heroType?: T;
+        heroStyle?: T;
+        ctaType?: T;
+        heading?: T;
+        subheading?: T;
+        image?: T;
+        form?:
+          | T
+          | {
+              label?: T;
+              buttonText?: T;
+              passQueryString?: T;
+              id?: T;
+            };
+        button?: T | {};
+        heroHighlights?:
+          | T
+          | {
+              icon?: T;
+              text?: T;
+              id?: T;
+            };
+        disclaimer?: T;
+        heroAuthor?: T;
+        heroBreadcrumb?: T;
+        heroDisclaimer?: T;
+        heroPublish?: T;
+      };
+  breadcrumbs?:
+    | T
+    | {
+        disabled?: T;
+        position?: T;
+        items?:
+          | T
+          | {
+              label?: T;
+              link?:
+                | T
+                | {
+                    type?: T;
+                    newTab?: T;
+                    reference?: T;
+                    url?: T;
+                    anchor?: T;
+                  };
+              id?: T;
+            };
+      };
+  pageSection?: T | {};
+  contentSections?:
+    | T
+    | {
+        bgColor?: T;
+        padding?: T;
+        contentSection?: T | {};
+        id?: T;
+      };
+  widgetContent?:
+    | T
+    | {
+        carrierDescription?: T;
+        editorialReview?: T;
+        howDriverFeelContent?: T;
+        prosCons?: T | {};
+        tags?: T;
+      };
+  pageType?: T;
+  productType?: T;
+  layout?: T;
+  statePage?: T;
+  stateList?: T;
+  tags?:
+    | T
+    | {
+        item?: T;
+        id?: T;
+      };
+  disableLastUpdated?: T;
+  showLastUpdatedBelowHero?: T;
+  lastEditorialUpdate?: T;
+  relatedMode?: T;
+  relatedCardLayout?: T;
+  manualRelatedArticles?: T;
+  author?: T;
+  editor?: T;
+  reviewer?: T;
+  dataReviewer?: T;
+  metaTitle?: T;
+  metaDescription?: T;
+  seoImage?: T;
+  preventIndex?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "legal-pages_select".
+ */
+export interface LegalPagesSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  fullSlug?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
+  title?: T;
+  subtitle?: T;
+  effectiveDate?: T;
+  lastUpdated?: T;
+  content?: T;
+  metaTitle?: T;
+  metaDescription?: T;
+  seoImage?: T;
+  preventIndex?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authors_select".
+ */
+export interface AuthorsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  fullSlug?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
+  jobTitle?: T;
+  profileImage?: T;
+  shortBio?: T;
+  fullBio?: T;
+  credentials?: T;
+  expertise?: T;
+  linkedInURL?:
+    | T
+    | {
+        type?: T;
+        newTab?: T;
+        reference?: T;
+        url?: T;
+        anchor?: T;
+      };
+  twitterURL?:
+    | T
+    | {
+        type?: T;
+        newTab?: T;
+        reference?: T;
+        url?: T;
+        anchor?: T;
+      };
+  relatedArticleLayout?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media_select".
+ */
+export interface MediaSelect<T extends boolean = true> {
+  alt?: T;
+  title?: T;
+  storyblokAssetId?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -258,24 +2436,6 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media_select".
- */
-export interface MediaSelect<T extends boolean = true> {
-  alt?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -316,6 +2476,440 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   batch?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-navigation".
+ */
+export interface SiteNavigation {
+  id: number;
+  logo?: (number | null) | Media;
+  mainMenu?:
+    | {
+        label: string;
+        link?: {
+          type?: ('reference' | 'custom') | null;
+          newTab?: boolean | null;
+          reference?:
+            | ({
+                relationTo: 'pages';
+                value: number | Page;
+              } | null)
+            | ({
+                relationTo: 'insurance-pages';
+                value: number | InsurancePage;
+              } | null)
+            | ({
+                relationTo: 'carrier-pages';
+                value: number | CarrierPage;
+              } | null)
+            | ({
+                relationTo: 'legal-pages';
+                value: number | LegalPage;
+              } | null)
+            | ({
+                relationTo: 'authors';
+                value: number | Author;
+              } | null);
+          url?: string | null;
+          /**
+           * Optional anchor, without the #.
+           */
+          anchor?: string | null;
+        };
+        megaMenu?:
+          | {
+              Columns?:
+                | {
+                    heading?: string | null;
+                    links?:
+                      | {
+                          label: string;
+                          link?: {
+                            type?: ('reference' | 'custom') | null;
+                            newTab?: boolean | null;
+                            reference?:
+                              | ({
+                                  relationTo: 'pages';
+                                  value: number | Page;
+                                } | null)
+                              | ({
+                                  relationTo: 'insurance-pages';
+                                  value: number | InsurancePage;
+                                } | null)
+                              | ({
+                                  relationTo: 'carrier-pages';
+                                  value: number | CarrierPage;
+                                } | null)
+                              | ({
+                                  relationTo: 'legal-pages';
+                                  value: number | LegalPage;
+                                } | null)
+                              | ({
+                                  relationTo: 'authors';
+                                  value: number | Author;
+                                } | null);
+                            url?: string | null;
+                            /**
+                             * Optional anchor, without the #.
+                             */
+                            anchor?: string | null;
+                          };
+                          id?: string | null;
+                        }[]
+                      | null;
+                    id?: string | null;
+                  }[]
+                | null;
+              promo?:
+                | {
+                    title?: string | null;
+                    description?: string | null;
+                    image?: (number | null) | Media;
+                    ctaText?: string | null;
+                    ctaLink?: {
+                      type?: ('reference' | 'custom') | null;
+                      newTab?: boolean | null;
+                      reference?:
+                        | ({
+                            relationTo: 'pages';
+                            value: number | Page;
+                          } | null)
+                        | ({
+                            relationTo: 'insurance-pages';
+                            value: number | InsurancePage;
+                          } | null)
+                        | ({
+                            relationTo: 'carrier-pages';
+                            value: number | CarrierPage;
+                          } | null)
+                        | ({
+                            relationTo: 'legal-pages';
+                            value: number | LegalPage;
+                          } | null)
+                        | ({
+                            relationTo: 'authors';
+                            value: number | Author;
+                          } | null);
+                      url?: string | null;
+                      /**
+                       * Optional anchor, without the #.
+                       */
+                      anchor?: string | null;
+                    };
+                    id?: string | null;
+                  }[]
+                | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  mainFooter?: {
+    logo?: (number | null) | Media;
+    footerItemBlocks?:
+      | {
+          heading?: string | null;
+          links?:
+            | {
+                label: string;
+                link?: {
+                  type?: ('reference' | 'custom') | null;
+                  newTab?: boolean | null;
+                  reference?:
+                    | ({
+                        relationTo: 'pages';
+                        value: number | Page;
+                      } | null)
+                    | ({
+                        relationTo: 'insurance-pages';
+                        value: number | InsurancePage;
+                      } | null)
+                    | ({
+                        relationTo: 'carrier-pages';
+                        value: number | CarrierPage;
+                      } | null)
+                    | ({
+                        relationTo: 'legal-pages';
+                        value: number | LegalPage;
+                      } | null)
+                    | ({
+                        relationTo: 'authors';
+                        value: number | Author;
+                      } | null);
+                  url?: string | null;
+                  /**
+                   * Optional anchor, without the #.
+                   */
+                  anchor?: string | null;
+                };
+                id?: string | null;
+              }[]
+            | null;
+          id?: string | null;
+        }[]
+      | null;
+    footerLegalMenu?:
+      | {
+          label: string;
+          link?: {
+            type?: ('reference' | 'custom') | null;
+            newTab?: boolean | null;
+            reference?:
+              | ({
+                  relationTo: 'pages';
+                  value: number | Page;
+                } | null)
+              | ({
+                  relationTo: 'insurance-pages';
+                  value: number | InsurancePage;
+                } | null)
+              | ({
+                  relationTo: 'carrier-pages';
+                  value: number | CarrierPage;
+                } | null)
+              | ({
+                  relationTo: 'legal-pages';
+                  value: number | LegalPage;
+                } | null)
+              | ({
+                  relationTo: 'authors';
+                  value: number | Author;
+                } | null);
+            url?: string | null;
+            /**
+             * Optional anchor, without the #.
+             */
+            anchor?: string | null;
+          };
+          id?: string | null;
+        }[]
+      | null;
+    footerDisclaimer?: {
+      root: {
+        type: string;
+        children: {
+          type: any;
+          version: number;
+          [k: string]: unknown;
+        }[];
+        direction: ('ltr' | 'rtl') | null;
+        format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+        indent: number;
+        version: number;
+      };
+      [k: string]: unknown;
+    } | null;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-schema".
+ */
+export interface SiteSchema {
+  id: number;
+  name?: string | null;
+  legalName?: string | null;
+  url?: string | null;
+  description?: string | null;
+  logo?: (number | null) | Media;
+  /**
+   * Year, e.g. 2025
+   */
+  foundingDate?: string | null;
+  streetAddress?: string | null;
+  addressLocality?: string | null;
+  addressRegion?: string | null;
+  postalCode?: string | null;
+  addressCountry?: string | null;
+  contactPointBlock?:
+    | {
+        contactType?: string | null;
+        telephone?: string | null;
+        contactOption?: string | null;
+        areaServed?: string | null;
+        availableLanguage?: string | null;
+        description?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  founderBlock?:
+    | {
+        name?: string | null;
+        jobTitle?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  sameAsBlock?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-navigation_select".
+ */
+export interface SiteNavigationSelect<T extends boolean = true> {
+  logo?: T;
+  mainMenu?:
+    | T
+    | {
+        label?: T;
+        link?:
+          | T
+          | {
+              type?: T;
+              newTab?: T;
+              reference?: T;
+              url?: T;
+              anchor?: T;
+            };
+        megaMenu?:
+          | T
+          | {
+              Columns?:
+                | T
+                | {
+                    heading?: T;
+                    links?:
+                      | T
+                      | {
+                          label?: T;
+                          link?:
+                            | T
+                            | {
+                                type?: T;
+                                newTab?: T;
+                                reference?: T;
+                                url?: T;
+                                anchor?: T;
+                              };
+                          id?: T;
+                        };
+                    id?: T;
+                  };
+              promo?:
+                | T
+                | {
+                    title?: T;
+                    description?: T;
+                    image?: T;
+                    ctaText?: T;
+                    ctaLink?:
+                      | T
+                      | {
+                          type?: T;
+                          newTab?: T;
+                          reference?: T;
+                          url?: T;
+                          anchor?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+            };
+        id?: T;
+      };
+  mainFooter?:
+    | T
+    | {
+        logo?: T;
+        footerItemBlocks?:
+          | T
+          | {
+              heading?: T;
+              links?:
+                | T
+                | {
+                    label?: T;
+                    link?:
+                      | T
+                      | {
+                          type?: T;
+                          newTab?: T;
+                          reference?: T;
+                          url?: T;
+                          anchor?: T;
+                        };
+                    id?: T;
+                  };
+              id?: T;
+            };
+        footerLegalMenu?:
+          | T
+          | {
+              label?: T;
+              link?:
+                | T
+                | {
+                    type?: T;
+                    newTab?: T;
+                    reference?: T;
+                    url?: T;
+                    anchor?: T;
+                  };
+              id?: T;
+            };
+        footerDisclaimer?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-schema_select".
+ */
+export interface SiteSchemaSelect<T extends boolean = true> {
+  name?: T;
+  legalName?: T;
+  url?: T;
+  description?: T;
+  logo?: T;
+  foundingDate?: T;
+  streetAddress?: T;
+  addressLocality?: T;
+  addressRegion?: T;
+  postalCode?: T;
+  addressCountry?: T;
+  contactPointBlock?:
+    | T
+    | {
+        contactType?: T;
+        telephone?: T;
+        contactOption?: T;
+        areaServed?: T;
+        availableLanguage?: T;
+        description?: T;
+        id?: T;
+      };
+  founderBlock?:
+    | T
+    | {
+        name?: T;
+        jobTitle?: T;
+        id?: T;
+      };
+  sameAsBlock?:
+    | T
+    | {
+        item?: T;
+        id?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

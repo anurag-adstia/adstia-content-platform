@@ -2,11 +2,19 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
-import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import sharp from "sharp";
 
-import { Users } from "./collections/Users";
+import { blocks } from "./blocks";
+import { Authors } from "./collections/Authors";
+import { CarrierPages } from "./collections/CarrierPages";
+import { InsurancePages } from "./collections/InsurancePages";
+import { LegalPages } from "./collections/LegalPages";
 import { Media } from "./collections/Media";
+import { Pages } from "./collections/Pages";
+import { Users } from "./collections/Users";
+import { defaultEditor } from "./fields/richText";
+import { SiteNavigation } from "./globals/SiteNavigation";
+import { SiteSchema } from "./globals/SiteSchema";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -22,8 +30,11 @@ export default buildConfig({
       titleSuffix: "- Affordable Plans CMS",
     },
   },
-  collections: [Users, Media],
-  editor: lexicalEditor(),
+  // Content models ported from Storyblok. See docs/storyblok-to-payload.md for the mapping.
+  collections: [Pages, InsurancePages, CarrierPages, LegalPages, Authors, Media, Users],
+  globals: [SiteNavigation, SiteSchema],
+  blocks,
+  editor: defaultEditor,
   secret: process.env.PAYLOAD_SECRET || "",
   typescript: {
     outputFile: path.resolve(dirname, "payload-types.ts"),
