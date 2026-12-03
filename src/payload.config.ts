@@ -20,7 +20,11 @@ const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 
 export default buildConfig({
-  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || "",
+  // The CMS's own public URL, e.g. https://affordableplans.net. Leave empty in development so
+  // Payload uses relative URLs. Do NOT use NEXT_PUBLIC_SERVER_URL here: that is the external
+  // carrier data API, and Payload builds its CSRF allowlist from serverURL, so pointing it at
+  // another origin makes every admin form request fail with 401 Unauthorized.
+  serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL || "",
   admin: {
     user: Users.slug,
     importMap: {
