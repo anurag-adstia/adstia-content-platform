@@ -1,0 +1,217 @@
+"use client";
+
+import { useState, useEffect, useMemo, useTransition } from "react";
+import { storyblokEditable } from "@storyblok/react";
+import { CarrierStats } from "@/lib/db_queries";
+import { getCarrierFullData } from "@/app/actions/reviews";
+
+interface ComparisonCarrierCardProps {
+  blok: any;
+  carriersData?: { slug: string; stats: CarrierStats }[];
+  vertical?: string;
+}
+
+export default function ComparisonCarrierCard({
+  blok,
+  carriersData: initialCarriersData,
+  vertical: initialVertical,
+}: ComparisonCarrierCardProps) {
+  const [mounted, setMounted] = useState(false);
+  const [carriersData, setCarriersData] = useState<{ slug: string; stats: CarrierStats }[]>(
+    initialCarriersData || []
+  );
+  const [isPending, startTransition] = useTransition();
+
+  const [failedSlugs, setFailedSlugs] = useState<string[]>([]);
+
+  const carrierSlugs = useMemo(
+    () => blok?.comparsionItems?.carriers || [],
+    [blok?.comparsionItems?.carriers]
+  );
+  const vertical = useMemo(
+    () => initialVertical || blok?.comparsionItems?.vertical || "auto",
+    [initialVertical, blok?.comparsionItems?.vertical]
+  );
+
+  // Data loading status (kept for error reporting only)
+  useEffect(() => {
+    if (failedSlugs.length > 0) {
+      console.warn("[ComparisonCarrierCard] Failed to load data for:", failedSlugs);
+    }
+  }, [failedSlugs]);
+
+  // Handle initial mount and fallback fetch if data is missing
+  useEffect(() => {
+    setMounted(true);
+    if (carriersData.length === 0 && carrierSlugs.length > 0) {
+      startTransition(async () => {
+        try {
+          const data = await Promise.all(
+            carrierSlugs.map(async (slug: string) => {
+              const res = await getCarrierFullData(slug, vertical);
+              return { slug, stats: res.stats };
+            })
+          );
+          const successful = data.filter((d: any) => d.stats !== null) as {
+            slug: string;
+            stats: CarrierStats;
+          }[];
+          const failed = carrierSlugs.filter(
+            (s: string) => !data.find((d: any) => d.slug === s && d.stats !== null)
+          );
+
+          setCarriersData(successful);
+          setFailedSlugs(failed);
+        } catch (error) {
+          console.error("[ComparisonCarrierCard] Failed to fetch carrier data on client:", error);
+        }
+      });
+    }
+  }, [carriersData.length, carrierSlugs.join(","), vertical]);
+
+  // Determine "Special Highlight" - Lowest price or highest rating
+  const lowestPriceSlug = useMemo(() => {
+    let minPrice = Infinity;
+    let slug = "";
+    carriersData?.forEach((c) => {
+      const price = Number(c.stats.avg_price_liability_only) || Infinity;
+      if (price < minPrice) {
+        minPrice = price;
+        slug = c.slug;
+      }
+    });
+    return slug;
+  }, [carriersData]);
+
+  const highestRatingSlug = useMemo(() => {
+    let maxRating = -1;
+    let slug = "";
+    carriersData?.forEach((c) => {
+      const rating = Number(c.stats.avg_experience_rating) || -1;
+      if (rating > maxRating) {
+        maxRating = rating;
+        slug = c.slug;
+      }
+    });
+    return slug;
+  }, [carriersData]);
+
+  const metrics = [
+    { label: "Overall rating", key: "avg_experience_rating", type: "stars_score" },
+    { label: "Average price", key: "avg_price_liability_only", type: "price" },
+    { label: "Value for money", key: "avg_value_for_money", type: "star_ratio" },
+    { label: "Coverage options", key: "avg_coverage_options", type: "star_ratio" },
+    { label: "Customer service", key: "avg_customer_service", type: "star_ratio" },
+  ];
+
+  return (
+    <div {...storyblokEditable(blok)} suppressHydrationWarning className="mb-8 w-full">
+      {failedSlugs.length > 0 && (
+        <div className="mb-4 text-center text-sm font-medium text-red-500">
+          Note: Could not find data for carrier(s): {failedSlugs.join(", ")}. Please check Storyblok
+          slugs.
+        </div>
+      )}
+
+      <div className="border-neutrals-100 relative flex overflow-hidden rounded-4xl border bg-white shadow-sm">
+        {/* Labels Column (Fixed) */}
+        <div className="z-10 flex w-[140px] shrink-0 flex-col border-r border-neutral-200 bg-neutral-50 md:w-[220px]">
+          {/* Header Spacer */}
+          <div className="h-[80px] border-b border-neutral-200 bg-neutral-50"></div>
+          {/* Compare Button Spacer */}
+          <div className="flex h-[100px] items-center border-b border-neutral-200 bg-neutral-50 px-4">
+            <span className="paragraphXS text-neutrals-900 font-bold tracking-wider uppercase">
+              Comparison
+            </span>
+          </div>
+          {/* Metrics Labels */}
+          <div className="flex flex-col">
+            {metrics.map((metric, mIdx) => (
+              <div
+                key={metric.label}
+                className={`flex min-h-[90px] items-center px-4 ${mIdx !== metrics.length - 1 ? "border-b border-neutral-200" : ""} ${metric.label === "Average price" ? "hidden md:flex" : ""}`}
+              >
+                <span className="paragraphXS text-neutrals-500 flex items-center gap-1 font-bold uppercase">
+                  {metric.label}
+                  {metric.label === "Average price" && (
+                    <span className="border-neutrals-300 flex h-3.5 w-3.5 items-center justify-center rounded-full border text-[10px] font-normal">
+                      i
+                    </span>
+                  )}
+                </span>
+              </div>
+            ))}
+            {/* Special Highlight Label */}
+            <div className="flex min-h-[90px] items-center border-t border-neutral-200 px-4">
+              <span className="paragraphXS text-neutrals-500 flex items-center gap-1 font-bold uppercase">
+                Special highlight
+                <span className="border-neutrals-300 flex h-3.5 w-3.5 items-center justify-center rounded-full border text-[10px] font-normal">
+                  i
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Carriers Container (Scrollable) */}
+        <div className="custom-scrollbar flex-1 overflow-x-auto">
+          <span className="paragraphXXS cursor-pointer text-blue-600 underline transition-colors hover:text-blue-700">
+            {mounted ? `${stats.total_reviews.toLocaleString()} reviews` : ""}
+          </span>
+
+          {metric.type === "price" && (
+            <div className="flex items-baseline">
+              <span className="headingXS">${Math.round(Number(value) || 65)}</span>
+              <span className="paragraphXS">/mo</span>
+            </div>
+          )}
+
+          {metric.type === "star_ratio" && (
+            <div className="flex items-center gap-1">
+              <span className="text-[20px] text-[#FF9529]">★</span>
+              <div className="flex items-end">
+                <span className="headingXS">{Number(value).toFixed(1)}</span>
+                <span className="paragraphXS">/5</span>
+              </div>
+            </div>
+          )}
+        </div>
+        );
+                    })}
+        {/* Special Highlight Value */}
+        <div className="flex min-h-[90px] flex-col items-center justify-center border-t border-neutral-200 py-2">
+          <span className="bg-secondary-100 text-secondary-500 paragraphXS rounded-full px-4 py-2 transition-transform hover:scale-105">
+            {highlight}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+})}
+          </div >
+        </div >
+      </div >
+
+  <style
+    dangerouslySetInnerHTML={{
+      __html: `
+                .custom-scrollbar::-webkit-scrollbar {
+                    height: 6px;
+                }
+                .custom-scrollbar::-webkit-scrollbar-track {
+                    background: #f1f1f1;
+                    border-radius: 10px;
+                }
+                .custom-scrollbar::-webkit-scrollbar-thumb {
+                    background: #cbd5e1;
+                    border-radius: 10px;
+                }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+                    background: #94a3b8;
+                }
+            `,
+    }}
+  />
+    </div >
+  );
+}

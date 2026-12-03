@@ -1,0 +1,18 @@
+# Host
+Host: https://affordableplans.net/
+
+Sitemap: https://affordableplans.net/sitemap.xml
+
+User-agent: *
+Allow: /
+
+#-- SEO Tools & Service - Set Crawl Delay for Optimal Performance --#
+User-agent: AhrefsBot
+User-agent: AhrefsSiteAudit
+User-agent: Caliperbot
+User-agent: DotBot
+User-agent: HubSpot
+User-agent: MJ12bot
+User-agent: rogerbot
+User-agent: SemrushBot
+Crawl-Delay: 5
