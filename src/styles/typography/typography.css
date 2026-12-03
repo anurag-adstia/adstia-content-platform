@@ -1,0 +1,103 @@
+@layer utilities {
+  .heading-base {
+    @apply leading-[1.2] font-semibold not-italic;
+  }
+
+  /* -------------------------
+     HEADINGS
+  -------------------------- */
+
+  .headingXXL {
+    @apply text-[30px] leading-[1.2] font-bold tracking-[-1.5px] not-italic md:text-[42px] md:tracking-[-2.1px] lg:text-[48px] lg:tracking-[-2.4px];
+  }
+
+  .headingXL {
+    @apply text-[28px] leading-[1.2] font-semibold tracking-[-1.4px] not-italic md:text-[32px] md:tracking-[-1.6px] lg:text-[44px] lg:tracking-[-2.2px];
+  }
+
+  .headingMD {
+    @apply text-[26px] leading-[1.2] font-semibold tracking-[-1.3px] not-italic lg:text-[28px] lg:tracking-[-1.4px];
+  }
+
+  .headingSM {
+    @apply text-[24px] leading-[1.4] font-semibold tracking-[-1.2px] not-italic;
+  }
+
+  .headingXS {
+    @apply text-[20px] leading-[1.4] font-semibold tracking-[-1px] not-italic;
+  }
+
+  /* -------------------------
+     PARAGRAPHS
+  -------------------------- */
+  .paragraph-base {
+    @apply font-body leading-[1.8] not-italic;
+  }
+
+  .paragraph {
+    @apply font-body text-[18px] leading-[1.8] font-normal tracking-[-0.36px] not-italic;
+  }
+
+  .paragraph-bold {
+    @apply font-body text-[18px] leading-[1.8] font-semibold tracking-[-0.36px] not-italic;
+  }
+
+  .paragraphMD {
+    @apply font-body text-[16px] leading-[1.6] font-normal tracking-[-0.32px] not-italic;
+  }
+
+  .paragraphMD-bold {
+    @apply font-body text-[16px] leading-[1.6] font-semibold tracking-[-0.32px] not-italic;
+  }
+
+  .paragraphSM {
+    @apply font-body text-[14px] leading-[1.4] font-normal tracking-[-0.28px] not-italic;
+  }
+
+  .paragraphSM-bold {
+    @apply font-body text-[14px] leading-[1.4] font-semibold tracking-[-0.28px] not-italic;
+  }
+
+  .paragraphXS {
+    @apply font-body text-[12px] leading-[1.2] font-normal tracking-[-0.24px] not-italic;
+  }
+
+  .paragraphXS-bold {
+    @apply font-body text-[12px] leading-[1.2] font-semibold tracking-[-0.24px] not-italic;
+  }
+
+  .contentMain {
+    h2 {
+      @apply text-[26px] leading-[1.2] font-semibold tracking-[-1.3px] not-italic lg:text-[28px] lg:tracking-[-1.4px];
+      margin-bottom: 1rem;
+    }
+
+    h3,
+    h4,
+    h5,
+    h6 {
+      margin-bottom: 1rem;
+    }
+
+    p {
+      @apply font-body text-[14px] leading-[1.4] font-normal tracking-[-0.28px] not-italic;
+      margin-bottom: 1rem;
+
+      strong {
+        @apply font-semibold;
+      }
+    }
+  }
+}
+
+.rich-text-container {
+  p {
+    @apply mb-4;
+  }
+
+  &.pageSection {
+    p {
+      @apply mb-8;
+    }
+  }
+}

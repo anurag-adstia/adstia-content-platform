@@ -1,0 +1,114 @@
+CASE 1️⃣ — Same HTML, ONLY class names change (most common)
+
+import type { HeroType } from "@/types/select";
+import { storyblokEditable } from "@storyblok/react";
+
+interface HeroBlok {
+  _uid: string;
+  component: "hero";
+  heroType?: HeroType;
+  headline?: string;
+  subheadline?: string;
+}
+
+const HERO_CLASS_MAP: Record<Exclude<HeroType, "no-hero">, string> = {
+  "blog-hero": "Hero--blog",
+  "flex-hero": "Hero--flex",
+};
+
+export default function Hero({ blok }: { blok: HeroBlok }) {
+  if (blok.heroType === "no-hero") return null;
+
+  return (
+    <section
+      {...storyblokEditable(blok)}
+      className={`Hero ${blok.heroType ? HERO_CLASS_MAP[blok.heroType] ?? "" : ""}`}
+    >
+      <div className="Hero__content">
+        {blok.headline && <h1>{blok.headline}</h1>}
+        {blok.subheadline && <p>{blok.subheadline}</p>}
+      </div>
+    </section>
+  );
+}
+
+CASE 2️⃣ — Completely different HTML sections per select option
+import type { HeroType } from "@/types/select";
+import { storyblokEditable } from "@storyblok/react";
+
+interface HeroBlok {
+  _uid: string;
+  component: "hero";
+  heroType?: HeroType;
+  headline?: string;
+  subheadline?: string;
+}
+
+export default function Hero({ blok }: { blok: HeroBlok }) {
+  if (blok.heroType === "no-hero") return null;
+
+  switch (blok.heroType) {
+    case "blog-hero":
+      return (
+        <header {...storyblokEditable(blok)} className="HeroBlog">
+          <h1>{blok.headline}</h1>
+          <p>{blok.subheadline}</p>
+        </header>
+      );
+
+    case "flex-hero":
+      return (
+        <section {...storyblokEditable(blok)} className="HeroFlex">
+          <div className="HeroFlex__left">
+            <h1>{blok.headline}</h1>
+          </div>
+          <div className="HeroFlex__right">
+            {/* image / CTA */}
+          </div>
+        </section>
+      );
+
+    default:
+      return null;
+  }
+}
+
+1️⃣ Storyblok Link field (URL)
+What Storyblok sends
+A link is NOT a string.
+It looks like this:
+{
+  "linktype": "story",
+  "cached_url": "car-insurance/compare",
+  "url": ""
+}
+So this ❌ will crash:
+<a href={blok.ctaButtonUrl}>Click</a>
+Because React cannot render objects.
+✅ Correct way to use a Storyblok link
+Always convert the object → URL string.
+<a href={getStoryblokHref(blok.ctaButtonUrl)}>
+  {blok.ctaButtonText}
+</a>
+What getStoryblokHref() does (in simple words)
+If internal page → /car-insurance/compare
+If external URL → https://example.com
+If email → mailto:test@example.com
+👉 Rule to remember
+Storyblok Link = object → extract URL → use in href
+
+Optional: open external links in new tab
+<a
+  href={getStoryblokHref(blok.ctaButtonUrl)}
+  target={blok.ctaButtonUrl?.linktype === "url" ? "_blank" : undefined}
+>
+  {blok.ctaButtonText}
+</a>
+
+Optional: open external links in new tab
+<a
+  href={getStoryblokHref(blok.ctaButtonUrl)}
+  target={blok.ctaButtonUrl?.linktype === "url" ? "_blank" : undefined}
+>
+  {blok.ctaButtonText}
+</a>
