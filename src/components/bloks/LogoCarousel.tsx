@@ -1,7 +1,6 @@
 "use client";
 
 import { storyblokEditable, SbBlokData } from "@storyblok/react";
-import Image from "next/image";
 import { CARRIERS } from "@/constants";
 import { proxyImage } from "@/utils/proxyImage";
 
@@ -52,13 +51,18 @@ export function LogoCarouselView({
   const strip = (suffix: string) =>
     stripItems.map((item, i) => (
       <div key={`${suffix}-${item.name}-${i}`} className="logoCarousel__slot">
-        <Image
-          src={proxyImage(item.logo_url)}
+        {/* A plain img, not next/image (K4): the logo keeps its 120px width and its height follows
+            its aspect ratio, which next/image reports as a resize. It was unoptimized anyway. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           alt={`${item.name} logo`}
+          loading="lazy"
           width={120}
           height={36}
+          decoding="async"
           className="object-contain"
-          unoptimized={true}
+          style={{ color: "transparent" }}
+          src={proxyImage(item.logo_url)}
         />
       </div>
     ));
