@@ -113,17 +113,35 @@ Path resolution uses a single index. Each page collection keeps a unique `fullSl
 
 ### 4.2 Publishing and cache invalidation
 
+Built in P1. Tags are defined once in `src/payload/cacheTags.ts`; `src/cms` tags every cached read
+with them, and the hooks in `src/payload/hooks/revalidate.ts` invalidate them.
+
 ```
-Editor clicks Publish
-  → Payload afterChange hook (payload/hooks/revalidate.ts)
-      → revalidateTag("path:<fullSlug>"), revalidateTag("page:<collection>:<id>")
-      → if fullSlug changed: also revalidate the old path
-      → revalidateTag("listing:articles") for insurance/carrier pages (related/archive lists)
-      → revalidateTag("nav") for the site-navigation global, "schema" for site-schema
-  → afterDelete hook: same tags
+Editor publishes, unpublishes, or deletes a live page (any page collection)
+  → revalidateTag("cms:pages", { expire: 0 })      every cached page lookup and the sitemap
+Media created, changed or deleted
+  → revalidateTag("cms:pages", { expire: 0 })
+Site navigation / Organization schema published or unpublished
+  → revalidateTag("cms:global:<slug>", { expire: 0 })
+Draft saves and autosaves (live content unchanged)
+  → nothing
 ```
 
-The only page that stays fully static is `/sitemap.xml`; it uses the `sitemap` tag.
+- **Coarse on purpose.** A page shows other documents (bylines, media, related-article cards,
+  links), so any live change invalidates all page lookups; pages re-read lazily on their next
+  visit. At hundreds of pages and a few publishes a day this is cheap and never leaves a stale
+  page. Revisit with per-document tags only if page count or publish rate grows a lot.
+- **`expire: 0`**, not the `"max"` profile: the next visitor gets fresh content rather than a stale
+  copy while it rebuilds, so editors see their publish immediately.
+- **Detecting "live changed".** Payload's afterChange arguments cannot tell an autosave on a live
+  page from an unpublish (both arrive as published → draft, and `previousDoc` is the latest
+  draft). The hooks read the live record before (beforeChange) and after (afterChange) the save
+  and act only when it went live or stopped being live.
+- **Outside Next.js** (Payload CLI, scripts) there is no cache to invalidate; the hooks log and
+  continue, and cached reads expire after 1 hour anyway. Bulk imports pass
+  `context.skipRevalidation` and must invalidate once at the end (see §8).
+- **Multiple servers:** the Next.js cache is per server unless a shared cache handler is
+  configured. Needed only if production runs more than one instance (open question 1).
 
 ### 4.3 Draft preview and Live Preview
 
@@ -197,6 +215,7 @@ load/      Payload Local API, idempotent upsert keyed by storyblokUuid / storybl
             pass 1: media (download from Storyblok, upload to R2, dedupe by asset id)
             pass 2: authors, then pages without references
             pass 3: references (authors, carrierReference, related articles, internal links)
+            runs with context.skipRevalidation; invalidates "cms:pages" once at the end
 verify/    counts per type, field-level diffs, every page renders (HTTP 200), report.md
 ```
 
@@ -220,8 +239,8 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 
 | Phase | Deliverables | Acceptance criteria |
 | --- | --- | --- |
-| **P0 Stabilise** | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
-| **P1 CMS data layer** | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
+| **P0 Stabilise** ✅ | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
+| **P1 CMS data layer** ✅ | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
 | **P2 Native rendering** | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.1) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
 | **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
 | **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
