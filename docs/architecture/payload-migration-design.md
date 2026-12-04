@@ -173,13 +173,28 @@ The models on `feature/payload-storyblok-content-models` stay as they are; the f
 
 ## 6. Rendering (replaces the Storyblok-JSON converter)
 
-- **`BlockRenderer`:** a typed registry of the form `{ [K in BlockSlug]: React.FC<BlockProps<K>> }`. TypeScript fails the build if a block has no renderer.
+- **`BlockRenderer`:** a typed registry of the form `{ [K in BlockSlug]: React.FC<BlockProps<K>> }` (`src/components/blocks/`). While P2 is in progress the registry type is `Partial`, and a block without a renderer shows a dashed placeholder in development and renders nothing (with a logged error) in production. The final P2 PR makes the type exhaustive, so TypeScript fails the build if a block has no renderer, and flips `REQUIRE_ALL` in `tests/unit/rendering/blockRegistry.test.ts`.
 - **Block components:** each existing `components/bloks/X.tsx` is ported to take Payload's typed props. Its markup and CSS classes stay **identical**, so the design can't drift. The `storyblokEditable` attributes are dropped.
-- **`RichText`:** uses `@payloadcms/richtext-lexical/react` (`RichText` with JSX converters). Embedded blocks render through `BlockRenderer`. Links resolve internal documents to `/<fullSlug>`.
-- **Field-shape helpers** replace Storyblok idioms, for example `getLinkHref(link)` instead of `getStoryblokHref`, `mediaUrl(media)` instead of `asset.filename`, and `carrier_config.carrier` as before.
+- **`RichText`:** a small server-side Lexical renderer of our own (`src/components/rich-text/RichText.tsx`), not `@payloadcms/richtext-lexical/react`. Payload's converters add wrapper elements and classes and render list items differently; the site's CSS targets the HTML that `storyblok-rich-text-react-renderer` produced. So the renderer reproduces that HTML exactly: plain `p`, `h1`–`h6`, `ul`/`ol` with each `li`'s text in a `<p>`, `blockquote > p`, `hr`, `br`, `img`, `b`/`i`/`s`/`u`/`code`/`sub`/`sup`, and `a` with `href` and `target`; empty paragraphs render nothing. The contract is pinned by `tests/unit/rendering/RichText.test.tsx`. Embedded blocks render through `BlockRenderer`. Links resolve internal documents to `/<fullSlug>`. Being a server component, it also removes K2.
+- **Field-shape helpers** (`src/lib/content/`) replace Storyblok idioms: `linkHref(link)` instead of `getStoryblokHref`, `mediaUrl(media)` instead of `asset.filename`, `pagePath(fullSlug)`, and `buildPageMetadata(doc)` for `generateMetadata`; `carrier_config.carrier` stays as before.
+- **Rollout:** the page route renders a CMS page with its native template when its page type has one (`renderTemplate` in `src/components/templates/`), and otherwise falls back to the Storyblok-JSON converter. Templates land one PR at a time; the last P2 PR removes the converter.
 - **Porting order** follows traffic and dependencies: shared UI, then blocks, then templates (Insurance, Carrier, Legal, Author, Home, About, Knowledge, Archive), then the layout (nav and schema), then the sitemap.
 
-### 6.1 Known existing issues to fix in P2
+### 6.1 Intentional differences from the Storyblok output
+
+The native rendering matches the Storyblok HTML except for these deliberate changes (each covered by a unit test):
+
+| Change | Before | After | Why |
+| --- | --- | --- | --- |
+| Links to the homepage | `/home` | `/` | `/home` is not the canonical URL |
+| Link anchors | dropped | appended (`/faq#claims`) | the editor's anchor field was ignored |
+| Links that open in a new tab | `target="_blank"` | adds `rel="noopener noreferrer"` | security and performance best practice |
+| Legal page "Last updated" | time the page was last saved | the page's `lastUpdated` field, falling back to the last save | after migration every page would otherwise show the migration date; P3 copies Storyblok's `updated_at` into `lastUpdated` |
+| Absolute SEO image URLs (e.g. SVG) | prefixed with the host (`https://hosthttps://…`) | used as is | bug in the old metadata code |
+
+Verified on a real server: a legal page rendered natively and through the converter differs only in the rows above.
+
+### 6.2 Known existing issues to fix in P2
 
 These bugs were inherited from affordableplans-net. The components are byte-for-byte copies of that code, so they also happen on the live site today. They are fixed when each component is ported, not patched beforehand.
 
@@ -241,7 +256,7 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 | --- | --- | --- |
 | **P0 Stabilise** ✅ | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
 | **P1 CMS data layer** ✅ | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
-| **P2 Native rendering** | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.1) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
+| **P2 Native rendering** (in progress: foundation and Legal template done) | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.2) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
 | **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
 | **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
 | **P5 Cutover** | Content freeze in Storyblok → delta migration → deploy → remove Storyblok packages, env vars and code | 0 imports of `@storyblok/*`; production smoke tests pass; rollback rehearsed |

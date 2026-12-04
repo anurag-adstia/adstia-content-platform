@@ -10,7 +10,7 @@
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "lint": "eslint",
-    "lint:cms": "eslint src/payload src/cms src/env.ts src/lib/payload \"src/app/(frontend)/next\" tests vitest.config.ts scripts/check-migrations.mjs eslint.config.mjs",
+    "lint:cms": "eslint src/payload src/cms src/env.ts src/lib/payload src/lib/content src/components/blocks src/components/rich-text src/components/templates \"src/app/(frontend)/next\" tests vitest.config.ts scripts/check-migrations.mjs eslint.config.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
