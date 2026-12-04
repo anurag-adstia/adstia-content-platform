@@ -1,4 +1,14 @@
 import { ButtonBlock, ContentSectionBlock, SourcesBlock } from "./content";
+import {
+  AccordionBlock,
+  CardsWrapperBlock,
+  CtaBoxBlock,
+  FaqBlock,
+  IllustratedCardBlock,
+  ProsConsBlock,
+  QuickFactsBlock,
+  SimpleTableBlock,
+} from "./containers";
 import { LogoCarouselBlock, PageSectionBlock, TabsBlock } from "./sections";
 import type { BlockRegistry } from "./types";
 
@@ -10,6 +20,14 @@ import type { BlockRegistry } from "./types";
  * Storyblok converter (see coverage.ts).
  */
 export const blockRegistry: BlockRegistry = {
+  accordian: AccordionBlock,
+  cardsWrapper: CardsWrapperBlock,
+  ctaBox: CtaBoxBlock,
+  faq: FaqBlock,
+  illustratedCard: IllustratedCardBlock,
+  prosconsBlok: ProsConsBlock,
+  quickFacts: QuickFactsBlock,
+  simpleTable: SimpleTableBlock,
   button: ButtonBlock,
   contentSection: ContentSectionBlock,
   nestedContentSection: ContentSectionBlock,
