@@ -2,10 +2,13 @@
 import { storyblokEditable, SbBlokData } from "@storyblok/react";
 import RichTextRenderer from "@/components/ui/RichTextRenderer";
 
+import ContentSectionView from "./ContentSectionView";
+
 interface ContentSectionBlok extends SbBlokData {
   _uid: string;
   component: "contentSection";
   headline?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok rich text
   content?: any;
   background?: string;
   anchor?: string;
@@ -17,28 +20,23 @@ interface ContentSectionProps {
   isCarrierPage?: boolean;
 }
 
+/** Storyblok contentSection. */
 export default function ContentSection({ blok, productType, isCarrierPage }: ContentSectionProps) {
-  const editable = storyblokEditable(blok);
-
   return (
-    <section
-      {...editable}
-      id={blok.anchor?.trim() || undefined}
-      suppressHydrationWarning
-      className={`ContentSection ContentSection--${blok.background ?? "default pb-[32px]"}`}
-      {...storyblokEditable(blok)}
-    >
-      {blok.headline && <h2 className="headingMD">{blok.headline}</h2>}
-
-      {blok.content && (
-        <div className="contentMain">
+    <ContentSectionView
+      anchor={blok.anchor}
+      background={blok.background}
+      headline={blok.headline}
+      content={
+        blok.content ? (
           <RichTextRenderer
             content={blok.content}
             productType={productType}
             isCarrierPage={isCarrierPage}
           />
-        </div>
-      )}
-    </section>
+        ) : undefined
+      }
+      editable={storyblokEditable(blok) as Record<string, string>}
+    />
   );
 }

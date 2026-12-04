@@ -1,7 +1,7 @@
 import { StoryblokServerComponent } from "@storyblok/react/rsc";
-import TableOfContents from "@/components/ui/TableOfContents";
-import AuthorInfo from "@/components/ui/AuthorInfo";
-import DateInfo from "@/components/ui/DateInfo";
+import ArticleLayoutView from "@/components/ui/ArticleLayoutView";
+import { bylinesFromStories } from "@/components/ui/byline";
+import { tocItemsFromSections } from "@/components/ui/tocItems";
 import { AuthorStory } from "@/components/pages/Author.types";
 import { sectionBgColor, sectionPadding } from "@/types/select";
 import { RelatedArticles } from "@/components/ui/RelatedArticles";
@@ -35,7 +35,6 @@ export default function ArticleLayout({
   first_published_at,
   disableLastUpdated,
   paragraphTextClass = "text-neutrals-500",
-  disclaimerTextClass = "text-neutrals-400",
   bgColor,
   padding,
   allArticles,
@@ -45,100 +44,48 @@ export default function ArticleLayout({
 }: ArticleLayoutProps) {
   if (!contentSections || contentSections.length === 0) return null;
 
-  const bgClasses = {
-    dark: "bg-primary-600 text-white", // Adding text-white for visibility on dark bg
-    medium: "bg-neutrals-100",
-    light: "bg-neutrals-50",
-  };
-
-  const bgColorClass = bgColor ? bgClasses[bgColor] : "";
-
-  const paddingVariants = {
-    none: "py-0",
-    small: "py-[24px]",
-    medium: "py-[48px]",
-    large: "md:py-[64px] py-[48px]",
-  };
-
-  const paddingClass = padding ? paddingVariants[padding] : "py-[64px]";
-
   return (
-    <div className={`insuranceContentWrapper ${bgColorClass} ${paddingClass} pb-[64px]`}>
-      <div className="container mx-auto max-w-7xl">
-        <div className="flex flex-col lg:flex-row">
-          <div className="tocWrapper w-full px-4 md:px-6 lg:basis-[350px]">
-            <TableOfContents sections={contentSections} className="lg:sticky lg:top-25" />
-          </div>
-          <div className="articleContentWrapper flex w-full flex-col px-4 md:px-6 lg:max-w-[800px]">
-            {showLastUpdatedBelowHero && (
-              <div className="postHeader mb-8 flex flex-col items-center justify-between gap-8 md:flex-row md:gap-0">
-                <div className="authorsList flex flex-wrap items-center gap-2">
-                  {resolvedAuthors?.map((a) => (
-                    <AuthorInfo
-                      key={a.uuid}
-                      author={a}
-                      roleLabel="Written By"
-                      paragraphTextClass={paragraphTextClass}
-                    />
-                  ))}
-                  {resolvedEditors?.map((e) => (
-                    <AuthorInfo
-                      key={e.uuid}
-                      author={e}
-                      roleLabel="Edited By"
-                      paragraphTextClass={paragraphTextClass}
-                    />
-                  ))}
-                  {resolvedReviewers?.map((r) => (
-                    <AuthorInfo
-                      key={r.uuid}
-                      author={r}
-                      roleLabel="Reviewed By"
-                      paragraphTextClass={paragraphTextClass}
-                    />
-                  ))}
-                </div>
-                <DateInfo
-                  lastEditorialUpdate={lastEditorialUpdate}
-                  first_published_at={first_published_at}
-                  disableLastUpdated={disableLastUpdated}
-                  paragraphTextClass={paragraphTextClass}
-                  className="border-neutral-300 pl-4"
-                />
-              </div>
-            )}
-
-            {/* Render Content Sections */}
-            {contentSections.map((nestedBlok) => (
-              <StoryblokServerComponent
-                blok={nestedBlok}
-                key={nestedBlok._uid}
-                authors={resolvedAuthors}
-                editors={resolvedEditors}
-                reviewers={resolvedReviewers}
-                productType={productType}
-                isCarrierPage={isCarrierPage}
-              />
-            ))}
-            <div className="basis-full">
-              <RelatedArticles
-                current={{
-                  uuid: story?.content?.uuid || "",
-                  title: story?.content?.metaTitle || story?.content?._name || "Related Article",
-                  fullSlug: story?.content?.fullSlug || "",
-                  component: story?.content?.component || "insurancePage",
-                  productType: story?.content?.productType || "",
-                  relatedMode: story?.content?.relatedMode,
-                  manualRelatedArticles: story?.content?.manualRelatedArticles,
-                  relatedCardLayout: story?.content?.relatedCardLayout,
-                  lastUpdated: story?.content?.lastEditorialUpdate,
-                }}
-                allArticles={allArticles || []}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <ArticleLayoutView
+      tocItems={tocItemsFromSections(contentSections)}
+      postHeader={
+        showLastUpdatedBelowHero
+          ? {
+              bylines: bylinesFromStories(resolvedAuthors, resolvedEditors, resolvedReviewers),
+              dates: { lastEditorialUpdate, first_published_at, disableLastUpdated },
+            }
+          : null
+      }
+      bgColor={bgColor}
+      padding={padding}
+      paragraphTextClass={paragraphTextClass}
+      related={
+        <RelatedArticles
+          current={{
+            uuid: story?.content?.uuid || "",
+            title: story?.content?.metaTitle || story?.content?._name || "Related Article",
+            fullSlug: story?.content?.fullSlug || "",
+            component: story?.content?.component || "insurancePage",
+            productType: story?.content?.productType || "",
+            relatedMode: story?.content?.relatedMode,
+            manualRelatedArticles: story?.content?.manualRelatedArticles,
+            relatedCardLayout: story?.content?.relatedCardLayout,
+            lastUpdated: story?.content?.lastEditorialUpdate,
+          }}
+          allArticles={allArticles || []}
+        />
+      }
+    >
+      {contentSections.map((nestedBlok) => (
+        <StoryblokServerComponent
+          blok={nestedBlok}
+          key={nestedBlok._uid}
+          authors={resolvedAuthors}
+          editors={resolvedEditors}
+          reviewers={resolvedReviewers}
+          productType={productType}
+          isCarrierPage={isCarrierPage}
+        />
+      ))}
+    </ArticleLayoutView>
   );
 }

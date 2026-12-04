@@ -1,19 +1,25 @@
 import Link from "next/link";
-import { getStoryblokHref } from "@/utils/storyblokLink";
 import clsx from "clsx";
 
-interface BreadcrumbItem {
-  _uid: string;
+import { getStoryblokHref } from "@/utils/storyblokLink";
+
+/** One breadcrumb (neutral shape: Storyblok and Payload both map to it). */
+export interface BreadcrumbLink {
+  key: string;
   label: string;
-  link?: any;
-  [key: string]: any;
+  href: string;
 }
 
 interface BreadcrumbsProps {
-  items?: BreadcrumbItem[];
+  items?: BreadcrumbLink[];
   isLight?: boolean;
   className?: string;
 }
+
+/** Storyblok breadcrumb_item list → breadcrumbs. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped Storyblok JSON
+export const breadcrumbsFromStory = (items?: any[]): BreadcrumbLink[] | undefined =>
+  items?.map((item) => ({ key: item._uid, label: item.label, href: getStoryblokHref(item.link) }));
 
 export default function Breadcrumbs({ items, isLight = false, className }: BreadcrumbsProps) {
   if (!items || items.length === 0) return null;
@@ -36,16 +42,18 @@ export default function Breadcrumbs({ items, isLight = false, className }: Bread
       {items.map((item, index) => {
         const isLast = index === items.length - 1;
         return (
-          <div key={item._uid} className="flex items-center gap-2">
+          <div key={item.key} className="flex items-center gap-2">
             {isLast ? (
               <span className={textClass}>{item.label}</span>
             ) : (
-              <Link href={getStoryblokHref(item.link)} className={clsx(textClass, hoverClass)}>
+              <Link href={item.href} className={clsx(textClass, hoverClass)}>
                 {(() => {
-                  let label = item.label;
-                  const href = getStoryblokHref(item.link);
-                  if (href === "/car-insurance" && label.includes("Homeowners")) return "Car Insurance";
-                  if (href === "/homeowners-insurance" && label.includes("Car")) return "Homeowners Insurance";
+                  const label = item.label;
+                  const href = item.href;
+                  if (href === "/car-insurance" && label.includes("Homeowners"))
+                    return "Car Insurance";
+                  if (href === "/homeowners-insurance" && label.includes("Car"))
+                    return "Homeowners Insurance";
                   return label;
                 })()}
               </Link>

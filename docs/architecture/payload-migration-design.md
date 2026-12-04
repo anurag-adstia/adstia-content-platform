@@ -174,11 +174,16 @@ The models on `feature/payload-storyblok-content-models` stay as they are; the f
 ## 6. Rendering (replaces the Storyblok-JSON converter)
 
 - **`BlockRenderer`:** a typed registry of the form `{ [K in BlockSlug]: React.FC<BlockProps<K>> }` (`src/components/blocks/`). While P2 is in progress the registry type is `Partial`, and a block without a renderer shows a dashed placeholder in development and renders nothing (with a logged error) in production. The final P2 PR makes the type exhaustive, so TypeScript fails the build if a block has no renderer, and flips `REQUIRE_ALL` in `tests/unit/rendering/blockRegistry.test.ts`.
-- **Block components:** each existing `components/bloks/X.tsx` is ported to take Payload's typed props. Its markup and CSS classes stay **identical**, so the design can't drift. The `storyblokEditable` attributes are dropped.
+- **Block components: one view, two mappers.** Each component's markup moves into a *view* with neutral props (`HeroSectionView`, `ArticleLayoutView`, `PageSectionView`, `TabsView`…; rich text arrives already rendered, as a slot). The existing Storyblok component becomes a thin mapper from Storyblok JSON onto the view, and the native block (`src/components/blocks/`) a thin mapper from Payload's typed data. The markup exists once, so the two paths cannot drift, and P5 deletes the Storyblok mappers. Checked by rendering real Storyblok pages on `main` and on the branch: the HTML must be identical (class order aside).
 - **`RichText`:** a small server-side Lexical renderer of our own (`src/components/rich-text/RichText.tsx`), not `@payloadcms/richtext-lexical/react`. Payload's converters add wrapper elements and classes and render list items differently; the site's CSS targets the HTML that `storyblok-rich-text-react-renderer` produced. So the renderer reproduces that HTML exactly: plain `p`, `h1`–`h6`, `ul`/`ol` with each `li`'s text in a `<p>`, `blockquote > p`, `hr`, `br`, `img`, `b`/`i`/`s`/`u`/`code`/`sub`/`sup`, and `a` with `href` and `target`; empty paragraphs render nothing. The contract is pinned by `tests/unit/rendering/RichText.test.tsx`. Embedded blocks render through `BlockRenderer`. Links resolve internal documents to `/<fullSlug>`. Being a server component, it also removes K2.
 - **Field-shape helpers** (`src/lib/content/`) replace Storyblok idioms: `linkHref(link)` instead of `getStoryblokHref`, `mediaUrl(media)` instead of `asset.filename`, `pagePath(fullSlug)`, and `buildPageMetadata(doc)` for `generateMetadata`; `carrier_config.carrier` stays as before.
-- **Rollout:** the page route renders a CMS page with its native template when its page type has one (`renderTemplate` in `src/components/templates/`), and otherwise falls back to the Storyblok-JSON converter. Templates land one PR at a time; the last P2 PR removes the converter.
-- **Porting order** follows traffic and dependencies: shared UI, then blocks, then templates (Insurance, Carrier, Legal, Author, Home, About, Knowledge, Archive), then the layout (nav and schema), then the sitemap.
+- **Rollout:** the page route renders a CMS page with its native template when its page type has one (`renderTemplate` in `src/components/templates/`) **and** every block the page uses has a native renderer (`findUnrenderedBlocks`; populated related documents are not checked). Otherwise it falls back to the Storyblok-JSON converter, so a page is never shown with blocks missing, and each PR can merge on its own. The last P2 PR removes the converter.
+- **Porting order** follows a block inventory of the live Storyblok content (112 stories). Insurance pages (85) use nearly every block, including carrier cards on 84, so they go native only when the last of these lands:
+  1. Insurance template and its structure: hero, breadcrumbs, bylines, table of contents, content sections, sources, page sections, logo carousel, tabs, button, related articles (from a cached CMS query). ✅
+  2. Content blocks: quick facts, FAQ, CTA box, simple table, accordion, illustrated card, pros/cons, cards. (Legal pages go fully native here.)
+  3. Charts and the insurance calculator.
+  4. Carrier cards (fixes K1, K4). Insurance pages go fully native.
+  5. Templates: Carrier, Author, Home, About, Knowledge, Archive; then the converter is removed.
 
 ### 6.1 Intentional differences from the Storyblok output
 
@@ -190,9 +195,17 @@ The native rendering matches the Storyblok HTML except for these deliberate chan
 | Link anchors | dropped | appended (`/faq#claims`) | the editor's anchor field was ignored |
 | Links that open in a new tab | `target="_blank"` | adds `rel="noopener noreferrer"` | security and performance best practice |
 | Legal page "Last updated" | time the page was last saved | the page's `lastUpdated` field, falling back to the last save | after migration every page would otherwise show the migration date; P3 copies Storyblok's `updated_at` into `lastUpdated` |
+| Article "Updated at" (insurance, carrier) | the story's `updated_at` (the page route overwrote `lastEditorialUpdate` with it) | the page's `lastEditorialUpdate`, falling back to the last save | same reason; P3 copies Storyblok's `updated_at` into `lastEditorialUpdate` |
+| Related articles | fetched from Storyblok on every request | a cached CMS query (insurance pages, as before) | same selection rules (`getRelatedArticles`); manual picks match by Storyblok UUID |
 | Absolute SEO image URLs (e.g. SVG) | prefixed with the host (`https://hosthttps://…`) | used as is | bug in the old metadata code |
 
-Verified on a real server: a legal page rendered natively and through the converter differs only in the rows above.
+Verified on a real server: a legal page and an insurance page rendered natively and through the converter differ only in the rows above.
+
+**Kept as is, on purpose** (behaviour of the live site that looks unintended; changing it is a content decision):
+
+- **Tabs open the first tab.** All 84 tab blocks have "Default tab" = 2, but Storyblok stored it as text and the component only read numbers, so the first tab has always opened. Honouring the field would change 84 pages.
+- **The hero disclaimer shows only on hero-3 and hero-4, and only when the hero also has a button.**
+- **The sources section never shows its author box:** no template ever passed it an author.
 
 ### 6.2 Known existing issues to fix in P2
 
@@ -237,6 +250,7 @@ verify/    counts per type, field-level diffs, every page renders (HTTP 200), re
 - `--dry-run` (transform and validate, write nothing), `--only=<slug>`, and `--since=<date>` for the final delta.
 - Every warning (unknown component, missing asset, empty select value, text colour marks) goes into the report. Nothing is dropped silently.
 - It works from a snapshot, so the result is reproducible and Storyblok isn't called during the load.
+- **Dates readers see:** copy each story's `updated_at` into `lastEditorialUpdate` (insurance, carrier) or `lastUpdated` (legal), and `first_published_at` into `firstPublishedAt`. The native templates show these, falling back to Payload's own timestamps, which would otherwise all be the migration date (§6.1).
 
 ## 9. Testing strategy
 
@@ -256,7 +270,7 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 | --- | --- | --- |
 | **P0 Stabilise** ✅ | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
 | **P1 CMS data layer** ✅ | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
-| **P2 Native rendering** (in progress: foundation and Legal template done) | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.2) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
+| **P2 Native rendering** (in progress: foundation, Legal template, Insurance template structure done) | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.2) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
 | **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
 | **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
 | **P5 Cutover** | Content freeze in Storyblok → delta migration → deploy → remove Storyblok packages, env vars and code | 0 imports of `@storyblok/*`; production smoke tests pass; rollback rehearsed |
@@ -281,3 +295,4 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 2. **Production database:** a new Postgres for Payload (e.g. Neon), or a schema in the existing database?
 3. **Media:** may Payload use the existing R2 account? If so, which bucket?
 4. **Content freeze:** who owns the Storyblok freeze window during cutover, and how long can it be?
+5. **Tabs default tab (P2):** should tabs honour their "Default tab" setting (it would open the second tab on 84 insurance pages), or keep opening the first tab and drop the field? See §6.1.
