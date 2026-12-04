@@ -21,7 +21,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "unit", include: ["tests/unit/**/*.test.ts"] },
+        test: { name: "unit", include: ["tests/unit/**/*.test.{ts,tsx}"] },
       },
       {
         // Real Payload against a fresh Postgres database built from the committed migrations.
