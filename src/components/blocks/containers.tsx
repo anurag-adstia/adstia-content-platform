@@ -13,16 +13,16 @@ import { linkHref } from "@/lib/content/links";
 import { asMedia } from "@/lib/content/media";
 import { hasRichText } from "@/lib/content/richText";
 
-import { NO_CONTEXT, type BlockProps } from "./types";
+import { nestedContext, type BlockContext, type BlockProps } from "./types";
 
 /**
- * Container blocks: their rich text renders with NO_CONTEXT, as on Storyblok (see ./types).
+ * Container blocks: their rich text renders with nestedContext, as on Storyblok (see ./types).
  * Each renders the same view as its Storyblok component in components/bloks.
  */
 
 /** Rendered rich text, or undefined when empty (the views then leave out its wrapper). */
-const richText = (value: unknown) =>
-  hasRichText(value) ? <RichText value={value} context={NO_CONTEXT} /> : undefined;
+const richText = (value: unknown, context: BlockContext) =>
+  hasRichText(value) ? <RichText value={value} context={nestedContext(context)} /> : undefined;
 
 const image = (value: unknown) => {
   const media = asMedia(value);
@@ -31,31 +31,35 @@ const image = (value: unknown) => {
 
 const key = (id: string | null | undefined, index: number) => id ?? String(index);
 
-export function QuickFactsBlock({ block }: BlockProps<"quickFacts">) {
+export function QuickFactsBlock({ block, context }: BlockProps<"quickFacts">) {
   return (
-    <QuickFactsView ariaLabel={block.ariaLabel} title={block.title} items={richText(block.items)} />
+    <QuickFactsView
+      ariaLabel={block.ariaLabel}
+      title={block.title}
+      items={richText(block.items, context)}
+    />
   );
 }
 
-export function FaqBlock({ block }: BlockProps<"faq">) {
+export function FaqBlock({ block, context }: BlockProps<"faq">) {
   return (
     <FaqView
       items={(block.faqItem ?? []).map((item, index) => ({
         key: key(item.id, index),
         question: item.question,
-        answer: <RichText value={item.answer} context={NO_CONTEXT} />,
+        answer: <RichText value={item.answer} context={nestedContext(context)} />,
       }))}
     />
   );
 }
 
-export function AccordionBlock({ block }: BlockProps<"accordian">) {
+export function AccordionBlock({ block, context }: BlockProps<"accordian">) {
   return (
     <AccordionView
       items={block.accordianItem?.map((item, index) => ({
         key: key(item.id, index),
         title: item.Title,
-        answer: <RichText value={item.answer} context={NO_CONTEXT} />,
+        answer: <RichText value={item.answer} context={nestedContext(context)} />,
       }))}
     />
   );
@@ -74,7 +78,7 @@ export function ProsConsBlock({ block }: BlockProps<"prosconsBlok">) {
   );
 }
 
-export function IllustratedCardBlock({ block }: BlockProps<"illustratedCard">) {
+export function IllustratedCardBlock({ block, context }: BlockProps<"illustratedCard">) {
   return (
     <IllustratedBlockView layout={block.cardLayout} color={block.cardColor}>
       {(cardColorClass) =>
@@ -88,7 +92,7 @@ export function IllustratedCardBlock({ block }: BlockProps<"illustratedCard">) {
                 title: item.title,
                 iconUrl: icon?.url,
                 iconAlt: icon?.alt,
-                paragraph: richText(item.paragraph),
+                paragraph: richText(item.paragraph, context),
               }}
               cardColorClass={cardColorClass}
             />
@@ -100,12 +104,12 @@ export function IllustratedCardBlock({ block }: BlockProps<"illustratedCard">) {
 }
 
 /** simpleTable. Uses the Storyblok table field; the newer columns/rows fields are not shown, as before. */
-export function SimpleTableBlock({ block }: BlockProps<"simpleTable">) {
+export function SimpleTableBlock({ block, context }: BlockProps<"simpleTable">) {
   const table = block.table_data;
   return (
     <SimpleTableView
       title={block.title}
-      description={richText(block.description)}
+      description={richText(block.description, context)}
       table={
         table
           ? {
@@ -168,7 +172,7 @@ export function CtaBoxBlock({ block, context }: BlockProps<"ctaBox">) {
   );
 }
 
-export function CardsWrapperBlock({ block }: BlockProps<"cardsWrapper">) {
+export function CardsWrapperBlock({ block, context }: BlockProps<"cardsWrapper">) {
   return (
     <CardsWrapperView
       cardGrid={block.cardGrid}
@@ -183,7 +187,7 @@ export function CardsWrapperBlock({ block }: BlockProps<"cardsWrapper">) {
           iconAlt: icon?.alt,
           highlight: card.highlight,
           title: card.title,
-          paragraph: richText(card.paragraph),
+          paragraph: richText(card.paragraph, context),
         };
       })}
     />

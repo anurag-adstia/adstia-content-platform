@@ -6,7 +6,7 @@ import { RichText } from "@/components/rich-text/RichText";
 import { linkHref } from "@/lib/content/links";
 import { hasRichText } from "@/lib/content/richText";
 
-import { NO_CONTEXT, type BlockProps } from "./types";
+import { nestedContext, type BlockContext, type BlockProps } from "./types";
 
 /**
  * Charts and the calculator. Chart values are numbers in Payload and text in Storyblok, where
@@ -16,12 +16,12 @@ import { NO_CONTEXT, type BlockProps } from "./types";
 const text = (value: number | null | undefined) =>
   value === null || value === undefined ? undefined : String(value);
 
-const description = (value: unknown) =>
-  hasRichText(value) ? <RichText value={value} context={NO_CONTEXT} /> : undefined;
+const description = (value: unknown, context: BlockContext) =>
+  hasRichText(value) ? <RichText value={value} context={nestedContext(context)} /> : undefined;
 
 const key = (id: string | null | undefined, index: number) => id ?? String(index);
 
-export function ChartCircleBlock({ block }: BlockProps<"chartCircle">) {
+export function ChartCircleBlock({ block, context }: BlockProps<"chartCircle">) {
   return (
     <ChartCircleView
       chart={{
@@ -35,12 +35,12 @@ export function ChartCircleBlock({ block }: BlockProps<"chartCircle">) {
           color: row.color,
         })),
       }}
-      description={description(block.description)}
+      description={description(block.description, context)}
     />
   );
 }
 
-export function ChartBarGroupedBlock({ block }: BlockProps<"chartBarGrouped">) {
+export function ChartBarGroupedBlock({ block, context }: BlockProps<"chartBarGrouped">) {
   return (
     <ChartBarGroupedView
       chart={{
@@ -59,12 +59,12 @@ export function ChartBarGroupedBlock({ block }: BlockProps<"chartBarGrouped">) {
           seriesTwoColor: row.seriesTwoColor,
         })),
       }}
-      description={description(block.description)}
+      description={description(block.description, context)}
     />
   );
 }
 
-export function ChartBarHorizontalBlock({ block }: BlockProps<"chartBarHorizontal">) {
+export function ChartBarHorizontalBlock({ block, context }: BlockProps<"chartBarHorizontal">) {
   return (
     <HorizontalChartBarView
       chart={{
@@ -79,7 +79,7 @@ export function ChartBarHorizontalBlock({ block }: BlockProps<"chartBarHorizonta
           color: row.color,
         })),
       }}
-      description={description(block.description)}
+      description={description(block.description, context)}
     />
   );
 }

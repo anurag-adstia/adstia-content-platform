@@ -24,7 +24,7 @@ import {
  * table of contents and related articles.
  */
 export async function InsuranceTemplate({ doc }: { doc: InsurancePage }) {
-  const context: BlockContext = { productType: doc.productType };
+  const context: BlockContext = { productType: doc.productType, stateList: doc.stateList };
   const bylines = articleBylines(doc);
   const dates = articleDates(doc);
   const related = relatedArticlesProps("insurance-pages", doc, await getArticleSummaries());
