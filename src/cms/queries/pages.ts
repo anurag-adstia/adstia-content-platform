@@ -53,16 +53,22 @@ const findPage = async (fullSlug: string, draft: boolean): Promise<PageMatch | n
   return results.find((match) => match !== null) ?? null;
 };
 
+// React's cache() dedupes by argument identity, so it is keyed on primitives only (an options
+// object would be new on every call and never match).
+const readPage = cache(async (fullSlug: string, draft: boolean): Promise<PageMatch | null> => {
+  if (draft) return findPage(fullSlug, true);
+  return cached(["page", fullSlug], [CACHE_TAGS.pages], () => findPage(fullSlug, false));
+});
+
 /**
  * The page at a URL path, e.g. "/car-insurance/types/gap-insurance" or "/" for the homepage.
  * Published pages are cached across requests and invalidated on publish; drafts are always
  * read fresh. Deduplicated per request, so the layout, metadata and page share one read.
  */
-export const getPageByPath = cache(
-  async (path: string, { draft = false }: ReadOptions = {}): Promise<PageMatch | null> => {
-    const fullSlug = toFullSlug(path);
-    if (!fullSlug) return null;
-    if (draft) return findPage(fullSlug, true);
-    return cached(["page", fullSlug], [CACHE_TAGS.pages], () => findPage(fullSlug, false));
-  }
-);
+export const getPageByPath = async (
+  path: string,
+  { draft = false }: ReadOptions = {}
+): Promise<PageMatch | null> => {
+  const fullSlug = toFullSlug(path);
+  return fullSlug ? readPage(fullSlug, draft) : null;
+};
