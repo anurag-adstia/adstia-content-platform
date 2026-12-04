@@ -2,17 +2,31 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
-import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import sharp from "sharp";
 
-import { Users } from "./collections/Users";
+import { blocks } from "./blocks";
+import { Authors } from "./collections/Authors";
+import { CarrierPages } from "./collections/CarrierPages";
+import { InsurancePages } from "./collections/InsurancePages";
+import { LegalPages } from "./collections/LegalPages";
 import { Media } from "./collections/Media";
+import { Pages } from "./collections/Pages";
+import { PAGE_COLLECTION_SLUGS } from "./collections/slugs";
+import { Users } from "./collections/Users";
+import { defaultEditor } from "./fields/richText";
+import { SiteNavigation } from "./globals/SiteNavigation";
+import { SiteSchema } from "./globals/SiteSchema";
+import { previewUrl } from "./lib/payload/previewUrl";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 
 export default buildConfig({
-  serverURL: process.env.NEXT_PUBLIC_SERVER_URL || "",
+  // The CMS's own public URL, e.g. https://affordableplans.net. Leave empty in development so
+  // Payload uses relative URLs. Do NOT use NEXT_PUBLIC_SERVER_URL here: that is the external
+  // carrier data API, and Payload builds its CSRF allowlist from serverURL, so pointing it at
+  // another origin makes every admin form request fail with 401 Unauthorized.
+  serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL || "",
   admin: {
     user: Users.slug,
     importMap: {
@@ -21,9 +35,26 @@ export default buildConfig({
     meta: {
       titleSuffix: "- Affordable Plans CMS",
     },
+    dateFormat: "MMM d, yyyy h:mm a",
+    // Storyblok-style visual editing: the real page renders next to the form and refreshes on
+    // every (auto)save. See src/app/(frontend)/next/preview and LivePreviewListener.
+    livePreview: {
+      url: ({ data, req }) => previewUrl(data?.fullSlug, req),
+      collections: [...PAGE_COLLECTION_SLUGS],
+      openByDefault: true,
+      breakpoints: [
+        { label: "Mobile", name: "mobile", width: 375, height: 667 },
+        { label: "Tablet", name: "tablet", width: 768, height: 1024 },
+        { label: "Desktop", name: "desktop", width: 1440, height: 900 },
+      ],
+    },
   },
-  collections: [Users, Media],
-  editor: lexicalEditor(),
+  // Content models ported from Storyblok. See docs/storyblok-to-payload.md for the mapping.
+  // The order here is the order in the admin sidebar (grouped by admin.group).
+  collections: [Pages, InsurancePages, CarrierPages, LegalPages, Authors, Media, Users],
+  globals: [SiteNavigation, SiteSchema],
+  blocks,
+  editor: defaultEditor,
   secret: process.env.PAYLOAD_SECRET || "",
   typescript: {
     outputFile: path.resolve(dirname, "payload-types.ts"),

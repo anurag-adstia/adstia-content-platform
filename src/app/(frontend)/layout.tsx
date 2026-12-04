@@ -11,6 +11,8 @@ import { headers } from "next/headers";
 import Script from "next/script";
 import { generatePageSchemas } from "@/lib/page-schemas";
 import InitScript from "@/components/InitScript";
+import LivePreviewListener from "@/components/LivePreviewListener";
+import { getPayloadStory, isDraftMode } from "@/lib/payload/pages";
 import ClarityTracker from "@/components/ClarityTracker";
 
 const inter = Inter({
@@ -60,7 +62,9 @@ export default async function RootLayout({
   }
   const isStoryblokPreview = url.includes("_storyblok");
   const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1";
-  const enableTracking = !isStoryblokPreview && !isLocalhost;
+  // Payload live preview / draft mode (enabled via /next/preview)
+  const isPayloadPreview = await isDraftMode();
+  const enableTracking = !isStoryblokPreview && !isLocalhost && !isPayloadPreview;
 
   // Fetch navigation data and page story in parallel
   const [navData, pageStoryData] = await Promise.all([
@@ -161,6 +165,7 @@ export default async function RootLayout({
           <Footer data={siteNavigation} />
           <InitScript />
           <ClarityTracker />
+          {isPayloadPreview && <LivePreviewListener />}
         </body>
       </html>
     </StoryblokProvider>
@@ -172,6 +177,10 @@ async function fetchPageStory(slug: string, version: "draft" | "published" = "pu
   if (slug.startsWith(".well-known/") || slug.startsWith("api/")) {
     return null;
   }
+
+  // Pages that exist in Payload take precedence over Storyblok (same lookup as the page route).
+  const payloadStory = await getPayloadStory(slug);
+  if (payloadStory) return payloadStory;
 
   const storyblokApi = getStoryblokApi();
   try {

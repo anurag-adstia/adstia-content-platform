@@ -40,7 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-certificates!.env.example
+certificates
+
+# keep the env template
+!.env.example
 
 # payload local media uploads
 /media
