@@ -1,9 +1,20 @@
+import { ButtonBlock, ContentSectionBlock, SourcesBlock } from "./content";
+import { LogoCarouselBlock, PageSectionBlock, TabsBlock } from "./sections";
 import type { BlockRegistry } from "./types";
 
 /**
- * Native renderers for CMS blocks. Each one keeps the markup and CSS classes of its
- * Storyblok counterpart in components/bloks, so the site looks the same.
+ * Native renderers for CMS blocks. Each one renders the same view component as its Storyblok
+ * counterpart in components/bloks, so the site looks the same.
  *
- * Empty at first: blocks are added as the templates that use them are ported.
+ * Grows as blocks are ported (P2). A page whose blocks are not all here falls back to the
+ * Storyblok converter (see coverage.ts).
  */
-export const blockRegistry: BlockRegistry = {};
+export const blockRegistry: BlockRegistry = {
+  button: ButtonBlock,
+  contentSection: ContentSectionBlock,
+  nestedContentSection: ContentSectionBlock,
+  sources: SourcesBlock,
+  pageSection: PageSectionBlock,
+  logoCarousel: LogoCarouselBlock,
+  tabs: TabsBlock,
+};
