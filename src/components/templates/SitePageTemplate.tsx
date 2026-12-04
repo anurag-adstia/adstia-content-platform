@@ -1,8 +1,13 @@
+import { getListingSources } from "@/cms";
 import { Blocks } from "@/components/blocks/BlockRenderer";
 import { nestedContext, type BlockContext } from "@/components/blocks/types";
+import ListArticleView from "@/components/bloks/ListArticleView";
 import SectionWrapperView from "@/components/bloks/SectionWrapperView";
+import ArchiveView from "@/components/pages/ArchiveView";
+import KnowledgeView from "@/components/pages/KnowledgeView";
 import { RichText } from "@/components/rich-text/RichText";
 import { mediaUrl } from "@/lib/content/media";
+import { selectListing, visibleTags } from "@/lib/content/listings";
 import { hasRichText } from "@/lib/content/richText";
 import type { Page } from "@/payload/payload-types";
 
@@ -68,5 +73,76 @@ export function AboutTemplate({ doc }: { doc: Page }) {
         />
       ))}
     </article>
+  );
+}
+
+/** Search parameters of the request: listing pages filter by ?tag= and page with ?page=. */
+export type ListingParams = { tag?: string; page: number };
+
+/** Hero with breadcrumbs and no bylines or dates, as on the about page. */
+const SiteHero = ({ doc }: { doc: Page }) =>
+  doc.heroSection ? (
+    <PageHero
+      hero={doc.heroSection}
+      context={NO_CONTEXT}
+      breadcrumbs={heroBreadcrumbs(doc)}
+      bylines={NO_BYLINES}
+      dates={{}}
+    />
+  ) : null;
+
+/**
+ * The knowledge hub: its article lists (each the tag's 12 newest articles), or with ?tag= the
+ * tag's articles, 12 a page. As on Storyblok, tag lists include every article type.
+ */
+export async function KnowledgeTemplate({ doc, params }: { doc: Page; params: ListingParams }) {
+  const sources = await getListingSources();
+  const baseSlug = doc.fullSlug ?? "";
+
+  return (
+    <KnowledgeView
+      hero={<SiteHero doc={doc} />}
+      baseSlug={baseSlug}
+      activeTag={params.tag}
+      tags={visibleTags(sources)}
+      listings={(doc.articleListing ?? []).map((listing, index) => (
+        <ListArticleView
+          key={listing.id ?? index}
+          title={listing.title}
+          tag={listing.tag}
+          layout={listing.layout}
+          baseSlug={baseSlug}
+          articles={selectListing(sources, { tag: listing.tag ?? undefined, perPage: 12 })}
+        />
+      ))}
+      gridArticles={selectListing(sources, {
+        tag: params.tag,
+        excludeSlug: baseSlug,
+        page: params.page,
+        perPage: 12,
+      })}
+    />
+  );
+}
+
+/** The tag archive: insurance articles, 10 a page, optionally filtered by ?tag=. */
+export async function ArchiveTemplate({ doc, params }: { doc: Page; params: ListingParams }) {
+  const sources = await getListingSources();
+  const baseSlug = doc.fullSlug ?? "";
+
+  return (
+    <ArchiveView
+      hero={doc.heroSection ? <SiteHero doc={doc} /> : undefined}
+      baseSlug={baseSlug}
+      activeTag={params.tag}
+      tags={visibleTags(sources)}
+      articles={selectListing(sources, {
+        tag: params.tag,
+        collections: ["insurance-pages"],
+        excludeSlug: baseSlug,
+        page: params.page,
+        perPage: 10,
+      })}
+    />
   );
 }

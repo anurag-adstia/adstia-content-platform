@@ -92,7 +92,10 @@ export default async function Page({ params, searchParams }: PageProps) {
   // CMS pages with a native template (P2: ported template by template).
   const match = await getPageByPath(storySlug, { draft: await isDraftMode() });
   const native = match
-    ? renderTemplate({ ...match, doc: replaceShortcodes(match.doc, resolvedSearchParams) })
+    ? renderTemplate(
+        { ...match, doc: replaceShortcodes(match.doc, resolvedSearchParams) },
+        resolvedSearchParams
+      )
     : null;
   if (native) return <main id="main-content">{native}</main>;
 
