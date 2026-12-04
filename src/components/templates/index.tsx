@@ -1,15 +1,34 @@
 import type { ReactNode } from "react";
 
 import type { PageMatch } from "@/cms";
+import { findUnrenderedBlocks } from "@/components/blocks/coverage";
 
 import { LegalTemplate } from "./LegalTemplate";
 
 /**
- * The native template for a CMS page, or null if its page type is not ported yet (the route
- * then falls back to the transitional Storyblok adapter). Grows template by template in P2;
- * when every page type has one, the fallback and the adapter are removed.
+ * The native template for a CMS page, or null when the route should fall back to the
+ * transitional Storyblok converter: the page type has no template yet, or the page uses a block
+ * that has no native renderer yet (so a page is never shown with blocks missing). Grows template
+ * by template in P2; when everything is ported, the fallback and the converter are removed.
  */
 export const renderTemplate = (match: PageMatch): ReactNode | null => {
+  // Creating the element does not render it, so this is cheap even when we fall back.
+  const template = selectTemplate(match);
+  if (!template) return null;
+
+  const unrendered = findUnrenderedBlocks(match.doc);
+  if (unrendered.length) {
+    if (process.env.NODE_ENV === "development") {
+      console.info(
+        `[templates] ${match.collection}/${match.doc.fullSlug} uses blocks without a native renderer (${unrendered.join(", ")}); using the Storyblok converter.`
+      );
+    }
+    return null;
+  }
+  return template;
+};
+
+const selectTemplate = (match: PageMatch): ReactNode | null => {
   switch (match.collection) {
     case "legal-pages":
       return <LegalTemplate doc={match.doc} />;
