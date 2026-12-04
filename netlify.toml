@@ -3,7 +3,10 @@
 
 [build.environment]
   # Netlify fails the deploy when an environment variable's value appears in the build output.
-  # NEXT_PUBLIC_* values are put into the browser JavaScript on purpose and are not secrets
-  # (the Storyblok token is the public, read-only content token), so they are not scanned.
-  # Real secrets are still scanned.
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_LEAD_ID,NEXT_PUBLIC_SERVER_URL,NEXT_PUBLIC_STORYBLOK_CONTENT_API_ACCESS_TOKEN,NEXT_PUBLIC_GTM_CONTAINER_ID,NEXT_PUBLIC_JITSU_URL,NEXT_PUBLIC_IP_ADDRESS_API_KEY,NEXT_PUBLIC_PABBLY_WEBHOOK_URL"
+  # These are public, not secrets, so they are not scanned:
+  # - NEXT_PUBLIC_* values are put into the browser JavaScript on purpose (the Storyblok token is
+  #   the public, read-only content token).
+  # - PAYLOAD_PUBLIC_SERVER_URL is the site's own address; Payload builds it into the server code
+  #   (CSRF checks) and the docs use it as the example.
+  # Real secrets (PAYLOAD_SECRET, PAYLOAD_DATABASE_URL, S3 keys) are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "PAYLOAD_PUBLIC_SERVER_URL,NEXT_PUBLIC_LEAD_ID,NEXT_PUBLIC_SERVER_URL,NEXT_PUBLIC_STORYBLOK_CONTENT_API_ACCESS_TOKEN,NEXT_PUBLIC_GTM_CONTAINER_ID,NEXT_PUBLIC_JITSU_URL,NEXT_PUBLIC_IP_ADDRESS_API_KEY,NEXT_PUBLIC_PABBLY_WEBHOOK_URL"
