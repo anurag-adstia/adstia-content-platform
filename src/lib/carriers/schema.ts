@@ -7,6 +7,15 @@ import getVerticalName from "@/utils/getVerticalName";
  * carrier's rating. Built on the server from the carrier API data and the card content.
  */
 
+/**
+ * Structured data needs absolute image URLs. Logos from Payload media (local disk) and the
+ * image proxy are site paths, so they get the site's origin when it is known.
+ */
+export const absoluteImageUrl = (url: string, origin = process.env.PAYLOAD_PUBLIC_SERVER_URL) =>
+  url.startsWith("/") && !url.startsWith("//") && origin
+    ? `${origin.replace(/\/$/, "")}${url}`
+    : url;
+
 /** Editorial pros or cons (an empty item has no name, as before). */
 type Notes = (string | null | undefined)[];
 
@@ -79,7 +88,7 @@ export function detailedCardSchema({
     name: getVerticalName(vertical),
     description: description ?? undefined,
     brand: stats.name,
-    ...(logo ? { image: proxyImage(logo) } : {}),
+    ...(logo ? { image: absoluteImageUrl(proxyImage(logo)) } : {}),
     aggregateRating:
       (stats.total_reviews ?? 0) > 0
         ? {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { storyblokToLexical } from "../../../scripts/migrate-storyblok/richtext";
+import { opensNewTab, storyblokToLexical } from "../../../scripts/migrate-storyblok/richtext";
 
 /** Storyblok rich text → Lexical (scripts/migrate-storyblok/richtext.ts). */
 
@@ -170,5 +170,49 @@ describe("storyblokToLexical", () => {
       fields: { blockName: "", blockType: "faq", title: "FAQ", id: "u1" },
     });
     expect(children[1]).toMatchObject({ type: "upload", relationTo: "media", value: 42 });
+  });
+
+  it("keeps a heading inside a quote as its bold first line", () => {
+    const { children, warnings } = convert([
+      {
+        type: "blockquote",
+        content: [
+          { type: "heading", attrs: { level: 2 }, content: [text("Quick Answer")] },
+          { type: "paragraph", content: [text("PIP pays medical bills.")] },
+        ],
+      },
+    ]);
+    expect(children[0].type).toBe("quote");
+    expect(children[0].children).toMatchObject([
+      { type: "text", text: "Quick Answer", format: 1 },
+      { type: "linebreak" },
+      { type: "text", text: "PIP pays medical bills.", format: 0 },
+    ]);
+    expect(warnings).toContain("heading inside a quote kept as bold text");
+  });
+
+  it("opens named windows such as _new in a new tab", () => {
+    expect(["_blank", "_new", "help"].map(opensNewTab)).toEqual([true, true, true]);
+    expect(["", "_self", "_parent", "_top", undefined].map(opensNewTab)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it("drops empty list items, which Storyblok did not show", () => {
+    const { children } = convert([
+      {
+        type: "bullet_list",
+        content: [
+          { type: "list_item", content: [{ type: "paragraph", content: [text("a")] }] },
+          { type: "list_item", content: [{ type: "paragraph", attrs: { textAlign: null } }] },
+        ],
+      },
+    ]);
+    expect(children[0].children).toMatchObject([{ type: "listitem", value: 1 }]);
+    expect(children[0].children).toHaveLength(1);
   });
 });

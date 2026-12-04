@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { chartLayout } from "@/types/select";
+import { chartColor } from "./chartColor";
 
 /** A bar row. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartBarRow = {
@@ -58,11 +59,6 @@ export default function HorizontalChartBarView({
     ((maxScale / steps) * i).toFixed(maxValue <= 5 ? 1 : 0)
   );
 
-  const getColorStyle = (color?: string | null) => {
-    if (!color || typeof color !== "string") return undefined;
-    return `var(--${color.replace("_", "-")})`;
-  };
-
   const isVertical = chart.chartLayout === "vertical";
 
   return (
@@ -104,7 +100,7 @@ export default function HorizontalChartBarView({
                         className="h-5 rounded-r-[4px] transition-all duration-300"
                         style={{
                           width: `${(parseFloat(String(val)) / maxScale) * 100}%`,
-                          backgroundColor: getColorStyle(col) || "#CFE0FF",
+                          backgroundColor: chartColor(col) || "#CFE0FF",
                         }}
                       />
                       <span className="paragraphSM-bold text-neutrals-900 min-w-[40px]">
@@ -158,7 +154,7 @@ export default function HorizontalChartBarView({
                       className="relative w-full max-w-[40px] rounded-t-[4px] transition-all duration-300 md:max-w-[60px]"
                       style={{
                         height: `${(parseFloat(String(val)) / maxScale) * 100}%`,
-                        backgroundColor: getColorStyle(col) || "#CFE0FF",
+                        backgroundColor: chartColor(col) || "#CFE0FF",
                       }}
                     >
                       <span className="paragraphSM-bold text-neutrals-900 absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap">
@@ -198,7 +194,7 @@ export default function HorizontalChartBarView({
             className="h-3 w-3 shrink-0 rounded-full"
             style={{
               backgroundColor:
-                getColorStyle(chart.items?.[0]?.color || chart.items?.[0]?.seriesOneColor) ||
+                chartColor(chart.items?.[0]?.color || chart.items?.[0]?.seriesOneColor) ||
                 "#CFE0FF",
             }}
           />

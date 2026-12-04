@@ -265,7 +265,12 @@ verify/    counts per type, field-level diffs, every page renders (HTTP 200), re
 - **Never-published stories** (4: `test`, `car-insurance/car-insurance-duplicate`, `insurance-companies/geico`, `authors/nikhil`) were reachable on the live site, which reads Storyblok's draft content, but look like tests and duplicates. They are loaded as drafts; publish any that should stay.
 - **Links whose story ID no longer exists** (117, mostly an old ID of the car insurance hub and the "companies" folder) are resolved by their stored path, which is what the live site's link pointed to. A link to a page that does not exist stays a URL.
 - **Text colour** (`textStyle` marks, 1,333) becomes the Lexical text style (`color: #077DFF;`), which `RichText` renders as the same `<span style="color:…">` around the formatting. Empty and `inherit` colours (680) are dropped: they rendered an empty `<span>` and change nothing on screen. The one emoji node becomes its character.
-- **Quotes and list items with several paragraphs** (17) become one paragraph with line breaks (Lexical cannot hold paragraphs there). The two images inside paragraphs become top-level images.
+- **Quotes and list items with several paragraphs** (15) become one paragraph with line breaks (Lexical cannot hold paragraphs there). A heading inside a quote (the 6 "Quick Answer" boxes) becomes the quote's bold first line. Empty list items are dropped, as Storyblok did not show them. The two images inside paragraphs become top-level images.
+- **Block and array-item ids** keep the Storyblok `_uid` (the carrier cards' `#reviews-<id>` anchors use it). Payload needs them unique, and copied stories share 1,836 of them, so a shared `_uid` gets the story id (and a counter when a story repeats it). The same snapshot always gives the same ids, so re-runs update the same rows.
+- **Link targets:** any target that opens another window (`_blank`, and also `_new`) becomes "open in new tab".
+- **Chart colours from Storyblok's colour picker** (83, on 22 pages) are kept as hex values. The live site could not read the picker's value and showed the default colour; the charts now show the picked one (`#85B6FF` where `#CFE0FF` showed, `#0067FF` where `#2563EB` showed).
+
+**Parity result** (all 106 published pages, migrated site vs Storyblok, normalised HTML): every remaining difference is one of the above, the JSON-LD logo URL (Payload media instead of the Storyblok CDN; absolute once media is on R2), the "Updated at" date of the one article with its own editorial date, or a link that now points to the page's current URL instead of an outdated or relative one.
 
 ## 9. Testing strategy
 

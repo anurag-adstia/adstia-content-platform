@@ -17,7 +17,7 @@ import { getPayload, type Block, type CollectionSlug } from "payload";
 
 import { extract } from "./extract";
 import { collectAssets, load, pathResolver } from "./load";
-import { CONTENT_TYPE_TARGETS, transformGlobal, transformStory } from "./transform";
+import { CONTENT_TYPE_TARGETS, sharedUids, transformGlobal, transformStory } from "./transform";
 import type { Snapshot, Warning } from "./types";
 
 const DIR = path.resolve(process.cwd(), ".migration");
@@ -110,12 +110,14 @@ async function main() {
         : undefined;
     };
     const resolvers = { media: () => 1, story, path: pathResolver(snapshot.stories, story) };
+    const shared = sharedUids(snapshot.stories);
     for (const story of snapshot.stories) {
       const target = CONTENT_TYPE_TARGETS[story.content?.component];
       const context = {
         blocks: payload.config.blocks as Block[],
         resolvers,
         warn: (where: string, message: string) => warnings.push({ where, message }),
+        sharedUids: shared,
       };
       try {
         if (!target)

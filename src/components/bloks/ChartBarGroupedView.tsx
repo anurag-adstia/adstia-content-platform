@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { chartLayout } from "@/types/select";
+import { chartColor } from "./chartColor";
 
 /** A grouped-bar row. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartBarGroupedRow = {
@@ -61,11 +62,6 @@ export default function ChartBarGroupedView({
     ((maxScale / steps) * i).toFixed(maxValue <= 5 ? 1 : 0)
   );
 
-  const getColorStyle = (color?: string | null) => {
-    if (!color || typeof color !== "string") return undefined;
-    return `var(--${color.replace("_", "-")})`;
-  };
-
   const isVertical = chart.chartLayout === "vertical";
 
   return (
@@ -104,7 +100,7 @@ export default function ChartBarGroupedView({
                       className="h-5 rounded-r-[4px] transition-all duration-300"
                       style={{
                         width: `${(parseFloat(row.seriesOneValue || "0") / maxScale) * 100}%`,
-                        backgroundColor: getColorStyle(row.seriesOneColor) || "#CFE0FF",
+                        backgroundColor: chartColor(row.seriesOneColor) || "#CFE0FF",
                       }}
                     />
                     <span className="paragraphSM-bold text-neutrals-900 min-w-[40px]">
@@ -118,7 +114,7 @@ export default function ChartBarGroupedView({
                       className="h-5 rounded-r-[4px] transition-all duration-300"
                       style={{
                         width: `${(parseFloat(row.seriesTwoValue || "0") / maxScale) * 100}%`,
-                        backgroundColor: getColorStyle(row.seriesTwoColor) || "#2563EB",
+                        backgroundColor: chartColor(row.seriesTwoColor) || "#2563EB",
                       }}
                     />
                     <span className="paragraphSM-bold text-neutrals-900 min-w-[40px]">
@@ -169,7 +165,7 @@ export default function ChartBarGroupedView({
                       className="group relative w-3 rounded-t-[4px] transition-all duration-300 md:w-5"
                       style={{
                         height: `${(parseFloat(String(row.seriesOneValue || "0")) / maxScale) * 100}%`,
-                        backgroundColor: getColorStyle(row.seriesOneColor) || "#CFE0FF",
+                        backgroundColor: chartColor(row.seriesOneColor) || "#CFE0FF",
                       }}
                     >
                       <span className="paragraphXS text-neutrals-900 border-neutrals-100 absolute -top-8 left-1/2 z-10 -translate-x-1/2 rounded border bg-white px-2 py-1 font-bold whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover:opacity-100">
@@ -181,7 +177,7 @@ export default function ChartBarGroupedView({
                       className="group relative w-3 rounded-t-[4px] transition-all duration-300 md:w-5"
                       style={{
                         height: `${(parseFloat(String(row.seriesTwoValue || "0")) / maxScale) * 100}%`,
-                        backgroundColor: getColorStyle(row.seriesTwoColor) || "#2563EB",
+                        backgroundColor: chartColor(row.seriesTwoColor) || "#2563EB",
                       }}
                     >
                       <span className="paragraphXS text-neutrals-900 border-neutrals-100 absolute -top-8 left-1/2 z-10 -translate-x-1/2 rounded border bg-white px-2 py-1 font-bold whitespace-nowrap opacity-0 shadow-md transition-opacity group-hover:opacity-100">
@@ -219,7 +215,7 @@ export default function ChartBarGroupedView({
           <span
             className="h-3 w-3 shrink-0 rounded-full"
             style={{
-              backgroundColor: getColorStyle(chart.items?.[0]?.seriesOneColor) || "#CFE0FF",
+              backgroundColor: chartColor(chart.items?.[0]?.seriesOneColor) || "#CFE0FF",
             }}
           />
           <span>{chart.seriesOneLabel}</span>
@@ -228,7 +224,7 @@ export default function ChartBarGroupedView({
           <span
             className="h-3 w-3 shrink-0 rounded-full"
             style={{
-              backgroundColor: getColorStyle(chart.items?.[0]?.seriesTwoColor) || "#2563EB",
+              backgroundColor: chartColor(chart.items?.[0]?.seriesTwoColor) || "#2563EB",
             }}
           />
           <span>{chart.seriesTwoLabel}</span>
