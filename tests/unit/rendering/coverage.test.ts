@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { findUnrenderedBlocks } from "@/components/blocks/coverage";
 
+/**
+ * Every CMS block has a renderer now, so the tests use a made-up block type (as if a block were
+ * added to the CMS before its renderer).
+ */
+const UNKNOWN = "unknownBlock";
+
 describe("findUnrenderedBlocks", () => {
   it("is empty when every block has a renderer", () => {
     expect(
@@ -15,18 +21,16 @@ describe("findUnrenderedBlocks", () => {
     expect(
       findUnrenderedBlocks({
         heroSection: { button: [{ blockType: "button" }] },
-        contentSections: [
-          { contentSection: [{ blockType: "homeHeroSection" }, { blockType: "sources" }] },
-        ],
+        contentSections: [{ contentSection: [{ blockType: UNKNOWN }, { blockType: "sources" }] }],
       })
-    ).toEqual(["homeHeroSection"]);
+    ).toEqual([UNKNOWN]);
   });
 
   it("finds blocks embedded in rich text", () => {
     const content = {
-      root: { children: [{ type: "block", fields: { blockType: "homeHeroSection", id: "x" } }] },
+      root: { children: [{ type: "block", fields: { blockType: UNKNOWN, id: "x" } }] },
     };
-    expect(findUnrenderedBlocks({ content })).toEqual(["homeHeroSection"]);
+    expect(findUnrenderedBlocks({ content })).toEqual([UNKNOWN]);
   });
 
   it("ignores blocks of populated documents (authors, related articles)", () => {
@@ -45,8 +49,8 @@ describe("findUnrenderedBlocks", () => {
         id: 1,
         createdAt: "x",
         updatedAt: "x",
-        blocks: [{ blockType: "homeHeroSection" }],
+        blocks: [{ blockType: UNKNOWN }],
       })
-    ).toEqual(["homeHeroSection"]);
+    ).toEqual([UNKNOWN]);
   });
 });

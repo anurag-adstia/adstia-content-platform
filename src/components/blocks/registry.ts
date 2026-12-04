@@ -25,7 +25,7 @@ import {
   QuickFactsBlock,
   SimpleTableBlock,
 } from "./containers";
-import { LogoCarouselBlock, PageSectionBlock, TabsBlock } from "./sections";
+import { HomeHeroSectionBlock, LogoCarouselBlock, PageSectionBlock, TabsBlock } from "./sections";
 import type { BlockRegistry } from "./types";
 
 /**
@@ -53,6 +53,7 @@ export const blockRegistry: BlockRegistry = {
   nestedContentSection: ContentSectionBlock,
   sources: SourcesBlock,
   pageSection: PageSectionBlock,
+  homeHeroSection: HomeHeroSectionBlock,
   logoCarousel: LogoCarouselBlock,
   tabs: TabsBlock,
   carrierCardWrapper: CarrierCardWrapperBlock,

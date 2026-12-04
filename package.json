@@ -10,7 +10,7 @@
     "build": "cross-env NODE_OPTIONS=\"--no-deprecation --max-old-space-size=8000\" next build",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
     "lint": "eslint",
-    "lint:cms": "eslint src/payload src/cms src/env.ts src/lib/payload src/lib/content src/components/blocks src/components/rich-text src/components/templates src/components/ui/byline.ts src/components/ui/tocItems.ts src/components/ui/ArticleLayoutView.tsx src/components/ui/TableOfContentsView.tsx src/components/bloks/*View.tsx src/components/bloks/ProsConsBlok.tsx src/components/bloks/*CarrierCard*.tsx src/components/ui/useHasMounted.ts src/lib/carriers \"src/app/(frontend)/next\" tests vitest.config.ts scripts/check-migrations.mjs eslint.config.mjs",
+    "lint:cms": "eslint src/payload src/cms src/env.ts src/lib/payload src/lib/content src/components/blocks src/components/rich-text src/components/templates src/components/ui/byline.ts src/components/ui/tocItems.ts src/components/ui/ArticleLayoutView.tsx src/components/ui/TableOfContentsView.tsx src/components/bloks/*View.tsx src/components/bloks/ProsConsBlok.tsx src/components/bloks/*CarrierCard*.tsx src/components/bloks/HomeHeroSection.tsx src/components/bloks/SectionWrapper.tsx src/components/ui/useHasMounted.ts src/lib/carriers \"src/app/(frontend)/next\" tests vitest.config.ts scripts/check-migrations.mjs eslint.config.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",

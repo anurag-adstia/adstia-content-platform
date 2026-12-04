@@ -1,7 +1,9 @@
+import HomeHeroSectionView from "@/components/bloks/HomeHeroSectionView";
 import { LogoCarouselView } from "@/components/bloks/LogoCarousel";
 import PageSectionView from "@/components/bloks/PageSectionView";
 import { TabsItemView, TabsView } from "@/components/bloks/Tabs";
 import { RichText } from "@/components/rich-text/RichText";
+import { asMedia } from "@/lib/content/media";
 import { hasRichText } from "@/lib/content/richText";
 
 import { BlockRenderer } from "./BlockRenderer";
@@ -24,13 +26,13 @@ export function PageSectionBlock({ block, context }: BlockProps<"pageSection">) 
         ) : undefined
       }
     >
-      {inner.length
-        ? inner.map((child, index) => (
-            <div key={child.id ?? index} className="flex-1">
-              <BlockRenderer block={child} context={context} />
-            </div>
-          ))
-        : undefined}
+      {/* Always passed (even empty), so the inner wrapper renders as on Storyblok, where every
+          live page section has an innerSection list. */}
+      {inner.map((child, index) => (
+        <div key={child.id ?? index} className="flex-1">
+          <BlockRenderer block={child} context={context} />
+        </div>
+      ))}
     </PageSectionView>
   );
 }
@@ -55,6 +57,18 @@ export function TabsBlock({ block, context }: BlockProps<"tabs">) {
           </TabsItemView>
         ),
       }))}
+    />
+  );
+}
+
+/** homeHeroSection: the homepage hero (heading, insurance type tabs, ZIP form). */
+export function HomeHeroSectionBlock({ block }: BlockProps<"homeHeroSection">) {
+  const image = asMedia(block.image);
+  return (
+    <HomeHeroSectionView
+      heading={block.heading}
+      subheading={block.subheading}
+      image={image?.url ? { url: image.url, alt: image.alt } : null}
     />
   );
 }

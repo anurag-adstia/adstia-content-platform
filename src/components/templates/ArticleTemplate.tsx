@@ -1,13 +1,8 @@
 import { getArticleSummaries, type ArticleCollection } from "@/cms";
 import { BlockRenderer, Blocks } from "@/components/blocks/BlockRenderer";
 import type { BlockContext } from "@/components/blocks/types";
-import HeroSectionView from "@/components/bloks/HeroSectionView";
-import { RichText } from "@/components/rich-text/RichText";
 import ArticleLayoutView from "@/components/ui/ArticleLayoutView";
 import { RelatedArticles } from "@/components/ui/RelatedArticles";
-import { linkHref } from "@/lib/content/links";
-import { asMedia } from "@/lib/content/media";
-import { hasRichText } from "@/lib/content/richText";
 import type { CarrierPage, InsurancePage } from "@/payload/payload-types";
 
 import {
@@ -18,6 +13,7 @@ import {
   relatedArticlesProps,
   tocItems,
 } from "./article";
+import { PageHero } from "./PageHero";
 
 /** Insurance pages (guides and explainers): components/pages/Insurance.tsx on Storyblok. */
 export const InsuranceTemplate = ({ doc }: { doc: InsurancePage }) => (
@@ -57,8 +53,6 @@ async function ArticleTemplate({
   const dates = articleDates(doc);
   const related = relatedArticlesProps(collection, doc, await getArticleSummaries(collection));
   const hero = doc.heroSection;
-  const button = hero?.button?.[0];
-  const image = asMedia(hero?.image);
 
   return (
     <>
@@ -71,41 +65,9 @@ async function ArticleTemplate({
         <header>
           <section className="heroSection" data-section="heroSection">
             {hero && (
-              <HeroSectionView
-                hero={{
-                  heroType: hero.heroType,
-                  heroStyle: hero.heroStyle,
-                  ctaType: hero.ctaType,
-                  heading: hero.heading,
-                  subheading: hero.subheading,
-                  image: image?.url ? { url: image.url, alt: image.alt } : null,
-                  heroHighlights: hero.heroHighlights?.map((highlight, index) => {
-                    const icon = asMedia(highlight.icon);
-                    return {
-                      key: highlight.id ?? String(index),
-                      text: highlight.text,
-                      iconUrl: icon?.url,
-                      iconAlt: icon?.alt,
-                    };
-                  }),
-                  heroAuthor: hero.heroAuthor,
-                  heroPublish: hero.heroPublish,
-                  heroDisclaimer: hero.heroDisclaimer,
-                  disclaimer: hasRichText(hero.disclaimer)
-                    ? { content: <RichText value={hero.disclaimer} context={context} /> }
-                    : null,
-                }}
-                button={
-                  button
-                    ? {
-                        text: button.ButtonText,
-                        href: linkHref(button.ButtonUrl),
-                        width: button.buttonWidth ?? undefined,
-                        variant: button.variant ?? undefined,
-                      }
-                    : null
-                }
-                form={hero.form?.[0]}
+              <PageHero
+                hero={hero}
+                context={context}
                 breadcrumbs={heroBreadcrumbs(doc)}
                 bylines={bylines}
                 author={bylines.authors[0]}

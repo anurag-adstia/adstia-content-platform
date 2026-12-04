@@ -7,7 +7,7 @@ import { linkHref, type LinkValue } from "@/lib/content/links";
 import { asMedia } from "@/lib/content/media";
 import { pagePath } from "@/lib/content/paths";
 import { richTextHeading } from "@/lib/content/richText";
-import type { Author, CarrierPage, InsurancePage } from "@/payload/payload-types";
+import type { Author, CarrierPage, InsurancePage, Page } from "@/payload/payload-types";
 import type { Article } from "@/types/relatedArticles";
 
 /**
@@ -47,8 +47,10 @@ export const articleDates = (doc: ArticleDoc) => ({
   disableLastUpdated: doc.disableLastUpdated ?? false,
 });
 
-/** Breadcrumbs for the hero, or null when the hero should not show them. */
-export const heroBreadcrumbs = (doc: ArticleDoc): BreadcrumbLink[] | null => {
+/** Breadcrumbs for the hero, or null when the hero should not show them (any page with a hero). */
+export const heroBreadcrumbs = (
+  doc: Pick<ArticleDoc | Page, "heroSection" | "breadcrumbs">
+): BreadcrumbLink[] | null => {
   if (!doc.heroSection?.heroBreadcrumb || doc.breadcrumbs?.position === "footer") return null;
   return (doc.breadcrumbs?.items ?? []).map((item, index) => ({
     key: item.id ?? String(index),
