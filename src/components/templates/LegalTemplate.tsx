@@ -3,7 +3,11 @@ import type { LegalPage } from "@/payload/payload-types";
 
 const formatDate = (value: string | null | undefined) =>
   value
-    ? new Date(value).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    ? new Date(value).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
     : null;
 
 /**

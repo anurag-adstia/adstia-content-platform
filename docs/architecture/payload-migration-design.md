@@ -184,7 +184,8 @@ The models on `feature/payload-storyblok-content-models` stay as they are; the f
   3. Charts and the insurance calculator. ✅
   4. Carrier cards (fixes K1, K4). Insurance pages go fully native. ✅
      Carrier data (stats, reviews, quotes, state prices) comes from the carrier API (`NEXT_PUBLIC_SERVER_URL`). `src/lib/carriers/` holds the requests (cached for an hour on the server), the JSON-LD builders and the card helpers, shared by both paths. Native carrier blocks are async server components: they fetch on the server and pass the data to the card view, so the browser renders the same card and does not fetch again. The views keep a browser fetch only as a fallback for when the server had no data.
-  5. Templates: Carrier, Author, Home, About, Knowledge, Archive; then the converter is removed.
+  5. Templates: Carrier ✅, Author, Home, About, Knowledge, Archive; then the converter is removed.
+     Insurance and carrier pages share one template (`ArticleTemplate`). A carrier page differs only in its page context (`isCarrierPage`, no state), its related articles (other carrier pages) and `itemType="https://schema.org/Article"` on its `<article>`, as on Storyblok.
 
 ### 6.1 Intentional differences from the Storyblok output
 
@@ -198,12 +199,12 @@ The native rendering matches the Storyblok HTML except for these deliberate chan
 | Legal page "Last updated" | time the page was last saved | the page's `lastUpdated` field, falling back to the last save | after migration every page would otherwise show the migration date; P3 copies Storyblok's `updated_at` into `lastUpdated` |
 | Article "Updated at" (insurance, carrier) | the story's `updated_at` (the page route overwrote `lastEditorialUpdate` with it) | the page's `lastEditorialUpdate`, falling back to the last save | same reason; P3 copies Storyblok's `updated_at` into `lastEditorialUpdate` |
 | Insurance calculator call to action | the link's raw `cached_url` (a story link became a relative URL without a leading `/`) | resolved like every other link (`/<fullSlug>`), still `/` when empty | bug; all 4 live calculators leave it empty, so nothing changes today |
-| Related articles | fetched from Storyblok on every request | a cached CMS query (insurance pages, as before) | same selection rules (`getRelatedArticles`); manual picks match by Storyblok UUID |
+| Related articles | fetched from Storyblok on every request | a cached CMS query (insurance pages for insurance pages, carrier pages for carrier pages, as before) | same selection rules (`getRelatedArticles`); manual picks match by Storyblok UUID |
 | Absolute SEO image URLs (e.g. SVG) | prefixed with the host (`https://hosthttps://…`) | used as is | bug in the old metadata code |
 | Detailed carrier card "Best for" tags | lines of the first list item only | lines of every list item | Payload shows the field as a list; all live cards have at most one item, so nothing changes today |
 | Logo carousel images | `next/image` (unoptimized) with `data-nimg="1"` | a plain `img` with the same attributes, without `data-nimg` | fixes K4; same rendering (both paths) |
 
-Verified on a real server: a legal page and an insurance page rendered natively and through the converter differ only in the rows above (and in empty rich-text wrappers the converter invents for empty fields, which Storyblok does not output either). For carrier cards, the HTML is compared after splicing the streamed Suspense content back into place (cards render behind Suspense, so their HTML arrives after `</main>`).
+Verified on a real server: a legal page and an insurance page rendered natively and through the converter differ only in the rows above (and in empty values the converter invents for empty fields, which Storyblok does not output either: empty rich-text wrappers, and `"description":""` in a carrier card's JSON-LD when the carrier page has no meta description). For carrier cards, the HTML is compared after splicing the streamed Suspense content back into place (cards render behind Suspense, so their HTML arrives after `</main>`).
 
 **Kept as is, on purpose** (behaviour of the live site that looks unintended; changing it is a content decision):
 
@@ -212,6 +213,7 @@ Verified on a real server: a legal page and an insurance page rendered natively 
 - **Storyblok visual-editor attributes** (`data-blok-c`, `data-blok-uid`) are kept on the Storyblok path: published Storyblok content includes `_editable`, so they are in the live HTML. Native output has none.
 - **The hero disclaimer shows only on hero-3 and hero-4, and only when the hero also has a button.**
 - **The sources section never shows its author box:** no template ever passed it an author.
+- **Carrier pages do not pass their state to blocks.** All 10 live carrier pages have state TX set, but the Storyblok carrier template (unlike the insurance one) never passed it on, so their carrier cards show national reviews and quotes. Passing it would change what those pages show.
 
 ### 6.2 Known existing issues to fix in P2
 
@@ -277,7 +279,7 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 | --- | --- | --- |
 | **P0 Stabilise** ✅ | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
 | **P1 CMS data layer** ✅ | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
-| **P2 Native rendering** (in progress: foundation, Legal template, Insurance template structure, content blocks, charts and calculator, carrier cards done) | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.2) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
+| **P2 Native rendering** (in progress: foundation, Legal template, Insurance template structure, content blocks, charts and calculator, carrier cards, Carrier template done) | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.2) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
 | **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
 | **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
 | **P5 Cutover** | Content freeze in Storyblok → delta migration → deploy → remove Storyblok packages, env vars and code | 0 imports of `@storyblok/*`; production smoke tests pass; rollback rehearsed |
