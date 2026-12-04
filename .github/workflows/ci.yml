@@ -68,3 +68,10 @@ jobs:
 
       - name: Integration tests
         run: npm run test:integration
+
+      - name: Production build
+        run: npm run build
+        env:
+          # Read-only Storyblok content token (repository secret): /sitemap.xml is still built
+          # from Storyblok at build time.
+          NEXT_PUBLIC_STORYBLOK_CONTENT_API_ACCESS_TOKEN: ${{ secrets.STORYBLOK_CONTENT_API_ACCESS_TOKEN }}

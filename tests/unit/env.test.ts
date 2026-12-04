@@ -35,8 +35,9 @@ describe("parseServerEnv", () => {
   });
 
   it("treats empty strings as unset", () => {
-    expect(parseServerEnv({ ...valid, PAYLOAD_PUBLIC_SERVER_URL: "" }).PAYLOAD_PUBLIC_SERVER_URL)
-      .toBeUndefined();
+    expect(
+      parseServerEnv({ ...valid, PAYLOAD_PUBLIC_SERVER_URL: "" }).PAYLOAD_PUBLIC_SERVER_URL
+    ).toBeUndefined();
   });
 
   it("rejects a server URL with a trailing slash", () => {
@@ -49,6 +50,18 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ ...valid, NODE_ENV: "production" })).toThrowError(
       /PAYLOAD_PUBLIC_SERVER_URL is required in production/
     );
+  });
+
+  it("does not require the public server URL while building (only the running server needs it)", () => {
+    const env = parseServerEnv({
+      ...valid,
+      NODE_ENV: "production",
+      NEXT_PHASE: "phase-production-build",
+    });
+    expect(env.PAYLOAD_PUBLIC_SERVER_URL).toBeUndefined();
+    expect(() =>
+      parseServerEnv({ ...valid, NODE_ENV: "production", NEXT_PHASE: "phase-production-server" })
+    ).toThrowError(/PAYLOAD_PUBLIC_SERVER_URL is required in production/);
   });
 
   it("accepts complete S3 settings", () => {
