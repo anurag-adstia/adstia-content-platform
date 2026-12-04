@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Server environment for the CMS, validated once at startup.
  *
- * Import `env` instead of reading `process.env` in CMS code (src/payload, src/cms, src/lib/payload).
+ * Import `env` instead of reading `process.env` in CMS code (src/payload, src/cms, src/lib/content).
  * A missing or malformed value stops the app at boot with a message naming the variable, instead
  * of failing later in a confusing way (as the serverURL bug did).
  *

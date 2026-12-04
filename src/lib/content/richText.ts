@@ -18,3 +18,12 @@ export const hasRichText = (value: unknown): boolean =>
   Boolean(
     (value as { root?: { children?: unknown[] } } | null | undefined)?.root?.children?.length
   );
+
+/**
+ * All the text of a rich-text value, concatenated without separators (as Storyblok's
+ * extractTextFromRichText did, so structured-data descriptions stay the same).
+ */
+export const richTextPlainText = (value: unknown): string =>
+  ((value as { root?: { children?: Node[] } } | null | undefined)?.root?.children ?? [])
+    .map(textOf)
+    .join("");

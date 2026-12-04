@@ -1,5 +1,5 @@
 import { getStoryblokApi, STORYBLOK_VERSION } from "@/lib/storyblok";
-import { StoryblokServerComponent, StoryblokStory } from "@storyblok/react/rsc";
+import { StoryblokStory } from "@storyblok/react/rsc";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { SEO_CONFIG } from "@/lib/seo.config";
@@ -9,7 +9,6 @@ import { headers } from "next/headers";
 import { getPageByPath, isDraftMode } from "@/cms";
 import { renderTemplate } from "@/components/templates";
 import { buildPageMetadata } from "@/lib/content/metadata";
-import { getPayloadStory } from "@/lib/payload/pages";
 
 interface PageProps {
   params: Promise<{ slug?: string[] }>;
@@ -89,19 +88,20 @@ export default async function Page({ params, searchParams }: PageProps) {
     notFound();
   }
 
-  // CMS pages with a native template (P2: ported template by template).
+  // Pages in Payload: rendered by their native template.
   const match = await getPageByPath(storySlug, { draft: await isDraftMode() });
-  const native = match
-    ? renderTemplate(
-        { ...match, doc: replaceShortcodes(match.doc, resolvedSearchParams) },
-        resolvedSearchParams
-      )
-    : null;
-  if (native) return <main id="main-content">{native}</main>;
+  if (match) {
+    const page = renderTemplate(
+      { ...match, doc: replaceShortcodes(match.doc, resolvedSearchParams) },
+      resolvedSearchParams
+    );
+    if (!page) notFound();
+    return <main id="main-content">{page}</main>;
+  }
 
-  // Everything else: CMS pages through the Storyblok adapter, then Storyblok itself.
+  // Pages not in Payload yet: straight from Storyblok, until the cutover.
   try {
-    const { data: rawData, source } = await fetchStory(storySlug);
+    const { data: rawData } = await fetchStory(storySlug);
     const data = replaceShortcodes(rawData, resolvedSearchParams);
 
     // Inject story metadata into content so components can access it via 'blok'
@@ -118,11 +118,7 @@ export default async function Page({ params, searchParams }: PageProps) {
 
     return (
       <main id="main-content">
-        {source === "payload" ? (
-          <StoryblokServerComponent blok={data.story.content} searchParams={resolvedSearchParams} />
-        ) : (
-          <StoryblokStory story={data.story} searchParams={resolvedSearchParams} />
-        )}
+        <StoryblokStory story={data.story} searchParams={resolvedSearchParams} />
       </main>
     );
   } catch (error) {
@@ -131,18 +127,11 @@ export default async function Page({ params, searchParams }: PageProps) {
   }
 }
 
-/**
- * Payload first, then Storyblok. Pages created in Payload (or migrated to it) win; everything
- * else keeps coming from Storyblok until the migration is done. Payload stories are converted
- * to Storyblok's shape (see src/lib/payload/toStoryblok.ts) so the same components render them.
- */
-async function fetchStory(
-  slug: string
-): Promise<{ data: { story: any }; source: "payload" | "storyblok" }> {
-  const payloadStory = await getPayloadStory(slug);
-  if (payloadStory) return { data: { story: payloadStory }, source: "payload" };
+/** A story from Storyblok, for pages that are not in Payload yet (removed at the cutover). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped Storyblok JSON
+async function fetchStory(slug: string): Promise<{ data: { story: any } }> {
   const { data } = await fetchData(slug);
-  return { data, source: "storyblok" };
+  return { data };
 }
 
 async function fetchData(slug: string) {
