@@ -88,10 +88,10 @@ describe("RichText", () => {
     ).toBe('<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><img src="/media/a.png" alt="A"/>');
   });
 
-  it("shows a placeholder for an embedded block with no renderer yet (development)", () => {
+  it("shows a placeholder for an embedded block with no renderer (development)", () => {
     const out = html({ type: "block", fields: { blockType: "faqSection", id: "b1" } });
     expect(out).toContain("faqSection");
-    expect(out).toContain("no native renderer yet");
+    expect(out).toContain("has no renderer");
   });
 
   it("keeps the content of unknown container nodes", () => {

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
 import type { PageMatch } from "@/cms";
-import { findUnrenderedBlocks } from "@/components/blocks/coverage";
 
 import { pageParam, stringParam } from "@/lib/content/listings";
 
@@ -20,33 +19,18 @@ import {
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * The native template for a CMS page, or null when the route should fall back to the
- * transitional Storyblok converter: the page type has no template yet, or the page uses a block
- * that has no native renderer yet (so a page is never shown with blocks missing). Grows template
- * by template in P2; when everything is ported, the fallback and the converter are removed.
+ * The native template for a CMS page, or null for a page type with no template (the route
+ * then answers 404). A block without a renderer renders nothing in production and a notice in
+ * development (BlockRenderer); the block registry is type-checked to cover every block.
  */
 export const renderTemplate = (
   match: PageMatch,
   searchParams: SearchParams = {}
-): ReactNode | null => {
-  // Creating the element does not render it, so this is cheap even when we fall back.
-  const template = selectTemplate(match, {
+): ReactNode | null =>
+  selectTemplate(match, {
     tag: stringParam(searchParams.tag),
     page: pageParam(searchParams.page),
   });
-  if (!template) return null;
-
-  const unrendered = findUnrenderedBlocks(match.doc);
-  if (unrendered.length) {
-    if (process.env.NODE_ENV === "development") {
-      console.info(
-        `[templates] ${match.collection}/${match.doc.fullSlug} uses blocks without a native renderer (${unrendered.join(", ")}); using the Storyblok converter.`
-      );
-    }
-    return null;
-  }
-  return template;
-};
 
 const selectTemplate = (match: PageMatch, params: ListingParams): ReactNode | null => {
   switch (match.collection) {

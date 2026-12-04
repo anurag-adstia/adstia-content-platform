@@ -4,9 +4,8 @@
  * media and other documents go through `resolvers`, and anything lossy or ambiguous is reported
  * through `warn` instead of being dropped silently.
  *
- * Walks each Payload collection's own field config, the mirror image of
- * src/lib/payload/toStoryblok.ts. The differences between the two models are listed in
- * docs/storyblok-to-payload.md.
+ * Walks each Payload collection's own field config. The differences between the two models are
+ * listed in docs/storyblok-to-payload.md.
  */
 import type { Block, Field } from "payload";
 

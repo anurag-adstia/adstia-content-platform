@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- walks untyped Storyblok rich text */
 /**
- * Storyblok rich text → Payload Lexical JSON. The mirror image of
- * src/lib/payload/lexicalToStoryblok.ts, written so the native RichText renderer outputs the
- * same HTML the Storyblok renderer did.
+ * Storyblok rich text → Payload Lexical JSON, written so the native RichText renderer
+ * (src/components/rich-text/RichText.tsx) outputs the same HTML the Storyblok renderer did.
  *
  * - `blok` nodes become Lexical `block` nodes (fields converted by the caller).
  * - Marks become Lexical text format bits; links become link nodes around their text.

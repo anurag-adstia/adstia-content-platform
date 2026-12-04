@@ -38,7 +38,7 @@ function MissingBlock({ slug }: { slug: string }) {
       role="note"
       style={{ border: "2px dashed #d97706", padding: 12, margin: "12px 0", color: "#92400e" }}
     >
-      Block <code>{slug}</code> has no native renderer yet (P2 in progress).
+      Block <code>{slug}</code> has no renderer.
     </div>
   );
 }

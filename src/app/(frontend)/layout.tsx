@@ -12,8 +12,8 @@ import Script from "next/script";
 import { generatePageSchemas } from "@/lib/page-schemas";
 import InitScript from "@/components/InitScript";
 import LivePreviewListener from "@/components/LivePreviewListener";
-import { isDraftMode } from "@/cms";
-import { getPayloadStory } from "@/lib/payload/pages";
+import { getPageByPath, isDraftMode } from "@/cms";
+import { buildPageSchemas } from "@/lib/content/pageSchemas";
 import ClarityTracker from "@/components/ClarityTracker";
 
 const inter = Inter({
@@ -67,15 +67,14 @@ export default async function RootLayout({
   const isPayloadPreview = await isDraftMode();
   const enableTracking = !isStoryblokPreview && !isLocalhost && !isPayloadPreview;
 
-  // Fetch navigation data and page story in parallel
-  const [navData, pageStoryData] = await Promise.all([
+  // Fetch navigation data and the page's structured data in parallel
+  const [navData, pageSchemas] = await Promise.all([
     fetchSiteNavigation(version),
-    fetchPageStory(storySlug, version),
+    fetchPageSchemas(storySlug, version),
   ]);
 
   const siteNavigation = navData?.siteNavigation || null;
   const siteSchema = navData?.siteSchema || null;
-  const pageSchemas = pageStoryData ? await generatePageSchemas(pageStoryData) : [];
 
   return (
     <StoryblokProvider>
@@ -105,14 +104,10 @@ export default async function RootLayout({
           ))}
 
           {/* Jitsu Script */}
-          <script
-            src="https://adstia-scripts.netlify.app/jitsu-script.js"
-          />
+          <script src="https://adstia-scripts.netlify.app/jitsu-script.js" />
 
           {/* Adstia Script */}
-          <script
-            src="https://adstia-scripts.netlify.app/adstia-scripts.js"
-          />
+          <script src="https://adstia-scripts.netlify.app/adstia-scripts.js" />
 
           {/* GTM + Google Analytics — disabled on Storyblok preview URLs and localhost */}
           {enableTracking && (
@@ -123,7 +118,7 @@ export default async function RootLayout({
                   src={`https://www.googletagmanager.com/ns.html?id=${GTM_CONTAINER_ID}`}
                   height="0"
                   width="0"
-                  style={{ display: 'none', visibility: 'hidden' }}
+                  style={{ display: "none", visibility: "hidden" }}
                 />
               </noscript>
               <script
@@ -173,16 +168,25 @@ export default async function RootLayout({
   );
 }
 
-async function fetchPageStory(slug: string, version: "draft" | "published" = "published") {
+/**
+ * The page's JSON-LD: from the Payload document when the page is in Payload (same lookup as
+ * the page route), otherwise from the Storyblok story (until the cutover).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped Storyblok JSON
+async function fetchPageSchemas(slug: string, version: "draft" | "published"): Promise<any[]> {
   // Ignore system/well-known paths
   if (slug.startsWith(".well-known/") || slug.startsWith("api/")) {
-    return null;
+    return [];
   }
 
-  // Pages that exist in Payload take precedence over Storyblok (same lookup as the page route).
-  const payloadStory = await getPayloadStory(slug);
-  if (payloadStory) return payloadStory;
+  const match = await getPageByPath(slug, { draft: await isDraftMode() });
+  if (match) return buildPageSchemas(match);
 
+  const story = await fetchStoryblokStory(slug, version);
+  return story ? generatePageSchemas(story) : [];
+}
+
+async function fetchStoryblokStory(slug: string, version: "draft" | "published") {
   const storyblokApi = getStoryblokApi();
   try {
     const { data } = await storyblokApi.get(`cdn/stories/${slug}`, {
