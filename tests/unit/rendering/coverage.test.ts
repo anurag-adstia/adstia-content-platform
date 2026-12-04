@@ -24,9 +24,9 @@ describe("findUnrenderedBlocks", () => {
 
   it("finds blocks embedded in rich text", () => {
     const content = {
-      root: { children: [{ type: "block", fields: { blockType: "faq", id: "x" } }] },
+      root: { children: [{ type: "block", fields: { blockType: "chartCircle", id: "x" } }] },
     };
-    expect(findUnrenderedBlocks({ content })).toEqual(["faq"]);
+    expect(findUnrenderedBlocks({ content })).toEqual(["chartCircle"]);
   });
 
   it("ignores blocks of populated documents (authors, related articles)", () => {
@@ -45,8 +45,8 @@ describe("findUnrenderedBlocks", () => {
         id: 1,
         createdAt: "x",
         updatedAt: "x",
-        blocks: [{ blockType: "faq" }],
+        blocks: [{ blockType: "chartCircle" }],
       })
-    ).toEqual(["faq"]);
+    ).toEqual(["chartCircle"]);
   });
 });
