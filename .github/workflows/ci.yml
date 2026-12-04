@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type-check, lint, migrations and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # CI-only values; nothing here is a real secret.
+      PAYLOAD_SECRET: ci-only-secret-ci-only-secret-ci-only-0000
+      PAYLOAD_DATABASE_URL: postgres://postgres:postgres@localhost:5432/affordableplans_payload_ci
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/affordableplans_payload_test
+      NODE_OPTIONS: --no-deprecation
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint CMS code
+        run: npm run lint:cms
+
+      - name: Unit tests
+        run: npm run test:unit
+
+      - name: Migrations apply to an empty database
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE affordableplans_payload_ci"
+          npm run migrate
+        env:
+          NODE_ENV: test
+
+      - name: Schema matches the committed migrations
+        run: npm run migrate:check
+        env:
+          NODE_ENV: test
+
+      - name: Integration tests
+        run: npm run test:integration

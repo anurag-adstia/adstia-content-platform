@@ -35,7 +35,7 @@ Storyblok keeps these outside `content`. In Payload they are normal fields on ev
 
 ## Blocks vs arrays vs groups
 
-- **Blocks** (`blockType` = Storyblok component name) are used for components that appear in a slot that accepts several component types, or inside rich text. They are registered once in `config.blocks` (see `src/blocks/`) and referenced by slug.
+- **Blocks** (`blockType` = Storyblok component name) are used for components that appear in a slot that accepts several component types, or inside rich text. They are registered once in `config.blocks` (see `src/payload/blocks/`) and referenced by slug.
 - **Arrays** are used for lists that only ever hold one component type, e.g. `faq.faqItem`, chart rows, `heroSection.heroHighlights`, breadcrumb items and nav links. Each array item holds the component's fields, without `component` or `_uid`.
 - **Groups** are used for slots that always hold exactly one component: `heroSection`, `breadcrumbs`, carrier `widgetContent` (driverFeel), archive `tagArchive`, footer `mainFooter`.
 - `zipcodeForm` (field `form`) is an array with at most one item.
@@ -103,4 +103,4 @@ These are unused legacy fields that are empty in all current content:
 
 ## Database names
 
-Postgres limits identifiers (table and enum names) to 63 characters, so long block tables and enums get shortened names. The `dbName` / `enumName` helpers are in `src/blocks/dbName.ts`. This only affects table names in the database. Field names, the API and the generated types are unchanged.
+Postgres limits identifiers (table and enum names) to 63 characters, so long block tables and enums get shortened names. The `dbName` / `enumName` helpers are in `src/payload/blocks/dbName.ts`. This only affects table names in the database. Field names, the API and the generated types are unchanged.

@@ -13,12 +13,12 @@ How the CMS admin is organised, and why. The full migration design is in
 | Site settings | Site Navigation, Organization Schema | Site-wide data; admins only |
 | Admin | Users | Admins only |
 
-Groups are defined once in `src/collections/slugs.ts` (`ADMIN_GROUPS`). Every collection has a
+Groups are defined once in `src/payload/collections/slugs.ts` (`ADMIN_GROUPS`). Every collection has a
 one-line description above its list view, and lists can be searched by name and URL.
 
 ## Roles
 
-Defined in `src/access/roles.ts`.
+Defined in `src/payload/access/roles.ts`.
 
 | | Admin | Editor | Public API |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ role (drafts only) will be added with AI page generation.
 
 ## One factory for every page collection
 
-`src/collections/shared/pageCollection.ts` gives every page collection the same behaviour, so
+`src/payload/collections/shared/pageCollection.ts` gives every page collection the same behaviour, so
 each collection file only describes its own content:
 
 - Name field, URL fields and publish dates.

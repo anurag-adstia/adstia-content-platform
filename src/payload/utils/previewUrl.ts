@@ -1,8 +1,10 @@
 import type { PayloadRequest } from "payload";
 
+import { env } from "../../env";
+
 /** Absolute origin of this site, from PAYLOAD_PUBLIC_SERVER_URL or the current request. */
 const siteOrigin = (req?: PayloadRequest) => {
-  if (process.env.PAYLOAD_PUBLIC_SERVER_URL) return process.env.PAYLOAD_PUBLIC_SERVER_URL;
+  if (env.PAYLOAD_PUBLIC_SERVER_URL) return env.PAYLOAD_PUBLIC_SERVER_URL;
   const host = req?.headers.get("x-forwarded-host") ?? req?.headers.get("host") ?? "localhost:3000";
   const proto =
     req?.headers.get("x-forwarded-proto") ??

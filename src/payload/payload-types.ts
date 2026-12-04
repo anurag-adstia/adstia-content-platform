@@ -464,6 +464,8 @@ export interface Media {
    * Set by the Storyblok migration.
    */
   storyblokAssetId?: number | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -2551,6 +2553,8 @@ export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   title?: T;
   storyblokAssetId?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

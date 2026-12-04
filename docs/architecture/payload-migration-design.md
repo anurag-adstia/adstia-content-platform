@@ -90,7 +90,7 @@ tests/                              # unit, integration, e2e (§9)
 - `payload/` must never import from `components/` or `app/`.
 - `components/blocks/*` receive typed props (`FaqBlock` from `payload-types.ts`). There's no `any` and no Storyblok shapes.
 
-Moving the existing `src/collections`, `src/blocks` and `src/fields` into `src/payload/` is a pure move with no behaviour change, done in its own commit.
+The CMS code (collections, globals, blocks, fields, access) lives in `src/payload/` (moved there in P0 with no behaviour change).
 
 ## 4. Core flows
 

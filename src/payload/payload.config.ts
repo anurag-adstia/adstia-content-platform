@@ -2,7 +2,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
+import { s3Storage } from "@payloadcms/storage-s3";
 import sharp from "sharp";
+
+import { env, mediaStorage } from "../env";
 
 import { blocks } from "./blocks";
 import { Authors } from "./collections/Authors";
@@ -16,21 +19,23 @@ import { Users } from "./collections/Users";
 import { defaultEditor } from "./fields/richText";
 import { SiteNavigation } from "./globals/SiteNavigation";
 import { SiteSchema } from "./globals/SiteSchema";
-import { previewUrl } from "./lib/payload/previewUrl";
+import { previewUrl } from "./utils/previewUrl";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
+/** src/: admin component paths in the import map are resolved from here. */
+const srcDir = path.resolve(dirname, "..");
 
 export default buildConfig({
   // The CMS's own public URL, e.g. https://affordableplans.net. Leave empty in development so
   // Payload uses relative URLs. Do NOT use NEXT_PUBLIC_SERVER_URL here: that is the external
   // carrier data API, and Payload builds its CSRF allowlist from serverURL, so pointing it at
   // another origin makes every admin form request fail with 401 Unauthorized.
-  serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL || "",
+  serverURL: env.PAYLOAD_PUBLIC_SERVER_URL ?? "",
   admin: {
     user: Users.slug,
     importMap: {
-      baseDir: dirname,
+      baseDir: srcDir,
     },
     meta: {
       titleSuffix: "- Affordable Plans CMS",
@@ -55,7 +60,7 @@ export default buildConfig({
   globals: [SiteNavigation, SiteSchema],
   blocks,
   editor: defaultEditor,
-  secret: process.env.PAYLOAD_SECRET || "",
+  secret: env.PAYLOAD_SECRET,
   typescript: {
     outputFile: path.resolve(dirname, "payload-types.ts"),
   },
@@ -63,9 +68,43 @@ export default buildConfig({
   // carrier reviews/ratings queries (src/lib/db_queries.ts), so keep them apart.
   db: postgresAdapter({
     pool: {
-      connectionString: process.env.PAYLOAD_DATABASE_URL || "",
+      connectionString: env.PAYLOAD_DATABASE_URL,
     },
+    // Schema changes reach every non-dev database only through committed migrations:
+    //   npm run migrate:create -- <name>   after changing collections, globals or blocks
+    //   npm run migrate                    before a new build goes live
+    // In local development Payload pushes schema changes directly for speed.
+    migrationDir: path.resolve(dirname, "migrations"),
+    push: env.NODE_ENV === "development",
   }),
   sharp,
-  plugins: [],
+  plugins: [
+    // Media on Cloudflare R2 when the S3_* variables are set; local ./media otherwise.
+    // alwaysInsertFields keeps the database schema identical either way, so one set of
+    // migrations fits every environment. Files are served straight from the bucket's public
+    // URL (media is public), not proxied through Payload.
+    s3Storage({
+      enabled: Boolean(mediaStorage),
+      alwaysInsertFields: true,
+      bucket: mediaStorage?.bucket ?? "",
+      config: mediaStorage
+        ? {
+            endpoint: mediaStorage.endpoint,
+            region: mediaStorage.region,
+            credentials: {
+              accessKeyId: mediaStorage.accessKeyId,
+              secretAccessKey: mediaStorage.secretAccessKey,
+            },
+          }
+        : {},
+      collections: {
+        media: {
+          prefix: mediaStorage?.prefix ?? "payload-media",
+          disablePayloadAccessControl: true,
+          generateFileURL: ({ filename, prefix }) =>
+            [mediaStorage?.publicUrl, prefix, filename].filter(Boolean).join("/"),
+        },
+      },
+    }),
+  ],
 });
