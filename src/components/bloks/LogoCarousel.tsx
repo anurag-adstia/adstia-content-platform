@@ -16,16 +16,34 @@ const SLOT_WIDTH_PX = 180;
 // Generous viewport estimate so strips always exceed screen width
 const VIEWPORT_ESTIMATE_PX = 1600;
 
+/** Storyblok logoCarousel. */
 export default function LogoCarousel({ blok }: { blok: LogoCarouselBlok }) {
-  const editable = storyblokEditable(blok);
+  return (
+    <LogoCarouselView
+      vertical={blok.vertical}
+      editable={storyblokEditable(blok) as Record<string, string>}
+    />
+  );
+}
 
-  const vertical = blok.vertical || "auto";
+/** Scrolling carrier logos for a vertical. Neutral props, shared by Storyblok and the CMS. */
+export function LogoCarouselView({
+  vertical: verticalProp,
+  editable = {},
+}: {
+  vertical?: string | null;
+  editable?: Record<string, string>;
+}) {
+  const vertical = verticalProp || "auto";
   const items = CARRIERS.filter((c) => c.vertical === vertical);
 
   if (items.length === 0) return null;
 
   // Ensure each strip is wide enough to fill (and exceed) the viewport
-  const copiesNeeded = Math.max(1, Math.ceil(VIEWPORT_ESTIMATE_PX / (items.length * SLOT_WIDTH_PX)));
+  const copiesNeeded = Math.max(
+    1,
+    Math.ceil(VIEWPORT_ESTIMATE_PX / (items.length * SLOT_WIDTH_PX))
+  );
   const stripItems = Array.from(
     { length: items.length * copiesNeeded },
     (_, i) => items[i % items.length]
