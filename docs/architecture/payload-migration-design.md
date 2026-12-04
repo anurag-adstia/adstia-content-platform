@@ -161,6 +161,19 @@ The models on `feature/payload-storyblok-content-models` stay as they are; the f
 - **Field-shape helpers** replace Storyblok idioms, for example `getLinkHref(link)` instead of `getStoryblokHref`, `mediaUrl(media)` instead of `asset.filename`, and `carrier_config.carrier` as before.
 - **Porting order** follows traffic and dependencies: shared UI, then blocks, then templates (Insurance, Carrier, Legal, Author, Home, About, Knowledge, Archive), then the layout (nav and schema), then the sitemap.
 
+### 6.1 Known existing issues to fix in P2
+
+These bugs were inherited from affordableplans-net. The components are byte-for-byte copies of that code, so they also happen on the live site today. They are fixed when each component is ported, not patched beforehand.
+
+| # | Issue | Where | Cause | Fix in P2 |
+| --- | --- | --- | --- | --- |
+| K1 | Hydration mismatch: the server sends the carrier logo, the browser builds the carrier name instead, and React rebuilds that part on the client | `components/bloks/CarrierCardSmall.tsx` (logo block, ~line 150) | Server and client get different card/stats data; the root cause is not confirmed yet | Fetch carrier card and stats on the server and pass them as props; the client component stops fetching on mount. Test: no hydration warnings on the homepage |
+| K2 | Hydration mismatch in rich text: plain text on the server, text wrapped in `<span>` in the browser | `components/ui/RichTextRenderer.tsx`, called from `CarrierCardSmall.tsx` (~line 182) | Storyblok rich-text renderer output differs between server and client | Removed by the new Lexical `RichText` renderer (§6), which renders the same way on both sides |
+| K3 | `TypeError: window?.clarity is not a function` | `components/ClarityTracker.tsx` line 10 | `?.` checks `window`, not whether the Clarity script has loaded (it isn't loaded on localhost) | Call `window.clarity?.(…)` and type `window.clarity` |
+| K4 | Next.js warning: image width or height changed without the other | Carrier logos from R2 on the homepage | `width`/`height` set without `auto` on the other side | Set the missing side to `auto` in the ported image components |
+
+P2 is not done until the homepage and one page of each type load in development with no hydration errors or uncaught exceptions in the browser console.
+
 ## 7. Platform concerns
 
 | Concern | Design |
@@ -209,7 +222,7 @@ Each phase is one or more small PRs into `main`. There are no long-lived stacked
 | --- | --- | --- |
 | **P0 Stabilise** | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
 | **P1 CMS data layer** | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
-| **P2 Native rendering** | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed | Every block has a renderer (type-checked); test pages for each type render; Storybook-free visual check against Storyblok for representative pages |
+| **P2 Native rendering** | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.1) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
 | **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
 | **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
 | **P5 Cutover** | Content freeze in Storyblok → delta migration → deploy → remove Storyblok packages, env vars and code | 0 imports of `@storyblok/*`; production smoke tests pass; rollback rehearsed |
