@@ -5,6 +5,7 @@ import { findUnrenderedBlocks } from "@/components/blocks/coverage";
 
 import { CarrierTemplate, InsuranceTemplate } from "./ArticleTemplate";
 import { LegalTemplate } from "./LegalTemplate";
+import { AboutTemplate, HomeTemplate } from "./SitePageTemplate";
 
 /**
  * The native template for a CMS page, or null when the route should fall back to the
@@ -37,6 +38,15 @@ const selectTemplate = (match: PageMatch): ReactNode | null => {
       return <CarrierTemplate doc={match.doc} />;
     case "legal-pages":
       return <LegalTemplate doc={match.doc} />;
+    case "pages":
+      switch (match.doc.pageType) {
+        case "home":
+          return <HomeTemplate doc={match.doc} />;
+        case "about":
+          return <AboutTemplate doc={match.doc} />;
+        default:
+          return null;
+      }
     default:
       return null;
   }

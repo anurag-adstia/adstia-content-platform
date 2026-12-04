@@ -4,13 +4,9 @@ import { blockRegistry } from "@/components/blocks/registry";
 import { blocks } from "@/payload/blocks";
 
 /**
- * Every CMS block needs a renderer. During P2 the registry grows template by template and pages
- * without a native template still go through the Storyblok adapter, so this test only guards
- * against renderers for blocks that do not exist. The final P2 PR (adapter removed) flips
- * REQUIRE_ALL to true, which makes a block without a renderer fail CI.
+ * Every CMS block needs a renderer, and every renderer a CMS block. (The registry's type checks
+ * the same; this also covers blocks configured without generated types.)
  */
-const REQUIRE_ALL = false;
-
 describe("block registry", () => {
   const slugs = new Set(blocks.map((block) => block.slug));
 
@@ -19,9 +15,8 @@ describe("block registry", () => {
     expect(unknown).toEqual([]);
   });
 
-  it(REQUIRE_ALL ? "has a renderer for every block" : "lists blocks still without a renderer", () => {
+  it("has a renderer for every block", () => {
     const missing = [...slugs].filter((slug) => !(slug in blockRegistry)).sort();
-    if (REQUIRE_ALL) expect(missing).toEqual([]);
-    else console.info(`[P2] ${missing.length}/${slugs.size} blocks without a native renderer`);
+    expect(missing).toEqual([]);
   });
 });
