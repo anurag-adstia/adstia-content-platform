@@ -2,10 +2,15 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 const src = path.resolve(import.meta.dirname, "src");
+const doubles = path.resolve(import.meta.dirname, "tests/doubles");
 
 export default defineConfig({
   resolve: {
     alias: {
+      // Next.js server APIs only work inside a running Next.js server: use test doubles.
+      "next/cache": path.join(doubles, "next-cache.ts"),
+      "next/headers": path.join(doubles, "next-headers.ts"),
+      "server-only": path.join(doubles, "empty.ts"),
       "@payload-config": path.join(src, "payload/payload.config.ts"),
       "@": src,
     },

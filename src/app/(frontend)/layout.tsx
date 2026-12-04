@@ -12,7 +12,8 @@ import Script from "next/script";
 import { generatePageSchemas } from "@/lib/page-schemas";
 import InitScript from "@/components/InitScript";
 import LivePreviewListener from "@/components/LivePreviewListener";
-import { getPayloadStory, isDraftMode } from "@/lib/payload/pages";
+import { isDraftMode } from "@/cms";
+import { getPayloadStory } from "@/lib/payload/pages";
 import ClarityTracker from "@/components/ClarityTracker";
 
 const inter = Inter({

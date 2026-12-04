@@ -6,10 +6,10 @@ import prettierConfig from "eslint-config-prettier";
 /**
  * Architecture boundaries (docs/architecture/payload-migration-design.md §3):
  * - src/payload defines the CMS and must not depend on the site.
- * - The site reads content only through the CMS data layer (src/lib/payload, later src/cms),
- *   never by importing Payload or its config directly.
+ * - The site reads content only through the CMS data layer (src/cms), never by importing
+ *   Payload or its config directly. (src/lib/payload is a transitional adapter on top of src/cms.)
  */
-const DATA_LAYER_MESSAGE = "Read content through the CMS data layer (src/lib/payload) instead.";
+const DATA_LAYER_MESSAGE = "Read content through the CMS data layer (@/cms) instead.";
 const siteMustUseDataLayer = {
   paths: [
     { name: "payload", message: DATA_LAYER_MESSAGE },
@@ -23,7 +23,7 @@ const siteMustUseDataLayer = {
 const cmsMustNotImportSite = {
   patterns: [
     {
-      group: ["@/components/*", "@/app/*", "@/lib/payload/*", "**/components/*", "**/app/*"],
+      group: ["@/components/*", "@/app/*", "@/cms", "@/cms/*", "@/lib/payload/*", "**/components/*", "**/app/*"],
       message: "src/payload defines the CMS and must not depend on site code.",
     },
   ],
