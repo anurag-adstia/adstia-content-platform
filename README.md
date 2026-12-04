@@ -74,6 +74,7 @@ other database (test, CI, production) is changed only by committed migrations, s
 | `npm run migrate:create -- <name>` | Create a migration after changing collections, globals or blocks |
 | `npm run migrate` / `migrate:status` | Apply pending migrations / list them |
 | `npm run migrate:check` | Fail if the schema changed without a migration (CI runs this) |
+| `npm run migrate:storyblok -- extract \| dry-run \| load` | Copy the Storyblok content into Payload (see below) |
 | `npm run generate:types` | Regenerate `src/payload/payload-types.ts` after you change collections |
 | `npm run generate:importmap` | Regenerate the admin import map after you add custom admin components |
 
@@ -85,6 +86,21 @@ other database (test, CI, production) is changed only by committed migrations, s
 4. `npm test`
 
 CI fails on a pull request whose schema change has no migration.
+
+## Moving the content from Storyblok
+
+`scripts/migrate-storyblok/` copies every Storyblok story, asset and setting into Payload (design doc §8):
+
+1. `npm run migrate:storyblok -- extract` downloads all stories into `.migration/snapshot.json` (read-only;
+   needs the Storyblok content token). Storyblok is not called again after this.
+2. `npm run migrate:storyblok -- dry-run` converts the snapshot without writing anything and lists every
+   warning in `.migration/report.md`.
+3. `npm run migrate:storyblok -- load` writes it into the database in `PAYLOAD_DATABASE_URL`: media, pages,
+   then the navigation and site schema. It only writes to a database on this machine. Run it again at any
+   time: documents are matched by their Storyblok ID and updated, never duplicated. `--only=<path>` reloads
+   one page.
+
+Stories that were never published in Storyblok are loaded as drafts; the report lists them.
 
 ## Tests and CI
 
@@ -106,5 +122,5 @@ CI fails on a pull request whose schema change has no migration.
 The phased plan is in `docs/architecture/payload-migration-design.md` §10.
 
 - ~~Model the Storyblok content types as Payload collections, globals and blocks.~~ Done.
-- Write the Storyblok → Payload content migration (see the mapping doc).
+- ~~Write the Storyblok → Payload content migration (see the mapping doc).~~ Done (`npm run migrate:storyblok`).
 - Switch the data fetching in `src/app/(frontend)` from Storyblok to the Payload Local API, then remove the Storyblok packages.

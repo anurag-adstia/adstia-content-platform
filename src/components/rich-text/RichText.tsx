@@ -62,12 +62,22 @@ const renderNodes = (nodes: LexicalNode[] | undefined, ctx: BlockContext): React
   return out.length ? out : null;
 };
 
+/** Text colour from a text node's style ("color: #077DFF;"), or null. */
+const textColor = (style: unknown): string | null =>
+  typeof style === "string" ? (/(?:^|;)\s*color:\s*([^;]+)/.exec(style)?.[1].trim() ?? null) : null;
+
+/**
+ * Text with its formats, in a coloured span when it has a colour (Storyblok's text colour mark,
+ * rendered as <span style="color:…"> around the formatting).
+ */
 const renderText = (node: LexicalNode): ReactNode => {
   const format = typeof node.format === "number" ? node.format : 0;
-  return FORMATS.reduceRight<ReactNode>(
+  const text = FORMATS.reduceRight<ReactNode>(
     (children, [bit, Tag]) => (format & bit ? <Tag>{children}</Tag> : children),
     String(node.text ?? "")
   );
+  const color = textColor(node.style);
+  return color ? <span style={{ color }}>{text}</span> : text;
 };
 
 const linkHref = (fields: Record<string, unknown> | undefined): string => {
