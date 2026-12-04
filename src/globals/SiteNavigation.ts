@@ -1,5 +1,7 @@
 import type { ArrayField, GlobalConfig } from "payload";
 
+import { isAdmin } from "../access/roles";
+import { ADMIN_GROUPS } from "../collections/slugs";
 import { linkField } from "../fields/link";
 import { richText } from "../fields/richText";
 
@@ -27,8 +29,11 @@ const menuColumnsField = (name: string, label: string, dbName: string): ArrayFie
 export const SiteNavigation: GlobalConfig = {
   slug: "site-navigation",
   label: "Site Navigation",
-  admin: { group: "Site" },
-  access: { read: () => true },
+  admin: {
+    group: ADMIN_GROUPS.site,
+    description: "Header menu (with mega menus) and footer, shared by every page.",
+  },
+  access: { read: () => true, update: isAdmin },
   versions: { drafts: { autosave: false }, max: 50 },
   fields: [
     { name: "logo", type: "upload", relationTo: "media" },

@@ -1,28 +1,16 @@
-import { previewUrl } from "../lib/payload/previewUrl";
-import type { CollectionConfig } from "payload";
-
-import { publishedOrLoggedIn } from "../access/publishedOrLoggedIn";
-import { seoTab, setPublishDates, storyFields } from "../fields/page";
+import { seoTab } from "../fields/page";
 import { richText } from "../fields/richText";
+import { pageCollection } from "./shared/pageCollection";
 
 /**
  * Storyblok content type: legalPage (terms, privacy, editorial policy, research team...).
  * Unused legacy Storyblok fields (Seo, body, breadcrumbs, contentSections) are left out.
  */
-export const LegalPages: CollectionConfig = {
+export const LegalPages = pageCollection({
   slug: "legal-pages",
   labels: { singular: "Legal Page", plural: "Legal Pages" },
-  admin: {
-    useAsTitle: "name",
-    preview: (doc, { req }) => previewUrl(doc.fullSlug, req),
-    defaultColumns: ["name", "fullSlug", "_status", "updatedAt"],
-    group: "Content",
-  },
-  access: { read: publishedOrLoggedIn },
-  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
-  hooks: { beforeChange: [setPublishDates] },
+  description: "Terms, privacy policy, editorial policy and other policy pages.",
   fields: [
-    ...storyFields(),
     {
       type: "tabs",
       tabs: [
@@ -53,4 +41,4 @@ export const LegalPages: CollectionConfig = {
       ],
     },
   ],
-};
+});

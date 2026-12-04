@@ -36,37 +36,38 @@ import { HomeHeroSection, PageSection } from "./sections";
  * them once keeps the admin fast and lets blocks nest recursively (e.g. a contentSection inside
  * an accordion inside a contentSection), as they do in the Storyblok content.
  */
+/** Puts blocks under a heading in the admin's block picker. */
+const inGroup = (group: string, list: Block[]): Block[] =>
+  list.map((block) => ({ ...block, admin: { ...block.admin, group } }));
+
 export const blocks: Block[] = [
-  // Content
-  Accordion,
-  Button,
-  CardsWrapper,
-  ContentSection,
-  CtaBox,
-  Faq,
-  IllustratedCard,
-  InsuranceCalculator,
-  LogoCarousel,
-  NestedContentSection,
-  ProsCons,
-  QuickFacts,
-  SimpleTable,
-  Sources,
-  Tabs,
-  // Charts
-  ChartBarGrouped,
-  ChartBarHorizontal,
-  ChartCircle,
-  // Carrier cards
-  CarrierCardWrapper,
-  CarrierCardSmall,
-  ComparisonCarrierCard,
-  DetailedCarrierCardItem,
-  MapCarrierCardItem,
-  ReviewsCarrierCardItem,
-  ShortCarrierCardItem,
-  SmallCarrierCardGrid,
-  // Page sections
-  HomeHeroSection,
-  PageSection,
+  ...inGroup("Content", [
+    Accordion,
+    Button,
+    CardsWrapper,
+    ContentSection,
+    CtaBox,
+    Faq,
+    IllustratedCard,
+    InsuranceCalculator,
+    LogoCarousel,
+    NestedContentSection,
+    ProsCons,
+    QuickFacts,
+    SimpleTable,
+    Sources,
+    Tabs,
+  ]),
+  ...inGroup("Charts", [ChartBarGrouped, ChartBarHorizontal, ChartCircle]),
+  ...inGroup("Carrier cards", [
+    CarrierCardWrapper,
+    CarrierCardSmall,
+    ComparisonCarrierCard,
+    DetailedCarrierCardItem,
+    MapCarrierCardItem,
+    ReviewsCarrierCardItem,
+    ShortCarrierCardItem,
+    SmallCarrierCardGrid,
+  ]),
+  ...inGroup("Page sections", [HomeHeroSection, PageSection]),
 ];

@@ -1,13 +1,19 @@
 import type { GlobalConfig } from "payload";
 
+import { isAdmin } from "../access/roles";
+import { ADMIN_GROUPS } from "../collections/slugs";
 import { listItemsField } from "../fields/shared";
 
 /** Storyblok story "site-schema": Organization JSON-LD data rendered in the site <head>. */
 export const SiteSchema: GlobalConfig = {
   slug: "site-schema",
-  label: "Site Schema (JSON-LD)",
-  admin: { group: "Site" },
-  access: { read: () => true },
+  label: "Organization Schema",
+  admin: {
+    group: ADMIN_GROUPS.site,
+    description:
+      "Company details published as Organization structured data (JSON-LD) for search engines.",
+  },
+  access: { read: () => true, update: isAdmin },
   versions: { drafts: { autosave: false }, max: 50 },
   fields: [
     {

@@ -9,6 +9,7 @@
  */
 import type { Block, CollectionSlug, Field, FlattenedBlock, Payload } from "payload";
 
+import { PAGE_COLLECTION_SLUGS } from "../../collections/slugs";
 import { lexicalToStoryblok } from "./lexicalToStoryblok";
 
 export type StoryblokStory = {
@@ -35,13 +36,7 @@ type Ctx = {
 };
 
 /** Collections that are pages on the site, in lookup priority order. */
-export const PAGE_COLLECTIONS = [
-  "insurance-pages",
-  "carrier-pages",
-  "legal-pages",
-  "pages",
-  "authors",
-] as const satisfies CollectionSlug[];
+export const PAGE_COLLECTIONS = PAGE_COLLECTION_SLUGS;
 
 const CONTENT_TYPES: Record<string, string> = {
   "insurance-pages": "insurancePage",

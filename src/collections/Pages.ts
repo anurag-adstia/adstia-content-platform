@@ -1,7 +1,5 @@
-import { previewUrl } from "../lib/payload/previewUrl";
-import type { CollectionConfig, Condition } from "payload";
+import type { Condition } from "payload";
 
-import { publishedOrLoggedIn } from "../access/publishedOrLoggedIn";
 import { HOME_SECTION_BLOCK_SLUGS } from "../blocks/slugs";
 import {
   colTypeOptions,
@@ -12,9 +10,10 @@ import {
   sectionBgColorOptions,
   textAlignOptions,
 } from "../fields/options";
-import { seoTab, setPublishDates, storyFields } from "../fields/page";
+import { seoTab } from "../fields/page";
 import { richText } from "../fields/richText";
 import { breadcrumbsField, heroSectionField } from "../fields/shared";
+import { pageCollection } from "./shared/pageCollection";
 
 /**
  * One-off page types from Storyblok, one document each today:
@@ -33,27 +32,25 @@ const isType =
   (data) =>
     types.includes(data?.pageType);
 
-export const Pages: CollectionConfig = {
+export const Pages = pageCollection({
   slug: "pages",
-  labels: { singular: "Page", plural: "Pages" },
-  admin: {
-    useAsTitle: "name",
-    preview: (doc, { req }) => previewUrl(doc.fullSlug, req),
-    defaultColumns: ["name", "pageType", "fullSlug", "_status", "updatedAt"],
-    group: "Content",
-  },
-  access: { read: publishedOrLoggedIn },
-  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
-  hooks: { beforeChange: [setPublishDates] },
-  fields: [
-    ...storyFields(),
+  labels: { singular: "Site Page", plural: "Site Pages" },
+  description: "One-off pages with their own template: home, about, knowledge hub and tag archives.",
+  columns: ["pageType"],
+  sidebarFields: [
     {
       name: "pageType",
+      label: "Template",
       type: "select",
       required: true,
       options: PAGE_TYPES,
-      admin: { position: "sidebar" },
+      admin: {
+        position: "sidebar",
+        description: "Decides the page layout and which content fields are shown.",
+      },
     },
+  ],
+  fields: [
     {
       type: "tabs",
       tabs: [
@@ -216,4 +213,4 @@ export const Pages: CollectionConfig = {
       ],
     },
   ],
-};
+});

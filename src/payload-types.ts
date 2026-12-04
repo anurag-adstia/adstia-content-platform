@@ -235,35 +235,32 @@ export interface ButtonBlock {
   blockType: 'button';
 }
 /**
+ * One-off pages with their own template: home, about, knowledge hub and tag archives.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
  */
 export interface Page {
   id: number;
   /**
-   * Internal name (Storyblok story name). Fallback for the meta title.
+   * Used in the CMS, as the default URL slug and as the fallback meta title.
    */
   name: string;
   /**
-   * Last URL segment, e.g. gap-insurance
+   * Folder the page lives in, e.g. "car-insurance/types". Empty for top level.
    */
-  slug: string;
+  parentPath?: string | null;
   /**
-   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   * Last part of the URL. Filled in from the name when left empty.
    */
-  fullSlug: string;
+  slug?: string | null;
   /**
-   * Set automatically on first publish.
+   * Generated: parent path + slug. The homepage is "home".
    */
-  firstPublishedAt?: string | null;
+  fullSlug?: string | null;
   /**
-   * Set automatically on every publish.
+   * Decides the page layout and which content fields are shown.
    */
-  publishedAt?: string | null;
-  /**
-   * Original Storyblok story UUID (set by the migration).
-   */
-  storyblokUuid?: string | null;
   pageType: 'home' | 'about' | 'blog' | 'archive';
   heroSection?: {
     heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
@@ -418,24 +415,53 @@ export interface Page {
   };
   layout?: 'fixed-width' | null;
   productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
+  /**
+   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
+   */
   metaTitle?: string | null;
+  /**
+   * Shown under the title in search results. Aim for 120–160 characters.
+   */
   metaDescription?: string | null;
+  /**
+   * Used when the page is shared. 1200 × 630 px works best.
+   */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * Set on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Set by the Storyblok migration.
+   */
+  storyblokUuid?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Images and files used on the site.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  /**
+   * What the image shows, e.g. "GEICO logo". Not "image of…".
+   */
   alt?: string | null;
+  /**
+   * Optional tooltip text.
+   */
   title?: string | null;
   /**
-   * Original Storyblok asset id (set by the migration).
+   * Set by the Storyblok migration.
    */
   storyblokAssetId?: number | null;
   updatedAt: string;
@@ -451,37 +477,31 @@ export interface Media {
   focalY?: number | null;
 }
 /**
+ * Guides and explainers, e.g. car insurance types, coverage and state guides.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "insurance-pages".
  */
 export interface InsurancePage {
   id: number;
   /**
-   * Internal name (Storyblok story name). Fallback for the meta title.
+   * Used in the CMS, as the default URL slug and as the fallback meta title.
    */
   name: string;
   /**
-   * Last URL segment, e.g. gap-insurance
+   * Folder the page lives in, e.g. "car-insurance/types". Empty for top level.
    */
-  slug: string;
+  parentPath?: string | null;
   /**
-   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   * Last part of the URL. Filled in from the name when left empty.
    */
-  fullSlug: string;
+  slug?: string | null;
   /**
-   * Set automatically on first publish.
+   * Generated: parent path + slug. The homepage is "home".
    */
-  firstPublishedAt?: string | null;
+  fullSlug?: string | null;
   /**
-   * Set automatically on every publish.
-   */
-  publishedAt?: string | null;
-  /**
-   * Original Storyblok story UUID (set by the migration).
-   */
-  storyblokUuid?: string | null;
-  /**
-   * Listing tags, e.g. "reviews".
+   * Puts the page in tag listings and archives, e.g. "reviews".
    */
   storyTags?: string[] | null;
   heroSection?: {
@@ -570,7 +590,13 @@ export interface InsurancePage {
         }[]
       | null;
   };
+  /**
+   * Optional sections shown above the content sections.
+   */
   pageSection?: PageSectionBlock[] | null;
+  /**
+   * The body of the page. Each group shares one background; add blocks inside it.
+   */
   contentSections?:
     | {
         bgColor?: ('dark' | 'medium' | 'light') | null;
@@ -579,23 +605,39 @@ export interface InsurancePage {
         id?: string | null;
       }[]
     | null;
-  pageType?: 'insurance' | null;
+  /**
+   * Main author or authors.
+   */
+  author?: (number | Author)[] | null;
+  /**
+   * Editors.
+   */
+  editor?: (number | Author)[] | null;
+  /**
+   * Expert reviewers.
+   */
+  reviewer?: (number | Author)[] | null;
+  /**
+   * Data and fact checkers.
+   */
+  dataReviewer?: (number | Author)[] | null;
+  /**
+   * Insurance product; picks the quiz and carrier data.
+   */
   productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
   layout?: 'fixed-width' | null;
+  pageType?: 'insurance' | null;
   statePage?: boolean | null;
   /**
-   * Two-letter state code, e.g. TX
+   * Two-letter state code, e.g. TX. Filters carrier data.
    */
   stateList?: string | null;
-  tags?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
+  /**
+   * Date of the last real editorial review, shown to readers.
+   */
+  lastEditorialUpdate?: string | null;
   disableLastUpdated?: boolean | null;
   showLastUpdatedBelowHero?: boolean | null;
-  lastEditorialUpdate?: string | null;
   relatedMode?: ('auto' | 'manual') | null;
   relatedCardLayout?: ('list' | 'grid') | null;
   manualRelatedArticles?:
@@ -610,50 +652,67 @@ export interface InsurancePage {
           }
       )[]
     | null;
-  author?: (number | Author)[] | null;
-  editor?: (number | Author)[] | null;
-  reviewer?: (number | Author)[] | null;
-  dataReviewer?: (number | Author)[] | null;
+  tags?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
+   */
   metaTitle?: string | null;
+  /**
+   * Shown under the title in search results. Aim for 120–160 characters.
+   */
   metaDescription?: string | null;
+  /**
+   * Used when the page is shared. 1200 × 630 px works best.
+   */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * Set on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Set by the Storyblok migration.
+   */
+  storyblokUuid?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Insurance company reviews, e.g. /car-insurance/companies/geico.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "carrier-pages".
  */
 export interface CarrierPage {
   id: number;
   /**
-   * Internal name (Storyblok story name). Fallback for the meta title.
+   * Used in the CMS, as the default URL slug and as the fallback meta title.
    */
   name: string;
   /**
-   * Last URL segment, e.g. gap-insurance
+   * Folder the page lives in, e.g. "car-insurance/types". Empty for top level.
    */
-  slug: string;
+  parentPath?: string | null;
   /**
-   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   * Last part of the URL. Filled in from the name when left empty.
    */
-  fullSlug: string;
+  slug?: string | null;
   /**
-   * Set automatically on first publish.
+   * Generated: parent path + slug. The homepage is "home".
    */
-  firstPublishedAt?: string | null;
+  fullSlug?: string | null;
   /**
-   * Set automatically on every publish.
-   */
-  publishedAt?: string | null;
-  /**
-   * Original Storyblok story UUID (set by the migration).
-   */
-  storyblokUuid?: string | null;
-  /**
-   * Listing tags, e.g. "reviews".
+   * Puts the page in tag listings and archives, e.g. "reviews".
    */
   storyTags?: string[] | null;
   heroSection?: {
@@ -742,7 +801,13 @@ export interface CarrierPage {
         }[]
       | null;
   };
+  /**
+   * Optional sections shown above the content sections.
+   */
   pageSection?: PageSectionBlock[] | null;
+  /**
+   * The body of the page. Each group shares one background; add blocks inside it.
+   */
   contentSections?:
     | {
         bgColor?: ('dark' | 'medium' | 'light') | null;
@@ -786,23 +851,39 @@ export interface CarrierPage {
     prosCons?: ProsConsBlock[] | null;
     tags?: string | null;
   };
-  pageType?: 'insurance' | null;
+  /**
+   * Main author or authors.
+   */
+  author?: (number | Author)[] | null;
+  /**
+   * Editors.
+   */
+  editor?: (number | Author)[] | null;
+  /**
+   * Expert reviewers.
+   */
+  reviewer?: (number | Author)[] | null;
+  /**
+   * Data and fact checkers.
+   */
+  dataReviewer?: (number | Author)[] | null;
+  /**
+   * Insurance product; picks the quiz and carrier data.
+   */
   productType?: ('car' | 'pet' | 'home' | 'health' | 'renters' | 'life' | 'medicare') | null;
   layout?: 'fixed-width' | null;
+  pageType?: 'insurance' | null;
   statePage?: boolean | null;
   /**
-   * Two-letter state code, e.g. TX
+   * Two-letter state code, e.g. TX. Filters carrier data.
    */
   stateList?: string | null;
-  tags?:
-    | {
-        item: string;
-        id?: string | null;
-      }[]
-    | null;
+  /**
+   * Date of the last real editorial review, shown to readers.
+   */
+  lastEditorialUpdate?: string | null;
   disableLastUpdated?: boolean | null;
   showLastUpdatedBelowHero?: boolean | null;
-  lastEditorialUpdate?: string | null;
   relatedMode?: ('auto' | 'manual') | null;
   relatedCardLayout?: ('list' | 'grid') | null;
   manualRelatedArticles?:
@@ -817,48 +898,65 @@ export interface CarrierPage {
           }
       )[]
     | null;
-  author?: (number | Author)[] | null;
-  editor?: (number | Author)[] | null;
-  reviewer?: (number | Author)[] | null;
-  dataReviewer?: (number | Author)[] | null;
+  tags?:
+    | {
+        item: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
+   */
   metaTitle?: string | null;
+  /**
+   * Shown under the title in search results. Aim for 120–160 characters.
+   */
   metaDescription?: string | null;
+  /**
+   * Used when the page is shared. 1200 × 630 px works best.
+   */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * Set on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Set by the Storyblok migration.
+   */
+  storyblokUuid?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Terms, privacy policy, editorial policy and other policy pages.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "legal-pages".
  */
 export interface LegalPage {
   id: number;
   /**
-   * Internal name (Storyblok story name). Fallback for the meta title.
+   * Used in the CMS, as the default URL slug and as the fallback meta title.
    */
   name: string;
   /**
-   * Last URL segment, e.g. gap-insurance
+   * Folder the page lives in, e.g. "car-insurance/types". Empty for top level.
    */
-  slug: string;
+  parentPath?: string | null;
   /**
-   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   * Last part of the URL. Filled in from the name when left empty.
    */
-  fullSlug: string;
+  slug?: string | null;
   /**
-   * Set automatically on first publish.
+   * Generated: parent path + slug. The homepage is "home".
    */
-  firstPublishedAt?: string | null;
-  /**
-   * Set automatically on every publish.
-   */
-  publishedAt?: string | null;
-  /**
-   * Original Storyblok story UUID (set by the migration).
-   */
-  storyblokUuid?: string | null;
+  fullSlug?: string | null;
   title: string;
   subtitle?: string | null;
   effectiveDate?: string | null;
@@ -878,43 +976,64 @@ export interface LegalPage {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
+   */
   metaTitle?: string | null;
+  /**
+   * Shown under the title in search results. Aim for 120–160 characters.
+   */
   metaDescription?: string | null;
+  /**
+   * Used when the page is shared. 1200 × 630 px works best.
+   */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * Set on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Set by the Storyblok migration.
+   */
+  storyblokUuid?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Writers, editors and reviewers. Each one has a public profile page.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "authors".
  */
 export interface Author {
   id: number;
+  /**
+   * Full name, as shown on the site. Also the default URL slug.
+   */
   name: string;
   /**
-   * Last URL segment, e.g. gap-insurance
+   * Folder the page lives in, e.g. "car-insurance/types". Empty for top level.
    */
-  slug: string;
+  parentPath?: string | null;
   /**
-   * Full URL path without the leading slash, e.g. car-insurance/types/gap-insurance. The homepage is "home".
+   * Last part of the URL. Filled in from the name when left empty.
    */
-  fullSlug: string;
+  slug?: string | null;
   /**
-   * Set automatically on first publish.
+   * Generated: parent path + slug. The homepage is "home".
    */
-  firstPublishedAt?: string | null;
-  /**
-   * Set automatically on every publish.
-   */
-  publishedAt?: string | null;
-  /**
-   * Original Storyblok story UUID (set by the migration).
-   */
-  storyblokUuid?: string | null;
+  fullSlug?: string | null;
   jobTitle?: string | null;
   profileImage?: (number | null) | Media;
+  /**
+   * One or two sentences, shown in author boxes on articles.
+   */
   shortBio?: {
     root: {
       type: string;
@@ -930,6 +1049,9 @@ export interface Author {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Shown on the author's profile page.
+   */
   fullBio?: {
     root: {
       type: string;
@@ -1035,7 +1157,22 @@ export interface Author {
      */
     anchor?: string | null;
   };
+  /**
+   * How the author's articles are listed on the profile page.
+   */
   relatedArticleLayout?: ('list' | 'grid') | null;
+  /**
+   * Set on first publish.
+   */
+  firstPublishedAt?: string | null;
+  /**
+   * Set on every publish.
+   */
+  publishedAt?: string | null;
+  /**
+   * Set by the Storyblok migration.
+   */
+  storyblokUuid?: string | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -1888,11 +2025,18 @@ export interface ChartCircleBlock {
   blockType: 'chartCircle';
 }
 /**
+ * People who can log in to the CMS. Only admins can add users or change roles.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
   id: number;
+  name?: string | null;
+  /**
+   * Admins manage users and site settings. Editors manage content.
+   */
+  role: 'admin' | 'editor';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -2013,11 +2157,9 @@ export interface PayloadMigration {
  */
 export interface PagesSelect<T extends boolean = true> {
   name?: T;
+  parentPath?: T;
   slug?: T;
   fullSlug?: T;
-  firstPublishedAt?: T;
-  publishedAt?: T;
-  storyblokUuid?: T;
   pageType?: T;
   heroSection?:
     | T
@@ -2113,6 +2255,9 @@ export interface PagesSelect<T extends boolean = true> {
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2123,11 +2268,9 @@ export interface PagesSelect<T extends boolean = true> {
  */
 export interface InsurancePagesSelect<T extends boolean = true> {
   name?: T;
+  parentPath?: T;
   slug?: T;
   fullSlug?: T;
-  firstPublishedAt?: T;
-  publishedAt?: T;
-  storyblokUuid?: T;
   storyTags?: T;
   heroSection?:
     | T
@@ -2190,31 +2333,34 @@ export interface InsurancePagesSelect<T extends boolean = true> {
         contentSection?: T | {};
         id?: T;
       };
-  pageType?: T;
+  author?: T;
+  editor?: T;
+  reviewer?: T;
+  dataReviewer?: T;
   productType?: T;
   layout?: T;
+  pageType?: T;
   statePage?: T;
   stateList?: T;
+  lastEditorialUpdate?: T;
+  disableLastUpdated?: T;
+  showLastUpdatedBelowHero?: T;
+  relatedMode?: T;
+  relatedCardLayout?: T;
+  manualRelatedArticles?: T;
   tags?:
     | T
     | {
         item?: T;
         id?: T;
       };
-  disableLastUpdated?: T;
-  showLastUpdatedBelowHero?: T;
-  lastEditorialUpdate?: T;
-  relatedMode?: T;
-  relatedCardLayout?: T;
-  manualRelatedArticles?: T;
-  author?: T;
-  editor?: T;
-  reviewer?: T;
-  dataReviewer?: T;
   metaTitle?: T;
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2225,11 +2371,9 @@ export interface InsurancePagesSelect<T extends boolean = true> {
  */
 export interface CarrierPagesSelect<T extends boolean = true> {
   name?: T;
+  parentPath?: T;
   slug?: T;
   fullSlug?: T;
-  firstPublishedAt?: T;
-  publishedAt?: T;
-  storyblokUuid?: T;
   storyTags?: T;
   heroSection?:
     | T
@@ -2301,31 +2445,34 @@ export interface CarrierPagesSelect<T extends boolean = true> {
         prosCons?: T | {};
         tags?: T;
       };
-  pageType?: T;
+  author?: T;
+  editor?: T;
+  reviewer?: T;
+  dataReviewer?: T;
   productType?: T;
   layout?: T;
+  pageType?: T;
   statePage?: T;
   stateList?: T;
+  lastEditorialUpdate?: T;
+  disableLastUpdated?: T;
+  showLastUpdatedBelowHero?: T;
+  relatedMode?: T;
+  relatedCardLayout?: T;
+  manualRelatedArticles?: T;
   tags?:
     | T
     | {
         item?: T;
         id?: T;
       };
-  disableLastUpdated?: T;
-  showLastUpdatedBelowHero?: T;
-  lastEditorialUpdate?: T;
-  relatedMode?: T;
-  relatedCardLayout?: T;
-  manualRelatedArticles?: T;
-  author?: T;
-  editor?: T;
-  reviewer?: T;
-  dataReviewer?: T;
   metaTitle?: T;
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2336,11 +2483,9 @@ export interface CarrierPagesSelect<T extends boolean = true> {
  */
 export interface LegalPagesSelect<T extends boolean = true> {
   name?: T;
+  parentPath?: T;
   slug?: T;
   fullSlug?: T;
-  firstPublishedAt?: T;
-  publishedAt?: T;
-  storyblokUuid?: T;
   title?: T;
   subtitle?: T;
   effectiveDate?: T;
@@ -2350,6 +2495,9 @@ export interface LegalPagesSelect<T extends boolean = true> {
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2360,11 +2508,9 @@ export interface LegalPagesSelect<T extends boolean = true> {
  */
 export interface AuthorsSelect<T extends boolean = true> {
   name?: T;
+  parentPath?: T;
   slug?: T;
   fullSlug?: T;
-  firstPublishedAt?: T;
-  publishedAt?: T;
-  storyblokUuid?: T;
   jobTitle?: T;
   profileImage?: T;
   shortBio?: T;
@@ -2390,6 +2536,9 @@ export interface AuthorsSelect<T extends boolean = true> {
         anchor?: T;
       };
   relatedArticleLayout?: T;
+  firstPublishedAt?: T;
+  publishedAt?: T;
+  storyblokUuid?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2419,6 +2568,8 @@ export interface MediaSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -2478,6 +2629,8 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * Header menu (with mega menus) and footer, shared by every page.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-navigation".
  */
@@ -2707,6 +2860,8 @@ export interface SiteNavigation {
   createdAt?: string | null;
 }
 /**
+ * Company details published as Organization structured data (JSON-LD) for search engines.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-schema".
  */

@@ -11,6 +11,7 @@ import { InsurancePages } from "./collections/InsurancePages";
 import { LegalPages } from "./collections/LegalPages";
 import { Media } from "./collections/Media";
 import { Pages } from "./collections/Pages";
+import { PAGE_COLLECTION_SLUGS } from "./collections/slugs";
 import { Users } from "./collections/Users";
 import { defaultEditor } from "./fields/richText";
 import { SiteNavigation } from "./globals/SiteNavigation";
@@ -34,11 +35,12 @@ export default buildConfig({
     meta: {
       titleSuffix: "- Affordable Plans CMS",
     },
+    dateFormat: "MMM d, yyyy h:mm a",
     // Storyblok-style visual editing: the real page renders next to the form and refreshes on
     // every (auto)save. See src/app/(frontend)/next/preview and LivePreviewListener.
     livePreview: {
       url: ({ data, req }) => previewUrl(data?.fullSlug, req),
-      collections: ["pages", "insurance-pages", "carrier-pages", "legal-pages", "authors"],
+      collections: [...PAGE_COLLECTION_SLUGS],
       openByDefault: true,
       breakpoints: [
         { label: "Mobile", name: "mobile", width: 375, height: 667 },
@@ -48,6 +50,7 @@ export default buildConfig({
     },
   },
   // Content models ported from Storyblok. See docs/storyblok-to-payload.md for the mapping.
+  // The order here is the order in the admin sidebar (grouped by admin.group).
   collections: [Pages, InsurancePages, CarrierPages, LegalPages, Authors, Media, Users],
   globals: [SiteNavigation, SiteSchema],
   blocks,

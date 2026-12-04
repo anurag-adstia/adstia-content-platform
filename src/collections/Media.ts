@@ -1,24 +1,55 @@
 import type { CollectionConfig } from "payload";
 
+import { isAdmin, isStaff } from "../access/roles";
+import { ADMIN_GROUPS } from "./slugs";
+
 export const Media: CollectionConfig = {
   slug: "media",
-  admin: { group: "Content" },
+  labels: { singular: "Media", plural: "Media" },
+  admin: {
+    group: ADMIN_GROUPS.media,
+    description: "Images and files used on the site.",
+    useAsTitle: "filename",
+    defaultColumns: ["filename", "alt", "mimeType", "updatedAt"],
+    listSearchableFields: ["filename", "alt", "title"],
+    pagination: { defaultLimit: 50 },
+  },
   access: {
     read: () => true,
+    create: isStaff,
+    update: isStaff,
+    delete: isAdmin,
+  },
+  upload: {
+    mimeTypes: ["image/*", "application/pdf"],
+    focalPoint: true,
+    displayPreview: true,
   },
   fields: [
     {
-      // Optional: many Storyblok assets have no alt text, and the migration must not fail on them.
       name: "alt",
+      label: "Alt text",
       type: "text",
+      // Required for new uploads (accessibility and SEO). The Storyblok migration sets
+      // `context.migration`, because many Storyblok assets have no alt text and must still import.
+      validate: (value: unknown, { req }: { req: { context?: Record<string, unknown> } }) =>
+        req.context?.migration || (typeof value === "string" && value.trim())
+          ? true
+          : "Describe the image for screen readers and search engines.",
+      admin: { description: 'What the image shows, e.g. "GEICO logo". Not "image of…".' },
     },
-    { name: "title", type: "text" },
+    { name: "title", type: "text", admin: { description: "Optional tooltip text." } },
     {
       name: "storyblokAssetId",
+      label: "Storyblok asset ID",
       type: "number",
       index: true,
-      admin: { readOnly: true, description: "Original Storyblok asset id (set by the migration)." },
+      admin: {
+        readOnly: true,
+        position: "sidebar",
+        condition: (data) => Boolean(data?.storyblokAssetId),
+        description: "Set by the Storyblok migration.",
+      },
     },
   ],
-  upload: true,
 };
