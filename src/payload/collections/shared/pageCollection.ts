@@ -11,6 +11,11 @@ import {
   storyblokUuidField,
   urlFields,
 } from "../../fields/page";
+import {
+  rememberLiveStatus,
+  revalidatePagesAfterChange,
+  revalidatePagesAfterDelete,
+} from "../../hooks/revalidate";
 import { previewUrl } from "../../utils/previewUrl";
 import { ADMIN_GROUPS, type PageCollectionSlug } from "../slugs";
 
@@ -69,7 +74,9 @@ export const pageCollection = ({
   versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
   hooks: {
     beforeValidate: [resolvePageUrl(slug)],
-    beforeChange: [requireUrlOnPublish(slug), setPublishDates],
+    beforeChange: [requireUrlOnPublish(slug), setPublishDates, rememberLiveStatus],
+    afterChange: [revalidatePagesAfterChange],
+    afterDelete: [revalidatePagesAfterDelete],
   },
   fields: [
     nameDescription

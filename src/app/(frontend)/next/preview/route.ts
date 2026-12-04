@@ -2,22 +2,23 @@ import { draftMode } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
-import { getPayloadClient } from "@/lib/payload/pages";
+import { getPreviewUser } from "@/cms";
 
 /**
  * Enables Next.js draft mode and redirects to the page, so it renders the latest Payload draft.
- * Used by the admin's Live Preview and Preview button. Only logged-in Payload users can enable it.
+ * Used by the admin's Live Preview and Preview button. Only CMS admins and editors can enable it.
  */
 export async function GET(req: NextRequest) {
   const path = req.nextUrl.searchParams.get("path") || "/";
-  if (!path.startsWith("/") || path.startsWith("//")) {
+  // Same-site paths only: "//host" and "/\host" are treated as other sites by browsers.
+  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) {
     return new Response("Invalid path", { status: 400 });
   }
 
-  const payload = await getPayloadClient();
-  const { user } = await payload.auth({ headers: req.headers });
-  if (!user) {
-    return new Response("You must be logged in to Payload to preview drafts.", { status: 403 });
+  if (!(await getPreviewUser(req.headers))) {
+    return new Response("Log in to the CMS as an admin or editor to preview drafts.", {
+      status: 403,
+    });
   }
 
   (await draftMode()).enable();
