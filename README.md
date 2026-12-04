@@ -68,7 +68,7 @@ other database (test, CI, production) is changed only by committed migrations, s
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server |
-| `npm run build` / `npm start` | Make a production build / serve it. Production needs `PAYLOAD_PUBLIC_SERVER_URL`; for a local build set it to `http://localhost:3000` |
+| `npm run build` / `npm start` | Make a production build / serve it. `npm start` needs `PAYLOAD_PUBLIC_SERVER_URL` (e.g. `http://localhost:3000` locally); the build does not |
 | `npm test` | All tests. `test:unit` needs nothing; `test:integration` needs the Docker Postgres |
 | `npm run typecheck` / `npm run lint:cms` | Type-check / lint the CMS code strictly (what CI runs) |
 | `npm run migrate:create -- <name>` | Create a migration after changing collections, globals or blocks |
@@ -109,7 +109,9 @@ Stories that were never published in Storyblok are loaded as drafts; the report 
   database built from the committed migrations. They never touch the dev database (set `TEST_DATABASE_URL`
   to use another server; its name must end in `_test`).
 - **CI** (`.github/workflows/ci.yml`) runs on every pull request: type-check, strict lint of the CMS code,
-  unit tests, migrations on an empty database, the migration drift check, and integration tests.
+  unit tests, migrations on an empty database, the migration drift check, integration tests and a
+  production build. The build needs the repository secret `STORYBLOK_CONTENT_API_ACCESS_TOKEN` (the
+  read-only Storyblok content token), because `/sitemap.xml` is still built from Storyblok.
 
 ## Notes
 
