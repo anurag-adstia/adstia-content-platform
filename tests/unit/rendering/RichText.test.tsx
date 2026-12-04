@@ -30,6 +30,13 @@ describe("RichText", () => {
     expect(html({ type: "heading", tag: "bogus", children: [text("A")] })).toBe("<h2>A</h2>");
   });
 
+  it("renders text colour as a span around the formatting, as Storyblok did", () => {
+    expect(html(p({ ...text("x", 1), style: "color: #077DFF;" }))).toBe(
+      '<p><span style="color:#077DFF"><b>x</b></span></p>'
+    );
+    expect(html(p({ ...text("y"), style: "font-size: 2px" }))).toBe("<p>y</p>");
+  });
+
   it("nests text formats in a stable order", () => {
     expect(html(p(text("x", 1 | 2)))).toBe("<p><b><i>x</i></b></p>");
     expect(html(p(text("x", 16)), p(text("y", 64)))).toBe("<p><code>x</code></p><p><sup>y</sup></p>");

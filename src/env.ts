@@ -22,6 +22,8 @@ const postgresUrl = z
 const serverSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    /** Set by Next.js: "phase-production-build" while `next build` runs. */
+    NEXT_PHASE: optional(z.string()),
 
     PAYLOAD_DATABASE_URL: postgresUrl,
     PAYLOAD_SECRET: z
@@ -63,7 +65,11 @@ const serverSchema = z
         });
       }
     }
-    if (env.NODE_ENV === "production" && !env.PAYLOAD_PUBLIC_SERVER_URL) {
+    // Needed by the running server only (live preview, CSRF checks): `next build` also runs with
+    // NODE_ENV=production and loads every route, but nothing it outputs depends on the URL, so
+    // the build does not need it. The server still refuses to start without it.
+    const building = env.NEXT_PHASE === "phase-production-build";
+    if (env.NODE_ENV === "production" && !building && !env.PAYLOAD_PUBLIC_SERVER_URL) {
       ctx.addIssue({
         code: "custom",
         path: ["PAYLOAD_PUBLIC_SERVER_URL"],
@@ -78,7 +84,9 @@ export type ServerEnv = z.infer<typeof serverSchema>;
 export const parseServerEnv = (source: Record<string, string | undefined>): ServerEnv => {
   const result = serverSchema.safeParse(source);
   if (!result.success) {
-    const lines = result.error.issues.map((issue) => `  - ${issue.path.join(".")} ${issue.message}`);
+    const lines = result.error.issues.map(
+      (issue) => `  - ${issue.path.join(".")} ${issue.message}`
+    );
     throw new Error(`Invalid environment variables:\n${lines.join("\n")}\nSee .env.example.`);
   }
   return result.data;

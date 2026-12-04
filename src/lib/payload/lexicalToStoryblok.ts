@@ -76,8 +76,15 @@ const inline = (children: LexicalNode[] = [], marks: StoryblokMark[] = []): Stor
   children.flatMap((node): StoryblokNode[] => {
     switch (node.type) {
       case "text": {
+        // Text colour (style "color: …;") is Storyblok's textStyle mark, inside links and
+        // outside bold/italic, as Storyblok ordered them.
+        const color =
+          typeof node.style === "string"
+            ? /(?:^|;)\s*color:\s*([^;]+)/.exec(node.style)?.[1].trim()
+            : undefined;
         const textMarks = [
           ...marks,
+          ...(color ? [{ type: "textStyle", attrs: { color } }] : []),
           ...FORMAT_MARKS.filter(([bit]) => (node.format ?? 0) & bit).map(([, type]) => ({ type })),
         ];
         return [

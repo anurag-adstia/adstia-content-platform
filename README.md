@@ -68,12 +68,13 @@ other database (test, CI, production) is changed only by committed migrations, s
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server |
-| `npm run build` / `npm start` | Make a production build / serve it. Production needs `PAYLOAD_PUBLIC_SERVER_URL`; for a local build set it to `http://localhost:3000` |
+| `npm run build` / `npm start` | Make a production build / serve it. `npm start` needs `PAYLOAD_PUBLIC_SERVER_URL` (e.g. `http://localhost:3000` locally); the build does not |
 | `npm test` | All tests. `test:unit` needs nothing; `test:integration` needs the Docker Postgres |
 | `npm run typecheck` / `npm run lint:cms` | Type-check / lint the CMS code strictly (what CI runs) |
 | `npm run migrate:create -- <name>` | Create a migration after changing collections, globals or blocks |
 | `npm run migrate` / `migrate:status` | Apply pending migrations / list them |
 | `npm run migrate:check` | Fail if the schema changed without a migration (CI runs this) |
+| `npm run migrate:storyblok -- extract \| dry-run \| load` | Copy the Storyblok content into Payload (see below) |
 | `npm run generate:types` | Regenerate `src/payload/payload-types.ts` after you change collections |
 | `npm run generate:importmap` | Regenerate the admin import map after you add custom admin components |
 
@@ -86,6 +87,21 @@ other database (test, CI, production) is changed only by committed migrations, s
 
 CI fails on a pull request whose schema change has no migration.
 
+## Moving the content from Storyblok
+
+`scripts/migrate-storyblok/` copies every Storyblok story, asset and setting into Payload (design doc §8):
+
+1. `npm run migrate:storyblok -- extract` downloads all stories into `.migration/snapshot.json` (read-only;
+   needs the Storyblok content token). Storyblok is not called again after this.
+2. `npm run migrate:storyblok -- dry-run` converts the snapshot without writing anything and lists every
+   warning in `.migration/report.md`.
+3. `npm run migrate:storyblok -- load` writes it into the database in `PAYLOAD_DATABASE_URL`: media, pages,
+   then the navigation and site schema. It only writes to a database on this machine. Run it again at any
+   time: documents are matched by their Storyblok ID and updated, never duplicated. `--only=<path>` reloads
+   one page.
+
+Stories that were never published in Storyblok are loaded as drafts; the report lists them.
+
 ## Tests and CI
 
 - **Unit tests** (`tests/unit`) cover pure helpers, environment validation and rendering (rich-text HTML, block registry).
@@ -93,7 +109,9 @@ CI fails on a pull request whose schema change has no migration.
   database built from the committed migrations. They never touch the dev database (set `TEST_DATABASE_URL`
   to use another server; its name must end in `_test`).
 - **CI** (`.github/workflows/ci.yml`) runs on every pull request: type-check, strict lint of the CMS code,
-  unit tests, migrations on an empty database, the migration drift check, and integration tests.
+  unit tests, migrations on an empty database, the migration drift check, integration tests and a
+  production build. The build needs the repository secret `STORYBLOK_CONTENT_API_ACCESS_TOKEN` (the
+  read-only Storyblok content token), because `/sitemap.xml` is still built from Storyblok.
 
 ## Notes
 
@@ -106,5 +124,5 @@ CI fails on a pull request whose schema change has no migration.
 The phased plan is in `docs/architecture/payload-migration-design.md` §10.
 
 - ~~Model the Storyblok content types as Payload collections, globals and blocks.~~ Done.
-- Write the Storyblok → Payload content migration (see the mapping doc).
+- ~~Write the Storyblok → Payload content migration (see the mapping doc).~~ Done (`npm run migrate:storyblok`).
 - Switch the data fetching in `src/app/(frontend)` from Storyblok to the Payload Local API, then remove the Storyblok packages.

@@ -47,3 +47,6 @@ certificates
 
 # payload local media uploads
 /media
+
+# Storyblok migration snapshots and reports (scripts/migrate-storyblok)
+/.migration
