@@ -102,6 +102,19 @@ CI fails on a pull request whose schema change has no migration.
 
 Stories that were never published in Storyblok are loaded as drafts; the report lists them.
 
+## Deploying (Netlify)
+
+The Netlify project `affordableplans-payload` builds `main`. Set these in Netlify (Project configuration → Environment variables), never in the repo:
+
+| Variable | Value |
+| --- | --- |
+| `PAYLOAD_DATABASE_URL` | The hosted Postgres for Payload: a new database, not affordableplans-net's. Create its tables once with `npm run migrate` against it. |
+| `PAYLOAD_SECRET` | A new value for production (`openssl rand -hex 32`), not the local one. |
+| `PAYLOAD_PUBLIC_SERVER_URL` | The site's public URL, e.g. `https://affordableplans-payload.netlify.app`. |
+| `NEXT_PUBLIC_*` | As on affordableplans-net. |
+
+The build fails with a clear message if the database or server URL still points to localhost (`src/env.ts`). `netlify.toml` tells Netlify's secrets scan that the `NEXT_PUBLIC_*` values are public (they are in the browser JavaScript by design); everything else is still scanned.
+
 ## Tests and CI
 
 - **Unit tests** (`tests/unit`) cover pure helpers, environment validation and rendering (rich-text HTML, block registry).
