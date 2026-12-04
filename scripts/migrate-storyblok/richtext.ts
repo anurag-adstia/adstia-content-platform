@@ -22,6 +22,13 @@ type SbNode = {
 
 type LexicalNode = Record<string, any> & { type: string };
 
+/**
+ * Whether a Storyblok link target opens a new tab: "_blank", but also a named window such as
+ * "_new" (browsers open those in a new tab). Empty, "_self", "_parent" and "_top" stay in it.
+ */
+export const opensNewTab = (target: unknown): boolean =>
+  typeof target === "string" && !["", "_self", "_parent", "_top"].includes(target.trim());
+
 export type RichTextOptions = {
   /** Converts an embedded blok into Payload block fields, or null to drop it. */
   convertBlok: (blok: any, index: number) => Record<string, unknown> | null;
@@ -75,7 +82,7 @@ export function storyblokToLexical(doc: { content?: SbNode[] }, options: RichTex
 
   /** Link fields for a Storyblok link mark. */
   const linkFields = (attrs: Record<string, any> = {}) => {
-    const newTab = attrs.target === "_blank";
+    const newTab = opensNewTab(attrs.target);
     const href = String(attrs.href ?? "");
     const anchor = attrs.anchor ? `#${attrs.anchor}` : "";
     if (attrs.linktype === "story" && attrs.uuid && !anchor) {
@@ -142,6 +149,14 @@ export function storyblokToLexical(doc: { content?: SbNode[] }, options: RichTex
     return out;
   };
 
+  /** Adds a mark (e.g. bold) to every text node that does not have it yet. */
+  const withMark = (content: SbNode[] = [], mark: string): SbNode[] =>
+    content.map((child) =>
+      child.type === "text" && !child.marks?.some((m) => m.type === mark)
+        ? { ...child, marks: [...(child.marks ?? []), { type: mark }] }
+        : child
+    );
+
   /** Inline content of several paragraphs, joined by line breaks (quotes, list items). */
   const joinParagraphs = (paragraphs: SbNode[], where: string): LexicalNode[] => {
     if (paragraphs.length > 1)
@@ -168,23 +183,29 @@ export function storyblokToLexical(doc: { content?: SbNode[] }, options: RichTex
     ];
   };
 
+  /** List items. Empty ones are dropped, as the Storyblok renderer did not show them. */
   const listItems = (list: SbNode): LexicalNode[] =>
-    (list.content ?? []).map((item, index) => {
-      const children: LexicalNode[] = [];
-      const paragraphs: SbNode[] = [];
-      const flush = () => {
-        if (paragraphs.length) children.push(...joinParagraphs(paragraphs.splice(0), "list item"));
-      };
-      for (const child of item.content ?? []) {
-        if (child.type === "paragraph") paragraphs.push(child);
-        else {
-          flush();
-          children.push(...block(child));
+    (list.content ?? [])
+      .map((item) => {
+        const children: LexicalNode[] = [];
+        const paragraphs: SbNode[] = [];
+        const flush = () => {
+          if (paragraphs.length)
+            children.push(...joinParagraphs(paragraphs.splice(0), "list item"));
+        };
+        for (const child of item.content ?? []) {
+          if (child.type === "paragraph") {
+            if (child.content?.length) paragraphs.push(child);
+          } else {
+            flush();
+            children.push(...block(child));
+          }
         }
-      }
-      flush();
-      return element("listitem", children, { value: index + 1 });
-    });
+        flush();
+        return children;
+      })
+      .filter((children) => children.length > 0)
+      .map((children, index) => element("listitem", children, { value: index + 1 }));
 
   /** Block-level node → Lexical nodes. */
   const block = (node: SbNode): LexicalNode[] => {
@@ -226,7 +247,17 @@ export function storyblokToLexical(doc: { content?: SbNode[] }, options: RichTex
         ];
       }
       case "blockquote": {
-        const paragraphs = (node.content ?? []).filter((c) => c.type === "paragraph");
+        // Lexical quotes hold text only. A heading inside a quote (the "Quick Answer" boxes)
+        // is kept as a bold first line; anything else would be lost, so it is reported.
+        const paragraphs = (node.content ?? []).flatMap((child): SbNode[] => {
+          if (child.type === "paragraph") return [child];
+          if (child.type === "heading") {
+            warnOnce("heading inside a quote kept as bold text");
+            return [{ ...child, type: "paragraph", content: withMark(child.content, "bold") }];
+          }
+          warnOnce(`"${child.type}" inside a quote is not supported; dropped`);
+          return [];
+        });
         return [element("quote", joinParagraphs(paragraphs, "quote"))];
       }
       case "horizontal_rule":

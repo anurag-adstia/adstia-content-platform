@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { chartColor } from "./chartColor";
 
 /** A donut-chart segment. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartCircleRow = {
@@ -48,8 +49,7 @@ export default function ChartCircleView({
   const items = chart.items || [];
   const total = items.reduce((sum, i) => sum + parseFloat(i.value || "0"), 0);
 
-  const getColorStyle = (color?: string | null) =>
-    color && typeof color === "string" ? `var(--${color.replace("_", "-")})` : "#CFE0FF";
+  const getColorStyle = (color?: string | null) => chartColor(color) ?? "#CFE0FF";
 
   const circumference = 2 * Math.PI * radius;
   // Running total of the values up to and including each item (separator positions).

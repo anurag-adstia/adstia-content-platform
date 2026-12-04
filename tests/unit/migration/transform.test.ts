@@ -6,6 +6,7 @@ import { InsurancePages } from "@/payload/collections/InsurancePages";
 import { Pages } from "@/payload/collections/Pages";
 
 import {
+  sharedUids,
   splitFullSlug,
   toIsoDate,
   transformStory,
@@ -228,5 +229,60 @@ describe("content", () => {
       },
     ]);
     expect(warnings).toEqual([]);
+  });
+
+  it("keeps Storyblok _uids as ids, also with Payload's sanitized id fields", () => {
+    // payload.config sanitizes every block and array to include an `id` field.
+    const idField = { name: "id", type: "text" } as const;
+    const withIds = (list: Block[]) =>
+      list.map((b) => ({ ...b, fields: [idField, ...b.fields] })) as Block[];
+    const warnings: string[] = [];
+    const data = transformStory(
+      {
+        id: 1,
+        uuid: "u",
+        name: "N",
+        slug: "n",
+        full_slug: "n",
+        created_at: "2025-01-01T00:00:00.000Z",
+        updated_at: "2025-01-01T00:00:00.000Z",
+        published_at: null,
+        first_published_at: null,
+        tag_list: [],
+        content: {
+          component: "insurancePage",
+          contentSections: [
+            {
+              _uid: "w1",
+              component: "contentSectionWrapper",
+              contentSection: [
+                { _uid: "s1", component: "sources" },
+                { _uid: "copied", component: "sources" },
+                { _uid: "copied", component: "sources" },
+              ],
+            },
+          ],
+        },
+      } as SnapshotStory,
+      InsurancePages.fields.map((f) =>
+        "name" in f && f.name === "contentSections" && f.type === "array"
+          ? { ...f, fields: [idField, ...f.fields] }
+          : f
+      ),
+      {
+        blocks: withIds(blocks as Block[]),
+        resolvers: { media: () => undefined, story: () => undefined, path: () => undefined },
+        warn: (where, message) => warnings.push(`${where}: ${message}`),
+        // "copied" is also used by another story.
+        sharedUids: sharedUids([{ content: { _uid: "copied" } }, { content: { _uid: "copied" } }]),
+      }
+    ) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- test inspection
+    expect(data.contentSections[0].id).toBe("w1");
+    // Unique _uids are kept; a shared one gets the story id, a repeat in the story a counter.
+    expect(data.contentSections[0].contentSection).toMatchObject([
+      { blockType: "sources", id: "s1" },
+      { blockType: "sources", id: "copied-1" },
+      { blockType: "sources", id: "copied-1-2" },
+    ]);
   });
 });

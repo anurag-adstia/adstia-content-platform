@@ -38,8 +38,9 @@ export const articleBylines = (doc: ArticleDoc): Bylines => ({
 
 /**
  * Dates shown with the bylines. "Updated at" is the page's last editorial update, falling back
- * to its last save. (Storyblok showed the story's updated_at; the migration copies it into
- * lastEditorialUpdate, so migrated pages keep their dates. Design doc §6.1.)
+ * to its last save. (Storyblok always showed the story's updated_at. The migration keeps each
+ * story's updated_at as updatedAt and the editors' own date as lastEditorialUpdate, so the 96
+ * articles without one show the same date as before; the 2 with one now show it. §6.1.)
  */
 export const articleDates = (doc: ArticleDoc) => ({
   lastEditorialUpdate: doc.lastEditorialUpdate ?? doc.updatedAt,

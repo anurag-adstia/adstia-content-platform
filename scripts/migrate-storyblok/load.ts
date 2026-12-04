@@ -14,7 +14,7 @@ import path from "node:path";
 import { sql } from "@payloadcms/db-postgres";
 import type { Block, CollectionSlug, Payload } from "payload";
 
-import { CONTENT_TYPE_TARGETS, transformGlobal, transformStory } from "./transform";
+import { CONTENT_TYPE_TARGETS, sharedUids, transformGlobal, transformStory } from "./transform";
 import type { DocRef, Resolvers, Snapshot, SnapshotStory, StoryblokAsset, Warning } from "./types";
 
 /** Writes skip cache revalidation (no Next server here) and relax the media alt-text rule. */
@@ -145,6 +145,8 @@ export async function load(
     globals: 0,
   };
   const blocks = payload.config.blocks as Block[];
+  // From the whole snapshot, also with --only, so a story always gets the same ids.
+  const shared = sharedUids(snapshot.stories);
 
   // Pass 1: media.
   const assets = collectAssets(snapshot);
@@ -179,6 +181,7 @@ export async function load(
         blocks,
         resolvers: { media: resolveMedia, story: () => undefined, path: () => undefined },
         warn: () => {},
+        sharedUids: shared,
       });
       const stub = await payload.create({
         collection: target.collection as any,
@@ -201,6 +204,7 @@ export async function load(
   const context = (story: SnapshotStory) => ({
     blocks,
     resolvers,
+    sharedUids: shared,
     warn: (where: string, message: string) =>
       result.warnings.push({ where: where || story.full_slug, message }),
   });

@@ -10,7 +10,7 @@
  */
 import type { Block, Field } from "payload";
 
-import { storyblokToLexical } from "./richtext";
+import { opensNewTab, storyblokToLexical } from "./richtext";
 import type { Resolvers, SnapshotStory, StoryblokAsset } from "./types";
 
 export type TransformContext = {
@@ -18,13 +18,53 @@ export type TransformContext = {
   blocks: Block[];
   resolvers: Resolvers;
   warn: (where: string, message: string) => void;
+  /** Storyblok _uids used more than once in the snapshot (see sharedUids). */
+  sharedUids?: ReadonlySet<string>;
 };
 
 type Ctx = TransformContext & {
+  /** Payload id for a Storyblok _uid (see idAllocator). */
+  idFor: (uid: string) => string;
   /** Storyblok component of the object being converted. */
   component: string;
   /** Location for warnings, e.g. "contentSections[2].contentSection[0]". */
   path: string;
+};
+
+/* ------------------------------------------------------------------ ids */
+
+/**
+ * Storyblok _uids used more than once across the snapshot (stories copied from each other share
+ * them, and some stories repeat one). Payload needs block and array-item ids to be unique.
+ */
+export const sharedUids = (stories: { content: unknown }[]): Set<string> => {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(walk);
+    else if (value && typeof value === "object") {
+      const uid = (value as { _uid?: unknown })._uid;
+      if (typeof uid === "string" && uid) (seen.has(uid) ? shared : seen).add(uid);
+      Object.values(value).forEach(walk);
+    }
+  };
+  stories.forEach((story) => walk(story.content));
+  return shared;
+};
+
+/**
+ * Ids for one story: a unique _uid is kept as it is (anchors such as #reviews-<id> use it);
+ * a shared one gets the story id, and a repeat within the story a counter. The same snapshot
+ * always gives the same ids, so re-runs update the same rows.
+ */
+const idAllocator = (storyId: number | string, shared: ReadonlySet<string> = new Set()) => {
+  const count = new Map<string, number>();
+  return (uid: string) => {
+    const n = (count.get(uid) ?? 0) + 1;
+    count.set(uid, n);
+    if (n === 1 && !shared.has(uid)) return uid;
+    return n === 1 ? `${uid}-${storyId}` : `${uid}-${storyId}-${n}`;
+  };
 };
 
 /* ------------------------------------------------------------------ mappings */
@@ -139,7 +179,7 @@ export const toIsoDate = (value: unknown): string | null => {
 
 /** A Storyblok multilink → link group `{ type, reference, url, newTab, anchor }`. */
 const convertLink = (link: any, ctx: Ctx) => {
-  const newTab = link?.target === "_blank";
+  const newTab = opensNewTab(link?.target);
   const anchor = link?.anchor || null;
   if (!link || typeof link !== "object") return { type: "custom", url: null, newTab, anchor };
   if (link.linktype === "story") {
@@ -280,10 +320,12 @@ const convertBlok = (
     ctx.warn(ctx.path, `unknown component "${blok.component}"; dropped`);
     return null;
   }
+  // The Storyblok _uid becomes the block id (anchors such as #reviews-<id> use it). It goes
+  // last: Payload's sanitized config gives every block an "id" field, which converts to null.
   return {
     blockType: slug,
-    ...(blok._uid ? { id: blok._uid } : {}),
     ...convertFields(block.fields, blok, { ...ctx, component: blok.component }),
+    ...(blok._uid ? { id: ctx.idFor(blok._uid) } : {}),
   };
 };
 
@@ -328,12 +370,12 @@ function convertValue(field: Field & { name: string }, value: any, ctx: Ctx): un
       return convertRichText(value, ctx);
     case "array":
       return (Array.isArray(value) ? value : []).map((item: any, index: number) => ({
-        ...(item?._uid ? { id: item._uid } : {}),
         ...convertFields(field.fields, item ?? {}, {
           ...ctx,
           component: item?.component ?? field.name,
           path: `${ctx.path}.${field.name}[${index}]`,
         }),
+        ...(item?._uid ? { id: ctx.idFor(item._uid) } : {}), // last, as in convertBlok
       }));
     case "blocks": {
       const allowed = (field.blockReferences ?? field.blocks).map((b) =>
@@ -452,7 +494,12 @@ export function transformStory(story: SnapshotStory, fields: Field[], context: T
   const content = convertFields(
     fields,
     story.content,
-    { ...context, component, path: story.full_slug },
+    {
+      ...context,
+      component,
+      path: story.full_slug,
+      idFor: idAllocator(story.id, context.sharedUids),
+    },
     skip
   );
   return { ...content, ...storyFields(story, fields) };
@@ -464,5 +511,6 @@ export function transformGlobal(story: SnapshotStory, fields: Field[], context: 
     ...context,
     component: story.content?.component,
     path: story.full_slug,
+    idFor: idAllocator(story.id, context.sharedUids),
   });
 }
