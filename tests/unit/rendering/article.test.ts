@@ -137,4 +137,23 @@ describe("relatedArticlesProps", () => {
       component: "insurancePage",
     });
   });
+
+  it("matches carrier pages against carrier pages, as the Storyblok carrier template did", () => {
+    const props = relatedArticlesProps("carrier-pages", page({ id: 4 }), [
+      {
+        key: "payload-carrier-pages-5",
+        collection: "carrier-pages",
+        title: "Allstate",
+        fullSlug: "car-insurance/companies/allstate",
+        productType: "car",
+        imageUrl: null,
+        lastUpdated: null,
+      },
+    ]);
+    expect(props.current).toMatchObject({
+      uuid: "payload-carrier-pages-4",
+      component: "carrierPage",
+    });
+    expect(props.allArticles[0]).toMatchObject({ component: "carrierPage" });
+  });
 });

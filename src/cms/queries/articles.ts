@@ -7,11 +7,14 @@ import { CACHE_TAGS } from "@/payload/cacheTags";
 import { cached } from "../cache";
 import { getPayloadClient } from "../client";
 
+/** Page collections whose pages are articles (they share their fields). */
+export type ArticleCollection = "insurance-pages" | "carrier-pages";
+
 /** What an article card needs (related articles). */
 export type ArticleSummary = {
   /** Stable key: the Storyblok UUID for migrated pages, otherwise the Payload id. */
   key: string;
-  collection: "insurance-pages";
+  collection: ArticleCollection;
   title: string;
   fullSlug: string;
   productType: string | null;
@@ -26,10 +29,10 @@ export const articleKey = (
   doc: { id: number | string; storyblokUuid?: string | null }
 ): string => doc.storyblokUuid || `payload-${collection}-${doc.id}`;
 
-const loadArticleSummaries = async (): Promise<ArticleSummary[]> => {
+const loadArticleSummaries = async (collection: ArticleCollection): Promise<ArticleSummary[]> => {
   const payload = await getPayloadClient();
   const { docs } = await payload.find({
-    collection: "insurance-pages",
+    collection,
     where: { _status: { equals: "published" } },
     select: {
       name: true,
@@ -46,8 +49,8 @@ const loadArticleSummaries = async (): Promise<ArticleSummary[]> => {
     sort: "-publishedAt",
   });
   return docs.map((doc) => ({
-    key: articleKey("insurance-pages", doc),
-    collection: "insurance-pages" as const,
+    key: articleKey(collection, doc),
+    collection,
     title: doc.name,
     fullSlug: doc.fullSlug ?? "",
     productType: doc.productType ?? null,
@@ -57,10 +60,13 @@ const loadArticleSummaries = async (): Promise<ArticleSummary[]> => {
 };
 
 /**
- * Published articles that can appear as related articles (insurance pages, as on Storyblok).
+ * Published articles of one collection, the candidates for related articles: on Storyblok an
+ * insurance page picked from insurance pages and a carrier page from carrier pages.
  * Cached across requests and invalidated whenever pages change.
  */
 export const getArticleSummaries = cache(
-  (): Promise<ArticleSummary[]> =>
-    cached(["article-summaries"], [CACHE_TAGS.pages], loadArticleSummaries)
+  (collection: ArticleCollection): Promise<ArticleSummary[]> =>
+    cached(["article-summaries", collection], [CACHE_TAGS.pages], () =>
+      loadArticleSummaries(collection)
+    )
 );

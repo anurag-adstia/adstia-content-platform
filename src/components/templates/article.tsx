@@ -1,4 +1,4 @@
-import type { ArticleSummary } from "@/cms";
+import type { ArticleCollection, ArticleSummary } from "@/cms";
 import { articleKey } from "@/cms";
 import type { BreadcrumbLink } from "@/components/ui/Breadcrumbs";
 import type { Byline, Bylines } from "@/components/ui/byline";
@@ -68,19 +68,25 @@ export const tocItems = (group: ContentGroup): TocItem[] =>
     return title ? [{ anchor: block.anchor, title }] : [];
   });
 
+/** The Storyblok content type of each collection (related-article matching scores it). */
+const STORYBLOK_COMPONENT: Record<ArticleCollection, string> = {
+  "insurance-pages": "insurancePage",
+  "carrier-pages": "carrierPage",
+};
+
 const toArticle = (summary: ArticleSummary): Article => ({
   uuid: summary.key,
   title: summary.title,
   fullSlug: summary.fullSlug,
   featuredImage: summary.imageUrl ? { filename: summary.imageUrl } : undefined,
   lastUpdated: summary.lastUpdated ?? undefined,
-  component: "insurancePage",
+  component: STORYBLOK_COMPONENT[summary.collection],
   productType: summary.productType ?? "",
 });
 
 /** Props for RelatedArticles: the current page and the candidate articles. */
 export const relatedArticlesProps = (
-  collection: "insurance-pages" | "carrier-pages",
+  collection: ArticleCollection,
   doc: ArticleDoc,
   summaries: ArticleSummary[]
 ) => ({
@@ -88,7 +94,7 @@ export const relatedArticlesProps = (
     uuid: articleKey(collection, doc),
     title: doc.metaTitle || doc.name,
     fullSlug: doc.fullSlug ?? "",
-    component: collection === "insurance-pages" ? "insurancePage" : "carrierPage",
+    component: STORYBLOK_COMPONENT[collection],
     productType: doc.productType ?? "",
     relatedMode: doc.relatedMode ?? undefined,
     manualRelatedArticles: (doc.manualRelatedArticles ?? []).flatMap((ref) =>

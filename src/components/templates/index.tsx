@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { PageMatch } from "@/cms";
 import { findUnrenderedBlocks } from "@/components/blocks/coverage";
 
-import { InsuranceTemplate } from "./InsuranceTemplate";
+import { CarrierTemplate, InsuranceTemplate } from "./ArticleTemplate";
 import { LegalTemplate } from "./LegalTemplate";
 
 /**
@@ -33,6 +33,8 @@ const selectTemplate = (match: PageMatch): ReactNode | null => {
   switch (match.collection) {
     case "insurance-pages":
       return <InsuranceTemplate doc={match.doc} />;
+    case "carrier-pages":
+      return <CarrierTemplate doc={match.doc} />;
     case "legal-pages":
       return <LegalTemplate doc={match.doc} />;
     default:
