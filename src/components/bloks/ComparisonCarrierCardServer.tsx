@@ -1,53 +1,34 @@
-import ComparisonCarrierCardClient from "./ComparisonCarrierCard";
+import { fetchCarrierStats } from "@/lib/carriers/api";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
+import ComparisonCarrierCardClient from "./ComparisonCarrierCard";
+import type { ComparedCarrier } from "./ComparisonCarrierCardView";
 
 interface ComparisonCarrierCardServerProps {
-    blok: any;
-    productType?: string;
-    isCarrierPage?: boolean;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
+  blok: any;
+  productType?: string;
+  isCarrierPage?: boolean;
 }
 
+/** Storyblok comparisonCarrierCard on the server: fetches the stats of each carrier. */
 export default async function ComparisonCarrierCardServer({
-    blok,
-    productType,
-    isCarrierPage,
+  blok,
+  productType,
+  isCarrierPage,
 }: ComparisonCarrierCardServerProps) {
-    const carrierSlugs = blok.comparsionItems?.carriers || [];
-    const vertical = blok.vertical || blok.comparsionItems?.vertical || productType;
+  const carrierSlugs: string[] = blok.comparsionItems?.carriers || [];
+  if (carrierSlugs.length === 0) return null;
 
-    if (carrierSlugs.length === 0) return null;
+  const results = await Promise.all(
+    carrierSlugs.map(async (slug) => ({ slug, stats: await fetchCarrierStats(slug) }))
+  );
 
-    // Fetch stats from neon_server in parallel
-    const carriersData = await Promise.all(
-        carrierSlugs.map(async (slug: string) => {
-            try {
-                const params = new URLSearchParams({ page_slug: slug });
-                const response = await fetch(`${API_BASE_URL}/api/carriers/stats?${params.toString()}`, {
-                    next: { revalidate: 3600 },
-                });
-
-                if (response.ok) {
-                    const data = await response.json();
-                    return { slug, stats: data.stats || null };
-                }
-                return { slug, stats: null };
-            } catch (error) {
-                console.error(`[ComparisonCarrierCardServer] Failed to fetch for ${slug}:`, error);
-                return { slug, stats: null };
-            }
-        })
-    );
-
-    const filteredData = carriersData.filter((d: any) => d.stats !== null);
-
-    // Pass data to the Client Component
-    return (
-        <ComparisonCarrierCardClient
-            blok={blok}
-            carriersData={filteredData}
-            vertical={vertical}
-            isCarrierPage={isCarrierPage}
-        />
-    );
+  return (
+    <ComparisonCarrierCardClient
+      blok={blok}
+      carriersData={results.filter((d): d is ComparedCarrier => d.stats !== null)}
+      vertical={blok.vertical || blok.comparsionItems?.vertical || productType}
+      isCarrierPage={isCarrierPage}
+    />
+  );
 }

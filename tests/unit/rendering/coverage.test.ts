@@ -16,17 +16,17 @@ describe("findUnrenderedBlocks", () => {
       findUnrenderedBlocks({
         heroSection: { button: [{ blockType: "button" }] },
         contentSections: [
-          { contentSection: [{ blockType: "carrierCardWrapper" }, { blockType: "sources" }] },
+          { contentSection: [{ blockType: "homeHeroSection" }, { blockType: "sources" }] },
         ],
       })
-    ).toEqual(["carrierCardWrapper"]);
+    ).toEqual(["homeHeroSection"]);
   });
 
   it("finds blocks embedded in rich text", () => {
     const content = {
-      root: { children: [{ type: "block", fields: { blockType: "carrierCardWrapper", id: "x" } }] },
+      root: { children: [{ type: "block", fields: { blockType: "homeHeroSection", id: "x" } }] },
     };
-    expect(findUnrenderedBlocks({ content })).toEqual(["carrierCardWrapper"]);
+    expect(findUnrenderedBlocks({ content })).toEqual(["homeHeroSection"]);
   });
 
   it("ignores blocks of populated documents (authors, related articles)", () => {
@@ -45,8 +45,8 @@ describe("findUnrenderedBlocks", () => {
         id: 1,
         createdAt: "x",
         updatedAt: "x",
-        blocks: [{ blockType: "carrierCardWrapper" }],
+        blocks: [{ blockType: "homeHeroSection" }],
       })
-    ).toEqual(["carrierCardWrapper"]);
+    ).toEqual(["homeHeroSection"]);
   });
 });

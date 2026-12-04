@@ -1,112 +1,52 @@
 "use client";
 
-import { useState, useEffect, useMemo, useTransition } from "react";
-import { storyblokEditable } from "@storyblok/react";
+import { useEffect, useMemo, useState } from "react";
+
 import Button from "@/components/ui/Button";
-import { CarrierStats } from "@/lib/db_queries";
+import { useHasMounted } from "@/components/ui/useHasMounted";
+import { fetchCarrierStats } from "@/lib/carriers/api";
+import { compareHref } from "@/lib/carriers/cards";
+import type { CarrierStats } from "@/lib/db_queries";
+import { proxyImage } from "@/utils/proxyImage";
 
+export type ComparedCarrier = { slug: string; stats: CarrierStats };
 
-interface ComparisonCarrierCardProps {
-  blok: any;
-  carriersData?: { slug: string; stats: CarrierStats }[];
-  vertical?: string;
-}
+export type ComparisonCarrierCardViewProps = {
+  editable?: Record<string, string>;
+  /** Carrier page paths to compare, e.g. /car-insurance/companies/geico. */
+  carriers: string[];
+  /** Stats of the carriers found, fetched on the server. */
+  carriersData: ComparedCarrier[];
+  /** Vertical of the comparison: on a carrier's page the buttons go to its quiz. */
+  vertical: string;
+  isCarrierPage?: boolean;
+};
 
-export default function ComparisonCarrierCard({
-  blok,
-  carriersData: propCarriersData,
-  vertical: propVertical,
-}: ComparisonCarrierCardProps) {
-  const [mounted, setMounted] = useState(false);
-  const initialCarriersData = useMemo(() => {
-    // 1. Try props
-    if (propCarriersData && propCarriersData.length > 0) return propCarriersData;
-    // 2. Try blok injection
-    if (blok.carriersData && blok.carriersData.length > 0) return blok.carriersData;
-    if (blok.comparsionItems?.carriersData && blok.comparsionItems.carriersData.length > 0)
-      return blok.comparsionItems.carriersData;
-
-    // 3. Try DOM recovery (Stable data script) for hydration pass
-    if (typeof document !== "undefined") {
-      const script = document.getElementById(`carriers-data-${blok._uid}`);
-      if (script) {
-        try {
-          return JSON.parse(script.innerHTML);
-        } catch (e) {
-          /* ignore */
-        }
-      }
-    }
-
-    return [];
-  }, [propCarriersData, blok.carriersData, blok.comparsionItems?.carriersData, blok._uid]);
-
-  const stableVertical = useMemo(() => {
-    const fromProps = propVertical || blok.vertical || blok.comparsionItems?.vertical;
-    if (fromProps) return fromProps;
-
-    // Fallback to URL detection if context is lost
-    if (typeof window !== "undefined") {
-      const path = window.location.pathname;
-      if (path.includes("car-") || path.includes("auto")) return "auto";
-      if (path.includes("home")) return "home";
-      if (path.includes("life")) return "life";
-    }
-    return "auto";
-  }, [propVertical, blok.vertical, blok.comparsionItems?.vertical]);
-
-  const [carriersData, setCarriersData] = useState<{ slug: string; stats: CarrierStats }[]>(
-    initialCarriersData
-  );
-
+/** comparisonCarrierCard: carriers side by side (rating, price, service), with compare buttons. */
+export default function ComparisonCarrierCardView({
+  editable = {},
+  carriers: carrierSlugs,
+  carriersData: initialData,
+  vertical,
+  isCarrierPage,
+}: ComparisonCarrierCardViewProps) {
+  const mounted = useHasMounted();
+  const [carriersData, setCarriersData] = useState<ComparedCarrier[]>(initialData || []);
   const [failedSlugs, setFailedSlugs] = useState<string[]>([]);
+  // A fallback fetch is pending (only when the server found none of the carriers).
+  const [isPending, setIsPending] = useState(() => !initialData?.length && carrierSlugs.length > 0);
 
-  const carrierSlugs = useMemo(
-    () => blok?.comparsionItems?.carriers || [],
-    [blok?.comparsionItems?.carriers]
-  );
-  const vertical = stableVertical;
-  const [isPending, startTransition] = useTransition();
-
-  const fetchData = async () => {
-    if (carrierSlugs.length === 0) return;
-    try {
-      const API_BASE_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
-      const data = await Promise.all(
-        carrierSlugs.map(async (slug: string) => {
-          const params = new URLSearchParams({ page_slug: slug });
-          const response = await fetch(`${API_BASE_URL}/api/carriers/stats?${params.toString()}`);
-          if (response.ok) {
-            const resData = await response.json();
-            return { slug, stats: resData.stats || null };
-          }
-          return { slug, stats: null };
-        })
-      );
-      setCarriersData(data.filter((d: any) => d.stats !== null) as any);
-      setFailedSlugs(carrierSlugs.filter((s: string) => !data.find((d: any) => d.slug === s && d.stats !== null)));
-    } catch (error) {
-      console.error("[ComparisonCarrierCard] Fetch failed:", error);
-    }
-  };
-
-  // Data loading status (kept for error reporting only)
+  // Fallback for when the server had no data (API down, or the Storyblok visual editor).
   useEffect(() => {
-    if (failedSlugs.length > 0) {
-      console.warn("[ComparisonCarrierCard] Failed to load data for:", failedSlugs);
-    }
-  }, [failedSlugs]);
-
-  // Handle initial mount and fallback fetch if data is missing
-  useEffect(() => {
-    setMounted(true);
-    // Only fetch if we truly have no data and have slugs to fetch
-    if (carriersData.length === 0 && carrierSlugs.length > 0) {
-      startTransition(() => {
-        fetchData();
-      });
-    }
-  }, []);
+    if (initialData?.length || carrierSlugs.length === 0) return;
+    Promise.all(carrierSlugs.map(async (slug) => ({ slug, stats: await fetchCarrierStats(slug) })))
+      .then((results) => {
+        const found = results.filter((d): d is ComparedCarrier => d.stats !== null);
+        setCarriersData(found);
+        setFailedSlugs(carrierSlugs.filter((s) => !found.some((d) => d.slug === s)));
+      })
+      .finally(() => setIsPending(false));
+  }, [initialData, carrierSlugs]);
 
   // Determine "Special Highlight" - Lowest price or highest rating
   const lowestPriceSlug = useMemo(() => {
@@ -123,7 +63,7 @@ export default function ComparisonCarrierCard({
     )[0].slug;
   }, [carriersData]);
 
-  const metrics = [
+  const metrics: { label: string; key: keyof CarrierStats; type: string }[] = [
     { label: "Overall rating", key: "avg_experience_rating", type: "stars_score" },
     { label: "Average price", key: "avg_liability_price", type: "price" },
     { label: "Value for money", key: "avg_value_for_money", type: "star_ratio" },
@@ -131,21 +71,19 @@ export default function ComparisonCarrierCard({
     { label: "Customer service", key: "avg_customer_service", type: "star_ratio" },
   ];
 
-
   return (
-    <div
-      {...storyblokEditable(blok)}
-      className="mx-auto my-8 w-full max-w-7xl px-4 md:px-6"
-      suppressHydrationWarning
-    >
+    <div {...editable} className="mb-4" suppressHydrationWarning>
       {failedSlugs.length > 0 && (
         <div className="mb-4 text-center text-sm font-medium text-red-500">
-          Note: Could not find data for carrier(s): {failedSlugs.join(", ")}. Please check Storyblok
-          slugs.
+          Note: Could not find data for carrier(s): {failedSlugs.join(", ")}. Please check the
+          carrier paths.
         </div>
       )}
 
-      <div className="border-neutrals-100 relative flex overflow-hidden rounded-4xl border bg-white shadow-sm">
+      <div
+        suppressHydrationWarning
+        className="border-neutrals-100 relative flex overflow-hidden rounded-4xl border bg-white shadow-sm"
+      >
         {/* Labels Column (Fixed) */}
         <div className="bg-neutrals-50 w-[120px] shrink-0 border-r border-neutral-200 transition-all md:w-[260px]">
           {/* Header Spacer */}
@@ -157,11 +95,11 @@ export default function ComparisonCarrierCard({
             </span>
           </div>
           {/* Metrics Labels */}
-          <div className="flex flex-col">
+          <div suppressHydrationWarning className="flex flex-col">
             {metrics.map((metric, mIdx) => (
               <div
                 key={metric.label}
-                className={`flex min-h-[90px] items-center px-4 ${mIdx !== metrics.length - 1 ? "border-b border-neutral-200" : ""} ${metric.label === "Average price" ? "hidden md:flex" : ""}`}
+                className={`flex min-h-[70px] items-center px-4 ${mIdx !== metrics.length - 1 ? "border-b border-neutral-200" : ""} ${metric.label === "Average price" ? "hidden md:flex" : ""}`}
               >
                 <span className="paragraphXS text-neutrals-500 flex items-center gap-1 font-bold uppercase">
                   {metric.label}
@@ -174,7 +112,7 @@ export default function ComparisonCarrierCard({
               </div>
             ))}
             {/* Special Highlight Label */}
-            <div className="flex min-h-[90px] items-center border-t border-neutral-200 px-4">
+            <div className="flex min-h-[70px] items-center border-t border-neutral-200 px-4">
               <span className="paragraphXS text-neutrals-500 flex items-center gap-1 font-bold uppercase">
                 Special highlight
                 <span className="border-neutrals-300 flex h-3.5 w-3.5 items-center justify-center rounded-full border text-[10px] font-normal">
@@ -193,7 +131,7 @@ export default function ComparisonCarrierCard({
                 <div className="border-primary-100 border-t-primary-500 h-8 w-8 animate-spin rounded-full border-4" />
               </div>
             )}
-            {carriersData.map((data, index) => {
+            {carriersData.map((data) => {
               const { stats, slug } = data;
               const isCheapest = slug === lowestPriceSlug;
               const isBestRated = slug === highestRatingSlug;
@@ -214,8 +152,9 @@ export default function ComparisonCarrierCard({
                   <div className="flex h-[80px] flex-col items-center justify-center border-b border-neutral-200 bg-white py-4">
                     <div className="relative flex h-[40px] w-[120px] items-center justify-center">
                       {stats.logo_url && !stats.logo_url.includes("placeholder") ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- logos come through the image proxy
                         <img
-                          src={stats.logo_url}
+                          src={proxyImage(stats.logo_url)}
                           alt={stats.name}
                           suppressHydrationWarning
                           className="max-h-full max-w-full object-contain"
@@ -224,7 +163,10 @@ export default function ComparisonCarrierCard({
                           decoding="async"
                         />
                       ) : (
-                        <div className="text-primary-600 text-xl font-bold" suppressHydrationWarning>
+                        <div
+                          className="text-primary-600 text-xl font-bold"
+                          suppressHydrationWarning
+                        >
                           {stats.name}
                         </div>
                       )}
@@ -234,7 +176,7 @@ export default function ComparisonCarrierCard({
                   {/* Compare Button */}
                   <div className="flex h-[100px] items-center justify-center border-b border-neutral-200 bg-white px-4 py-4">
                     <Button
-                      href={stats?.page_slug || "/"}
+                      href={compareHref({ isCarrierPage, productType: vertical }, stats?.page_slug)}
                       text=""
                       variant="primary"
                       width="full"
@@ -248,11 +190,11 @@ export default function ComparisonCarrierCard({
                   {/* Metrics List */}
                   <div className="flex flex-col bg-white">
                     {metrics.map((metric, mIdx) => {
-                      const value = (stats as any)[metric.key];
+                      const value = stats[metric.key];
                       return (
                         <div
                           key={metric.label}
-                          className={`flex min-h-[90px] flex-col items-center justify-center py-2 ${mIdx !== metrics.length - 1 ? "border-b border-neutral-200" : ""} ${metric.label === "Average price" ? "hidden md:flex" : ""}`}
+                          className={`flex min-h-[70px] flex-col items-center justify-center py-2 ${mIdx !== metrics.length - 1 ? "border-b border-neutral-200" : ""} ${metric.label === "Average price" ? "hidden md:flex" : ""}`}
                         >
                           {metric.type === "stars_score" && (
                             <div
@@ -330,13 +272,6 @@ export default function ComparisonCarrierCard({
                 }
             `,
         }}
-      />
-      {/* Hidden data script for hydration recovery */}
-      <script
-        id={`carriers-data-${blok._uid}`}
-        type="application/json"
-        suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(carriersData) }}
       />
     </div>
   );
