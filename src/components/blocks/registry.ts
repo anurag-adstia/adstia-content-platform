@@ -4,6 +4,16 @@ import {
   ChartCircleBlock,
   InsuranceCalculatorBlock,
 } from "./charts";
+import {
+  CarrierCardSmallBlock,
+  CarrierCardWrapperBlock,
+  ComparisonCarrierCardBlock,
+  DetailedCarrierCardBlock,
+  MapCarrierCardBlock,
+  ReviewsCarrierCardBlock,
+  ShortCarrierCardBlock,
+  SmallCarrierCardGridBlock,
+} from "./carriers";
 import { ButtonBlock, ContentSectionBlock, SourcesBlock } from "./content";
 import {
   AccordionBlock,
@@ -45,4 +55,12 @@ export const blockRegistry: BlockRegistry = {
   pageSection: PageSectionBlock,
   logoCarousel: LogoCarouselBlock,
   tabs: TabsBlock,
+  carrierCardWrapper: CarrierCardWrapperBlock,
+  smallCarrierCardGrid: SmallCarrierCardGridBlock,
+  carrierCardSmall: CarrierCardSmallBlock,
+  DetailedCarrierCardItem: DetailedCarrierCardBlock,
+  shortCarrierCardItem: ShortCarrierCardBlock,
+  reviewsCarrierCardItem: ReviewsCarrierCardBlock,
+  mapCarrierCardItem: MapCarrierCardBlock,
+  comparisonCarrierCard: ComparisonCarrierCardBlock,
 };
