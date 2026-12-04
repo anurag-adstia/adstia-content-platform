@@ -2,9 +2,10 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
+import { s3Storage } from "@payloadcms/storage-s3";
 import sharp from "sharp";
 
-import { env } from "../env";
+import { env, mediaStorage } from "../env";
 
 import { blocks } from "./blocks";
 import { Authors } from "./collections/Authors";
@@ -77,5 +78,33 @@ export default buildConfig({
     push: env.NODE_ENV === "development",
   }),
   sharp,
-  plugins: [],
+  plugins: [
+    // Media on Cloudflare R2 when the S3_* variables are set; local ./media otherwise.
+    // alwaysInsertFields keeps the database schema identical either way, so one set of
+    // migrations fits every environment. Files are served straight from the bucket's public
+    // URL (media is public), not proxied through Payload.
+    s3Storage({
+      enabled: Boolean(mediaStorage),
+      alwaysInsertFields: true,
+      bucket: mediaStorage?.bucket ?? "",
+      config: mediaStorage
+        ? {
+            endpoint: mediaStorage.endpoint,
+            region: mediaStorage.region,
+            credentials: {
+              accessKeyId: mediaStorage.accessKeyId,
+              secretAccessKey: mediaStorage.secretAccessKey,
+            },
+          }
+        : {},
+      collections: {
+        media: {
+          prefix: mediaStorage?.prefix ?? "payload-media",
+          disablePayloadAccessControl: true,
+          generateFileURL: ({ filename, prefix }) =>
+            [mediaStorage?.publicUrl, prefix, filename].filter(Boolean).join("/"),
+        },
+      },
+    }),
+  ],
 });

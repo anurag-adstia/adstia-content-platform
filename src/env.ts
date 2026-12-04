@@ -87,7 +87,7 @@ export const parseServerEnv = (source: Record<string, string | undefined>): Serv
 export const env = parseServerEnv(process.env);
 
 /** Media storage settings, or null to store uploads on local disk. */
-export const s3Storage = env.S3_BUCKET
+export const mediaStorage = env.S3_BUCKET
   ? {
       bucket: env.S3_BUCKET,
       endpoint: env.S3_ENDPOINT!,

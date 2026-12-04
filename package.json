@@ -29,6 +29,7 @@
     "@payloadcms/live-preview-react": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/richtext-lexical": "3.94.2",
+    "@payloadcms/storage-s3": "^3.94.2",
     "@payloadcms/ui": "3.94.2",
     "@storyblok/react": "^5.4.20",
     "clsx": "^2.1.1",
