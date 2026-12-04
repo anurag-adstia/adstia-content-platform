@@ -1,0 +1,249 @@
+# Design: Replacing Storyblok with Payload CMS on affordableplans.net
+
+| | |
+| --- | --- |
+| Status | **Proposed**, waiting for approval |
+| Scope | affordableplans-payload (a Next.js app with Payload in the same codebase) |
+| Decision already made | One codebase. Payload serves only affordableplans.net (2026-12-04) |
+
+## 1. Goal
+
+Replace Storyblok with Payload as the content source for affordableplans.net. Visitors should see no change: same URLs, same HTML structure and design, same SEO metadata, same tracking. Editors get a Storyblok-like experience: structured blocks, drafts, visual live preview.
+
+**Success criteria**
+
+1. Every one of the 112 current Storyblok stories renders from Payload, matching the Storyblok version (checked automatically, §9).
+2. There are no Storyblok packages, API calls or tokens left in the codebase.
+3. Editors can create, preview and publish every page type without a developer.
+4. Publishing a page updates the live site within seconds, without a redeploy.
+5. The codebase is ready for AI-generated draft pages (§11), with no structural changes needed.
+
+**Non-goals:** redesigning the site, changing URLs, moving carrier ratings data (the `DATABASE_URL` Postgres) into Payload, and supporting other sites.
+
+## 2. Current state
+
+What exists on the open branches, and what's wrong with it:
+
+| Area | State | Problem |
+| --- | --- | --- |
+| Payload setup | Merged (`main`) | Fine |
+| Content models | `feature/payload-storyblok-content-models` (unmerged) | Sound, but verified only with throwaway scripts, not committed tests |
+| serverURL / .gitignore fix | `fix/payload-server-url` (unmerged) | Bugs introduced by the setup PR |
+| Frontend + live preview | `feature/payload-frontend-live-preview` (unmerged, stacked) | Renders Payload by **converting it back into Storyblok JSON** and going through the Storyblok SDK. That's a workaround, not the destination |
+| Storyblok coupling | 10 data-fetching call sites, 50 files import Storyblok SDKs, 46 components use Storyblok rendering helpers | The real migration work hasn't started |
+| Tests / CI | None | Nothing protects against regressions |
+| DB migrations | None (dev schema push only) | Can't deploy to production safely |
+| Env config | Unvalidated `process.env` reads | A misconfiguration like the `serverURL` bug fails silently |
+| Media storage | Local disk | Lost on every deploy on serverless hosts |
+| Caching | None for Payload reads (every request queries 5 collections) | Slow and expensive at scale |
+
+**Decision on the existing frontend branch:** keep its draft-mode routes, the Live Preview config and autosave. Drop the Storyblok-JSON converter (`toStoryblok.ts`, `lexicalToStoryblok.ts`) when native rendering (§6) lands.
+
+## 3. Target architecture
+
+One Next.js app with two route groups and strict internal layers. **Only the CMS data layer talks to Payload, and only the renderers know about blocks.**
+
+```
+src/
+├── app/
+│   ├── (frontend)/                 # public site: routes only, no data logic
+│   │   ├── [[...slug]]/page.tsx    # resolve path → template
+│   │   ├── next/preview/…          # draft mode on/off
+│   │   └── api/revalidate/…        # (if needed) on-demand revalidation endpoint
+│   └── (payload)/                  # Payload admin + REST/GraphQL (generated)
+│
+├── payload/                        # everything that DEFINES the CMS
+│   ├── payload.config.ts
+│   ├── collections/                # Pages, InsurancePages, CarrierPages, LegalPages, Authors, Media, Users
+│   ├── globals/                    # SiteNavigation, SiteSchema
+│   ├── blocks/                     # block configs (schema only)
+│   ├── fields/                     # reusable field factories (link, seo, hero, …)
+│   ├── access/                     # access-control functions
+│   ├── hooks/                      # revalidation, publish dates, slug normalisation
+│   ├── jobs/                       # background tasks (AI generation later)
+│   └── migrations/                 # committed DB migrations (production)
+│
+├── cms/                            # the ONLY module the frontend uses to read content
+│   ├── client.ts                   # getPayload() singleton
+│   ├── queries/                    # getPageByPath, getNavigation, getSiteSchema,
+│   │                               # listArticles, getAuthorArticles, getSitemapEntries
+│   ├── cache.ts                    # cache tags + helpers
+│   └── types.ts                    # re-exports from payload-types.ts
+│
+├── components/
+│   ├── templates/                  # one per page type: InsurancePage, CarrierPage, …
+│   ├── blocks/                     # one renderer per block: FaqBlock, SimpleTableBlock, …
+│   │   └── BlockRenderer.tsx       # registry: blockType → component
+│   ├── rich-text/RichText.tsx      # Lexical → JSX (+ embedded blocks via BlockRenderer)
+│   ├── layout/ ui/ quiz/           # existing, made CMS-agnostic
+│
+├── env.ts                          # zod-validated environment (server/client split)
+└── lib/                            # non-CMS utilities (carrier DB queries, tracking, …)
+
+scripts/migrate-storyblok/          # one-off content migration (§8), not shipped in the app bundle
+tests/                              # unit, integration, e2e (§9)
+```
+
+**Dependency rules** (enforced with ESLint `no-restricted-imports`):
+
+- `app/(frontend)` and `components/` must never import `payload` directly. They go through `cms/`.
+- `payload/` must never import from `components/` or `app/`.
+- `components/blocks/*` receive typed props (`FaqBlock` from `payload-types.ts`). There's no `any` and no Storyblok shapes.
+
+Moving the existing `src/collections`, `src/blocks` and `src/fields` into `src/payload/` is a pure move with no behaviour change, done in its own commit.
+
+## 4. Core flows
+
+### 4.1 Page request
+
+```
+Request /car-insurance/types/gap-insurance
+  → proxy.ts (adds x-url header)
+  → (frontend)/[[...slug]]/page.tsx
+      → cms.getPageByPath("car-insurance/types/gap-insurance", { draft })
+          → cached lookup (tags: page:<collection>:<id>, path:<fullSlug>)
+          → Payload Local API: one query per page collection, published only unless draft
+      → no match → notFound()
+      → match → templates[page.collection] (e.g. InsurancePageTemplate)
+          → BlockRenderer for each block, RichText for each rich-text field
+  → generateMetadata uses the same cached lookup (no second query)
+```
+
+Path resolution uses a single index. Each page collection keeps a unique `fullSlug`. A `pathIndex` lookup checks all page collections in parallel and returns the first match; the order is fixed and documented. Duplicate `fullSlug` values across collections are prevented by a `beforeValidate` hook that checks the other page collections.
+
+### 4.2 Publishing and cache invalidation
+
+```
+Editor clicks Publish
+  → Payload afterChange hook (payload/hooks/revalidate.ts)
+      → revalidateTag("path:<fullSlug>"), revalidateTag("page:<collection>:<id>")
+      → if fullSlug changed: also revalidate the old path
+      → revalidateTag("listing:articles") for insurance/carrier pages (related/archive lists)
+      → revalidateTag("nav") for the site-navigation global, "schema" for site-schema
+  → afterDelete hook: same tags
+```
+
+The only page that stays fully static is `/sitemap.xml`; it uses the `sitemap` tag.
+
+### 4.3 Draft preview and Live Preview
+
+Kept from the current branch:
+
+- `/next/preview?path=…` checks the Payload session, turns on Next draft mode and redirects. `/next/exit-preview` turns it off.
+- In draft mode, `cms/` queries with `draft: true` and skips the cache.
+- The admin's Live Preview iframe loads the page in draft mode. `RefreshRouteOnSave` refreshes it after every autosave (800 ms).
+
+### 4.4 AI page generation (future, designed for now)
+
+```
+Editor or external system → POST /api/ai/generate-page (auth: API key of the "ai-agent" user)
+  → payload.jobs.queue("generatePage", input)   ← returns immediately
+Worker (payload jobs:run, same codebase)
+  → Claude call with tool schema = JSON Schema of the allowed blocks
+  → validate output against payload-types → create DRAFT document
+  → editor reviews in Live Preview → publishes
+```
+
+The `ai-agent` role can create and update drafts. It can't publish, delete, or touch users or globals.
+
+## 5. Content model
+
+The models on `feature/payload-storyblok-content-models` stay as they are; the field-by-field reference is `docs/storyblok-to-payload.md`. Two changes:
+
+1. **Cross-collection `fullSlug` uniqueness**, through a hook (§4.1).
+2. **A `pathIndex`-friendly index** on `fullSlug` + `_status` in every page collection.
+
+## 6. Rendering (replaces the Storyblok-JSON converter)
+
+- **`BlockRenderer`:** a typed registry of the form `{ [K in BlockSlug]: React.FC<BlockProps<K>> }`. TypeScript fails the build if a block has no renderer.
+- **Block components:** each existing `components/bloks/X.tsx` is ported to take Payload's typed props. Its markup and CSS classes stay **identical**, so the design can't drift. The `storyblokEditable` attributes are dropped.
+- **`RichText`:** uses `@payloadcms/richtext-lexical/react` (`RichText` with JSX converters). Embedded blocks render through `BlockRenderer`. Links resolve internal documents to `/<fullSlug>`.
+- **Field-shape helpers** replace Storyblok idioms, for example `getLinkHref(link)` instead of `getStoryblokHref`, `mediaUrl(media)` instead of `asset.filename`, and `carrier_config.carrier` as before.
+- **Porting order** follows traffic and dependencies: shared UI, then blocks, then templates (Insurance, Carrier, Legal, Author, Home, About, Knowledge, Archive), then the layout (nav and schema), then the sitemap.
+
+### 6.1 Known existing issues to fix in P2
+
+These bugs were inherited from affordableplans-net. The components are byte-for-byte copies of that code, so they also happen on the live site today. They are fixed when each component is ported, not patched beforehand.
+
+| # | Issue | Where | Cause | Fix in P2 |
+| --- | --- | --- | --- | --- |
+| K1 | Hydration mismatch: the server sends the carrier logo, the browser builds the carrier name instead, and React rebuilds that part on the client | `components/bloks/CarrierCardSmall.tsx` (logo block, ~line 150) | Server and client get different card/stats data; the root cause is not confirmed yet | Fetch carrier card and stats on the server and pass them as props; the client component stops fetching on mount. Test: no hydration warnings on the homepage |
+| K2 | Hydration mismatch in rich text: plain text on the server, text wrapped in `<span>` in the browser | `components/ui/RichTextRenderer.tsx`, called from `CarrierCardSmall.tsx` (~line 182) | Storyblok rich-text renderer output differs between server and client | Removed by the new Lexical `RichText` renderer (§6), which renders the same way on both sides |
+| K3 | `TypeError: window?.clarity is not a function` | `components/ClarityTracker.tsx` line 10 | `?.` checks `window`, not whether the Clarity script has loaded (it isn't loaded on localhost) | Call `window.clarity?.(…)` and type `window.clarity` |
+| K4 | Next.js warning: image width or height changed without the other | Carrier logos from R2 on the homepage | `width`/`height` set without `auto` on the other side | Set the missing side to `auto` in the ported image components |
+
+P2 is not done until the homepage and one page of each type load in development with no hydration errors or uncaught exceptions in the browser console.
+
+## 7. Platform concerns
+
+| Concern | Design |
+| --- | --- |
+| Environment config | `src/env.ts` with zod: `PAYLOAD_SECRET`, `PAYLOAD_DATABASE_URL`, `PAYLOAD_PUBLIC_SERVER_URL`, `S3_*`, … The app fails at boot with a clear message when something is missing or wrong |
+| Database | Dev: schema push. Production: committed migrations in `src/payload/migrations`, applied by `payload migrate` before the new build goes live. `migrate:create` is required in every PR that changes the schema (CI check) |
+| Media | `@payloadcms/storage-s3` pointed at Cloudflare R2 (the site already serves assets from R2). Local disk only in development |
+| Caching | Tag-based cache in `cms/cache.ts`; invalidation through hooks (§4.2) |
+| Security | Admin behind Payload auth. Roles: `admin`, `editor`, `ai-agent`. Public REST reads published docs only. Draft mode needs a Payload session. CSRF and serverURL come from `PAYLOAD_PUBLIC_SERVER_URL` |
+| Observability | Payload logger. Migration and job runs write structured reports. Errors in `cms/` are logged with the path and collection |
+
+## 8. Content migration (Storyblok → Payload)
+
+A one-off but **re-runnable** tool in `scripts/migrate-storyblok/`, built as an ETL pipeline:
+
+```
+extract/   Storyblok CDN API (published + draft), stories + assets → JSON snapshot on disk
+transform/ pure functions, one per component (snapshot → Payload input), unit-tested
+            richtext.ts: Storyblok richtext → Lexical (incl. blok nodes)
+load/      Payload Local API, idempotent upsert keyed by storyblokUuid / storyblokAssetId
+            pass 1: media (download from Storyblok, upload to R2, dedupe by asset id)
+            pass 2: authors, then pages without references
+            pass 3: references (authors, carrierReference, related articles, internal links)
+verify/    counts per type, field-level diffs, every page renders (HTTP 200), report.md
+```
+
+- `--dry-run` (transform and validate, write nothing), `--only=<slug>`, and `--since=<date>` for the final delta.
+- Every warning (unknown component, missing asset, empty select value, text colour marks) goes into the report. Nothing is dropped silently.
+- It works from a snapshot, so the result is reproducible and Storyblok isn't called during the load.
+
+## 9. Testing strategy
+
+| Layer | Tool | What it covers |
+| --- | --- | --- |
+| Unit | Vitest | Migration transformers (one fixture per component, taken from real Storyblok JSON), rich-text conversion, link and media helpers, slug normalisation |
+| Integration | Vitest + Postgres (docker, throwaway DB per run) | Payload config boots; collections create and read deeply nested content (§5 cases); access control; publish-date and revalidation hooks; `cms/` queries |
+| Parity (migration gate) | Playwright | For each of the 112 paths: render the Storyblok version and the Payload version, then compare normalised DOM text, headings, links, image count and JSON-LD. Any difference fails the build |
+| E2E smoke | Playwright | Admin login, create a page, live preview updates, publish, the page appears on the site |
+| CI | GitHub Actions | `tsc`, ESLint (no new `any` in `cms/`, `payload/` or `components/blocks`), unit, integration, migration check; parity runs on demand |
+
+## 10. Delivery plan
+
+Each phase is one or more small PRs into `main`. There are no long-lived stacked branches. A phase is done when its acceptance criteria pass in CI.
+
+| Phase | Deliverables | Acceptance criteria |
+| --- | --- | --- |
+| **P0 Stabilise** | Merge the content models and the fix; move Payload code to `src/payload/`; `env.ts`; Vitest + integration harness; CI; baseline migration; R2 storage adapter | CI green; boots with a validated env; baseline migration applies on an empty DB; integration tests cover create/read of every collection |
+| **P1 CMS data layer** | `cms/` queries; cache tags; revalidation hooks; draft mode and Live Preview (from the current branch, rebased); cross-collection slug uniqueness | Integration tests for each query; publish invalidates the right tags (tested); preview shows drafts only to logged-in users |
+| **P2 Native rendering** | `BlockRenderer`, `RichText`, block components ported, templates for all 8 page types; Storyblok-JSON converter removed; known issues K1–K4 fixed (§6.1) | Every block has a renderer (type-checked); test pages for each type render; visual check against Storyblok for representative pages; no hydration errors or uncaught exceptions in the browser console |
+| **P3 Migration tool** | ETL pipeline (§8) with dry-run and report | Dry run on all 112 stories: 0 errors, warnings reviewed; full run on staging; **parity suite passes for all 112 paths** |
+| **P4 Site-wide data** | Navigation, site schema, sitemap, listings (related, archive, knowledge, author) from Payload | Header, footer, JSON-LD and sitemap identical to production (parity suite) |
+| **P5 Cutover** | Content freeze in Storyblok → delta migration → deploy → remove Storyblok packages, env vars and code | 0 imports of `@storyblok/*`; production smoke tests pass; rollback rehearsed |
+| **P6 AI drafts** (later) | `ai-agent` role, jobs queue, generation job | Generated pages are drafts, validated against the schema, and previewable |
+
+**Rollback (P5):** the Storyblok-backed build stays deployable until 2 weeks after cutover. Rolling back means redeploying the previous build. The Storyblok space is left untouched (read-only) until then.
+
+## 11. Decisions
+
+| # | Decision | Alternatives considered |
+| --- | --- | --- |
+| D1 | One Next.js codebase for site and CMS | Separate repos or a monorepo: rejected, single site (2026-12-04) |
+| D2 | Native rendering from Payload types; the Storyblok-JSON converter is removed | Keep the converter permanently: rejected, it keeps the Storyblok SDK and `any`-typed data forever |
+| D3 | Storyblok field names kept in the schema | Clean renames: rejected for now, because it would double the migration and rendering work. Renames can follow later with Payload migrations |
+| D4 | Tiered rich-text editors (full/mid/leaf) instead of recursive blocks | Recursive: not supported by Lexical (type generation, import map and admin schema map recurse forever) |
+| D5 | Re-runnable ETL from a snapshot, upsert by Storyblok UUID | One-shot script: rejected, because it can't be rerun or verified |
+| D6 | Parity tests as the migration gate | Manual QA: rejected, because 112 pages × 8 templates is too many to check by hand |
+
+## 12. Open questions (need an answer before P0)
+
+1. **Hosting:** where does affordableplans.net run in production (Netlify, Vercel, a VPS)? This decides how migrations run, how the jobs worker runs, and how the cache is invalidated.
+2. **Production database:** a new Postgres for Payload (e.g. Neon), or a schema in the existing database?
+3. **Media:** may Payload use the existing R2 account? If so, which bucket?
+4. **Content freeze:** who owns the Storyblok freeze window during cutover, and how long can it be?
