@@ -4,6 +4,8 @@ import { buildConfig } from "payload";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import sharp from "sharp";
 
+import { env } from "../env";
+
 import { blocks } from "./blocks";
 import { Authors } from "./collections/Authors";
 import { CarrierPages } from "./collections/CarrierPages";
@@ -28,7 +30,7 @@ export default buildConfig({
   // Payload uses relative URLs. Do NOT use NEXT_PUBLIC_SERVER_URL here: that is the external
   // carrier data API, and Payload builds its CSRF allowlist from serverURL, so pointing it at
   // another origin makes every admin form request fail with 401 Unauthorized.
-  serverURL: process.env.PAYLOAD_PUBLIC_SERVER_URL || "",
+  serverURL: env.PAYLOAD_PUBLIC_SERVER_URL ?? "",
   admin: {
     user: Users.slug,
     importMap: {
@@ -57,7 +59,7 @@ export default buildConfig({
   globals: [SiteNavigation, SiteSchema],
   blocks,
   editor: defaultEditor,
-  secret: process.env.PAYLOAD_SECRET || "",
+  secret: env.PAYLOAD_SECRET,
   typescript: {
     outputFile: path.resolve(dirname, "payload-types.ts"),
   },
@@ -65,7 +67,7 @@ export default buildConfig({
   // carrier reviews/ratings queries (src/lib/db_queries.ts), so keep them apart.
   db: postgresAdapter({
     pool: {
-      connectionString: process.env.PAYLOAD_DATABASE_URL || "",
+      connectionString: env.PAYLOAD_DATABASE_URL,
     },
   }),
   sharp,
