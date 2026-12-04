@@ -5,7 +5,7 @@ import { RichText } from "@/components/rich-text/RichText";
 import { linkHref } from "@/lib/content/links";
 import { hasRichText } from "@/lib/content/richText";
 
-import type { BlockProps } from "./types";
+import { NO_CONTEXT, type BlockProps } from "./types";
 
 /** contentSection and nestedContentSection (the same section, embedded in rich text). */
 export function ContentSectionBlock({
@@ -25,13 +25,13 @@ export function ContentSectionBlock({
 }
 
 /** sources. Its author box is not shown, as on Storyblok (no author was ever passed to it). */
-export function SourcesBlock({ block, context }: BlockProps<"sources">) {
+export function SourcesBlock({ block }: BlockProps<"sources">) {
   return (
     <SourcesSectionView
       title={block.title}
       content={
         hasRichText(block.content) ? (
-          <RichText value={block.content} context={context} />
+          <RichText value={block.content} context={NO_CONTEXT} />
         ) : undefined
       }
     />

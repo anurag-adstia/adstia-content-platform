@@ -14,6 +14,14 @@ export type BlockContext = {
   isCarrierPage?: boolean;
 };
 
+/**
+ * Context for rich text nested inside container blocks (FAQ, accordion, tabs, cards, page section
+ * intro...). On Storyblok only content sections passed the page's product type down to their
+ * embedded blocks; everything nested deeper rendered without it. Kept that way so embedded carrier
+ * cards and ZIP forms behave as before.
+ */
+export const NO_CONTEXT: BlockContext = Object.freeze({});
+
 export type BlockProps<K extends BlockSlug> = { block: BlockData<K>; context: BlockContext };
 
 export type BlockComponent<K extends BlockSlug> = (
