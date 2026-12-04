@@ -19,11 +19,21 @@ const postgresUrl = z
   .string({ error: "is required" })
   .regex(/^postgres(ql)?:\/\//, "must be a postgres:// connection string");
 
+const isLocalhost = (url: string) => {
+  try {
+    return ["localhost", "127.0.0.1", "[::1]", "0.0.0.0"].includes(new URL(url).hostname);
+  } catch {
+    return false;
+  }
+};
+
 const serverSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
     /** Set by Next.js: "phase-production-build" while `next build` runs. */
     NEXT_PHASE: optional(z.string()),
+    /** Set to "true" by Netlify in its builds and functions. */
+    NETLIFY: optional(z.string()),
 
     PAYLOAD_DATABASE_URL: postgresUrl,
     PAYLOAD_SECRET: z
@@ -75,6 +85,26 @@ const serverSchema = z
         path: ["PAYLOAD_PUBLIC_SERVER_URL"],
         message: "is required in production (live preview and CSRF checks need it)",
       });
+    }
+    // A deploy is never meant to use this machine's values: a localhost database is unreachable
+    // from Netlify and a localhost server URL makes the admin's CSRF checks reject every request.
+    // Fail the build with a clear message instead of deploying a site that cannot work.
+    if (env.NETLIFY === "true") {
+      if (isLocalhost(env.PAYLOAD_DATABASE_URL)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["PAYLOAD_DATABASE_URL"],
+          message: "points to this machine; on Netlify use the hosted Payload database",
+        });
+      }
+      if (!env.PAYLOAD_PUBLIC_SERVER_URL || isLocalhost(env.PAYLOAD_PUBLIC_SERVER_URL)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["PAYLOAD_PUBLIC_SERVER_URL"],
+          message:
+            "must be the site's public URL on Netlify, e.g. https://affordableplans-payload.netlify.app",
+        });
+      }
     }
   });
 

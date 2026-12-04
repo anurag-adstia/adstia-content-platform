@@ -64,6 +64,34 @@ describe("parseServerEnv", () => {
     ).toThrowError(/PAYLOAD_PUBLIC_SERVER_URL is required in production/);
   });
 
+  it("refuses this machine's database and server URL on Netlify", () => {
+    expect(() =>
+      parseServerEnv({
+        ...valid,
+        NETLIFY: "true",
+        NODE_ENV: "production",
+        NEXT_PHASE: "phase-production-build",
+        PAYLOAD_PUBLIC_SERVER_URL: "http://localhost:3000",
+      })
+    ).toThrowError(
+      /PAYLOAD_DATABASE_URL points to this machine[\s\S]*PAYLOAD_PUBLIC_SERVER_URL must be the site's public URL/
+    );
+    expect(() =>
+      parseServerEnv({
+        ...valid,
+        NETLIFY: "true",
+        PAYLOAD_DATABASE_URL: "postgres://u:p@db.neon.tech/db",
+      })
+    ).toThrowError(/PAYLOAD_PUBLIC_SERVER_URL must be the site's public URL/);
+    const env = parseServerEnv({
+      ...valid,
+      NETLIFY: "true",
+      PAYLOAD_DATABASE_URL: "postgres://u:p@db.neon.tech/db",
+      PAYLOAD_PUBLIC_SERVER_URL: "https://affordableplans-payload.netlify.app",
+    });
+    expect(env.NETLIFY).toBe("true");
+  });
+
   it("accepts complete S3 settings", () => {
     expect(parseServerEnv({ ...valid, ...s3 }).S3_BUCKET).toBe("media");
   });
