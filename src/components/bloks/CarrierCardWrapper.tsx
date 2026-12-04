@@ -1,36 +1,37 @@
 import { storyblokEditable, StoryblokServerComponent } from "@storyblok/react/rsc";
-import { Suspense } from "react";
+
+import CarrierCardWrapperView from "./CarrierCardWrapperView";
 
 interface CarrierCardWrapperProps {
   blok: {
-    carrierCard: any[]; // The array from Storyblok
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
+    carrierCard: any[];
     _uid: string;
     component: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
     [key: string]: any;
   };
+  productType?: string;
+  isCarrierPage?: boolean;
 }
 
-const CarrierCardWrapper = ({ blok, productType, isCarrierPage }: CarrierCardWrapperProps & { productType?: string; isCarrierPage?: boolean }) => {
-  return (
-    <div {...storyblokEditable(blok)} className="contentMain">
-      {blok.headline && <h2>{blok.headline}</h2>}
-      {blok.description && <p>{blok.description}</p>}
-
-      {/* The Grid Layout */}
-      <div className="mb-4 grid grid-cols-1">
-        {blok.carrierCard?.map((nestedBlok) => (
-          <Suspense
-            key={nestedBlok._uid}
-            fallback={
-              <div className="bg-neutrals-50 border-neutrals-100 h-64 animate-pulse rounded-4xl border p-4" />
-            }
-          >
-            <StoryblokServerComponent blok={nestedBlok} productType={productType} isCarrierPage={isCarrierPage} />
-          </Suspense>
-        ))}
-      </div>
-    </div>
-  );
-};
+/** Storyblok carrierCardWrapper → CarrierCardWrapperView. */
+const CarrierCardWrapper = ({ blok, productType, isCarrierPage }: CarrierCardWrapperProps) => (
+  <CarrierCardWrapperView
+    editable={storyblokEditable(blok) as Record<string, string>}
+    headline={blok.headline}
+    description={blok.description}
+    cards={(blok.carrierCard ?? []).map((nestedBlok) => ({
+      key: nestedBlok._uid,
+      node: (
+        <StoryblokServerComponent
+          blok={nestedBlok}
+          productType={productType}
+          isCarrierPage={isCarrierPage}
+        />
+      ),
+    }))}
+  />
+);
 
 export default CarrierCardWrapper;

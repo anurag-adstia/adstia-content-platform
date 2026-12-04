@@ -1,37 +1,17 @@
+import { fetchCarrierStatePrices } from "@/lib/carriers/api";
+
 import MapCarrierCardItemClient from "./MapCarrierCardItem";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
-
 interface MapCarrierCardItemServerProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
   blok: any;
-  productType?: string;
 }
 
-export default async function MapCarrierCardItemServer({
-  blok,
-  productType,
-}: MapCarrierCardItemServerProps) {
-  const { carrier } = blok.carrier_config || {};
-
+/** Storyblok mapCarrierCardItem on the server: fetches the prices per state. */
+export default async function MapCarrierCardItemServer({ blok }: MapCarrierCardItemServerProps) {
+  const carrier: string | undefined = blok.carrier_config?.carrier;
   if (!carrier) return null;
 
-  let statePrices: any[] = [];
-
-  try {
-    const params = new URLSearchParams({ page_slug: carrier });
-    const response = await fetch(`${API_BASE_URL}/api/carriers/state-prices?${params.toString()}`, {
-      next: { revalidate: 3600 },
-    });
-
-    if (response.ok) {
-      const data = await response.json();
-      statePrices = data.prices || [];
-    }
-  } catch (error) {
-    console.error("[MapCarrierCardItemServer] Failed to fetch from neon_server:", error);
-  }
-
-  return (
-    <MapCarrierCardItemClient blok={blok} statePrices={statePrices} productType={productType} />
-  );
+  const statePrices = await fetchCarrierStatePrices(carrier);
+  return <MapCarrierCardItemClient blok={blok} statePrices={statePrices} />;
 }

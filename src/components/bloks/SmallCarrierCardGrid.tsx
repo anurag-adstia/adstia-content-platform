@@ -1,34 +1,35 @@
 import { storyblokEditable, StoryblokServerComponent } from "@storyblok/react/rsc";
-import { Suspense } from "react";
+
+import SmallCarrierCardGridView from "./SmallCarrierCardGridView";
 
 interface SmallCarrierCardGridProps {
   blok: {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
     smallCarrierCard: any[];
     _uid: string;
     component: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Storyblok JSON
     [key: string]: any;
   };
+  productType?: string;
+  isCarrierPage?: boolean;
 }
 
-const SmallCarrierCardGrid = ({
-  blok,
-  productType,
-  isCarrierPage,
-}: SmallCarrierCardGridProps & { productType?: string; isCarrierPage?: boolean }) => {
-  return (
-    <div {...storyblokEditable(blok)} className="carrierCardGrid">
-      {blok.smallCarrierCard?.map((nestedBlok) => (
-        <Suspense
-          key={nestedBlok._uid}
-          fallback={
-            <div className="bg-neutrals-50 border-neutrals-100 h-64 animate-pulse rounded-4xl border p-4" />
-          }
-        >
-          <StoryblokServerComponent blok={nestedBlok} productType={productType} isCarrierPage={isCarrierPage} />
-        </Suspense>
-      ))}
-    </div>
-  );
-};
+/** Storyblok smallCarrierCardGrid → SmallCarrierCardGridView. */
+const SmallCarrierCardGrid = ({ blok, productType, isCarrierPage }: SmallCarrierCardGridProps) => (
+  <SmallCarrierCardGridView
+    editable={storyblokEditable(blok) as Record<string, string>}
+    cards={(blok.smallCarrierCard ?? []).map((nestedBlok) => ({
+      key: nestedBlok._uid,
+      node: (
+        <StoryblokServerComponent
+          blok={nestedBlok}
+          productType={productType}
+          isCarrierPage={isCarrierPage}
+        />
+      ),
+    }))}
+  />
+);
 
 export default SmallCarrierCardGrid;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useSyncExternalStore } from "react";
+import { useState, useMemo, useCallback } from "react";
 import {
   MULTIPLIERS,
   STATE_BASE_RATES,
@@ -10,9 +10,8 @@ import {
 } from "@/data/insuranceRates";
 import { getStateFromZip, getAgeMultiplier } from "@/utils/calculatorHelper";
 import { CalculatorFormState } from "@/types/calculator";
+import { useHasMounted } from "@/components/ui/useHasMounted";
 import { ChevronDown, ShieldIcon, ClockIcon, CheckIcon } from "@/icons";
-
-const subscribeNever = () => () => {};
 
 /** The calculator settings that affect rendering. */
 export type InsuranceCalculatorData = {
@@ -42,11 +41,7 @@ export default function InsuranceCalculatorView({
 }) {
   // False on the server and during hydration, true afterwards: the calculator renders a
   // placeholder on the server and its form only in the browser.
-  const mounted = useSyncExternalStore(
-    subscribeNever,
-    () => true,
-    () => false
-  );
+  const mounted = useHasMounted();
   const [showOptional, setShowOptional] = useState(false);
   const [formData, setFormData] = useState<CalculatorFormState>(INITIAL_FORM_STATE);
 
