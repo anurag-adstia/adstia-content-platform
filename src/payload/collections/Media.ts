@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload";
 
 import { isAdmin, isStaff } from "../access/roles";
+import { revalidateMediaAfterChange, revalidateMediaAfterDelete } from "../hooks/revalidate";
 import { ADMIN_GROUPS } from "./slugs";
 
 export const Media: CollectionConfig = {
@@ -19,6 +20,10 @@ export const Media: CollectionConfig = {
     create: isStaff,
     update: isStaff,
     delete: isAdmin,
+  },
+  hooks: {
+    afterChange: [revalidateMediaAfterChange],
+    afterDelete: [revalidateMediaAfterDelete],
   },
   upload: {
     mimeTypes: ["image/*", "application/pdf"],

@@ -1,6 +1,7 @@
 import type { GlobalConfig } from "payload";
 
 import { isAdmin } from "../access/roles";
+import { rememberLiveGlobalStatus, revalidateGlobalAfterChange } from "../hooks/revalidate";
 import { ADMIN_GROUPS } from "../collections/slugs";
 import { listItemsField } from "../fields/shared";
 
@@ -15,6 +16,10 @@ export const SiteSchema: GlobalConfig = {
   },
   access: { read: () => true, update: isAdmin },
   versions: { drafts: { autosave: false }, max: 50 },
+  hooks: {
+    beforeChange: [rememberLiveGlobalStatus],
+    afterChange: [revalidateGlobalAfterChange],
+  },
   fields: [
     {
       type: "row",
