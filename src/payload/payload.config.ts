@@ -69,6 +69,12 @@ export default buildConfig({
     pool: {
       connectionString: env.PAYLOAD_DATABASE_URL,
     },
+    // Schema changes reach every non-dev database only through committed migrations:
+    //   npm run migrate:create -- <name>   after changing collections, globals or blocks
+    //   npm run migrate                    before a new build goes live
+    // In local development Payload pushes schema changes directly for speed.
+    migrationDir: path.resolve(dirname, "migrations"),
+    push: env.NODE_ENV === "development",
   }),
   sharp,
   plugins: [],
