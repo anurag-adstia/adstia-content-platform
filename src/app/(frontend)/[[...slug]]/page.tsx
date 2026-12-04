@@ -6,6 +6,9 @@ import { SEO_CONFIG } from "@/lib/seo.config";
 import { replaceShortcodes } from "@/utils/replaceShortcodes";
 import { proxyImage } from "@/utils/proxyImage";
 import { headers } from "next/headers";
+import { getPageByPath, isDraftMode } from "@/cms";
+import { renderTemplate } from "@/components/templates";
+import { buildPageMetadata } from "@/lib/content/metadata";
 import { getPayloadStory } from "@/lib/payload/pages";
 
 interface PageProps {
@@ -21,6 +24,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // Ignore system/well-known paths
   if (storySlug.startsWith(".well-known/")) {
     return { title: "404 - Page Not Found" };
+  }
+
+  // CMS pages: metadata straight from the document.
+  const match = await getPageByPath(storySlug, { draft: await isDraftMode() });
+  if (match) {
+    return buildPageMetadata(replaceShortcodes(match.doc, {}), {
+      host: headerList.get("host"),
+      canonical: headerList.get("x-url") || "",
+    });
   }
 
   try {
@@ -77,6 +89,14 @@ export default async function Page({ params, searchParams }: PageProps) {
     notFound();
   }
 
+  // CMS pages with a native template (P2: ported template by template).
+  const match = await getPageByPath(storySlug, { draft: await isDraftMode() });
+  const native = match
+    ? renderTemplate({ ...match, doc: replaceShortcodes(match.doc, resolvedSearchParams) })
+    : null;
+  if (native) return <main id="main-content">{native}</main>;
+
+  // Everything else: CMS pages through the Storyblok adapter, then Storyblok itself.
   try {
     const { data: rawData, source } = await fetchStory(storySlug);
     const data = replaceShortcodes(rawData, resolvedSearchParams);
