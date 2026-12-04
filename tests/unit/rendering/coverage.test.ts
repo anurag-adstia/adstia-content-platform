@@ -24,9 +24,9 @@ describe("findUnrenderedBlocks", () => {
 
   it("finds blocks embedded in rich text", () => {
     const content = {
-      root: { children: [{ type: "block", fields: { blockType: "chartCircle", id: "x" } }] },
+      root: { children: [{ type: "block", fields: { blockType: "carrierCardWrapper", id: "x" } }] },
     };
-    expect(findUnrenderedBlocks({ content })).toEqual(["chartCircle"]);
+    expect(findUnrenderedBlocks({ content })).toEqual(["carrierCardWrapper"]);
   });
 
   it("ignores blocks of populated documents (authors, related articles)", () => {
@@ -45,8 +45,8 @@ describe("findUnrenderedBlocks", () => {
         id: 1,
         createdAt: "x",
         updatedAt: "x",
-        blocks: [{ blockType: "chartCircle" }],
+        blocks: [{ blockType: "carrierCardWrapper" }],
       })
-    ).toEqual(["chartCircle"]);
+    ).toEqual(["carrierCardWrapper"]);
   });
 });

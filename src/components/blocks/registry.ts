@@ -1,3 +1,9 @@
+import {
+  ChartBarGroupedBlock,
+  ChartBarHorizontalBlock,
+  ChartCircleBlock,
+  InsuranceCalculatorBlock,
+} from "./charts";
 import { ButtonBlock, ContentSectionBlock, SourcesBlock } from "./content";
 import {
   AccordionBlock,
@@ -20,6 +26,10 @@ import type { BlockRegistry } from "./types";
  * Storyblok converter (see coverage.ts).
  */
 export const blockRegistry: BlockRegistry = {
+  chartBarGrouped: ChartBarGroupedBlock,
+  chartBarHorizontal: ChartBarHorizontalBlock,
+  chartCircle: ChartCircleBlock,
+  insuranceCalculator: InsuranceCalculatorBlock,
   accordian: AccordionBlock,
   cardsWrapper: CardsWrapperBlock,
   ctaBox: CtaBoxBlock,
