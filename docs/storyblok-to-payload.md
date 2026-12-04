@@ -72,7 +72,7 @@ Storyblok richtext has to be converted to Lexical JSON, including `blok` nodes, 
 
 **A `contentSection` inside rich text becomes the `nestedContentSection` block.** It has the same fields as `contentSection`, but its content uses the leaf editor. This covers every nesting pattern in the current content; the deepest is `contentSection > accordian > contentSection > illustratedCard`.
 
-Other rich-text fields (FAQ answers, descriptions, bios, footnotes and so on) use the plain editor. Links inside rich text can point to any page collection. Storyblok's text color marks (`textStyle`, a handful of uses) and emoji nodes have no direct Lexical equivalent in the default editor. Decide how to handle them during the migration.
+Other rich-text fields (FAQ answers, descriptions, bios, footnotes and so on) use the plain editor. Links inside rich text can point to any page collection. Storyblok's text colour marks (`textStyle`) become the Lexical text style (`color: …;`), which the site renders as before; empty and `inherit` colours are dropped. Emoji nodes become their character. See design doc §8.
 
 ## Value conversions
 

@@ -41,7 +41,9 @@ export const nameField: TextField = {
   name: "name",
   type: "text",
   required: true,
-  admin: { description: "Used in the CMS, as the default URL slug and as the fallback meta title." },
+  admin: {
+    description: "Used in the CMS, as the default URL slug and as the fallback meta title.",
+  },
   hooks: { beforeDuplicate: [({ value }) => (value ? `${value} (copy)` : value)] },
 };
 
@@ -244,10 +246,11 @@ export const resolvePageUrl =
   };
 
 /** Keeps firstPublishedAt / publishedAt in step with Storyblok's behaviour. */
-export const setPublishDates: CollectionBeforeChangeHook = ({ data, originalDoc }) => {
+export const setPublishDates: CollectionBeforeChangeHook = ({ data, originalDoc, req }) => {
   if (data?._status === "published") {
     const now = new Date().toISOString();
-    data.publishedAt = now;
+    // The Storyblok migration brings each story's own publish date.
+    data.publishedAt = req.context?.migration && data.publishedAt ? data.publishedAt : now;
     if (!data.firstPublishedAt && !originalDoc?.firstPublishedAt) {
       data.firstPublishedAt = now;
     }
