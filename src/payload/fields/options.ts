@@ -27,7 +27,7 @@ import {
   textAlign,
   gridCol,
   colType,
-} from "../types/select";
+} from "@/types/select";
 
 type Option = { label: string; value: string };
 

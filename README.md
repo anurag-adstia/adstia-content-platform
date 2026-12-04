@@ -53,7 +53,7 @@ In development, Payload creates and updates its database tables automatically (s
 | --- | --- |
 | `npm run dev` | Start the dev server |
 | `npm run build` / `npm start` | Make a production build / serve it |
-| `npm run generate:types` | Regenerate `src/payload-types.ts` after you change collections |
+| `npm run generate:types` | Regenerate `src/payload/payload-types.ts` after you change collections |
 | `npm run generate:importmap` | Regenerate the admin import map after you add custom admin components |
 | `npm run payload -- <cmd>` | Run any Payload CLI command, e.g. `migrate:create`, `migrate` |
 

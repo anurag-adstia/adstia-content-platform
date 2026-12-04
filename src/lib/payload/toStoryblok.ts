@@ -9,7 +9,7 @@
  */
 import type { Block, CollectionSlug, Field, FlattenedBlock, Payload } from "payload";
 
-import { PAGE_COLLECTION_SLUGS } from "../../collections/slugs";
+import { PAGE_COLLECTION_SLUGS } from "@/payload/collections/slugs";
 import { lexicalToStoryblok } from "./lexicalToStoryblok";
 
 export type StoryblokStory = {

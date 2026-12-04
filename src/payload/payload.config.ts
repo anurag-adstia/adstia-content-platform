@@ -16,10 +16,12 @@ import { Users } from "./collections/Users";
 import { defaultEditor } from "./fields/richText";
 import { SiteNavigation } from "./globals/SiteNavigation";
 import { SiteSchema } from "./globals/SiteSchema";
-import { previewUrl } from "./lib/payload/previewUrl";
+import { previewUrl } from "./utils/previewUrl";
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
+/** src/: admin component paths in the import map are resolved from here. */
+const srcDir = path.resolve(dirname, "..");
 
 export default buildConfig({
   // The CMS's own public URL, e.g. https://affordableplans.net. Leave empty in development so
@@ -30,7 +32,7 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     importMap: {
-      baseDir: dirname,
+      baseDir: srcDir,
     },
     meta: {
       titleSuffix: "- Affordable Plans CMS",

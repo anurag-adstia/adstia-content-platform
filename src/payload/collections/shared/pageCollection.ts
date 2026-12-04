@@ -11,7 +11,7 @@ import {
   storyblokUuidField,
   urlFields,
 } from "../../fields/page";
-import { previewUrl } from "../../lib/payload/previewUrl";
+import { previewUrl } from "../../utils/previewUrl";
 import { ADMIN_GROUPS, type PageCollectionSlug } from "../slugs";
 
 type PageCollectionArgs = {
