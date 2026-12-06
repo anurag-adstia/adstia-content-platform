@@ -5,6 +5,9 @@
  *   POST /api/studio/preview-token  { pageId } → a preview token for a page the user can read
  *   GET  /api/studio/preview-page   ?token=… → that page's latest draft (used by the web app)
  *   GET  /api/studio/site-summary   ?site=<id> → the dashboard's counts (studio-admin.md §4, §11)
+ *   GET  /api/studio/content        ?site=<id>&folder=&q=… → the content list (studio-admin.md §12)
+ *   GET  /api/studio/content-filters ?site=<id> → the author and last-editor filter choices
+ *   POST /api/studio/content-action { site, action, items, folder } → publish/unpublish/move/delete
  *
  * The preview page is read with the access of the user named in the token, checked again on
  * every read: an editor who loses access to the site loses the preview too.
@@ -19,9 +22,10 @@ import {
 } from '@adstia/sdk';
 import type { Endpoint, Payload, PayloadRequest } from 'payload';
 
-import { isSuperAdminUser, sitesWithRole } from '../access/roles';
 import { env } from '../env';
 import { buildStudioSchema } from '../lib/studioSchema';
+import { contentFilters, listContent, memberSite, parseContentQuery } from '../studio/content';
+import { parseActionRequest, runContentAction } from '../studio/contentActions';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -113,17 +117,8 @@ export async function siteSummary(
   user: NonNullable<PayloadRequest['user']>,
   siteParam: unknown,
 ): Promise<SiteSummary | null> {
-  const site = Number(siteParam);
-  if (!Number.isSafeInteger(site) || site <= 0) return null;
-  if (!isSuperAdminUser(user) && !sitesWithRole(user).some((id) => Number(id) === site)) {
-    return null;
-  }
-  const exists = await payload.count({
-    collection: 'sites',
-    where: { id: { equals: site } },
-    overrideAccess: true,
-  });
-  if (exists.totalDocs === 0) return null;
+  const site = await memberSite(payload, user, siteParam);
+  if (site === null) return null;
 
   const onSite = { site: { equals: site } };
   const count = async (collection: 'pages' | 'media' | 'folders' | 'authors' | 'redirects') =>
@@ -202,6 +197,49 @@ export const studioEndpoints: Endpoint[] = [
       if (!summary)
         return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
       return Response.json(summary, { headers: NO_STORE });
+    },
+  },
+  {
+    path: '/studio/content',
+    method: 'get',
+    handler: async (req) => {
+      if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const query = parseContentQuery(new URL(req.url ?? '', 'http://cms').searchParams);
+      const site = query && (await memberSite(req.payload, req.user, query.site));
+      const list = query && site !== null ? await listContent(req.payload, query) : null;
+      if (!list) return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+      return Response.json(list, { headers: NO_STORE });
+    },
+  },
+  {
+    path: '/studio/content-filters',
+    method: 'get',
+    handler: async (req) => {
+      if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const param = new URL(req.url ?? '', 'http://cms').searchParams.get('site');
+      const site = await memberSite(req.payload, req.user, param);
+      if (site === null) {
+        return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+      }
+      return Response.json(await contentFilters(req.payload, site), { headers: NO_STORE });
+    },
+  },
+  {
+    path: '/studio/content-action',
+    method: 'post',
+    handler: async (req) => {
+      if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const body = (await req.json?.().catch(() => null)) as { site?: unknown } | null;
+      const site = await memberSite(req.payload, req.user, body?.site);
+      if (site === null) {
+        return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+      }
+      const request = parseActionRequest(body);
+      if ('error' in request) {
+        return Response.json({ error: request.error }, { status: 400, headers: NO_STORE });
+      }
+      const results = await runContentAction(req.payload, req.user, site, request);
+      return Response.json({ results }, { headers: NO_STORE });
     },
   },
 ];

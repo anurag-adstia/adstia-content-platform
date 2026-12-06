@@ -204,6 +204,43 @@ describe('dashboard', () => {
   });
 });
 
+describe('content list', () => {
+  it('asks for a screen, leaving out empty params; null when not found', async () => {
+    const { studio, fetchMock } = client((url) =>
+      url.searchParams.get('folder') === '/gone'
+        ? Response.json({ error: 'Not found' }, { status: 404 })
+        : Response.json({ pages: [] }),
+    );
+    await studio.content(3, { folder: '/a', q: '', status: 'draft', ids: [4, 5], author: null });
+    const { url } = call(fetchMock);
+    expect(url.pathname).toBe('/api/studio/content');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      site: '3',
+      folder: '/a',
+      status: 'draft',
+      ids: '4,5',
+    });
+    await expect(studio.content(3, { folder: '/gone' })).resolves.toBeNull();
+  });
+
+  it('posts a bulk action and returns each outcome', async () => {
+    const results = [{ collection: 'pages', id: 1, ok: true }];
+    const { studio, fetchMock } = client(() => Response.json({ results }));
+    await expect(
+      studio.contentAction(3, 'move', [{ collection: 'pages', id: 1 }], 9),
+    ).resolves.toEqual(results);
+    const { url, init } = call(fetchMock);
+    expect(url.pathname).toBe('/api/studio/content-action');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(String(init.body))).toEqual({
+      site: 3,
+      action: 'move',
+      items: [{ collection: 'pages', id: 1 }],
+      folder: 9,
+    });
+  });
+});
+
 describe('sites and favourites', () => {
   it('lists sites by name', async () => {
     const { studio, fetchMock } = client(() => Response.json({ docs: [{ id: 1 }] }), 'JWT a');
@@ -218,6 +255,9 @@ describe('sites and favourites', () => {
       doc: { id: 9 },
     });
     expect(call(ok.fetchMock).init.method).toBe('POST');
+    expect(call(ok.fetchMock).url.searchParams.get('draft')).toBeNull();
+    await ok.studio.create('pages', { name: 'P' }, { draft: true });
+    expect(call(ok.fetchMock, 1).url.searchParams.get('draft')).toBe('true');
     const refused = client(
       () =>
         Response.json(

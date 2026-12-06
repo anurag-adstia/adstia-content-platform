@@ -25,6 +25,9 @@ async function redirectsOf(site: number) {
 
 beforeAll(async () => {
   payload = await testPayload();
+  // "The first account" must be this file's: test files share one database and run one at a
+  // time in an order of vitest's choosing, so earlier files' users are removed first.
+  await payload.delete({ collection: 'users', where: { id: { exists: true } }, ...asSuper });
   siteA = (await makeSite(payload, 'site-a')).id;
   siteB = (await makeSite(payload, 'site-b')).id;
   superAdmin = await makeUser(payload, 'super@test.dev', 'member');

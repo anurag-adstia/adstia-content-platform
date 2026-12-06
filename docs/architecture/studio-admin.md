@@ -134,3 +134,30 @@ Published/unpublished come from the same before/after comparison of the live row
 **Until A3:** the dashboard also lists the 15 most recently changed pages, the only way into the editor before the content list exists; A3 removes it.
 
 **Not in A2:** retention of old entries (merging keeps the table small; revisit if it grows), activity for media, redirects and site settings, links for folder and author entries (the studio opens pages only until A3/A4).
+
+## 12. A3 details (decided while building, 2026-12-06)
+
+**One list endpoint.** `GET /api/studio/content` answers the list in one SQL query per part (folders, pages), because the REST API cannot: a page's name, slug and folder come from its latest version (a draft may have renamed or moved it), its status compares the live row with the latest version, and "last editor" and its filter come from the activity log. The endpoint checks that the user has a role on the site (as the site summary does); every member may read every page of their site, which is the rule the REST API applies too.
+
+**Where the list looks.** Inside a folder: its subfolders, then its pages. As soon as there is a search (2+ characters), a filter or the favourites toggle, the list covers the **whole site**, flat, each row showing its path; folders appear only for a search (by name or path). The breadcrumb then reads "Results in <site>".
+
+**Status** (icon in the first column): _published_ (the live page is the latest version), _changed_ (published, with a newer draft), _draft_ (not on the site).
+
+**Filters:** template, status (published · changed · draft), byline author (any of written / edited / reviewed / data-reviewed by, in the latest version), last editor (users who appear in the site's activity). **Sort:** name (default), last update (newest first), path; folders always come first and follow the same order. Pages come 50 at a time ("Load more"); folders of one folder are all listed.
+
+**Create new.** _Page:_ name, template, folder (the current one by default); created as a draft with the user's own access, then the editor opens. _Folder:_ name, parent (the current one). Slugs come from the name, as in Payload.
+
+**Bulk actions** run in the CMS (`POST /api/studio/content-action`), one document at a time, each in its own transaction and with the user's own access, so one refusal does not undo the others. At most 100 documents per call. The result lists every document: done, or why not. Every action asks for confirmation with the count.
+
+| Action    | Pages                                                                                                                                                                | Folders                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| Publish   | publishes the latest version (Payload builds the update on the latest version)                                                                                       | not applicable: reported                                         |
+| Unpublish | takes the page off the site; its content is kept as a draft                                                                                                          | not applicable: reported                                         |
+| Move      | _published, no newer draft:_ moves the live page (redirect from the old URL, as in Payload). _Draft or changed:_ moves the draft; the live page moves when published | new parent (no cycles, same site: the CMS refuses otherwise)     |
+| Delete    | site-admins only (as in Payload)                                                                                                                                     | site-admins only; only empty folders (the CMS refuses otherwise) |
+
+A plain update of a page with a newer draft would publish or unpublish that draft as a side effect; that is why Move saves a draft for such pages.
+
+**Favourites** are the page ids on the user (§8); the star in each row toggles them, as on the sites list.
+
+**Also in A3:** "Content" in the site sidebar; the dashboard's Pages and Folders cards open the content list; the dashboard's temporary page list (§11) is removed.

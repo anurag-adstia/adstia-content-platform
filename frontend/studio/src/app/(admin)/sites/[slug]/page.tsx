@@ -19,11 +19,12 @@ export async function generateMetadata({
   return { title: `${site.name} · Dashboard` };
 }
 
-const COUNTS: { key: keyof SiteSummary; label: string; icon: IconName }[] = [
-  { key: 'pages', label: 'Pages', icon: 'page' },
+/** Cards with a screen open it (more screens come with later steps). */
+const COUNTS: { key: keyof SiteSummary; label: string; icon: IconName; screen?: string }[] = [
+  { key: 'pages', label: 'Pages', icon: 'page', screen: 'content' },
   { key: 'assets', label: 'Assets', icon: 'assets' },
   { key: 'blocks', label: 'Blocks', icon: 'blocks' },
-  { key: 'folders', label: 'Folders', icon: 'folder' },
+  { key: 'folders', label: 'Folders', icon: 'folder', screen: 'content' },
   { key: 'authors', label: 'Authors', icon: 'author' },
   { key: 'users', label: 'Users', icon: 'users' },
   { key: 'redirects', label: 'Redirects', icon: 'redirect' },
@@ -33,17 +34,11 @@ const COUNTS: { key: keyof SiteSummary; label: string; icon: IconName }[] = [
 export default async function SiteDashboard({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const { cms, site, user } = await requireSite(slug, `/sites/${slug}`);
-  const [record, summary, team, mine, recent] = await Promise.all([
+  const [record, summary, team, mine] = await Promise.all([
     cms.site(site.id),
     cms.siteSummary(site.id),
     cms.activity(site.id, { limit: 20 }),
     cms.activity(site.id, { userId: user.id, limit: 20 }),
-    cms.findDocuments('pages', {
-      where: { site: { equals: site.id } },
-      select: ['name', 'path', '_status', 'updatedAt'],
-      sort: '-updatedAt',
-      limit: 15,
-    }),
   ]);
   const now = requestTime();
   const latest = team[0];
@@ -96,15 +91,31 @@ export default async function SiteDashboard({ params }: { params: Promise<{ slug
       </section>
 
       <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
-        {COUNTS.map(({ key, label, icon }) => (
-          <li key={key} className="rounded-xl border border-slate-200 bg-white p-4">
-            <Icon name={icon} className="text-slate-400" />
-            <p className="mt-3 text-2xl font-semibold text-[#1b2440]">
-              {summary ? summary[key].toLocaleString('en-US') : '—'}
-            </p>
-            <p className="text-sm text-slate-500">{label}</p>
-          </li>
-        ))}
+        {COUNTS.map(({ key, label, icon, screen }) => {
+          const body = (
+            <>
+              <Icon name={icon} className="text-slate-400" />
+              <p className="mt-3 text-2xl font-semibold text-[#1b2440]">
+                {summary ? summary[key].toLocaleString('en-US') : '—'}
+              </p>
+              <p className="text-sm text-slate-500">{label}</p>
+            </>
+          );
+          return (
+            <li key={key}>
+              {screen ? (
+                <Link
+                  href={`/sites/${site.slug}/${screen}`}
+                  className="block h-full rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-600 hover:shadow-sm"
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div className="h-full rounded-xl border border-slate-200 bg-white p-4">{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
 
       <div className="mt-8">
@@ -114,38 +125,6 @@ export default async function SiteDashboard({ params }: { params: Promise<{ slug
           now={now}
         />
       </div>
-
-      {/* Until the content list (A3) exists, the way into the editor. Remove with A3. */}
-      <section aria-labelledby="recent-title" className="mt-8">
-        <h2 id="recent-title" className="mb-3 text-lg font-semibold text-[#1b2440]">
-          Recently changed pages
-        </h2>
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
-          {recent.map((page) => (
-            <li key={String(page.id)}>
-              <Link
-                href={`/sites/${site.slug}/pages/${String(page.id)}`}
-                className="flex items-center gap-4 px-6 py-3 hover:bg-slate-50"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-slate-900">
-                    {String(page.name)}
-                  </span>
-                  <span className="block truncate text-xs text-slate-500">
-                    {String(page.path ?? '')}
-                  </span>
-                </span>
-                <span className="text-xs text-slate-500">
-                  {page._status === 'published' ? 'Published' : 'Draft'}
-                </span>
-                <span className="w-28 text-right text-xs text-slate-500">
-                  {timeAgo(String(page.updatedAt), now)}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
     </main>
   );
 }
