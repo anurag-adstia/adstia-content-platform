@@ -153,3 +153,9 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 - **Removed** from `@adstia/sdk`: the studio client (`createStudioClient`, `StudioApi`, login and refresh). Its shared types moved to `studioTypes.ts`. The `/api/studio/*` endpoints stay: the web app reads `preview-page`.
 - **Checked in the browser on parity data:** A1–A4, milestones 4–5, the step 3 entry points and signed-out redirects give the same results as step 2, apart from ids and leftover test data. M5's upload is one `POST /api/media`. No new console errors.
 - **Still open:** Payload's media collection accepts any `image/*` (SVG included) with no size limit. The studio's form blocks SVG and files over 10 MB, but only in the browser. Enforcing both in the collection would be a separate change.
+
+**Step 5 done** (2026-12-07): docs and run instructions.
+
+- **README:** the studio's address and how to open it. The first-run script now also writes a shared `PREVIEW_SECRET` into the cms and web env files.
+- **Env examples:** `backend/cms/.env.example` gains `PREVIEW_SECRET` (it was missing, so a fresh setup had no preview). `frontend/web/.env.example` loses a duplicate `PREVIEW_SECRET`.
+- **CI** is unchanged: the studio's unit and integration tests run with the CMS's in `pnpm turbo run lint typecheck test build`. The rich-text round trip needs a running CMS with content, so it stays a manual command.
