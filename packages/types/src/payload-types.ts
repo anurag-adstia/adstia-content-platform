@@ -104,6 +104,7 @@ export interface Config {
     redirects: Redirect;
     sites: Site;
     users: User;
+    activity: Activity;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -120,6 +121,7 @@ export interface Config {
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -1882,6 +1884,37 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Who created, changed, published or deleted content. Written automatically.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity".
+ */
+export interface Activity {
+  id: number;
+  site?: (number | null) | Site;
+  /**
+   * Empty for changes made by the system (scheduled publishing).
+   */
+  user?: (number | null) | User;
+  /**
+   * The user's name at the time.
+   */
+  userName?: string | null;
+  action: 'created' | 'updated' | 'published' | 'unpublished' | 'moved' | 'deleted';
+  docCollection: 'pages' | 'authors' | 'folders';
+  docId: number;
+  /**
+   * The name at the time.
+   */
+  docName?: string | null;
+  /**
+   * The path at the time.
+   */
+  docPath?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -2028,6 +2061,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'activity';
+        value: number | Activity;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2535,6 +2572,22 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity_select".
+ */
+export interface ActivitySelect<T extends boolean = true> {
+  site?: T;
+  user?: T;
+  userName?: T;
+  action?: T;
+  docCollection?: T;
+  docId?: T;
+  docName?: T;
+  docPath?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

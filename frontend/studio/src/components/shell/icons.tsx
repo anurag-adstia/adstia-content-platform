@@ -22,6 +22,18 @@ const ICONS = {
   page: 'M6 3h9l4 4v14H6z M14 3v5h5',
   lock: 'M6 11h12v9H6z M8 11V8a4 4 0 0 1 8 0v3',
   signOut: 'M10 4H5v16h5 M15 8l4 4-4 4 M19 12H9',
+  pencil: 'M4 20h4L19 9l-4-4L4 16z M13.5 6.5l4 4',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  eyeOff:
+    'M3 3l18 18 M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2 M6.6 6.6C4.4 8.1 3 12 3 12s4 6 9 6a8.6 8.6 0 0 0 4.4-1.2 M9.9 9.9a3 3 0 0 0 4.2 4.2',
+  move: 'M4 12h14 M13 6l6 6-6 6',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13',
+  users:
+    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21a7 7 0 0 1 14 0 M16 3.5a4 4 0 0 1 0 7.5 M18 14.5a7 7 0 0 1 4 6.5',
+  author: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M5 21a7 7 0 0 1 14 0',
+  redirect: 'M4 7h11a4 4 0 0 1 0 8H8 M11 11l-4 4 4 4',
+  globe:
+    'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M3 12h18 M12 3a14 14 0 0 1 0 18 M12 3a14 14 0 0 0 0 18',
 } as const;
 
 export type IconName = keyof typeof ICONS;

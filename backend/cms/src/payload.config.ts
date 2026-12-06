@@ -9,6 +9,7 @@ import sharp from 'sharp';
 
 import { isSuperAdminUser, SITE_ROLE_OPTIONS, superAdminField } from './access/roles';
 import { blocks } from './blocks';
+import { Activity } from './collections/Activity';
 import { Authors } from './collections/Authors';
 import { Folders } from './collections/Folders';
 import { Media } from './collections/Media';
@@ -33,7 +34,7 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' · Adstia CMS' },
   },
-  collections: [Pages, Folders, Authors, Media, SiteSettings, Redirects, Sites, Users],
+  collections: [Pages, Folders, Authors, Media, SiteSettings, Redirects, Sites, Users, Activity],
   // Registered once and referenced by slug (blockReferences): keeps the admin fast and lets
   // blocks nest (contentSection inside an accordion inside a contentSection).
   blocks,
@@ -92,6 +93,7 @@ export default buildConfig({
         authors: {},
         media: {},
         redirects: {},
+        activity: {},
         'site-settings': { isGlobal: true },
       },
       i18n: {

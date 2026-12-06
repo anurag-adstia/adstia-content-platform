@@ -22,6 +22,8 @@ import { drizzleFor } from '../lib/db';
 type Id = number | string;
 
 const outboxDisabled = (req: PayloadRequest) => Boolean(req.context?.disableOutbox);
+/** The activity log (hooks/activity.ts) also reads the live-row comparison below. */
+export const activityDisabled = (req: PayloadRequest) => Boolean(req.context?.disableActivity);
 
 /** Inserts one event in the request's transaction. */
 export async function enqueue(req: PayloadRequest, event: OutboxEvent): Promise<void> {
@@ -55,7 +57,7 @@ const TABLES = {
   'site-settings': { table: '"payload"."site_settings"', hasPath: false },
 } as const;
 
-type TrackedCollection = keyof typeof TABLES;
+export type TrackedCollection = keyof typeof TABLES;
 
 async function readLiveRow(
   req: PayloadRequest,
@@ -80,16 +82,28 @@ async function readLiveRow(
 
 const snapshotKey = (collection: string, id: Id) => `outbox:live:${collection}:${id}`;
 
-/** beforeChange: remembers the live row as it was. */
+/** The live row before a change, and once worked out, what the change did to it. */
+interface LiveChangeState {
+  before: LiveRow | null;
+  change?: { after: LiveRow | null; transition: LiveTransition };
+}
+
+/**
+ * beforeChange: remembers the live row as it was. Each update starts a fresh state, so a second
+ * change to the same document in one request never reuses the first one's result.
+ */
 export const snapshotLiveRow =
   (collection: TrackedCollection): CollectionBeforeChangeHook =>
   async ({ data, operation, originalDoc, req }) => {
-    if (operation === 'update' && originalDoc?.id !== undefined && !outboxDisabled(req)) {
-      req.context[snapshotKey(collection, originalDoc.id)] = await readLiveRow(
-        req,
-        collection,
-        originalDoc.id,
-      );
+    if (
+      operation === 'update' &&
+      originalDoc?.id !== undefined &&
+      !(outboxDisabled(req) && activityDisabled(req))
+    ) {
+      const state: LiveChangeState = {
+        before: await readLiveRow(req, collection, originalDoc.id),
+      };
+      req.context[snapshotKey(collection, originalDoc.id)] = state;
     }
     return data;
   };
@@ -113,16 +127,31 @@ export function liveTransition(before: LiveRow | null, after: LiveRow | null): L
   return { kind: 'none' };
 }
 
+/**
+ * What an update did to the live document, read once and shared by the outbox and the activity
+ * log (both afterChange hooks of the same change).
+ */
+export async function liveChangeOf(
+  req: PayloadRequest,
+  collection: TrackedCollection,
+  id: Id,
+): Promise<{ after: LiveRow | null; transition: LiveTransition }> {
+  const key = snapshotKey(collection, id);
+  const state = (req.context[key] as LiveChangeState | undefined) ?? { before: null };
+  if (!state.change) {
+    const after = await readLiveRow(req, collection, id);
+    state.change = { after, transition: liveTransition(state.before, after) };
+    req.context[key] = state;
+  }
+  return state.change;
+}
+
 /** afterChange for pages and authors: page.published / page.moved / page.unpublished. */
 export const pageChangeEvents =
   (collection: 'pages' | 'authors'): CollectionAfterChangeHook =>
   async ({ doc, req }) => {
     if (outboxDisabled(req)) return doc;
-    const before =
-      (req.context[snapshotKey(collection, doc.id)] as LiveRow | null | undefined) ?? null;
-    delete req.context[snapshotKey(collection, doc.id)];
-    const after = await readLiveRow(req, collection, doc.id);
-    const transition = liveTransition(before, after);
+    const { after, transition } = await liveChangeOf(req, collection, doc.id);
     if (transition.kind === 'none') return doc;
 
     const base = {
@@ -171,11 +200,8 @@ export const pageDeleteEvent =
 /** afterChange for site settings: a published change refreshes navigation everywhere. */
 export const siteSettingsChangeEvent: CollectionAfterChangeHook = async ({ doc, req }) => {
   if (outboxDisabled(req)) return doc;
-  const key = snapshotKey('site-settings', doc.id);
-  const before = (req.context[key] as LiveRow | null | undefined) ?? null;
-  delete req.context[key];
-  const after = await readLiveRow(req, 'site-settings', doc.id);
-  if (liveTransition(before, after).kind !== 'none') {
+  const { transition } = await liveChangeOf(req, 'site-settings', doc.id);
+  if (transition.kind !== 'none') {
     await enqueue(req, { type: 'nav.changed', siteId: siteIdOf(doc.site), docId: doc.id });
   }
   return doc;

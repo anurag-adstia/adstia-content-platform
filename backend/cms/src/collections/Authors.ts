@@ -15,7 +15,10 @@ import {
 import { richText } from '../fields/richText';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
 import { ADMIN_GROUPS } from './groups';
+import { activityHooks } from '../hooks/activity';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
+
+const activity = activityHooks('authors');
 
 /** Writers, editors and reviewers. Each has a public profile at /authors/<slug>. */
 export const Authors: CollectionConfig = {
@@ -39,8 +42,9 @@ export const Authors: CollectionConfig = {
   hooks: {
     beforeValidate: [resolvePath('authors')],
     beforeChange: [snapshotLiveRow('authors'), requirePathOnPublish('authors'), setPublishDates],
-    afterChange: [redirectOnMove, pageChangeEvents('authors')],
+    afterChange: [redirectOnMove, pageChangeEvents('authors'), activity.afterChange],
     beforeDelete: [pageDeleteEvent('authors')],
+    afterDelete: [activity.afterDelete],
   },
   fields: [
     {

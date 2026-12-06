@@ -177,6 +177,33 @@ describe('findDocuments', () => {
   });
 });
 
+describe('dashboard', () => {
+  it("reads the site summary, null when the site is not the editor's", async () => {
+    const { studio, fetchMock } = client((url) =>
+      url.searchParams.get('site') === '1'
+        ? Response.json({ pages: 3 })
+        : Response.json({ error: 'Not found' }, { status: 404 }),
+    );
+    await expect(studio.siteSummary(1)).resolves.toEqual({ pages: 3 });
+    expect(call(fetchMock).url.pathname).toBe('/api/studio/site-summary');
+    await expect(studio.siteSummary(2)).resolves.toBeNull();
+  });
+
+  it("lists a site's activity newest first, or one user's", async () => {
+    const { studio, fetchMock } = client(() => Response.json({ docs: [{ id: 1 }] }));
+    await expect(studio.activity(4)).resolves.toEqual([{ id: 1 }]);
+    let { url } = call(fetchMock);
+    expect(url.pathname).toBe('/api/activity');
+    expect(url.searchParams.get('where[site][equals]')).toBe('4');
+    expect(url.searchParams.get('where[user][equals]')).toBeNull();
+    expect(url.searchParams.get('sort')).toBe('-updatedAt');
+    await studio.activity(4, { userId: 7, limit: 5 });
+    ({ url } = call(fetchMock, 1));
+    expect(url.searchParams.get('where[user][equals]')).toBe('7');
+    expect(url.searchParams.get('limit')).toBe('5');
+  });
+});
+
 describe('sites and favourites', () => {
   it('lists sites by name', async () => {
     const { studio, fetchMock } = client(() => Response.json({ docs: [{ id: 1 }] }), 'JWT a');

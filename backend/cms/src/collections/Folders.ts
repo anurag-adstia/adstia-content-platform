@@ -8,7 +8,10 @@ import {
   preventDeletingNonEmptyFolder,
   resolveFolderPath,
 } from '../hooks/paths';
+import { activityHooks } from '../hooks/activity';
 import { ADMIN_GROUPS } from './groups';
+
+const activity = activityHooks('folders');
 
 /**
  * The content tree. A page's URL is its folder's path + its slug, e.g. folder
@@ -33,8 +36,9 @@ export const Folders: CollectionConfig = {
   indexes: [{ fields: ['site', 'path'], unique: true }],
   hooks: {
     beforeValidate: [resolveFolderPath],
-    afterChange: [moveFolderContents],
+    afterChange: [moveFolderContents, activity.afterChange],
     beforeDelete: [preventDeletingNonEmptyFolder],
+    afterDelete: [activity.afterDelete],
   },
   fields: [
     { name: 'name', type: 'text', required: true },

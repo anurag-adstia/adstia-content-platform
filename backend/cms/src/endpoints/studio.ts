@@ -4,6 +4,7 @@
  *   GET  /api/studio/schema         the form schema (signed-in users)
  *   POST /api/studio/preview-token  { pageId } → a preview token for a page the user can read
  *   GET  /api/studio/preview-page   ?token=… → that page's latest draft (used by the web app)
+ *   GET  /api/studio/site-summary   ?site=<id> → the dashboard's counts (studio-admin.md §4, §11)
  *
  * The preview page is read with the access of the user named in the token, checked again on
  * every read: an editor who loses access to the site loses the preview too.
@@ -13,10 +14,12 @@ import {
   signPreviewToken,
   verifyPreviewToken,
   type PreviewClaims,
+  type SiteSummary,
   type StudioSchema,
 } from '@adstia/sdk';
 import type { Endpoint, Payload, PayloadRequest } from 'payload';
 
+import { isSuperAdminUser, sitesWithRole } from '../access/roles';
 import { env } from '../env';
 import { buildStudioSchema } from '../lib/studioSchema';
 
@@ -98,6 +101,50 @@ export async function readPreviewPage(
 }
 
 let cachedSchema: StudioSchema | undefined;
+const studioSchema = (payload: Payload) => (cachedSchema ??= buildStudioSchema(payload.config));
+
+/**
+ * The dashboard's counts for a site the user has a role on (else null). Every count is read with
+ * the user's own access except Users: editors may not list other users, so members with a role
+ * on the site are counted by the server.
+ */
+export async function siteSummary(
+  payload: Payload,
+  user: NonNullable<PayloadRequest['user']>,
+  siteParam: unknown,
+): Promise<SiteSummary | null> {
+  const site = Number(siteParam);
+  if (!Number.isSafeInteger(site) || site <= 0) return null;
+  if (!isSuperAdminUser(user) && !sitesWithRole(user).some((id) => Number(id) === site)) {
+    return null;
+  }
+  const exists = await payload.count({
+    collection: 'sites',
+    where: { id: { equals: site } },
+    overrideAccess: true,
+  });
+  if (exists.totalDocs === 0) return null;
+
+  const onSite = { site: { equals: site } };
+  const count = async (collection: 'pages' | 'media' | 'folders' | 'authors' | 'redirects') =>
+    (await payload.count({ collection, where: onSite, overrideAccess: false, user })).totalDocs;
+  const [pages, assets, folders, authors, redirects, users] = await Promise.all([
+    count('pages'),
+    count('media'),
+    count('folders'),
+    count('authors'),
+    count('redirects'),
+    payload
+      .count({
+        collection: 'users',
+        where: { 'sites.site': { equals: site } },
+        overrideAccess: true,
+      })
+      .then((result) => result.totalDocs),
+  ]);
+  const blocks = Object.keys(studioSchema(payload).blocks).length;
+  return { pages, assets, blocks, folders, authors, users, redirects };
+}
 
 const notConfigured = () =>
   Response.json({ error: 'Studio preview is not configured (PREVIEW_SECRET)' }, { status: 503 });
@@ -108,8 +155,7 @@ export const studioEndpoints: Endpoint[] = [
     method: 'get',
     handler: async (req) => {
       if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-      cachedSchema ??= buildStudioSchema(req.payload.config);
-      return Response.json(cachedSchema);
+      return Response.json(studioSchema(req.payload));
     },
   },
   {
@@ -144,6 +190,18 @@ export const studioEndpoints: Endpoint[] = [
       const page = await readPreviewPage(req.payload, token, env.PREVIEW_SECRET);
       if (!page) return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
       return Response.json(page, { headers: NO_STORE });
+    },
+  },
+  {
+    path: '/studio/site-summary',
+    method: 'get',
+    handler: async (req) => {
+      if (!req.user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+      const site = new URL(req.url ?? '', 'http://cms').searchParams.get('site');
+      const summary = await siteSummary(req.payload, req.user, site);
+      if (!summary)
+        return Response.json({ error: 'Not found' }, { status: 404, headers: NO_STORE });
+      return Response.json(summary, { headers: NO_STORE });
     },
   },
 ];

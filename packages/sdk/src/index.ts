@@ -42,8 +42,10 @@ export type {
 } from './studioSchema.js';
 export { saveErrors } from './studioApi.js';
 export type {
+  ActivityEntry,
   FieldError,
   SaveResult,
+  SiteSummary,
   LoginResult,
   PageListItem,
   PreviewTokenResponse,
