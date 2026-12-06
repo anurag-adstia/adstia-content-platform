@@ -176,3 +176,45 @@ describe('findDocuments', () => {
     await expect(studio.findDocuments('../users', {})).rejects.toThrow(/Bad collection/);
   });
 });
+
+describe('sites and favourites', () => {
+  it('lists sites by name', async () => {
+    const { studio, fetchMock } = client(() => Response.json({ docs: [{ id: 1 }] }), 'JWT a');
+    await expect(studio.sites()).resolves.toEqual([{ id: 1 }]);
+    expect(call(fetchMock).url.searchParams.get('sort')).toBe('name');
+  });
+
+  it('creates a document, and returns refusals with field errors', async () => {
+    const ok = client(() => Response.json({ doc: { id: 9 } }), 'JWT a');
+    await expect(ok.studio.create('sites', { name: 'X' })).resolves.toEqual({
+      ok: true,
+      doc: { id: 9 },
+    });
+    expect(call(ok.fetchMock).init.method).toBe('POST');
+    const refused = client(
+      () =>
+        Response.json(
+          {
+            errors: [
+              { message: 'Invalid', data: { errors: [{ path: 'slug', message: 'Taken' }] } },
+            ],
+          },
+          { status: 400 },
+        ),
+      'JWT a',
+    );
+    await expect(refused.studio.create('sites', {})).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: [{ path: 'slug', message: 'Taken' }],
+    });
+  });
+
+  it('saves favourites on the user', async () => {
+    const { studio, fetchMock } = client(() => Response.json({ doc: {} }), 'JWT a');
+    await studio.saveFavorites(4, { sites: [1], pages: [] });
+    const { url, init } = call(fetchMock);
+    expect(url.pathname).toBe('/api/users/4');
+    expect(init.method).toBe('PATCH');
+    expect(JSON.parse(String(init.body))).toEqual({ studioFavorites: { sites: [1], pages: [] } });
+  });
+});

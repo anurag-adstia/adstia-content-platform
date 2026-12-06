@@ -17,6 +17,25 @@ const firstUserIsSuperAdmin: CollectionBeforeChangeHook = async ({ data, operati
   return data;
 };
 
+/** `{ sites: number[], pages: number[] }`, at most 500 of each. */
+export const validateFavorites = (value: unknown): true | string => {
+  if (value === null || value === undefined) return true;
+  if (typeof value !== 'object' || Array.isArray(value)) return 'Favourites must be an object.';
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (key !== 'sites' && key !== 'pages') return `Unknown favourites list "${key}".`;
+    const ids = record[key];
+    if (
+      !Array.isArray(ids) ||
+      ids.length > 500 ||
+      !ids.every((id) => Number.isSafeInteger(id) && (id as number) > 0)
+    ) {
+      return `Favourite ${key} must be a list of ids.`;
+    }
+  }
+  return true;
+};
+
 /** People who log in to the CMS. Per-site roles live in `sites` (added by the multi-tenant plugin). */
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -40,6 +59,14 @@ export const Users: CollectionConfig = {
   hooks: { beforeChange: [firstUserIsSuperAdmin] },
   fields: [
     { name: 'name', type: 'text' },
+    {
+      // The studio's stars (docs/architecture/studio-admin.md §8). Each user changes only their
+      // own (collection access: super-admins or self). Ids of deleted pages are skipped on read.
+      name: 'studioFavorites',
+      type: 'json',
+      admin: { hidden: true },
+      validate: validateFavorites,
+    },
     {
       name: 'role',
       type: 'select',
