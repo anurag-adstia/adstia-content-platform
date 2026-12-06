@@ -1,0 +1,172 @@
+import { Fragment, type ReactNode } from 'react';
+
+import { BlockRenderer } from '@/components/blocks/BlockRenderer';
+import type { BlockContext, BlockData } from '@/components/blocks/types';
+import { linkTargetProps } from '@/lib/content/links';
+import { mediaAlt, mediaUrl, asMedia } from '@/lib/content/media';
+import { docPath } from '@/lib/content/paths';
+
+/**
+ * Renders Payload (Lexical) rich text on the server.
+ *
+ * The HTML matches what the Storyblok renderer (storyblok-rich-text-react-renderer) produced,
+ * so existing CSS keeps working: plain p, h1–h6, ul/ol with each li's text in a <p>, blockquote
+ * with a <p>, hr, br, img, b/i/s/u/code/sub/sup, and a with href and target. No wrapper element
+ * and no classes. Empty paragraphs render nothing. Embedded blocks render with BlockRenderer.
+ *
+ * A server component: rich text was previously rendered on the client too, which caused
+ * hydration mismatches (known issue K2).
+ */
+
+type LexicalNode = {
+  type: string;
+  children?: LexicalNode[];
+  [key: string]: unknown;
+};
+
+type RichTextValue = { root?: { children?: LexicalNode[] } } | null | undefined;
+
+type Props = {
+  value: RichTextValue | unknown;
+  /** Passed to embedded blocks, as the Storyblok renderer did. */
+  context?: BlockContext;
+};
+
+export function RichText({ value, context = {} }: Props) {
+  const nodes = (value as RichTextValue)?.root?.children;
+  if (!nodes?.length) return null;
+  return <>{renderNodes(nodes, context)}</>;
+}
+
+// Lexical text format bit flags, outermost element first.
+const FORMATS: [bit: number, Tag: 'b' | 'i' | 's' | 'u' | 'code' | 'sub' | 'sup' | 'mark'][] = [
+  [1, 'b'],
+  [2, 'i'],
+  [4, 's'],
+  [8, 'u'],
+  [16, 'code'],
+  [32, 'sub'],
+  [64, 'sup'],
+  [128, 'mark'],
+];
+
+const INLINE = new Set(['text', 'link', 'autolink', 'linebreak', 'tab']);
+
+/** Renders nodes; null when nothing renders (so empty paragraphs disappear, as before). */
+const renderNodes = (nodes: LexicalNode[] | undefined, ctx: BlockContext): ReactNode[] | null => {
+  const out: ReactNode[] = [];
+  for (const node of nodes ?? []) {
+    const rendered = renderNode(node, ctx);
+    if (rendered != null) out.push(<Fragment key={out.length}>{rendered}</Fragment>);
+  }
+  return out.length ? out : null;
+};
+
+/** Text colour from a text node's style ("color: #077DFF;"), or null. */
+const textColor = (style: unknown): string | null =>
+  typeof style === 'string'
+    ? (/(?:^|;)\s*color:\s*([^;]+)/.exec(style)?.[1]?.trim() ?? null)
+    : null;
+
+/**
+ * Text with its formats, in a coloured span when it has a colour (Storyblok's text colour mark,
+ * rendered as <span style="color:…"> around the formatting).
+ */
+const renderText = (node: LexicalNode): ReactNode => {
+  const format = typeof node.format === 'number' ? node.format : 0;
+  const text = FORMATS.reduceRight<ReactNode>(
+    (children, [bit, Tag]) => (format & bit ? <Tag>{children}</Tag> : children),
+    String(node.text ?? ''),
+  );
+  const color = textColor(node.style);
+  return color ? <span style={{ color }}>{text}</span> : text;
+};
+
+const linkHref = (fields: Record<string, unknown> | undefined): string => {
+  if (!fields) return '#';
+  if (fields.linkType === 'internal') {
+    const doc = (fields.doc as { value?: unknown } | undefined)?.value;
+    return docPath(doc) ?? '#';
+  }
+  return typeof fields.url === 'string' && fields.url ? fields.url : '#';
+};
+
+/** List item content: runs of inline nodes are wrapped in <p>, as Storyblok stored them. */
+const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
+  const parts: ReactNode[] = [];
+  let run: LexicalNode[] = [];
+  const flush = () => {
+    const inline = renderNodes(run, ctx);
+    if (inline) parts.push(<p key={parts.length}>{inline}</p>);
+    run = [];
+  };
+  for (const child of node.children ?? []) {
+    if (INLINE.has(child.type)) {
+      run.push(child);
+    } else {
+      flush();
+      parts.push(<Fragment key={parts.length}>{renderNode(child, ctx)}</Fragment>);
+    }
+  }
+  flush();
+  return <li>{parts.length ? parts : null}</li>;
+};
+
+function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
+  switch (node.type) {
+    case 'text':
+      return renderText(node);
+    case 'linebreak':
+      return <br />;
+    case 'tab':
+      return '\t';
+    case 'link':
+    case 'autolink': {
+      const fields = node.fields as Record<string, unknown> | undefined;
+      return (
+        <a href={linkHref(fields)} {...linkTargetProps(Boolean(fields?.newTab))}>
+          {renderNodes(node.children, ctx)}
+        </a>
+      );
+    }
+    case 'paragraph': {
+      const children = renderNodes(node.children, ctx);
+      return children ? <p>{children}</p> : null;
+    }
+    case 'heading': {
+      const children = renderNodes(node.children, ctx);
+      const tag = typeof node.tag === 'string' && /^h[1-6]$/.test(node.tag) ? node.tag : 'h2';
+      const Heading = tag as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+      return children ? <Heading>{children}</Heading> : null;
+    }
+    case 'list': {
+      const List = node.listType === 'number' ? 'ol' : 'ul';
+      return <List>{renderNodes(node.children, ctx)}</List>;
+    }
+    case 'listitem':
+      return renderListItem(node, ctx);
+    case 'quote': {
+      const children = renderNodes(node.children, ctx);
+      return children ? (
+        <blockquote>
+          <p>{children}</p>
+        </blockquote>
+      ) : null;
+    }
+    case 'horizontalrule':
+      return <hr />;
+    case 'upload': {
+      const media = asMedia(node.value);
+      if (!media?.url) return null;
+      // eslint-disable-next-line @next/next/no-img-element -- same plain <img> the Storyblok renderer output
+      return <img src={mediaUrl(media)} alt={mediaAlt(media)} title={media.title ?? undefined} />;
+    }
+    case 'block': {
+      const fields = node.fields as BlockData | undefined;
+      return fields?.blockType ? <BlockRenderer block={fields} context={ctx} /> : null;
+    }
+    default:
+      // Unknown container nodes: render their content rather than lose it.
+      return renderNodes(node.children, ctx);
+  }
+}

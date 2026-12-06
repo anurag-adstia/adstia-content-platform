@@ -32,6 +32,7 @@ cp frontend/web/.env.example frontend/web/.env
 
 pnpm --filter @adstia/cms migrate  # create the "payload" schema and tables
 pnpm --filter @adstia/cms seed     # the affordableplans site, served on localhost
+pnpm --filter @adstia/cms seed:demo  # demo pages, then open http://affordableplans.localhost:3000
 pnpm dev                           # cms, api, worker, web + package watchers
 ```
 
@@ -48,6 +49,7 @@ Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
 | `pnpm --filter @adstia/cms generate:types`   | regenerate `payload-types.ts`                                                |
 | `pnpm --filter @adstia/cms test:integration` | CMS tests against Postgres (database `adstia_platform_test`, reset each run) |
 | `pnpm --filter @adstia/cms seed`             | create/update the local affordableplans site                                 |
+| `pnpm --filter @adstia/cms seed:demo`        | demo homepage, article, author, legal page and navigation                    |
 | `pnpm infra:down`                            | stop Postgres and Redis (data is kept)                                       |
 
 ## Git workflow

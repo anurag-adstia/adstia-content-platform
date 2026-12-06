@@ -17,6 +17,7 @@
     "migrate:create": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:create",
     "migrate:status": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:status",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed.ts",
+    "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed-demo.ts",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration"
   },

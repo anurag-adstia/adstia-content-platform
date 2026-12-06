@@ -187,6 +187,11 @@ export const SiteSettings: CollectionConfig = {
               type: 'text',
               admin: { placeholder: 'https://jitsu.example.com' },
             },
+            {
+              name: 'ahrefsKey',
+              label: 'Ahrefs Web Analytics key',
+              type: 'text',
+            },
           ],
         },
       ],

@@ -16,16 +16,26 @@
     "@adstia/sdk": "workspace:*",
     "@adstia/types": "workspace:*",
     "@adstia/ui": "workspace:*",
+    "clsx": "^2.1.1",
+    "d3-scale": "^4.0.3",
     "next": "16.5.0",
     "react": "^19.2.9",
     "react-dom": "^19.2.9",
+    "react-simple-maps": "^3.0.0",
+    "server-only": "^0.0.1",
+    "swiper": "^12.2.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@adstia/blocks": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/d3-scale": "^4.0.9",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/react-simple-maps": "^3.0.6",
     "eslint": "^9",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

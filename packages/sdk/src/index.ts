@@ -1,14 +1,26 @@
 import type { HealthStatus } from '@adstia/types';
+import { createContentApi } from './content.js';
 import { createHttp, type ClientOptions } from './http.js';
 
 export { HttpError } from './http.js';
 export type { ClientOptions } from './http.js';
+export { toQueryString } from './query.js';
+export type {
+  ArticleSummary,
+  CacheOptions,
+  ContentApi,
+  PageMatch,
+  PaginatedDocs,
+  RoutableCollection,
+  SitemapEntry,
+} from './content.js';
 
 /** Client for backend/cms (Payload REST API). The only way frontend code reads content. */
 export function createCmsClient(options: ClientOptions) {
   const request = createHttp(options);
   return {
     health: () => request<HealthStatus>('/health', { cache: 'no-store' }),
+    content: createContentApi(request),
   };
 }
 
