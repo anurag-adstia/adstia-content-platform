@@ -56,6 +56,8 @@ A dark left sidebar, as in Storyblok:
 
 ## 6. Page editor chrome
 
+> **Revised 2026-12-07:** the editor now lives inside Content, with the site's sidebar as icons and a breadcrumb top bar; see [studio-editor-in-content.md](studio-editor-in-content.md).
+
 The editor from `studio.md` (preview + fields) gets Storyblok's frame:
 
 - **Top bar:** page name and slug · save status (autosave stays: "Saved 3 s ago"; Storyblok's Save button becomes "Save now", which saves at once) · **History** · avatar of who else has the page open (milestone 6, locking) · open the page in a new tab · status icon · **Publish ▾** (Publish, Unpublish, Schedule).
