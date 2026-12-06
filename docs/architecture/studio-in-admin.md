@@ -87,6 +87,22 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 | Something the editor does changes in the move                        | The A1–A4 and milestone 1–5 browser tests, unchanged except for addresses                                  |
 | Direct calls skip access checks                                      | Every local API call passes the editor's `user` with `overrideAccess: false`; tests for a refusal per call |
 
-## 9. Open
+## 9. Decided
 
-- What `/admin` (Payload's dashboard) shows: **recommended: keep Payload's dashboard** and add the Studio link, since Payload's admin also serves users, sites and settings. The alternative is to send `/admin` straight to the studio's sites list.
+- What `/admin` shows (2026-12-06, product owner): **Payload's dashboard stays**, with the Studio link added (step 3).
+
+## 10. Progress
+
+**Step 1 done** (2026-12-06): `/admin/studio` (the sites list) runs inside Payload's admin, full screen, from `backend/cms/src/studio/` (copied from `frontend/studio`; step 2 moves the rest with `git mv` and replaces the copies).
+
+- **Signed out:** `/admin/studio` goes to `/admin/login?redirect=%2Fadmin%2Fstudio` and back after sign-in. Sign out uses Payload's `/admin/logout`. Unit tests cover the redirect and the editor's client; an integration test checks every studio view is under `/studio` and in the import map.
+- **Styles, as built:** Payload bundles every admin component's CSS into one stylesheet for all admin pages, so the studio's CSS is loaded on Payload's pages too. That is why it must be scoped. A PostCSS plugin (`@adstia/config/postcss-studio-scope`, unit-tested), applied to `src/studio/**/*.css` only:
+  - declares Tailwind's theme variables on `.studio` instead of `:root` (Payload uses some of the same names);
+  - wraps Tailwind's reset in `@scope (.studio)`;
+  - turns rem into px at 16px per rem, because Payload sets the page's root font size to 13px.
+  - `.studio` itself gets 16px black text, and the studio resets what Payload styles globally that Tailwind's reset does not: heading font, line height and letter spacing; link focus outline and opacity; dialog width and colour.
+- **Checked in the browser on parity data:**
+  - Payload's dashboard, pages list, users list, a page's form and login have identical computed styles, element by element, on the old build and after visiting the studio.
+  - The studio's sites list matches the separate app element by element (54 of 54).
+  - Starring a site is saved.
+  - No console errors.

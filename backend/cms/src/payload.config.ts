@@ -33,6 +33,18 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' · Adstia CMS' },
+    components: {
+      // The studio (docs/architecture/studio-in-admin.md): full-screen views of their own, which
+      // Payload renders without its sidebar and header.
+      views: {
+        studioSites: {
+          Component: '/studio/views/SitesPage#SitesPage',
+          path: '/studio',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+      },
+    },
   },
   collections: [Pages, Folders, Authors, Media, SiteSettings, Redirects, Sites, Users, Activity],
   // Registered once and referenced by slug (blockReferences): keeps the admin fast and lets

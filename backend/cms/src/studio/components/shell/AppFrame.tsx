@@ -1,0 +1,128 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ReactNode } from 'react';
+
+import { logout } from '@/studio/actions';
+
+import { Avatar, Icon, type IconName } from './icons';
+
+export interface NavItem {
+  href: string;
+  label: string;
+  icon: IconName;
+  /** Active for this path and everything under it (default: this path only). */
+  prefix?: boolean;
+}
+
+const COLLAPSED_KEY = 'studio:sidebar-collapsed';
+
+/**
+ * The frame of every admin screen (studio-admin.md §2): a dark sidebar with the screen's
+ * navigation and the account at the bottom, and the screen beside it. The sidebar folds to icons;
+ * the choice is kept in the browser.
+ */
+export function AppFrame({
+  back,
+  nav,
+  user,
+  children,
+}: {
+  back?: { href: string; label: string };
+  nav: NavItem[];
+  user: { initials: string; label: string };
+  children: ReactNode;
+}) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => {
+    // Read after mount: the server cannot know it, and the first render must match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of a browser setting
+    setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === '1');
+  }, []);
+  const toggle = () =>
+    setCollapsed((current) => {
+      window.localStorage.setItem(COLLAPSED_KEY, current ? '0' : '1');
+      return !current;
+    });
+
+  const item = (href: string, label: string, icon: IconName, active: boolean) => (
+    <Link
+      key={href}
+      href={href}
+      aria-current={active ? 'page' : undefined}
+      title={collapsed ? label : undefined}
+      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors ${
+        active ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+      }`}
+    >
+      <Icon name={icon} className="shrink-0" />
+      {!collapsed && <span className="truncate">{label}</span>}
+    </Link>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-white text-slate-900">
+      <aside
+        className={`sticky top-0 flex h-screen shrink-0 flex-col bg-[#1b2440] px-3 py-5 text-white transition-[width] ${
+          collapsed ? 'w-[76px]' : 'w-64'
+        }`}
+      >
+        <Link
+          href="/admin/studio"
+          className="mb-6 flex items-center gap-2 px-3"
+          aria-label="Adstia Studio"
+        >
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-sm font-bold">
+            A
+          </span>
+          {!collapsed && <span className="text-lg font-semibold tracking-tight">studio</span>}
+        </Link>
+        <nav aria-label="Main" className="flex flex-1 flex-col gap-1">
+          {back && item(back.href, back.label, 'back', false)}
+          {nav.map((entry) =>
+            item(
+              entry.href,
+              entry.label,
+              entry.icon,
+              entry.prefix ? pathname.startsWith(entry.href) : pathname === entry.href,
+            ),
+          )}
+        </nav>
+        <form action={logout} className="mt-4 border-t border-white/10 pt-4">
+          <div className={`flex items-center gap-3 px-2 ${collapsed ? 'flex-col' : ''}`}>
+            <Avatar initials={user.initials} />
+            {collapsed && (
+              <button
+                type="submit"
+                title="Sign out"
+                aria-label="Sign out"
+                className="text-slate-400 hover:text-white"
+              >
+                <Icon name="signOut" width={18} height={18} />
+              </button>
+            )}
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-slate-200">{user.label}</span>
+                <button type="submit" className="text-xs text-slate-400 hover:text-white">
+                  Sign out
+                </button>
+              </span>
+            )}
+          </div>
+        </form>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="absolute top-1/2 -right-3.5 flex size-7 items-center justify-center rounded-full bg-teal-700 text-white shadow hover:bg-teal-800"
+        >
+          <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} width={16} height={16} />
+        </button>
+      </aside>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}

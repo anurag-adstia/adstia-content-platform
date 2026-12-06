@@ -6,7 +6,10 @@ const TEST_DATABASE_URL =
 
 export default defineConfig({
   resolve: {
-    alias: { '@payload-config': path.resolve(import.meta.dirname, 'src/payload.config.ts') },
+    alias: {
+      '@payload-config': path.resolve(import.meta.dirname, 'src/payload.config.ts'),
+      '@': path.resolve(import.meta.dirname, 'src'),
+    },
   },
   test: {
     projects: [
