@@ -2,6 +2,14 @@ import type { Activity, Page, Site, User } from '@adstia/types';
 
 import { HttpError, type RequestInit_ } from './http.js';
 import { toQueryString } from './query.js';
+import type {
+  ContentAction,
+  ContentActionResult,
+  ContentFilters,
+  ContentItem,
+  ContentList,
+  ContentParams,
+} from './studioContent.js';
 import type { StudioSchema } from './studioSchema.js';
 
 type Request = <T>(path: string, init?: RequestInit_) => Promise<T>;
@@ -251,17 +259,20 @@ export function createStudioApi(request: Request) {
       return docs;
     },
 
-    /** Creates a document; refusals are results with Payload's field errors. */
+    /** Creates a document (as a draft if asked); refusals are results with Payload's field errors. */
     async create<T = Record<string, unknown>>(
       collection: string,
       data: Record<string, unknown>,
+      { draft = false }: { draft?: boolean } = {},
     ): Promise<
       | { ok: true; doc: T }
       | { ok: false; status: number; message: string; fieldErrors: FieldError[] }
     > {
       if (!/^[a-z][a-z0-9-]*$/.test(collection)) throw new Error(`Bad collection "${collection}"`);
       try {
-        const { doc } = await request<{ doc: T }>(`/api/${collection}?depth=0`, json(data));
+        // A draft skips the fields required only for publishing: a new page is filled in later.
+        const query = draft ? 'depth=0&draft=true' : 'depth=0';
+        const { doc } = await request<{ doc: T }>(`/api/${collection}?${query}`, json(data));
         return { ok: true, doc };
       } catch (error) {
         if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
@@ -322,6 +333,39 @@ export function createStudioApi(request: Request) {
         NO_STORE,
       );
       return docs;
+    },
+
+    /** A screen of the content list (studio-admin.md §12); null if the site or folder is unknown. */
+    content: (siteId: number, params: ContentParams = {}) => {
+      const query: Record<string, string> = { site: String(siteId) };
+      for (const [key, value] of Object.entries(params)) {
+        if (value === null || value === undefined || value === '') continue;
+        query[key] = Array.isArray(value) ? value.join(',') : String(value);
+      }
+      return nullOn([404], () =>
+        request<ContentList>(`/api/studio/content?${new URLSearchParams(query)}`, NO_STORE),
+      );
+    },
+
+    /** The author and last-editor filter choices of a site. */
+    contentFilters: (siteId: number) =>
+      request<ContentFilters>(
+        `/api/studio/content-filters?${new URLSearchParams({ site: String(siteId) })}`,
+        NO_STORE,
+      ),
+
+    /** Publish, unpublish, move or delete documents of a site; each one's outcome. */
+    async contentAction(
+      siteId: number,
+      action: ContentAction,
+      items: ContentItem[],
+      folder: number | null = null,
+    ): Promise<ContentActionResult[]> {
+      const { results } = await request<{ results: ContentActionResult[] }>(
+        '/api/studio/content-action',
+        json({ site: siteId, action, items, folder }),
+      );
+      return results;
     },
 
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */

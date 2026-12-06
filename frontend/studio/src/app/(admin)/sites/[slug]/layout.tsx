@@ -17,7 +17,10 @@ export default async function SiteLayout({
   return (
     <AppFrame
       back={{ href: '/', label: site.name }}
-      nav={[{ href: `/sites/${site.slug}`, label: 'Dashboard', icon: 'dashboard' }]}
+      nav={[
+        { href: `/sites/${site.slug}`, label: 'Dashboard', icon: 'dashboard' },
+        { href: `/sites/${site.slug}/content`, label: 'Content', icon: 'content', prefix: true },
+      ]}
       user={{ initials: initialsOf(user.name, user.email), label: user.name || user.email }}
     >
       {children}

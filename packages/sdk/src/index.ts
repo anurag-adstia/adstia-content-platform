@@ -42,6 +42,20 @@ export type {
 } from './studioSchema.js';
 export { saveErrors } from './studioApi.js';
 export type {
+  ContentAction,
+  ContentActionResult,
+  ContentCrumb,
+  ContentFilters,
+  ContentItem,
+  ContentList,
+  ContentParams,
+  ContentSort,
+  ContentStatus,
+  FolderRow,
+  LastEditor,
+  PageRow,
+} from './studioContent.js';
+export type {
   ActivityEntry,
   FieldError,
   SaveResult,

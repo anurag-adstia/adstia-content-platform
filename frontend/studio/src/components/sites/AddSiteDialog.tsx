@@ -62,7 +62,11 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
   return (
     <dialog
       ref={dialog}
-      onClose={onClose}
+      // Closing on unmount (and React's mount-unmount-mount in development) queues a close
+      // event that can arrive after the dialog is open again: only a closed dialog was closed.
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
       aria-labelledby="add-site-title"
       className="m-auto w-full max-w-md rounded-xl p-0 backdrop:bg-slate-900/40"
     >
