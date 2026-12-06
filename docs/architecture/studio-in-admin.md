@@ -1,0 +1,92 @@
+# Studio inside Payload's admin
+
+Status: **draft for review**. Decided with the product owner on 2026-12-06:
+
+- The studio stops being a separate app (`frontend/studio`). It moves into Payload's admin in `backend/cms`, so editing has one place, one login and one less app to deploy. This revises decision D6 again ([design.md](design.md)); the editor itself ([studio.md](studio.md), [studio-admin.md](studio-admin.md)) does not change.
+- **Everything moves:** the sites list, the site dashboard, the content list (folders, filters, bulk actions) and the visual editor. Payload's own collection lists stay as they are for everything else.
+- **Opening a page goes to the visual editor.** Payload's form stays one click away ("Edit as form").
+- **Studio screens are full screen:** the studio's own top bar and rails, no Payload sidebar, and a link back to the rest of the admin.
+
+`backend/api` and `frontend/web` are not affected, except for one environment variable on the web app (§6).
+
+---
+
+## 1. What editors see
+
+| Today                                         | After the move                                                                                                          |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Studio at its own address, with its own login | Studio at `/admin/studio/…` on the CMS, signed in with the Payload admin login                                          |
+| `studio…/` sites list                         | `/admin/studio`                                                                                                         |
+| `studio…/sites/:slug` dashboard               | `/admin/studio/sites/:slug`                                                                                             |
+| `studio…/sites/:slug/content/…` content list  | `/admin/studio/sites/:slug/content/…`                                                                                   |
+| `studio…/sites/:slug/pages/:id` editor        | `/admin/studio/sites/:slug/pages/:id`                                                                                   |
+| Payload: Pages › a page opens Payload's form  | Opens the studio editor for that page. "Edit as form" in the studio's top bar opens Payload's form (`…/pages/:id?form`) |
+| Payload's sidebar                             | Gets a **Studio** link at the top. The rest of the admin (users, sites, media, redirects, settings) is unchanged        |
+| Studio's "← Affordable Plans" and sites list  | Unchanged, plus an **Admin** link in the studio's top bar back to Payload's admin                                       |
+
+Everything inside the studio screens stays exactly as built in A1–A4 and milestones 1–5. Its look, keys, autosave and preview do not change.
+
+## 2. How it fits into Payload (checked in Payload 3.94 source)
+
+- **Custom admin views.** Each studio screen is an entry in `admin.components.views` with its own `path` (`/studio`, `/studio/sites/:slug`, `/studio/sites/:slug/content/:folder*`, `/studio/sites/:slug/pages/:id`, `/studio/pages/:id`). Payload renders a custom view at a path of its own **with no template**: no sidebar and no header, which gives full screen without fighting Payload's layout (`@payloadcms/next` `views/Root/getRouteData.js`: no `templateType` for routes outside collections and globals).
+- **Server components.** Each view is a React server component that gets `initPageResult` from Payload: the signed-in `user`, `req` and `payload`. The studio's server pages become these views almost unchanged; only the way they get the editor and the CMS client changes (§4).
+- **Client components and Server Actions** work as they do in the studio: the CMS is a Next 16 app like the studio, with the same React version.
+- **Signed out.** Payload does not protect custom views by itself. Every studio view starts with the same check: no `user`, then a redirect to `/admin/login?redirect=<this address>`. A test covers each view.
+
+## 3. Opening a page goes to the studio
+
+A redirect in the CMS's Next proxy (`backend/cms/src/proxy.ts`): `GET /admin/collections/pages/:id` goes to `/admin/studio/pages/:id`, which finds the page's site and goes on to the editor. It does **not** redirect:
+
+- `?form` (the "Edit as form" link), or any sub-view (`/versions`, `/api`, `/preview`);
+- `/admin/collections/pages/create` (creating stays in the studio's "Create new" and in Payload's form);
+- any other collection.
+
+A proxy redirect was chosen over replacing Payload's edit view: replacing it would remove Payload's form, which "Edit as form" still needs, and Payload's own view component is not part of its public API. The proxy also covers Payload's in-app navigation, which fetches the same address.
+
+## 4. Sign-in and data
+
+- **One login.** The studio's login page, its `studio_session` cookie and its token refresh (`frontend/studio/src/proxy.ts`) are removed. The studio uses Payload's admin cookie (`payload-token`), which Payload's admin already refreshes while the editor works, and its login page.
+- **Data, in two steps:**
+  1. **Move as is.** The studio's server code keeps calling the CMS through `@adstia/sdk` (`StudioApi`, 24 calls), now to its own server, with the editor's `payload-token`. This moves the code without rewriting how it reads and writes, so the browser tests from A1–A4 and milestones 1–5 can confirm nothing changed.
+  2. **Direct calls.** Then each `StudioApi` call is replaced by Payload's local API with the editor's `user` and `overrideAccess: false`, so access is checked exactly as over HTTP, and the `/api/studio/*` endpoint handlers are called as functions. This removes an HTTP round trip from every save and page load. The SDK's studio client is deleted when nothing uses it.
+- **Uploads** go from the browser straight to Payload's `POST /api/media`, now on the same address, instead of through a Server Action. The 11 MB Server Action limit is no longer needed; Payload's own upload limit applies, and the 10 MB and file-type checks stay in the form.
+
+## 5. Styles
+
+The studio is styled with Tailwind 4; Payload's admin has its own global styles in the `payload-default` CSS layer. Neither may change the other:
+
+- The studio's CSS is loaded only by the studio views. Tailwind's base reset (preflight) applies only inside the studio's root element (`.studio`, with CSS `@scope`), so Payload's pages keep their look even after visiting the studio.
+- Tailwind utilities are class-based, and Payload does not use those class names, so they do not clash. Payload's element styles (headings, buttons, inputs) are reset inside `.studio` by the scoped preflight, which sits in a later layer than `payload-default`.
+- A browser check compares screenshots of Payload's own pages (list, form, login) before and after the studio is added, and after visiting the studio.
+
+## 6. What else changes
+
+- **Preview:** the web app allows framing by the studio's origin (`STUDIO_ORIGIN`); this becomes the CMS's public address. The preview tokens are already signed with `PREVIEW_SECRET`, which the CMS has. The studio's `WEB_URL` setting (where the preview loads pages from) moves to the CMS's environment as `STUDIO_WEB_URL`.
+- **Lexical:** the CMS already uses Lexical 0.50 through Payload. The studio's rich text uses the same copy, which removes the risk of two Lexical copies on one page.
+- **Code layout:** `backend/cms/src/studio/` holds the moved code (`views/`, `components/`, `lib/`, `actions/`). Its unit tests move to `backend/cms/test/studio/` and run with the CMS's tests; the rich-text round-trip script moves with them.
+- **Removed:** `frontend/studio` (and its port 3002), its login, session and proxy code, its place in the workspace and the boundary check (10 workspaces become 9).
+- **Docs:** design.md D6, studio.md and studio-admin.md point here for where the studio lives; their editor designs stay valid.
+
+## 7. Steps
+
+Each step is a commit on `refactor/studio-into-payload-admin`, checked in the browser on the parity data before the next one.
+
+1. **Skeleton:** one view (`/admin/studio`, the sites list) inside Payload, with the signed-out redirect, the scoped styles and the screenshot check of Payload's own pages. This settles the two risks (styles, auth) before anything else moves.
+2. **Move all screens** with the SDK over HTTP (§4, step 1): dashboard, content list, editor, Server Actions, preview. The browser tests from A1–A4 and milestones 1–5 run against the new addresses.
+3. **Entry points:** the page redirect with "Edit as form", the Studio link in Payload's sidebar and the Admin link in the studio.
+4. **Direct calls** (§4, step 2), uploads straight to `/api/media`; the SDK's studio client removed when unused.
+5. **Remove `frontend/studio`**, update the docs, CI and run instructions.
+
+## 8. Risks and checks
+
+| Risk                                                                 | Check                                                                                                      |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Studio styles change Payload's pages, or Payload's styles the studio | Screenshot comparison of Payload's list, form and login; the studio browser tests (step 1)                 |
+| A studio view reachable signed out                                   | A test per view: signed out goes to Payload's login and back                                               |
+| A Payload upgrade changes how custom views render                    | The skeleton test (full screen, `user` present) runs in CI and fails on such a change                      |
+| Something the editor does changes in the move                        | The A1–A4 and milestone 1–5 browser tests, unchanged except for addresses                                  |
+| Direct calls skip access checks                                      | Every local API call passes the editor's `user` with `overrideAccess: false`; tests for a refusal per call |
+
+## 9. Open
+
+- What `/admin` (Payload's dashboard) shows: **recommended: keep Payload's dashboard** and add the Studio link, since Payload's admin also serves users, sites and settings. The alternative is to send `/admin` straight to the studio's sites list.

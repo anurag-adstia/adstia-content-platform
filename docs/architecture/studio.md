@@ -3,6 +3,7 @@
 Status: **draft for review**. Decisions taken with the product owner on 2026-12-06:
 
 - The editor is a **separate app, `frontend/studio`**, with its own Storyblok-like UI. Payload stays the content store, API, auth and back office (this revises design D6).
+  - **Revised 2026-12-06:** the studio moves into Payload's admin (full-screen custom views at `/admin/studio/…`, one login). See [studio-in-admin.md](studio-in-admin.md). Everything below about what the editor does still applies.
 - The **visual editor comes first**: open a page, see it live, click any part of it to edit it, add and reorder blocks, save, publish. The content list, site dashboard and sites list follow (§10).
 
 The reference is Storyblok's editor as the team uses it today. We copy the workflow, not the look: the studio uses our own styling.

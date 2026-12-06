@@ -2,6 +2,8 @@
 
 Status: **agreed** on 2026-12-06. The product owner chose: add the activity log (§7); leave out Storyblok features with no equivalent rather than show them disabled (§9); keep autosave with a "Save now" button (§6); build this admin flow before the remaining editor milestones (§10).
 
+> **Where it lives (2026-12-06):** these screens move into Payload's admin at `/admin/studio/…`; see [studio-in-admin.md](studio-in-admin.md). Their design here is unchanged.
+
 Requested by the product owner on 2026-12-06 with four Storyblok screenshots: the Spaces list, a space's Dashboard, the Content list, and the page editor. This document maps each screen to our platform, says where each number and list comes from, and lists what is left out and why. It extends `studio.md` §10, which planned these screens after the visual editor; they now come first.
 
 We copy Storyblok's **flow and layout**, not its brand: our own name, colours and icons.
