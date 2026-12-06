@@ -190,3 +190,13 @@ The site's media library at `/admin/studio/sites/<slug>/assets`, in the sidebar 
 - **Details** (click a file): preview, type, size, dimensions, upload date, the address with Copy, and the alt text and title, which can be changed and saved.
 - **Not here:** replacing a file, its focal point and deleting it stay in Payload's form, linked from the details. Deleting removes the file from every page that uses it, and the studio cannot show where a file is used yet.
 - **Access:** members of the site only (the list checks the site role; Payload's access checks every read and save).
+
+## 15. Block library (built 2026-12-07)
+
+A read-only catalogue at `/admin/studio/sites/<slug>/blocks`, in the sidebar after Content; the dashboard's Blocks card opens it. Blocks stay in code (§9).
+
+- **Table** of every block: name and slug, where it can be added, its number of fields, and how many of the site's pages use it. Search by name, filter (all, used, not used) and sort (name, most used), all in the browser: the list is small.
+- **Where it can be added** comes from the schema: every blocks field and every rich-text field naming the block, as a path ("Page Section › Inner Section", "Tabs › Items › Content (rich text)").
+- **Usage** counts the site's pages (latest drafts) whose content has the block anywhere: in block lists or inside rich text. One read of the site's pages per visit (about 100 pages here).
+- **Details** (click a block): where it can be added, its fields (required ones marked) and the pages that use it, each opening in the editor.
+- **Not here:** thumbnails (open question §11 in studio.md) and editing block definitions.

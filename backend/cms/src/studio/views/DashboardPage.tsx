@@ -17,7 +17,7 @@ import { timeAgo } from '@/studio/lib/sites';
 const COUNTS: { key: keyof SiteSummary; label: string; icon: IconName; screen?: string }[] = [
   { key: 'pages', label: 'Pages', icon: 'page', screen: 'content' },
   { key: 'assets', label: 'Assets', icon: 'assets', screen: 'assets' },
-  { key: 'blocks', label: 'Blocks', icon: 'blocks' },
+  { key: 'blocks', label: 'Blocks', icon: 'blocks', screen: 'blocks' },
   { key: 'folders', label: 'Folders', icon: 'folder', screen: 'content' },
   { key: 'authors', label: 'Authors', icon: 'author' },
   { key: 'users', label: 'Users', icon: 'users' },

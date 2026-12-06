@@ -434,6 +434,23 @@ export function studioAs(payload: Payload, user: Editor) {
         ),
       ),
 
+    /**
+     * The site's pages (latest drafts, whole) for the Block library's usage counts; null if the
+     * editor has no role on the site.
+     */
+    async sitePagesForBlocks(siteId: number): Promise<Record<string, unknown>[] | null> {
+      if ((await memberSite(payload, user, siteId)) === null) return null;
+      const { docs } = await payload.find({
+        collection: 'pages',
+        where: { site: { equals: siteId } },
+        draft: true,
+        depth: 0,
+        pagination: false,
+        ...as,
+      });
+      return docs as unknown as Record<string, unknown>[];
+    },
+
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     async previewToken(pageId: number) {
       if (!env.PREVIEW_SECRET) throw new Error('Studio preview is not configured (PREVIEW_SECRET)');

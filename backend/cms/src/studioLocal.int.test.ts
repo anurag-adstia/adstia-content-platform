@@ -267,3 +267,11 @@ describe('assets', () => {
     expect(refused.ok).toBe(false);
   });
 });
+
+describe('block library', () => {
+  it('reads the site’s pages for members only', async () => {
+    const pages = await studioAs(payload, editorA).sitePagesForBlocks(siteA);
+    expect(pages?.map((page) => page.id)).toContain(pageId);
+    expect(await studioAs(payload, editorB).sitePagesForBlocks(siteA)).toBeNull();
+  });
+});
