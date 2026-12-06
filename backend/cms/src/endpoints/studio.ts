@@ -13,11 +13,12 @@ import {
   signPreviewToken,
   verifyPreviewToken,
   type PreviewClaims,
+  type StudioSchema,
 } from '@adstia/sdk';
 import type { Endpoint, Payload, PayloadRequest } from 'payload';
 
 import { env } from '../env';
-import { buildStudioSchema, type StudioSchema } from '../lib/studioSchema';
+import { buildStudioSchema } from '../lib/studioSchema';
 
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
