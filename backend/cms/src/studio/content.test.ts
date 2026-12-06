@@ -23,6 +23,7 @@ describe('parseContentQuery', () => {
       editor: null,
       ids: null,
       sort: 'name',
+      all: false,
       offset: 0,
     });
   });
@@ -58,6 +59,7 @@ describe('parseContentQuery', () => {
     expect(isSiteWide(parse('site=1&q=ab')!)).toBe(true);
     expect(isSiteWide(parse('site=1&status=draft')!)).toBe(true);
     expect(isSiteWide(parse('site=1&ids=')!)).toBe(true);
+    expect(isSiteWide(parse('site=1&all=1')!)).toBe(true);
   });
 });
 

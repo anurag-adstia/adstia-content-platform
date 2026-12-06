@@ -137,4 +137,40 @@ describe('Autosave', () => {
     await vi.advanceTimersByTimeAsync(800);
     expect(saves).toEqual([{ slug: null }]);
   });
+
+  it('saves at once on flush, and says whether everything is saved', async () => {
+    const autosave = make();
+    autosave.change('name');
+    await expect(autosave.flush()).resolves.toBe(true);
+    expect(saves).toEqual([{ name: 'A' }]);
+    // Nothing pending: nothing sent.
+    await expect(autosave.flush()).resolves.toBe(true);
+    expect(saves).toHaveLength(1);
+    // The pause timer does not save a second time.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(saves).toHaveLength(1);
+  });
+
+  it('waits for a save in progress, then saves what came in meanwhile', async () => {
+    let finish!: (outcome: SaveOutcome) => void;
+    outcomes = [new Promise((resolve) => (finish = resolve))];
+    const autosave = make();
+    autosave.change('name');
+    await vi.advanceTimersByTimeAsync(800);
+    values = { ...values, slug: 'b' };
+    autosave.change('slug');
+    const flushed = autosave.flush();
+    finish({ kind: 'saved', doc: {} });
+    await expect(flushed).resolves.toBe(true);
+    expect(saves).toEqual([{ name: 'A' }, { slug: 'b' }]);
+  });
+
+  it('reports false when the save is refused or the CMS is away', async () => {
+    outcomes = [{ kind: 'refused', message: 'No', fieldErrors: [] }, new Error('down')];
+    const autosave = make();
+    autosave.change('name');
+    await expect(autosave.flush()).resolves.toBe(false);
+    await expect(autosave.flush()).resolves.toBe(false);
+    expect(autosave.unsaved).toBe(true);
+  });
 });

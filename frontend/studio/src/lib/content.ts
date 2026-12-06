@@ -138,3 +138,10 @@ export function summarize(
     failed: results.filter((result) => !result.ok).length,
   };
 }
+
+/** "/car-insurance/geico" → "/car-insurance"; top-level pages and the home page → null. */
+export function folderOfPath(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const parent = path.split('/').slice(0, -1).join('/');
+  return parent || null;
+}

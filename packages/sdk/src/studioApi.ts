@@ -55,6 +55,12 @@ export type ActivityEntry = Pick<
   | 'updatedAt'
 >;
 
+/** A page's live row, as the editor's status and Info panel read it. */
+export type LivePage = Pick<
+  Page,
+  'id' | '_status' | 'path' | 'publishedAt' | 'firstPublishedAt' | 'createdAt' | 'updatedAt'
+>;
+
 /** What POST /api/studio/preview-token returns. */
 export interface PreviewTokenResponse {
   token: string;
@@ -206,6 +212,45 @@ export function createStudioApi(request: Request) {
     },
 
     /**
+     * Publishes the page's latest saved draft, or takes the page off the site (`draft`).
+     * Payload builds the update on the latest version, so nothing else changes. Refusals
+     * (a required field empty) come back with Payload's field errors.
+     */
+    async setPageStatus(id: number, status: 'published' | 'draft'): Promise<SaveResult> {
+      try {
+        const { doc } = await request<{ doc: Page }>(
+          `/api/pages/${id}?${toQueryString({ depth: 0 })}`,
+          { ...json({ _status: status }), method: 'PATCH' },
+        );
+        return { ok: true, doc };
+      } catch (error) {
+        if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+          return { ok: false, status: error.status, ...saveErrors(error.body) };
+        }
+        throw error;
+      }
+    },
+
+    /** The live page (not its draft): status, address and publishing dates; null if unreadable. */
+    livePage: (id: number) =>
+      nullOn([403, 404], () =>
+        request<LivePage>(
+          `/api/pages/${id}?${toQueryString({
+            depth: 0,
+            select: {
+              _status: true,
+              path: true,
+              publishedAt: true,
+              firstPublishedAt: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          })}`,
+          NO_STORE,
+        ),
+      ),
+
+    /**
      * Documents of a collection, for pickers and for naming references: `where` is Payload's
      * query, read with the editor's access. Only `select`ed fields are returned (plus id).
      */
@@ -305,13 +350,17 @@ export function createStudioApi(request: Request) {
         ),
       ),
 
-    /** A site's latest activity, newest first; only one user's when `userId` is given. */
+    /** A site's latest activity, newest first; only one user's, or one page's, if given. */
     async activity(
       siteId: number,
-      { userId, limit = 20 }: { userId?: number; limit?: number } = {},
+      { userId, page, limit = 20 }: { userId?: number; page?: number; limit?: number } = {},
     ): Promise<ActivityEntry[]> {
       const where: Record<string, unknown> = { site: { equals: siteId } };
       if (userId !== undefined) where.user = { equals: userId };
+      if (page !== undefined) {
+        where.docCollection = { equals: 'pages' };
+        where.docId = { equals: page };
+      }
       const query = {
         where,
         depth: 0,
@@ -339,8 +388,8 @@ export function createStudioApi(request: Request) {
     content: (siteId: number, params: ContentParams = {}) => {
       const query: Record<string, string> = { site: String(siteId) };
       for (const [key, value] of Object.entries(params)) {
-        if (value === null || value === undefined || value === '') continue;
-        query[key] = Array.isArray(value) ? value.join(',') : String(value);
+        if (value === null || value === undefined || value === '' || value === false) continue;
+        query[key] = value === true ? '1' : Array.isArray(value) ? value.join(',') : String(value);
       }
       return nullOn([404], () =>
         request<ContentList>(`/api/studio/content?${new URLSearchParams(query)}`, NO_STORE),

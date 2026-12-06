@@ -43,6 +43,8 @@ export interface ContentQuery {
   editor: number | null;
   /** Page ids: only these (the favourites toggle). */
   ids: number[] | null;
+  /** Every page of the site, flat (the editor's Content drawer). */
+  all: boolean;
   sort: ContentSort;
   offset: number;
 }
@@ -80,14 +82,21 @@ export function parseContentQuery(params: URLSearchParams): ContentQuery | null 
             .filter((id): id is number => id !== null)
             .slice(0, 500),
     sort: CONTENT_SORTS.find((value) => value === sort) ?? 'name',
+    all: params.get('all') === '1',
     offset: Math.min(positiveInt(params.get('offset')) ?? 0, 100_000),
   };
 }
 
-/** Searching, filtering or the favourites toggle: the whole site, flat (§12). */
+/** Searching, filtering, the favourites toggle or `all`: the whole site, flat (§12). */
 export const isSiteWide = (query: ContentQuery) =>
   Boolean(
-    query.search || query.template || query.status || query.author || query.editor || query.ids,
+    query.all ||
+    query.search ||
+    query.template ||
+    query.status ||
+    query.author ||
+    query.editor ||
+    query.ids,
   );
 
 /** The site id, if the user has a role on it (super-admins: any existing site); else null. */

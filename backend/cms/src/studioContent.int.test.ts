@@ -163,6 +163,13 @@ describe('content list', () => {
     expect((await list('status=draft'))!.folders).toEqual([]);
   });
 
+  it('lists every page of the site with all=1, and no folders', async () => {
+    const all = (await list('all=1&sort=updated'))!;
+    expect(all.siteWide).toBe(true);
+    expect(all.folders).toEqual([]);
+    expect(all.totalPages).toBe(6);
+  });
+
   it('sorts by last update and by path', async () => {
     const updated = (await list('folder=/guides&sort=updated'))!;
     expect(updated.pages[0]!.name).toBe('Gamma renamed');

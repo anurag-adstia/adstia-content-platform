@@ -41,6 +41,8 @@ export class Autosave {
   private readonly changed = new Set<string>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving = false;
+  /** The save in progress, to wait for. */
+  private running: Promise<void> | null = null;
   private failures = 0;
   private stopped = false;
   /** Counts edits, to know whether any came in while a save was running. */
@@ -77,6 +79,22 @@ export class Autosave {
     this.schedule(0);
   }
 
+  /**
+   * Saves what is pending now, without waiting for the pause (Save now, ⌘S, publishing, leaving
+   * the page): a save in progress finishes first. True when everything is saved.
+   */
+  async flush(): Promise<boolean> {
+    if (this.stopped) return !this.unsaved;
+    clearTimeout(this.timer);
+    if (this.running) await this.running;
+    if (this.changed.size > 0 && !this.stopped) {
+      clearTimeout(this.timer);
+      this.failures = 0;
+      await this.run();
+    }
+    return !this.unsaved;
+  }
+
   dispose() {
     this.stopped = true;
     clearTimeout(this.timer);
@@ -89,8 +107,15 @@ export class Autosave {
     this.timer = setTimeout(() => void this.run(), wait);
   }
 
-  private async run() {
-    if (this.stopped || this.saving || this.changed.size === 0) return;
+  private run(): Promise<void> {
+    if (this.stopped || this.saving || this.changed.size === 0) return Promise.resolve();
+    this.running = this.saveOnce().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async saveOnce() {
     const keys = [...this.changed];
     this.changed.clear();
     const editsAtStart = this.edits;

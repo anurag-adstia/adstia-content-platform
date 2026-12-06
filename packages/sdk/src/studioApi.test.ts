@@ -204,6 +204,42 @@ describe('dashboard', () => {
   });
 });
 
+describe('publishing', () => {
+  it('publishes or unpublishes with a plain update (no draft), returning field errors', async () => {
+    const { studio, fetchMock } = client((url, init) =>
+      JSON.parse(String(init.body))._status === 'published'
+        ? Response.json(
+            { errors: [{ data: { errors: [{ path: 'title', message: 'Required' }] } }] },
+            { status: 400 },
+          )
+        : Response.json({ doc: { id: 2, _status: 'draft' } }),
+    );
+    const refused = await studio.setPageStatus(2, 'published');
+    expect(refused).toMatchObject({ ok: false, status: 400 });
+    const { url, init } = call(fetchMock);
+    expect(init.method).toBe('PATCH');
+    expect(url.pathname).toBe('/api/pages/2');
+    expect(url.searchParams.get('draft')).toBeNull();
+    await expect(studio.setPageStatus(2, 'draft')).resolves.toMatchObject({ ok: true });
+  });
+
+  it('reads the live page without its draft', async () => {
+    const { studio, fetchMock } = client(() => Response.json({ id: 2, _status: 'published' }));
+    await expect(studio.livePage(2)).resolves.toMatchObject({ _status: 'published' });
+    const { url } = call(fetchMock);
+    expect(url.searchParams.get('draft')).toBeNull();
+    expect(url.searchParams.get('select[publishedAt]')).toBe('true');
+  });
+
+  it("lists one page's activity", async () => {
+    const { studio, fetchMock } = client(() => Response.json({ docs: [] }));
+    await studio.activity(1, { page: 7, limit: 1 });
+    const { url } = call(fetchMock);
+    expect(url.searchParams.get('where[docId][equals]')).toBe('7');
+    expect(url.searchParams.get('where[docCollection][equals]')).toBe('pages');
+  });
+});
+
 describe('content list', () => {
   it('asks for a screen, leaving out empty params; null when not found', async () => {
     const { studio, fetchMock } = client((url) =>
@@ -221,6 +257,8 @@ describe('content list', () => {
       ids: '4,5',
     });
     await expect(studio.content(3, { folder: '/gone' })).resolves.toBeNull();
+    await studio.content(3, { all: true });
+    expect(call(fetchMock, 2).url.searchParams.get('all')).toBe('1');
   });
 
   it('posts a bulk action and returns each outcome', async () => {
