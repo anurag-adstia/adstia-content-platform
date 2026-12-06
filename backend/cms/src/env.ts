@@ -38,6 +38,14 @@ export const env = parseEnv(
         .min(32)
         .optional()
         .or(z.literal('').transform(() => undefined)),
+      // Where the studio's preview loads pages from, e.g. http://localhost:3000 (was the studio
+      // app's WEB_URL). Unset: each site's primary domain over https. The web app must list this
+      // CMS's public origin as its STUDIO_ORIGIN.
+      STUDIO_WEB_URL: z
+        .url()
+        .optional()
+        .or(z.literal('').transform(() => undefined))
+        .transform((value) => (value ? new URL(value).origin : undefined)),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),

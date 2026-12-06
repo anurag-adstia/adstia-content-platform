@@ -1,0 +1,51 @@
+/*
+ * The studio's styles inside Payload's admin (studio-in-admin.md §5). Tailwind's theme and reset
+ * are moved from the page root to `.studio` by @adstia/config/postcss-studio-scope, so they never reach
+ * Payload's screens; utilities are plain classes Payload does not use.
+ */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '..';
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Payload styles some elements globally (layer payload-default); Tailwind's reset above covers
+ * most, these are the rest (checked against @payloadcms/next 3.94 styles.css).
+ */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+  a:focus,
+  a:active {
+    outline: revert;
+    opacity: 1;
+  }
+  dialog {
+    width: revert;
+    color: revert;
+  }
+}
+
+/*
+ * What a page's root has in a browser of its own (Payload sets 13px and its own text colour).
+ * Outside the layers, so the plugin leaves it on `.studio` itself.
+ */
+.studio {
+  font-size: 16px;
+  color: #000;
+}

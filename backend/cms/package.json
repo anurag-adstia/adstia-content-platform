@@ -20,7 +20,8 @@
     "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed-demo.ts",
     "migrate:legacy": "cross-env NODE_OPTIONS=--no-deprecation payload run src/legacy/run.ts",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration"
+    "test:integration": "vitest run --project integration",
+    "rich-text:roundtrip": "vitest run --config vitest.roundtrip.config.ts"
   },
   "dependencies": {
     "@adstia/blocks": "workspace:*",
@@ -28,6 +29,14 @@
     "@adstia/ops": "workspace:*",
     "@adstia/sdk": "workspace:*",
     "@adstia/types": "workspace:*",
+    "@lexical/headless": "0.50.0",
+    "@lexical/history": "0.50.0",
+    "@lexical/list": "0.50.0",
+    "@lexical/markdown": "0.50.0",
+    "@lexical/react": "0.50.0",
+    "@lexical/rich-text": "0.50.0",
+    "@lexical/selection": "0.50.0",
+    "@lexical/utils": "0.50.0",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/plugin-multi-tenant": "3.94.2",
@@ -36,14 +45,17 @@
     "@payloadcms/ui": "3.94.2",
     "cross-env": "^7.0.3",
     "graphql": "^16.8.1",
+    "lexical": "0.50.0",
     "next": "16.5.0",
     "payload": "3.94.2",
     "react": "^19.2.9",
     "react-dom": "^19.2.9",
+    "server-only": "^0.0.1",
     "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^24",
     "@types/pg": "^8",
     "@types/react": "^19",
@@ -51,6 +63,7 @@
     "eslint": "^9",
     "pg": "^8.16.3",
     "sass": "^1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   }

@@ -6,15 +6,21 @@ const TEST_DATABASE_URL =
 
 export default defineConfig({
   resolve: {
-    alias: { '@payload-config': path.resolve(import.meta.dirname, 'src/payload.config.ts') },
+    alias: {
+      '@payload-config': path.resolve(import.meta.dirname, 'src/payload.config.ts'),
+      '@': path.resolve(import.meta.dirname, 'src'),
+      // The studio's server modules import it; outside Next it only has to load.
+      'server-only': path.resolve(import.meta.dirname, 'test/studio/doubles/empty.ts'),
+    },
   },
+  esbuild: { jsx: 'automatic' },
   test: {
     projects: [
       {
         extends: true,
         test: {
           name: 'unit',
-          include: ['src/**/*.test.ts'],
+          include: ['src/**/*.test.ts', 'test/studio/unit/**/*.test.{ts,tsx}'],
           exclude: ['src/**/*.int.test.ts'],
         },
       },

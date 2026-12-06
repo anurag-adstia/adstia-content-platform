@@ -28,7 +28,13 @@ import { AssignTenantFieldTrigger as AssignTenantFieldTrigger_1d0591e3cf4f332c83
 import { WatchTenantCollection as WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a } from '@payloadcms/plugin-multi-tenant/client'
 import { GlobalViewRedirect as GlobalViewRedirect_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
 import { TenantSelector as TenantSelector_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
+import { StudioNavLink as StudioNavLink_eb20f99dcbc0a05c29c5dc73285b2944 } from '../../../studio/components/StudioNavLink'
 import { TenantSelectionProvider as TenantSelectionProvider_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
+import { SitesPage as SitesPage_dee98842633c8e990ea843a9cc57ac84 } from '../../../studio/views/SitesPage'
+import { DashboardPage as DashboardPage_bcedb532551b9d9697ec3a966c6c551f } from '../../../studio/views/DashboardPage'
+import { ContentPage as ContentPage_541d36fb5e54d40d5431402dbc94061f } from '../../../studio/views/ContentPage'
+import { EditorPage as EditorPage_512cffeb7450cc25d8a7372ff081b345 } from '../../../studio/views/EditorPage'
+import { PageAddress as PageAddress_3e8c21664eaf35db7e2c870187919891 } from '../../../studio/views/PageAddress'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 
@@ -64,7 +70,13 @@ export const importMap = {
   "@payloadcms/plugin-multi-tenant/client#WatchTenantCollection": WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a,
   "@payloadcms/plugin-multi-tenant/rsc#GlobalViewRedirect": GlobalViewRedirect_d6d5f193a167989e2ee7d14202901e62,
   "@payloadcms/plugin-multi-tenant/rsc#TenantSelector": TenantSelector_d6d5f193a167989e2ee7d14202901e62,
+  "/studio/components/StudioNavLink#StudioNavLink": StudioNavLink_eb20f99dcbc0a05c29c5dc73285b2944,
   "@payloadcms/plugin-multi-tenant/rsc#TenantSelectionProvider": TenantSelectionProvider_d6d5f193a167989e2ee7d14202901e62,
+  "/studio/views/SitesPage#SitesPage": SitesPage_dee98842633c8e990ea843a9cc57ac84,
+  "/studio/views/DashboardPage#DashboardPage": DashboardPage_bcedb532551b9d9697ec3a966c6c551f,
+  "/studio/views/ContentPage#ContentPage": ContentPage_541d36fb5e54d40d5431402dbc94061f,
+  "/studio/views/EditorPage#EditorPage": EditorPage_512cffeb7450cc25d8a7372ff081b345,
+  "/studio/views/PageAddress#PageAddress": PageAddress_3e8c21664eaf35db7e2c870187919891,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24
 }

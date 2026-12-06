@@ -176,3 +176,22 @@ describe('studio favourites', () => {
     ).rejects.toThrow();
   });
 });
+
+describe('the studio inside Payload’s admin (studio-in-admin.md §2)', () => {
+  it('registers each studio screen as a full-screen view under /studio, in the import map', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const importMap = await readFile(
+      new URL('./app/(payload)/admin/importMap.js', import.meta.url),
+      'utf8',
+    );
+    const views = Object.entries(payload.config.admin.components?.views ?? {}).filter(([key]) =>
+      key.startsWith('studio'),
+    );
+    expect(views.map(([, view]) => view.path)).toContain('/studio');
+    for (const [, view] of views) {
+      // A path of its own (not a collection or global): Payload renders it with no template.
+      expect(view.path).toMatch(/^\/studio(\/|$)/);
+      expect(importMap).toContain(`"${String(view.Component)}"`);
+    }
+  });
+});

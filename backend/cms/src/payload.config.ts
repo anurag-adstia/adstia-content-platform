@@ -33,6 +33,45 @@ export default buildConfig({
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' · Adstia CMS' },
+    components: {
+      // "Studio" at the top of Payload's sidebar (studio-in-admin.md §1).
+      beforeNavLinks: ['/studio/components/StudioNavLink#StudioNavLink'],
+      // The studio (docs/architecture/studio-in-admin.md): full-screen views of their own, which
+      // Payload renders without its sidebar and header.
+      views: {
+        studioSites: {
+          Component: '/studio/views/SitesPage#SitesPage',
+          path: '/studio',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioDashboard: {
+          Component: '/studio/views/DashboardPage#DashboardPage',
+          path: '/studio/sites/:slug',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioContent: {
+          Component: '/studio/views/ContentPage#ContentPage',
+          // Any folder depth: /studio/sites/a/content, …/content/car-insurance/types.
+          path: '/studio/sites/:slug/content/:folder*',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioEditor: {
+          Component: '/studio/views/EditorPage#EditorPage',
+          path: '/studio/sites/:slug/pages/:id',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioPage: {
+          Component: '/studio/views/PageAddress#PageAddress',
+          path: '/studio/pages/:id',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+      },
+    },
   },
   collections: [Pages, Folders, Authors, Media, SiteSettings, Redirects, Sites, Users, Activity],
   // Registered once and referenced by slug (blockReferences): keeps the admin fast and lets
