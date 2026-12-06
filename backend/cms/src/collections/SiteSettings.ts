@@ -5,6 +5,7 @@ import { linkField } from '../fields/link';
 import { richText } from '../fields/richText';
 import { listItemsField } from '../fields/shared';
 import { ADMIN_GROUPS } from './groups';
+import { siteSettingsChangeEvent, snapshotLiveRow } from '../hooks/outbox';
 
 const navLinksField = (name: string, label?: string, dbName?: string): ArrayField => ({
   name,
@@ -35,6 +36,10 @@ export const SiteSettings: CollectionConfig = {
     useAsTitle: 'id',
     group: ADMIN_GROUPS.site,
     description: 'Navigation, organization details and tracking for the selected site.',
+  },
+  hooks: {
+    beforeChange: [snapshotLiveRow('site-settings')],
+    afterChange: [siteSettingsChangeEvent],
   },
   access: {
     read: () => true,

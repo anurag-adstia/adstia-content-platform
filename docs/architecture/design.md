@@ -106,6 +106,7 @@ adstia-content-platform/
 │  ├─ ui/             React block components (used by web AND live preview)
 │  ├─ sdk/            typed client for the cms + api REST endpoints
 │  ├─ types/          generated Payload types + shared DTOs
+│  ├─ ops/            schema "ops" (Drizzle): outbox table, event types → cache tags
 │  └─ config/         tsconfig, eslint, prettier, env validation helpers
 ├─ docs/architecture/
 ├─ docker-compose.yml Postgres + Redis for local dev (media goes to local disk)
@@ -115,12 +116,12 @@ adstia-content-platform/
 
 Allowed import directions. A lint rule (`eslint-plugin-boundaries`) enforces them:
 
-| From          | May import                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------- |
-| `frontend/*`  | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only)    |
-| `backend/cms` | `packages/blocks`, `packages/ui` (for the preview and builder thumbnails), `packages/types` |
-| `backend/api` | `packages/blocks` (schemas for AI validation), `packages/types`, `packages/sdk`             |
-| `packages/*`  | other `packages/*` only, never an app                                                       |
+| From          | May import                                                                                                                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `frontend/*`  | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only)                                     |
+| `backend/cms` | `packages/blocks`, `packages/ui` (for the preview and builder thumbnails), `packages/types`, `packages/ops` (outbox inserts) |
+| `backend/api` | `packages/blocks` (schemas for AI validation), `packages/types`, `packages/sdk`, `packages/ops`                              |
+| `packages/*`  | other `packages/*` only, never an app                                                                                        |
 
 `frontend/` never imports anything from `backend/`, and the reverse is also forbidden.
 
@@ -149,25 +150,25 @@ One codebase, two entrypoints:
   - `POST /workflow/:pageId/submit|approve|reject`: review workflow (§8.3).
   - `POST /integrations/*`: inbound webhooks (forms, leads, tracking).
   - Health, metrics and an OpenAPI spec at `/docs`.
-- **`main.worker.ts`, the worker.** Runs BullMQ processors:
-  - `outbox`: polls `ops.outbox`, fans out to the queues below.
-  - `revalidate`: calls the web app's revalidate endpoint.
-  - `sitemap`: rebuilds sitemaps per site.
-  - `ai-generate`: LLM call → validate against block schemas → write a draft into Payload.
-  - `scheduled-publish`: publishes drafts at their scheduled time.
+- **`main.worker.ts`, the worker.**
+  - Outbox poller (`OutboxModule`): delivers `ops.outbox` rows to the web app's revalidate endpoint (§8.1). It is a plain polling loop, not a BullMQ queue, because the outbox table already is the durable queue.
+  - BullMQ `scheduled-publish`: a repeatable job that asks Payload to run due scheduled publishes (§8.2).
+  - BullMQ `maintenance`: daily prune of delivered outbox rows older than 14 days.
+  - BullMQ `ai-generate` (phase 6): LLM call → validate against block schemas → write a draft into Payload.
+  - Sitemaps are not rebuilt by the worker: `web` renders `sitemap.xml` on request from cached reads, so revalidating `site:{id}` refreshes it.
 
-Modules: `AuthModule` (verifies Payload JWTs and API keys), `AiModule`, `WorkflowModule`, `OutboxModule`, `RevalidateModule`, `SitemapModule`, `IntegrationsModule`, `PayloadClientModule` (wraps `packages/sdk`).
+Modules: `AuthModule` (verifies Payload JWTs and API keys), `AiModule`, `WorkflowModule`, `OutboxModule`, `IntegrationsModule`, `PayloadClientModule` (wraps `packages/sdk`).
 
-NestJS owns Postgres schema **`ops`**, managed with Drizzle migrations. It never writes to schema `payload` directly; content writes always go through Payload's REST API, so Payload's hooks, validation and versions always run.
+NestJS owns Postgres schema **`ops`**, managed with Drizzle migrations (`packages/ops`, applied with `pnpm --filter @adstia/api db:migrate`). NestJS never writes to schema `payload` directly; content writes always go through Payload's REST API, so Payload's hooks, validation and versions always run. The one write the other way is the outbox insert, which Payload's hooks make into `ops.outbox` inside their own transaction (§8.1).
 
 ### 4.3 `frontend/web`: Next.js
 
 - One deploy serves all sites. `proxy.ts` maps the request host to a site (404 for unknown hosts) and applies the site's redirects before any page renders.
 - `app/[[...slug]]/page.tsx` resolves path → page or author through the sdk (`cms.content.pageByPath`), then picks the template from `page.template` and renders blocks through the block registry.
 - All content reads go through `src/cms` (server-only), which wraps `@adstia/sdk`. Nothing else in `web` reads content.
-- Published reads are cached with tags (`sites`, `site:{id}`, `nav:{siteId}`, `redirects:{siteId}`). Until the revalidate endpoint lands (phase 3), cached reads also expire after `CMS_CACHE_SECONDS`.
+- Published reads are cached with tags (`sites`, `site:{id}`, `nav:{siteId}`, `redirects:{siteId}`, defined in `@adstia/sdk` `CACHE_TAGS`). `CMS_CACHE_SECONDS` (default 1 hour) is only a safety net for when revalidation is down. `proxy.ts` keeps hosts and redirects in memory for `PROXY_CACHE_SECONDS`, and revalidation clears that too.
 - Draft mode (`/api/preview`) for live preview, guarded by a signed token (§7.3). Phase 5.
-- `POST /api/revalidate`, which accepts only HMAC-signed calls from the worker. Phase 3.
+- `POST /api/revalidate`, which accepts only HMAC-signed calls from the worker (`REVALIDATE_SECRET`, `x-adstia-signature: t=…,v1=…`, at most 5 minutes old).
 - Per site: header and footer from `site-settings` navigation, Organization JSON-LD from `site-settings.organization`, page JSON-LD by template, metadata with the site's name and origin, `sitemap.xml`, `robots.txt`.
 - Tracking per site from `site-settings.tracking` (GTM, Clarity, Jitsu host, Ahrefs key). GTM, Clarity and Ahrefs are off on local hosts (`localhost`, `*.localhost`).
 - `/api/proxy-image` serves remote images from the site's origin. It only fetches from the CMS and `IMAGE_PROXY_HOSTS`, so it is not an open proxy.
@@ -206,12 +207,12 @@ Payload globals are single documents, so they can't be per site. `SiteNavigation
 
 ### 5.3 Tables owned by NestJS (schema `ops`)
 
-| Table             | Purpose                                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `outbox`          | `id`, `type` (`page.published`, `page.unpublished`, `page.moved`, `nav.changed`, …), `payload` JSON, `createdAt`, `processedAt`, `attempts`, `lastError` |
-| `ai_jobs`         | `id`, `siteId`, `requestedBy`, `input` JSON, `status`, `resultPageId`, `model`, `tokens`, `cost`, `error`, timestamps                                    |
-| `workflow_events` | Audit trail: who submitted, approved, rejected or published, and when                                                                                    |
-| `audit_log`       | Sensitive admin actions (role changes, deletes, API-key use)                                                                                             |
+| Table             | Purpose                                                                                                                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `outbox`          | `id`, `type` (`page.published`, `page.unpublished`, `page.deleted`, `page.moved`, `nav.changed`, `media.changed`, `redirects.changed`, `site.changed`), `siteId`, `payload` JSON, `createdAt`, `attempts`, `nextAttemptAt`, `processedAt`, `failedAt`, `lastError` |
+| `ai_jobs`         | `id`, `siteId`, `requestedBy`, `input` JSON, `status`, `resultPageId`, `model`, `tokens`, `cost`, `error`, timestamps                                                                                                                                              |
+| `workflow_events` | Audit trail: who submitted, approved, rejected or published, and when                                                                                                                                                                                              |
+| `audit_log`       | Sensitive admin actions (role changes, deletes, API-key use)                                                                                                                                                                                                       |
 
 ### 5.4 URL resolution
 
@@ -294,20 +295,22 @@ sequenceDiagram
   C->>DB: BEGIN; update page (status=published, new version)
   C->>DB: insert ops.outbox(page.published, {siteId, pageId, path, oldPath})
   C->>DB: COMMIT
-  W->>DB: poll outbox (every 1s, SKIP LOCKED)
-  W->>WEB: POST /api/revalidate {tags:[page:id, site:id], paths} (HMAC signed)
+  W->>DB: BEGIN; claim due rows (FOR UPDATE SKIP LOCKED, up to 100)
+  W->>WEB: POST /api/revalidate {tags:[site:1, ...]} (HMAC signed)
   WEB-->>W: 200
-  W->>W: enqueue sitemap rebuild (debounced 30s per site)
-  W->>DB: mark outbox row processed
+  W->>DB: mark rows processed; COMMIT
 ```
 
-- The outbox row is written in Payload's `afterChange` hook **using the same transaction** (`req.transactionID`). If the publish rolls back, no event is sent.
-- Failed deliveries retry with exponential backoff (up to 10 attempts). After that the row is marked failed and shown in the admin ("cache refresh failed: retry").
-- Navigation changes revalidate `nav:{siteId}`, which refreshes every page on that site.
+- The outbox row is written in Payload's hooks **in the same transaction** as the change. If the publish rolls back, no event is sent.
+- Draft saves emit nothing. Payload's `afterChange` cannot tell a draft save from an unpublish, so the hooks compare the live row (`_status`, `path`, `updatedAt`) before and after the change.
+- Tags are site-wide: any page event revalidates `site:{id}`, which refreshes every cached read for that site, including listings, related cards and the sitemap. Per-page tags would miss pages that embed others. `nav.changed` adds `nav:{id}`, `redirects.changed` adds `redirects:{id}`, and `site.changed` adds `sites` as well.
+- The worker merges the tags of a whole batch into one call. It polls every `OUTBOX_POLL_MS` (1s) when idle, and runs batches back to back while there is work.
+- Failed deliveries retry with exponential backoff (2^attempts seconds, at most 10 minutes). After 10 attempts the row is marked failed and the worker logs an error every minute. `pnpm --filter @adstia/api outbox:retry` requeues failed rows. Showing them in the admin is left for later.
+- Rows survive a crash: a killed worker delivers everything pending when it restarts. Several workers can run at once.
 
 ### 8.2 Scheduled publish
 
-`scheduledAt` on a draft → the worker's `scheduled-publish` job publishes it through the Payload REST API at that time. This goes through the same hook, so the same outbox flow applies.
+Payload's built-in scheduling (`versions.drafts.schedulePublish`) gives editors the "Schedule publish" UI and queues a Payload job. The worker's repeatable `scheduled-publish` job calls `GET /api/payload-jobs/run` on the CMS every `SCHEDULED_PUBLISH_EVERY_MS` (1 minute) with `Authorization: Bearer JOBS_RUN_SECRET`, which runs the due jobs. Publishing goes through the same hooks, so the same outbox flow applies.
 
 ### 8.3 Review workflow (optional per site)
 

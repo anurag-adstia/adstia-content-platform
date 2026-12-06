@@ -6,5 +6,8 @@ export default defineConfig({
   plugins: [swc.vite({ module: { type: 'es6' } })],
   test: {
     include: ['src/**/*.test.ts'],
+    globalSetup: ['src/test/global-setup.ts'],
+    // Integration test files share one database, so they run one at a time.
+    fileParallelism: false,
   },
 });

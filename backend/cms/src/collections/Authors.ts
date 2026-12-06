@@ -15,6 +15,7 @@ import {
 import { richText } from '../fields/richText';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
 import { ADMIN_GROUPS } from './groups';
+import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
 
 /** Writers, editors and reviewers. Each has a public profile at /authors/<slug>. */
 export const Authors: CollectionConfig = {
@@ -33,12 +34,13 @@ export const Authors: CollectionConfig = {
     readVersions: ({ req: { user } }) => Boolean(user),
     ...contentAccess,
   },
-  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
+  versions: { drafts: { autosave: { interval: 800 }, schedulePublish: true }, maxPerDoc: 50 },
   indexes: [{ fields: ['site', 'path'], unique: true }],
   hooks: {
     beforeValidate: [resolvePath('authors')],
-    beforeChange: [requirePathOnPublish('authors'), setPublishDates],
-    afterChange: [redirectOnMove],
+    beforeChange: [snapshotLiveRow('authors'), requirePathOnPublish('authors'), setPublishDates],
+    afterChange: [redirectOnMove, pageChangeEvents('authors')],
+    beforeDelete: [pageDeleteEvent('authors')],
   },
   fields: [
     {

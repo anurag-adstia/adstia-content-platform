@@ -29,6 +29,7 @@ import { richText } from '../fields/richText';
 import { breadcrumbsField, heroSectionField, listItemsField } from '../fields/shared';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
 import { ADMIN_GROUPS } from './groups';
+import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
 
 /**
  * One collection for every page on a site. `template` picks the layout and which fields show.
@@ -182,12 +183,13 @@ export const Pages: CollectionConfig = {
     readVersions: ({ req: { user } }) => Boolean(user),
     ...contentAccess,
   },
-  versions: { drafts: { autosave: { interval: 800 } }, maxPerDoc: 50 },
+  versions: { drafts: { autosave: { interval: 800 }, schedulePublish: true }, maxPerDoc: 50 },
   indexes: [{ fields: ['site', 'path'], unique: true }],
   hooks: {
     beforeValidate: [resolvePath('pages')],
-    beforeChange: [requirePathOnPublish('pages'), setPublishDates],
-    afterChange: [redirectOnMove],
+    beforeChange: [snapshotLiveRow('pages'), requirePathOnPublish('pages'), setPublishDates],
+    afterChange: [redirectOnMove, pageChangeEvents('pages')],
+    beforeDelete: [pageDeleteEvent('pages')],
   },
   fields: [
     nameField,

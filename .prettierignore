@@ -4,5 +4,6 @@ dist
 .turbo
 coverage
 backend/cms/src/migrations
+packages/ops/migrations
 backend/cms/src/app/(payload)/admin/importMap.js
 packages/types/src/payload-types.ts

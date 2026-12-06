@@ -3,6 +3,10 @@ import type { CollectionConfig, FieldHook } from 'payload';
 import { anyone, siteAdminAccess } from '../access/roles';
 import { normalizeRedirectFrom } from '../lib/paths';
 import { ADMIN_GROUPS } from './groups';
+import { liveEvents, siteOfField } from '../hooks/outbox';
+
+/** Any redirect change refreshes the site's redirect list in the web app. */
+const redirectEvents = liveEvents('redirects.changed', siteOfField);
 
 const normalizeFrom: FieldHook = ({ value }) => normalizeRedirectFrom(value) ?? value;
 
@@ -20,6 +24,10 @@ export const Redirects: CollectionConfig = {
     defaultColumns: ['from', 'to', 'type', 'source', 'updatedAt'],
     listSearchableFields: ['from', 'to'],
     pagination: { defaultLimit: 100 },
+  },
+  hooks: {
+    afterChange: [redirectEvents.afterChange],
+    afterDelete: [redirectEvents.afterDelete],
   },
   access: {
     read: anyone,

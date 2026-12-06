@@ -5,6 +5,16 @@ import { createHttp, type ClientOptions } from './http.js';
 export { HttpError } from './http.js';
 export type { ClientOptions } from './http.js';
 export { toQueryString } from './query.js';
+export { CACHE_TAGS } from './tags.js';
+export {
+  createRevalidateClient,
+  SIGNATURE_HEADER,
+  SIGNATURE_MAX_AGE_SECONDS,
+  signBody,
+  verifyBody,
+  type RevalidateRequest,
+  type VerifyResult,
+} from './revalidate.js';
 export type {
   ArticleSummary,
   CacheOptions,

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { createCmsClient, type CmsClient } from '@adstia/sdk';
+import { CACHE_TAGS, createCmsClient, type CmsClient } from '@adstia/sdk';
 
 import { getEnv } from '@/env';
 
@@ -18,10 +18,5 @@ export const cacheFor = (...tags: string[]) => ({
   revalidate: getEnv().CMS_CACHE_SECONDS,
 });
 
-/** Cache tags (design §5: site, page, nav). The revalidate endpoint (phase 3) clears them. */
-export const CACHE_TAGS = {
-  sites: 'sites',
-  site: (siteId: number) => `site:${siteId}`,
-  nav: (siteId: number) => `nav:${siteId}`,
-  redirects: (siteId: number) => `redirects:${siteId}`,
-};
+/** Cache tags, shared with the worker that revalidates them. */
+export { CACHE_TAGS };
