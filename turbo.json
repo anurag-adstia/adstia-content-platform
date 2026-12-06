@@ -6,7 +6,14 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
-      "env": ["NODE_ENV", "DATABASE_URL", "PAYLOAD_SECRET", "CMS_PUBLIC_URL", "NEXT_PUBLIC_*"]
+      "env": [
+        "CMS_PUBLIC_URL",
+        "DATABASE_URL",
+        "NEXT_PUBLIC_*",
+        "NODE_ENV",
+        "PAYLOAD_SECRET",
+        "S3_*"
+      ]
     },
     "dev": {
       "dependsOn": ["^build"],
@@ -21,7 +28,8 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "outputs": []
+      "outputs": [],
+      "passThroughEnv": ["TEST_DATABASE_URL"]
     }
   }
 }

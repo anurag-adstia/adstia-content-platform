@@ -1,0 +1,195 @@
+import type { ArrayField, CollectionConfig } from 'payload';
+
+import { siteAdminAccess } from '../access/roles';
+import { linkField } from '../fields/link';
+import { richText } from '../fields/richText';
+import { listItemsField } from '../fields/shared';
+import { ADMIN_GROUPS } from './groups';
+
+const navLinksField = (name: string, label?: string, dbName?: string): ArrayField => ({
+  name,
+  label,
+  type: 'array',
+  dbName,
+  labels: { singular: 'Link', plural: 'Links' },
+  fields: [{ name: 'label', type: 'text', required: true }, linkField({ name: 'link' })],
+});
+
+const menuColumnsField = (name: string, label: string, dbName: string): ArrayField => ({
+  name,
+  label,
+  type: 'array',
+  dbName,
+  labels: { singular: 'Column', plural: 'Columns' },
+  fields: [{ name: 'heading', type: 'text' }, navLinksField('links', undefined, `${dbName}_links`)],
+});
+
+/**
+ * One document per site (the plugin's `isGlobal` mode): navigation, organization schema and
+ * tracking. Replaces the legacy SiteNavigation and SiteSchema globals.
+ */
+export const SiteSettings: CollectionConfig = {
+  slug: 'site-settings',
+  labels: { singular: 'Site settings', plural: 'Site settings' },
+  admin: {
+    useAsTitle: 'id',
+    group: ADMIN_GROUPS.site,
+    description: 'Navigation, organization details and tracking for the selected site.',
+  },
+  access: {
+    read: () => true,
+    ...siteAdminAccess,
+  },
+  versions: { drafts: { autosave: false }, maxPerDoc: 50 },
+  fields: [
+    {
+      type: 'tabs',
+      tabs: [
+        {
+          label: 'Navigation',
+          fields: [
+            { name: 'logo', type: 'upload', relationTo: 'media' },
+            {
+              name: 'mainMenu',
+              type: 'array',
+              dbName: 'nav_menu',
+              labels: { singular: 'Menu item', plural: 'Menu items' },
+              fields: [
+                { name: 'label', type: 'text', required: true },
+                linkField({ name: 'link' }),
+                {
+                  name: 'megaMenu',
+                  type: 'array',
+                  dbName: 'nav_mega',
+                  maxRows: 1,
+                  labels: { singular: 'Mega menu', plural: 'Mega menu' },
+                  fields: [
+                    menuColumnsField('Columns', 'Columns', 'nav_mega_cols'),
+                    {
+                      name: 'promo',
+                      type: 'array',
+                      dbName: 'nav_mega_promo',
+                      labels: { singular: 'Promo', plural: 'Promos' },
+                      fields: [
+                        { name: 'title', type: 'text' },
+                        { name: 'description', type: 'textarea' },
+                        { name: 'image', type: 'upload', relationTo: 'media' },
+                        { name: 'ctaText', type: 'text' },
+                        linkField({ name: 'ctaLink', label: 'CTA link' }),
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              name: 'mainFooter',
+              label: 'Footer',
+              type: 'group',
+              fields: [
+                { name: 'logo', type: 'upload', relationTo: 'media' },
+                menuColumnsField('footerItemBlocks', 'Footer columns', 'nav_footer_cols'),
+                navLinksField('footerLegalMenu', 'Legal menu', 'nav_footer_legal'),
+                richText({ name: 'footerDisclaimer' }),
+              ],
+            },
+          ],
+        },
+        {
+          name: 'organization',
+          label: 'Organization',
+          description: 'Published as Organization structured data (JSON-LD) for search engines.',
+          fields: [
+            {
+              type: 'row',
+              fields: [
+                { name: 'name', type: 'text', admin: { width: '50%' } },
+                { name: 'legalName', type: 'text', admin: { width: '50%' } },
+              ],
+            },
+            { name: 'url', type: 'text' },
+            { name: 'description', type: 'textarea' },
+            { name: 'logo', type: 'upload', relationTo: 'media' },
+            { name: 'foundingDate', type: 'text', admin: { description: 'Year, e.g. 2025' } },
+            {
+              type: 'collapsible',
+              label: 'Address',
+              fields: [
+                { name: 'streetAddress', type: 'text' },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'addressLocality', type: 'text', admin: { width: '25%' } },
+                    { name: 'addressRegion', type: 'text', admin: { width: '25%' } },
+                    { name: 'postalCode', type: 'text', admin: { width: '25%' } },
+                    { name: 'addressCountry', type: 'text', admin: { width: '25%' } },
+                  ],
+                },
+              ],
+            },
+            {
+              name: 'contactPointBlock',
+              label: 'Contact points',
+              type: 'array',
+              dbName: 'org_contacts',
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'contactType', type: 'text', admin: { width: '50%' } },
+                    { name: 'telephone', type: 'text', admin: { width: '50%' } },
+                  ],
+                },
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'contactOption', type: 'text', admin: { width: '33%' } },
+                    { name: 'areaServed', type: 'text', admin: { width: '33%' } },
+                    { name: 'availableLanguage', type: 'text', admin: { width: '33%' } },
+                  ],
+                },
+                { name: 'description', type: 'text' },
+              ],
+            },
+            {
+              name: 'founderBlock',
+              label: 'Founders',
+              type: 'array',
+              dbName: 'org_founders',
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    { name: 'name', type: 'text', admin: { width: '50%' } },
+                    { name: 'jobTitle', type: 'text', admin: { width: '50%' } },
+                  ],
+                },
+              ],
+            },
+            { ...listItemsField('sameAsBlock', 'Same as (profile URLs)'), dbName: 'org_same_as' },
+          ],
+        },
+        {
+          name: 'tracking',
+          label: 'Tracking',
+          description: 'Public IDs sent to browsers. Never put secrets here.',
+          fields: [
+            {
+              name: 'gtmContainerId',
+              label: 'GTM container ID',
+              type: 'text',
+              admin: { placeholder: 'GTM-XXXXXXX' },
+            },
+            { name: 'clarityProjectId', label: 'Microsoft Clarity project ID', type: 'text' },
+            {
+              name: 'jitsuHost',
+              label: 'Jitsu host',
+              type: 'text',
+              admin: { placeholder: 'https://jitsu.example.com' },
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};

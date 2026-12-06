@@ -14,3 +14,6 @@ next-env.d.ts
 # pnpm only
 package-lock.json
 yarn.lock
+
+# Local media uploads (S3 in deployed environments)
+backend/cms/media/

@@ -1,0 +1,76 @@
+/**
+ * Allowed values for select fields. Shared by the cms (Payload select options) and the
+ * frontend (component prop types), so the two can't drift apart.
+ * Ported from affordableplans-payload: src/types/select.ts + src/payload/fields/options.ts.
+ */
+
+export const HERO_TYPES = ['hero-1', 'hero-2', 'hero-3', 'hero-4'] as const;
+export const HERO_STYLES = ['dark', 'light'] as const;
+export const CTA_TYPES = ['zipform', 'link', 'none'] as const;
+export const BREADCRUMB_POSITIONS = ['hero', 'footer', 'both'] as const;
+export const PRODUCT_TYPES = [
+  'car',
+  'pet',
+  'home',
+  'health',
+  'renters',
+  'life',
+  'medicare',
+] as const;
+export const SECTION_BG_COLORS = ['dark', 'medium', 'light'] as const;
+/** "regular" exists in migrated pageSection content. */
+export const SECTION_PADDINGS = ['none', 'small', 'medium', 'large', 'regular'] as const;
+export const ILLUSTRATED_CARD_LAYOUTS = ['list', 'grid'] as const;
+export const ILLUSTRATED_CARD_COLORS = ['dark', 'medium', 'light'] as const;
+export const RELATED_CARD_LAYOUTS = ['list', 'grid'] as const;
+export const RELATED_MODES = ['auto', 'manual'] as const;
+export const CHART_LAYOUTS = ['horizontal', 'vertical'] as const;
+export const CTA_BOX_LAYOUTS = ['dark', 'light'] as const;
+export const CTA_BOX_VARIANTS = ['simple', 'zip'] as const;
+export const BUTTON_WIDTHS = ['auto', 'full', 'cta'] as const;
+export const BUTTON_VARIANTS = ['primary', 'secondary'] as const;
+export const CARDS_STYLES = ['solid', 'border'] as const;
+export const BG_COLORS = ['dark', 'medium', 'light'] as const;
+export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
+export const GRID_COLS = ['1', '2', '3', '4'] as const;
+export const COL_TYPES = ['row', 'col'] as const;
+export const PAGE_LAYOUTS = ['fixed-width'] as const;
+/** Carrier/calculator vertical. Car insurance is "auto" here, not "car". */
+export const VERTICALS = ['auto', 'home', 'life', 'health', 'pet', 'renters', 'medicare'] as const;
+export const LIST_ARTICLE_LAYOUTS = ['featured', 'grid', 'list'] as const;
+export const HEADLINE_SIZES = ['headingXL', 'headingMD'] as const;
+export const TABLE_COLUMN_TYPES = ['text', 'price', 'rating'] as const;
+export const CALCULATOR_THEMES = ['dark', 'light'] as const;
+export const ABOUT_SECTION_LAYOUTS = ['1', '2'] as const;
+
+/** Design tokens usable as chart colors (a hex value is also allowed). */
+export const COLOR_TOKENS = [
+  'primary_50',
+  'primary_100',
+  'primary_200',
+  'primary_300',
+  'primary_400',
+  'primary_500',
+  'primary_600',
+  'secondary_50',
+  'secondary_100',
+  'secondary_200',
+  'secondary_300',
+  'secondary_400',
+  'secondary_500',
+  'neutrals_50',
+  'neutrals_100',
+  'neutrals_200',
+  'neutrals_300',
+  'neutrals_400',
+  'neutrals_500',
+] as const;
+
+export type HeroType = (typeof HERO_TYPES)[number];
+export type HeroStyle = (typeof HERO_STYLES)[number];
+export type CtaType = (typeof CTA_TYPES)[number];
+export type ProductType = (typeof PRODUCT_TYPES)[number];
+export type SectionBgColor = (typeof SECTION_BG_COLORS)[number];
+export type SectionPadding = (typeof SECTION_PADDINGS)[number];
+export type Vertical = (typeof VERTICALS)[number];
+export type ColorToken = (typeof COLOR_TOKENS)[number];
