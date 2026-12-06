@@ -21,6 +21,14 @@ import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
 import {
+  ASSET_FIELDS,
+  ASSETS_PAGE_SIZE,
+  assetRowOf,
+  assetsWhere,
+  type AssetQuery,
+  type AssetRow,
+} from '@/studio/lib/assets';
+import {
   cancelSchedule,
   checkLock,
   listVersions,
@@ -388,6 +396,43 @@ export function studioAs(payload: Payload, user: Editor) {
       if ('error' in request) throw new Error(request.error);
       return runContentAction(payload, user, site, request);
     },
+
+    /** A screen of a site's media library (newest first); null if the editor has no role on it. */
+    async assets(
+      siteId: number,
+      query: AssetQuery,
+      offset = 0,
+    ): Promise<{ assets: AssetRow[]; total: number } | null> {
+      if ((await memberSite(payload, user, siteId)) === null) return null;
+      const { docs, totalDocs } = await payload.find({
+        collection: 'media',
+        where: assetsWhere(siteId, query) as Where,
+        sort: '-createdAt',
+        limit: ASSETS_PAGE_SIZE,
+        page: Math.floor(offset / ASSETS_PAGE_SIZE) + 1,
+        select: Object.fromEntries(ASSET_FIELDS.map((key) => [key, true])),
+        depth: 0,
+        ...as,
+      });
+      return {
+        assets: docs.map((doc) => assetRowOf(doc as unknown as Record<string, unknown>)),
+        total: totalDocs,
+      };
+    },
+
+    /** Changes a file's alt text and title; refusals are results. */
+    updateAsset: (id: number, data: { alt: string; title: string | null }) =>
+      refusable(async () =>
+        assetRowOf(
+          (await payload.update({
+            collection: 'media',
+            id,
+            data,
+            depth: 0,
+            ...as,
+          })) as unknown as Record<string, unknown>,
+        ),
+      ),
 
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     async previewToken(pageId: number) {

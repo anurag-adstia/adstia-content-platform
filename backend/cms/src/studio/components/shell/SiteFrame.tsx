@@ -29,6 +29,7 @@ export function SiteFrame({
             icon: 'content',
             prefix: true,
           },
+          { href: `${STUDIO}/sites/${site.slug}/assets`, label: 'Assets', icon: 'assets' },
         ]}
         user={{ initials: initialsOf(user.name, user.email), label: user.name || user.email }}
       >

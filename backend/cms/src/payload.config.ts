@@ -58,6 +58,12 @@ export default buildConfig({
           exact: true,
           meta: { title: 'Studio' },
         },
+        studioAssets: {
+          Component: '/studio/views/AssetsPage#AssetsPage',
+          path: '/studio/sites/:slug/assets',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
         studioEditor: {
           Component: '/studio/views/EditorPage#EditorPage',
           path: '/studio/sites/:slug/pages/:id',

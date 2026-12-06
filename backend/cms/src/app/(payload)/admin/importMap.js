@@ -33,6 +33,7 @@ import { TenantSelectionProvider as TenantSelectionProvider_d6d5f193a167989e2ee7
 import { SitesPage as SitesPage_dee98842633c8e990ea843a9cc57ac84 } from '../../../studio/views/SitesPage'
 import { DashboardPage as DashboardPage_bcedb532551b9d9697ec3a966c6c551f } from '../../../studio/views/DashboardPage'
 import { ContentPage as ContentPage_541d36fb5e54d40d5431402dbc94061f } from '../../../studio/views/ContentPage'
+import { AssetsPage as AssetsPage_41791a4c8a0cd4a8ff16d33b0a19dc27 } from '../../../studio/views/AssetsPage'
 import { EditorPage as EditorPage_512cffeb7450cc25d8a7372ff081b345 } from '../../../studio/views/EditorPage'
 import { PageAddress as PageAddress_3e8c21664eaf35db7e2c870187919891 } from '../../../studio/views/PageAddress'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -75,6 +76,7 @@ export const importMap = {
   "/studio/views/SitesPage#SitesPage": SitesPage_dee98842633c8e990ea843a9cc57ac84,
   "/studio/views/DashboardPage#DashboardPage": DashboardPage_bcedb532551b9d9697ec3a966c6c551f,
   "/studio/views/ContentPage#ContentPage": ContentPage_541d36fb5e54d40d5431402dbc94061f,
+  "/studio/views/AssetsPage#AssetsPage": AssetsPage_41791a4c8a0cd4a8ff16d33b0a19dc27,
   "/studio/views/EditorPage#EditorPage": EditorPage_512cffeb7450cc25d8a7372ff081b345,
   "/studio/views/PageAddress#PageAddress": PageAddress_3e8c21664eaf35db7e2c870187919891,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,

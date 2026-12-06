@@ -1,5 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { studioAs } from './studio/lib/local';
 import { makeSite, makeUser, testPayload } from '../test/helpers';
@@ -223,5 +223,47 @@ describe('milestone 6: locks, history, schedule', () => {
       ok: false,
       message: 'You may not publish this page.',
     });
+  });
+});
+
+describe('assets', () => {
+  let mediaId: number;
+  beforeAll(async () => {
+    // A tiny PNG on site A, created as a super-admin would.
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    mediaId = (
+      await payload.create({
+        collection: 'media',
+        data: { site: siteA, alt: 'Local logo' },
+        file: { data: png, mimetype: 'image/png', name: 'local-logo.png', size: png.length },
+        ...asSuper,
+      })
+    ).id;
+  });
+
+  // Deleting the document removes its file from backend/cms/media too.
+  afterAll(() => payload.delete({ collection: 'media', id: mediaId, ...asSuper }));
+
+  it('list a site’s files for its members only, with search and type', async () => {
+    const a = studioAs(payload, editorA);
+    const all = await a.assets(siteA, { q: null, type: null });
+    expect(all?.assets.map((asset) => asset.id)).toContain(mediaId);
+    expect((await a.assets(siteA, { q: 'local-logo', type: 'image' }))?.total).toBe(1);
+    expect((await a.assets(siteA, { q: null, type: 'pdf' }))?.total).toBe(0);
+    expect(await studioAs(payload, editorB).assets(siteA, { q: null, type: null })).toBeNull();
+  });
+
+  it('let members change alt text and title; not other sites’ editors', async () => {
+    expect(
+      await studioAs(payload, editorA).updateAsset(mediaId, { alt: 'Logo, new', title: 'T' }),
+    ).toMatchObject({ ok: true, doc: { alt: 'Logo, new', title: 'T' } });
+    const refused = await studioAs(payload, editorB).updateAsset(mediaId, {
+      alt: 'Taken',
+      title: null,
+    });
+    expect(refused.ok).toBe(false);
   });
 });

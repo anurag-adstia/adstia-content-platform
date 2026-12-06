@@ -179,3 +179,14 @@ A plain update of a page with a newer draft would publish or unpublish that draf
 **Preview toolbar:** Desktop · Tablet · Mobile · Full screen (preview only, rails and panel hidden; Escape or the button leaves it), and the page's public address.
 
 **Right rail:** **Edit**: the fields panel; at page level the content fields only, titled with the template ("Legal page"); a selected block keeps its name. **Info**: id, address, template, status, created, last update and who made it (activity log), first and last published. **Config**: the page settings Payload shows in its sidebar (template, folder, slug, source, publishing dates), always the page's, whatever is selected.
+
+## 14. Assets (built 2026-12-07)
+
+The site's media library at `/admin/studio/sites/<slug>/assets`, in the sidebar after Content; the dashboard's Assets card opens it.
+
+- **Grid**, newest first, 48 at a time with Load more. Each card shows the thumbnail (or "PDF"), the file name and the alt text; legacy files without alt text say so in amber.
+- **Search** by file name, alt text or title, and a **type filter** (all, images, PDFs), both in the address like the content list.
+- **Upload:** the Upload button, or a file dropped anywhere on the page, opens a form with the file and its alt text (required). It goes straight to Payload's `POST /api/media`, with the same checks as the editor's upload (types, 10 MB, no SVG).
+- **Details** (click a file): preview, type, size, dimensions, upload date, the address with Copy, and the alt text and title, which can be changed and saved.
+- **Not here:** replacing a file, its focal point and deleting it stay in Payload's form, linked from the details. Deleting removes the file from every page that uses it, and the studio cannot show where a file is used yet.
+- **Access:** members of the site only (the list checks the site role; Payload's access checks every read and save).
