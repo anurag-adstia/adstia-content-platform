@@ -46,6 +46,30 @@ describe('content api', () => {
     expect(init.cache).toBe('no-store');
   });
 
+  it('reads a preview page with its token, uncached', async () => {
+    const { cms, fetchMock } = client(() => ({ id: 7, path: '/x' }));
+    await expect(cms.content.previewPage('a.b')).resolves.toEqual({
+      collection: 'pages',
+      doc: { id: 7, path: '/x' },
+    });
+    const [input, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const url = new URL(input);
+    expect(url.pathname).toBe('/api/studio/preview-page');
+    expect(url.searchParams.get('token')).toBe('a.b');
+    expect(init.cache).toBe('no-store');
+  });
+
+  it('treats a refused preview token as no page, and other failures as errors', async () => {
+    for (const status of [401, 403, 404]) {
+      const fetchMock = vi.fn(async () => new Response('no', { status }));
+      const cms = createCmsClient({ baseUrl: 'http://cms.test', fetch: fetchMock });
+      await expect(cms.content.previewPage('a.b')).resolves.toBeNull();
+    }
+    const fetchMock = vi.fn(async () => new Response('down', { status: 500 }));
+    const cms = createCmsClient({ baseUrl: 'http://cms.test', fetch: fetchMock });
+    await expect(cms.content.previewPage('a.b')).rejects.toThrow('500');
+  });
+
   it('passes cache tags to Next.js on published reads', async () => {
     const { cms, fetchMock } = client(() => ({ docs: [], totalDocs: 0 }));
     await cms.content.siteSettings(3, { tags: ['nav:3'], revalidate: 60 });

@@ -6,6 +6,7 @@ import { verticalOptions } from '../fields/options';
 import { richText } from '../fields/richText';
 import { carrierConfigField, listItemsField } from '../fields/shared';
 import { CARRIER_CARD_BLOCK_SLUGS } from '@adstia/blocks';
+import { studioFilter } from '../lib/studioFilter';
 
 export const CarrierCardWrapper: Block = {
   slug: 'carrierCardWrapper',
@@ -37,7 +38,7 @@ export const DetailedCarrierCardItem: Block = {
       type: 'relationship',
       relationTo: 'pages',
       hasMany: true,
-      filterOptions: { template: { equals: 'carrier' } },
+      ...studioFilter({ template: { equals: 'carrier' } }),
     },
     { name: 'carrierLogo', type: 'upload', relationTo: 'media' },
     { name: 'cardExpanded', type: 'checkbox' },
@@ -59,7 +60,7 @@ export const ShortCarrierCardItem: Block = {
       type: 'relationship',
       relationTo: 'pages',
       hasMany: true,
-      filterOptions: { template: { equals: 'carrier' } },
+      ...studioFilter({ template: { equals: 'carrier' } }),
     },
     { name: 'carrierLogo', type: 'upload', relationTo: 'media' },
     richText({ name: 'description' }),

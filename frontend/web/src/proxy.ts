@@ -1,9 +1,11 @@
 import { createCmsClient, type CmsClient } from '@adstia/sdk';
+import { PREVIEW_PARAM } from '@adstia/sdk';
 import type { Redirect, Site } from '@adstia/types';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { getEnv } from '@/env';
 import { memoKeys, remember } from '@/lib/memo';
+import { STUDIO_PREVIEW_HEADER } from '@/lib/studio/constants';
 
 /**
  * Runs before every page request:
@@ -53,6 +55,11 @@ export async function proxy(request: NextRequest) {
 
   const headers = new Headers(request.headers);
   headers.set('x-pathname', request.nextUrl.pathname);
+  // The layout cannot read the query: pass a studio preview token on, verified there. A header
+  // of that name sent by the client is dropped first.
+  headers.delete(STUDIO_PREVIEW_HEADER);
+  const previewToken = request.nextUrl.searchParams.get(PREVIEW_PARAM);
+  if (previewToken) headers.set(STUDIO_PREVIEW_HEADER, previewToken);
   return NextResponse.next({ request: { headers } });
 }
 

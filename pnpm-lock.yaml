@@ -300,6 +300,9 @@ importers:
       '@adstia/ops':
         specifier: workspace:*
         version: link:../../packages/ops
+      '@adstia/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
       '@adstia/types':
         specifier: workspace:*
         version: link:../../packages/types

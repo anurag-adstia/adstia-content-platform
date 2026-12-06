@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+
+import { evaluateShowRule, type ShowRule } from './showWhen.js';
+
+describe('evaluateShowRule', () => {
+  const doc = { template: 'legal', relatedMode: 'manual' };
+
+  it('tests a document value against a list', () => {
+    expect(evaluateShowRule({ field: 'template', in: ['legal', 'home'] }, doc, {})).toBe(true);
+    expect(evaluateShowRule({ field: 'template', in: ['home'] }, doc, {})).toBe(false);
+    expect(evaluateShowRule({ field: 'template', notIn: ['home'] }, doc, {})).toBe(true);
+    expect(evaluateShowRule({ field: 'template', notIn: ['legal'] }, doc, {})).toBe(false);
+  });
+
+  it('reads siblings when asked', () => {
+    const rule: ShowRule = { field: 'type', from: 'siblings', in: ['custom'] };
+    expect(evaluateShowRule(rule, { type: 'reference' }, { type: 'custom' })).toBe(true);
+    expect(evaluateShowRule(rule, { type: 'custom' }, { type: 'reference' })).toBe(false);
+  });
+
+  it('tests for a value being set', () => {
+    const rule: ShowRule = { field: 'legacyId', truthy: true };
+    expect(evaluateShowRule(rule, { legacyId: 'storyblok:x' }, {})).toBe(true);
+    expect(evaluateShowRule(rule, { legacyId: '' }, {})).toBe(false);
+    expect(evaluateShowRule(rule, undefined, undefined)).toBe(false);
+  });
+
+  it('combines rules with any', () => {
+    const rule: ShowRule = {
+      any: [
+        { field: 'statePage', from: 'siblings', truthy: true },
+        { field: 'stateList', from: 'siblings', truthy: true },
+      ],
+    };
+    expect(evaluateShowRule(rule, {}, { stateList: 'TX' })).toBe(true);
+    expect(evaluateShowRule(rule, {}, {})).toBe(false);
+  });
+});

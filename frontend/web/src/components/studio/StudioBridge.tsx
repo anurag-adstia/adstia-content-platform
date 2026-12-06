@@ -1,0 +1,199 @@
+'use client';
+
+import { parseStudioMessage, type PreviewBlock, type PreviewMessage } from '@adstia/sdk';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+
+/**
+ * The preview side of click-to-edit (studio.md §4.2), rendered only in a studio preview.
+ *
+ * - Hovering a block outlines it and shows its name; clicking selects it and tells the studio,
+ *   instead of following links (as in Storyblok's visual editor).
+ * - The studio selects blocks (from its tree or breadcrumb) and asks for a refresh after saving.
+ * - Messages go only to the studio's origin, and only the studio's origin is listened to.
+ */
+export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; pageId: number }) {
+  const router = useRouter();
+  const [hovered, setHovered] = useState<Element | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [, setFrame] = useState(0);
+  const lastHover = useRef<string | null>(null);
+
+  useEffect(() => {
+    const post = (message: PreviewMessage) => {
+      if (window.parent !== window) window.parent.postMessage(message, studioOrigin);
+    };
+    const blockOf = (element: Element): PreviewBlock | null => {
+      const path = element.getAttribute('data-studio-path');
+      const kind = element.getAttribute('data-studio-kind');
+      const name = element.getAttribute('data-studio-name');
+      return path && name && (kind === 'block' || kind === 'field') ? { path, kind, name } : null;
+    };
+    const markerAt = (target: EventTarget | null) =>
+      target instanceof Element
+        ? target.closest('[data-studio-path]:not([data-studio-path=""])')
+        : null;
+
+    const announce = () =>
+      post({
+        source: 'adstia-preview',
+        type: 'ready',
+        pageId,
+        blocks: [...document.querySelectorAll('[data-studio-path]')]
+          .map(blockOf)
+          .filter((block): block is PreviewBlock => block !== null),
+      });
+
+    const onOver = (event: MouseEvent) => {
+      const marker = markerAt(event.target);
+      setHovered(marker);
+      const block = marker && blockOf(marker);
+      if ((block?.path ?? null) !== lastHover.current) {
+        lastHover.current = block?.path ?? null;
+        post({ source: 'adstia-preview', type: 'hover', block });
+      }
+    };
+    const onLeave = () => {
+      setHovered(null);
+      lastHover.current = null;
+      post({ source: 'adstia-preview', type: 'hover', block: null });
+    };
+    const onClick = (event: MouseEvent) => {
+      // Editing, not browsing: links do not navigate away from the page being edited. Other
+      // controls keep working (tabs, accordions), so content behind them can be reached.
+      if (event.target instanceof Element && event.target.closest('a[href]')) {
+        event.preventDefault();
+      }
+      const marker = markerAt(event.target);
+      const block = marker && blockOf(marker);
+      if (!block) return;
+      setSelected(block.path);
+      post({ source: 'adstia-preview', type: 'select', block });
+    };
+    // Forms (ZIP and quote forms) do not submit from the preview.
+    const onSubmit = (event: SubmitEvent) => event.preventDefault();
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== studioOrigin || event.source !== window.parent) return;
+      const message = parseStudioMessage(event.data);
+      if (!message) return;
+      if (message.type === 'refresh') {
+        router.refresh();
+        return;
+      }
+      setSelected(message.path);
+      if (message.path) {
+        document
+          .querySelector(`[data-studio-path="${CSS.escape(message.path)}"]`)
+          ?.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    };
+    // Outlines follow the page as it scrolls, resizes or re-renders after a refresh.
+    let raf = 0;
+    const redraw = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => setFrame((n) => n + 1));
+    };
+    // Only the page content is watched: the outlines this bridge draws live outside <main>.
+    let announceTimer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new MutationObserver(() => {
+      redraw();
+      clearTimeout(announceTimer);
+      announceTimer = setTimeout(announce, 100);
+    });
+
+    document.addEventListener('mouseover', onOver, true);
+    document.documentElement.addEventListener('mouseleave', onLeave);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('submit', onSubmit, true);
+    window.addEventListener('message', onMessage);
+    window.addEventListener('scroll', redraw, true);
+    window.addEventListener('resize', redraw);
+    observer.observe(document.querySelector('main') ?? document.body, {
+      childList: true,
+      subtree: true,
+    });
+    announce();
+    return () => {
+      document.removeEventListener('mouseover', onOver, true);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('submit', onSubmit, true);
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('scroll', redraw, true);
+      window.removeEventListener('resize', redraw);
+      observer.disconnect();
+      clearTimeout(announceTimer);
+      cancelAnimationFrame(raf);
+    };
+  }, [pageId, router, studioOrigin]);
+
+  const selectedElement =
+    selected && typeof document !== 'undefined'
+      ? document.querySelector(`[data-studio-path="${CSS.escape(selected)}"]`)
+      : null;
+
+  return (
+    <>
+      {hovered && hovered !== selectedElement && <Outline element={hovered} variant="hover" />}
+      {selectedElement && <Outline element={selectedElement} variant="selected" />}
+    </>
+  );
+}
+
+/** "detailedCarrierCardItem" → "Detailed carrier card item". */
+export const blockLabel = (blockType: string) => {
+  const words = blockType
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The box around a marker's content (a `display: contents` marker has no box of its own). */
+const boxOf = (element: Element): DOMRect | null => {
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  const box = range.getBoundingClientRect();
+  return box.width || box.height ? box : null;
+};
+
+function Outline({ element, variant }: { element: Element; variant: 'hover' | 'selected' }) {
+  const box = boxOf(element);
+  if (!box) return null;
+  const colour = variant === 'selected' ? '#0f766e' : '#14b8a6';
+  return (
+    <div
+      aria-hidden
+      style={{
+        position: 'fixed',
+        top: box.top,
+        left: box.left,
+        width: box.width,
+        height: box.height,
+        outline: `${variant === 'selected' ? 3 : 2}px solid ${colour}`,
+        outlineOffset: -1,
+        pointerEvents: 'none',
+        zIndex: 2147483646,
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: box.top < 22 ? 0 : -22,
+          left: -1,
+          padding: '2px 8px',
+          background: colour,
+          color: '#fff',
+          font: '600 12px/18px system-ui, sans-serif',
+          borderRadius: '4px 4px 0 0',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {element.getAttribute('data-studio-kind') === 'field'
+          ? (element.getAttribute('data-studio-name') ?? '')
+          : blockLabel(element.getAttribute('data-studio-name') ?? '')}
+      </span>
+    </div>
+  );
+}

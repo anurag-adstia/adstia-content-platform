@@ -38,7 +38,7 @@ Out of the first milestone, planned next: content list, site dashboard, sites li
 │            ● Draft — changes not published   Saved 2 s ago      [▭ ▯ ▯]  [History] [Publish ▾] │
 ├───────────────────────────────────────────────────────────┬──────────────────────────────┤
 │                                                           │ Page › Layout › Hero         │
-│   live preview (iframe → web in draft mode)               │ ─────────────────────────────│
+│   live preview (iframe → web, preview token)              │ ─────────────────────────────│
 │                                                           │ [Content] [Style]            │
 │   ┌ Hero ───────────────────────────────┐  ← hover: outline│ Heading   [...............] │
 │   │                                      │    and name     │ Subtitle  [...............] │
@@ -65,8 +65,8 @@ Out of the first milestone, planned next: content list, site dashboard, sites li
  │  form state, tree    │       │  (backend-for-frontend)│  JWT    │ /api/studio/schema     │
  │  ┌────────────────┐  │       │  httpOnly session      │         │ /api/studio/preview-…  │
  │  │ iframe: web    │◀─┼─ postMessage (origin-checked) ─┐         └───────────────────────┘
- │  │ draft mode +   │  │                                 │
- │  │ studio bridge  │──┘   web reads the draft through the sdk with draft=true
+ │  │ preview token +│  │                                 │
+ │  │ studio bridge  │──┘   web reads the draft through the CMS preview-page endpoint
  │  └────────────────┘
  └──────────────────────┘
 ```
@@ -84,9 +84,11 @@ The studio renders forms from the real Payload field configs, so a block added i
 
 - New CMS endpoint **`GET /api/studio/schema`** (authenticated) returns the page collection's fields and every block, as JSON: name, type, label, description, required, options, min/max, `hasMany`, allowed blocks per blocks field, `relationTo`, relationship `filterOptions` when they are plain queries, and admin layout (row, collapsible, tabs, width).
 - Payload configs contain functions that JSON cannot carry. Today they are:
-  - **Show/hide conditions** (`admin.condition`, e.g. `isTemplate('legal')`). These helpers will also record a declarative rule (`custom.studio.showWhen`, e.g. `{ template: ['legal'] }` or `{ sibling: 'relatedMode', equals: 'manual' }`) that the studio evaluates.
+  - **Show/hide conditions** (`admin.condition`). Every condition is written as `showWhen(rule)` (`backend/cms/src/lib/showWhen.ts`), which builds the Payload condition from a declarative `ShowRule` (`packages/blocks`: `{ field, from?: 'document' | 'siblings', in | notIn | truthy }` or `{ any: [...] }`) and records the rule, so the schema carries it and the studio evaluates the same rule with the same code (`evaluateShowRule`).
+  - **Relationship filters.** The multi-tenant plugin wraps `filterOptions` in a function. Fields declare their query with `studioFilter(query)`, which keeps a plain copy in `custom.studio.filterOptions`; fields the plugin scopes to the site are marked `sameSite`.
+  - **System fields** (`site`, `_status`) are not sent as form fields: the studio sets the site from the page and publishes through its own buttons.
   - **Validation functions.** The studio checks required, min/max and patterns as you type. Everything else is checked by Payload on save, and its errors (`errors[].path`) are shown on the matching field.
-- A **contract test** in the CMS walks every field and fails the build if a condition has no declarative rule, or if any field type has no studio renderer. A field cannot silently disappear from the studio.
+- A **contract test** in the CMS walks every field and fails the build if a condition has no declarative rule, a relationship filter has no plain copy, rich text does not list its allowed blocks, or any field type is unknown. A field cannot silently disappear from the studio.
 - The schema is versioned by a hash of the config; the studio reloads it when the hash changes.
 
 ### 3.3 Field renderers
@@ -105,18 +107,22 @@ One renderer per field type used today: text, textarea, number, checkbox, select
 
 ### 4.1 Draft preview
 
-1. The studio asks the CMS for a preview token: `POST /api/studio/preview-token { pageId }`. The CMS checks that the editor can read that page, then returns an HMAC-signed token (`{pageId, siteId, userId, exp}`, 10 minutes, `PREVIEW_SECRET`, shared only by the CMS and web). This is design §7.3, unchanged.
-2. The iframe loads `web /api/preview?token=…`. Web verifies the token, turns on Next.js draft mode, and redirects to the page path on the page's site.
-3. In draft mode, web reads the latest draft (`draft=true`, never cached) and adds the studio bridge (§4.2). Outside draft mode, nothing changes. **The public HTML stays byte-for-byte what it is now**, and the parity crawler (127/127) must still pass after this work.
+1. The studio asks the CMS for a preview token: `POST /api/studio/preview-token { pageId }`. The CMS reads the page with the editor's own access (a page of another site is a 404), then returns an HMAC-SHA256-signed token (`{pageId, siteId, userId, exp}`, 30 minutes, `PREVIEW_SECRET`, shared only by the CMS and web) with the page's path.
+2. The iframe loads the page on its site with the token in the URL: `https://<site>/<path>?studio-preview=<token>`. **No cookie is used.** A draft-mode cookie would be a third-party cookie inside the studio's iframe, which browsers block; a URL token also keeps each preview tab independent. (Changed from the first draft of this design, which used Next.js draft mode.)
+3. Web verifies the signature and expiry itself, checks that the token's site is the site being served, and reads the draft from **`GET /api/studio/preview-page?token=…`** on the CMS (never cached). The CMS verifies the token again, loads the user and reads the page **with that user's current access**, so removing an editor from a site ends their previews at once. Web holds no CMS key.
+4. A preview is `noindex`, sends no analytics (GTM and the other trackers are off), and skips the published page's JSON-LD. A missing, expired or forged token simply shows the public page.
+5. Outside a preview nothing changes: **the public HTML stays what it is now** (no `data-studio` attribute anywhere), and the parity crawler still passes 127/127.
 
 ### 4.2 The bridge: hover, click, select
 
-- In draft mode only, `BlockRenderer` wraps each block in a marker: `<div data-studio-path="layout.3" data-studio-block="heroSection" style="display:contents">`. `display: contents` leaves the layout untouched. The outline is drawn from the union of the children's boxes.
-- The path is the **Payload field path** (`layout.3`, `layout.3.carrierCard.1`; blocks inside rich text use `content` + the block's id). The same path is used for form state, Payload's validation errors and selection, so all three always agree. Container blocks pass their path to their children through the block context.
-- A small client script, loaded only in draft mode, draws the hover outline and label, the "+" insert points, and the selected outline. On click it sends `{ type: 'studio:select', path }` to the parent window.
-- The studio sends `studio:select` (from the tree or breadcrumb: scroll into view and outline) and `studio:refresh` (after a save) to the iframe.
-- Both sides check `event.origin` against the configured studio and web origins, and ignore anything else.
-- **Coverage test:** every block fixture is rendered in draft mode, and the test fails if any nested block has no marker. A block cannot be unclickable by accident.
+- In a preview only, `BlockRenderer` wraps each block in a marker: `<div data-studio-path="sections.3" data-studio-kind="block" data-studio-name="heroSection" style="display:contents">`. `display: contents` leaves the layout untouched; the outline is drawn from the box of the marker's contents.
+- Parts of the page that are fields, not blocks (the hero, an article's section groups), get a field marker (`data-studio-kind="field"`, a readable name) through `StudioRegion`.
+- The path is the **Payload field path** (`sections.3`, `sections.3.innerSection.1`). A block inside rich text uses the rich-text field's path and the block's id: `sections.1.innerSection.1.items.0.content#<id>`. Paths are computed once per request from the page document (`collectBlockPaths`), keyed by block object, so blocks need no path props. Populated documents (other pages, authors, media) are not entered. The same path is used for form state, Payload's validation errors and selection.
+- The bridge (`StudioBridge`, loaded only in a preview with `STUDIO_ORIGIN` set) draws the hover outline with the block's name and the selected outline, and posts messages to the studio (types in `packages/sdk`, `studio.ts`): `ready` (with every marker on the page), `hover` and `select` (with `{ path, kind, name }`). The "+" insert points come with milestone 4.
+- Clicks select; links do not navigate and forms do not submit. Other controls (tabs, accordions) keep working, so content behind them can be reached and selected.
+- The studio sends `select` (from the tree or breadcrumb: scroll into view and outline) and `refresh` (after a save: `router.refresh()`).
+- Both sides check `event.origin` (and the preview checks that the sender is its parent window), and ignore anything else.
+- **Coverage:** a unit test renders a page with blocks at every depth (sections, inner blocks, tabs, a block inside rich text) and checks every one has its marker and path. A check over the 107 migrated pages found every block selectable: 4,345 directly and 899 through the block that contains them (tab contents, card internals); the only blocks not on a page are carrier widget contents, which are shown on other pages.
 
 ### 4.3 Why the preview refreshes after autosave instead of rendering unsaved data
 
@@ -147,7 +153,7 @@ If that latency proves too slow in real use, the fallback is a server preview ro
 - Shared types come from `packages/types`, and block slugs and tiers from `packages/blocks`.
 - Changes in other apps:
   - `backend/cms`: the schema and preview-token endpoints, declarative conditions, and the contract test.
-  - `frontend/web`: the preview route, draft mode, markers and the bridge script, all only in draft mode.
+  - `frontend/web`: the token preview, markers and the bridge script, all only in a preview.
 - New env vars: `STUDIO_ORIGIN` (cms CORS, web postMessage check), `PREVIEW_SECRET` (cms and web), `CMS_URL` and `WEB_URL` (studio). All are validated at start-up like the others.
 
 ---
@@ -159,7 +165,7 @@ If that latency proves too slow in real use, the fallback is a server preview ro
 | Unit                    | Every field renderer; path helpers; declarative conditions; message validation (origin, shape)                                                                                                                                                                    |
 | Contract (CMS)          | Every Payload field serializes to the studio schema with a renderer and, if conditional, a declarative rule                                                                                                                                                       |
 | Rich-text round-trip    | All 110 migrated documents load into the studio editor and serialize back unchanged                                                                                                                                                                               |
-| Marker coverage (web)   | Every block, nested or embedded, is selectable in draft mode                                                                                                                                                                                                      |
+| Marker coverage (web)   | Every block, nested or embedded, is selectable in a preview                                                                                                                                                                                                       |
 | Parity (web)            | Public pages unchanged: the crawler still reports 127/127                                                                                                                                                                                                         |
 | End-to-end (Playwright) | Log in → open a page → click a block in the preview → its fields open → change the heading → preview updates within 1.5 s → publish → the public page shows it. Also: add, reorder and delete a block; an editor without access to the site cannot open its pages |
 
@@ -169,7 +175,7 @@ If that latency proves too slow in real use, the fallback is a server preview ro
 
 1. **Preview foundation.**
    - CMS: preview-token endpoint, schema endpoint, declarative conditions, contract test.
-   - Web: preview route, draft mode, markers and bridge, marker coverage test.
+   - Web: token preview, markers and bridge, marker coverage test.
    - Done when: the parity crawler still passes, and a draft opened with a token shows outlines and sends select messages.
 2. **Studio shell.** Login (BFF), open a page by id, preview with hover/click selection, breadcrumb, read-only fields panel. _Done when_ clicking any block in the preview shows its fields.
 3. **Editing.** All field renderers except rich text and blocks, autosave, error mapping, preview refresh. _Done when_ editing a field updates the preview within 1.5 s.
@@ -188,7 +194,7 @@ After milestone 6, editors can do all their daily page editing in the studio. Pa
 | The studio's forms drift from Payload's fields                               | The forms are generated from the live schema, and the contract test fails on anything unsupported |
 | Rich-text editing changes content that is only opened                        | Round-trip test over all migrated content                                                         |
 | Preview latency after autosave feels slow                                    | Measured in E2E; fallback is server rendering of unsaved JSON (§4.3)                              |
-| The bridge changes public pages                                              | Markers and the script exist only in draft mode; the parity crawler checks it                     |
+| The bridge changes public pages                                              | Markers and the script exist only in a preview; the parity crawler checks it                      |
 | Re-implementing what Payload admin gives for free (forms, validation, locks) | Server validation, versions, locks and scheduling stay in Payload; the studio only presents them  |
 
 ---

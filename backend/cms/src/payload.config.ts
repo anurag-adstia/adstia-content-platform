@@ -17,6 +17,7 @@ import { Redirects } from './collections/Redirects';
 import { Sites } from './collections/Sites';
 import { SiteSettings } from './collections/SiteSettings';
 import { Users } from './collections/Users';
+import { studioEndpoints } from './endpoints/studio';
 import { env } from './env';
 import { migrations } from './migrations';
 
@@ -37,6 +38,7 @@ export default buildConfig({
   // blocks nest (contentSection inside an accordion inside a contentSection).
   blocks,
   editor: lexicalEditor(),
+  endpoints: studioEndpoints,
   // Scheduled publish (design §8.2): Payload queues a job per schedule; the api worker calls
   // GET /api/payload-jobs/run every minute with JOBS_RUN_SECRET to run due jobs. Publishing then
   // goes through the normal hooks, so the outbox revalidates the site.

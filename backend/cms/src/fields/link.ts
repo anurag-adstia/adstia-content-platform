@@ -1,5 +1,7 @@
 import type { CollectionSlug, GroupField } from 'payload';
 
+import { showWhen } from '../lib/showWhen';
+
 /** Collections that internal links (link fields and rich-text links) can point to. */
 export const LINKABLE_COLLECTIONS: CollectionSlug[] = ['pages', 'authors'];
 
@@ -45,13 +47,13 @@ export const linkField = ({ name, label }: LinkFieldArgs): GroupField => ({
       name: 'reference',
       type: 'relationship',
       relationTo: LINKABLE_COLLECTIONS,
-      admin: { condition: (_, siblingData) => siblingData?.type === 'reference' },
+      admin: { condition: showWhen({ field: 'type', from: 'siblings', in: ['reference'] }) },
     },
     {
       name: 'url',
       label: 'URL',
       type: 'text',
-      admin: { condition: (_, siblingData) => siblingData?.type === 'custom' },
+      admin: { condition: showWhen({ field: 'type', from: 'siblings', in: ['custom'] }) },
     },
     {
       name: 'anchor',

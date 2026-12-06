@@ -33,6 +33,12 @@ const blockEditors = {
   leaf: editor(LEAF_RICH_TEXT_BLOCK_SLUGS),
 };
 
+const blockSlugs = {
+  full: FULL_RICH_TEXT_BLOCK_SLUGS,
+  mid: MID_RICH_TEXT_BLOCK_SLUGS,
+  leaf: LEAF_RICH_TEXT_BLOCK_SLUGS,
+};
+
 type RichTextArgs = Omit<RichTextField, 'type' | 'editor'> & {
   /** Which blocks can be embedded. Omit for plain rich text. */
   blocks?: keyof typeof blockEditors;
@@ -42,4 +48,7 @@ export const richText = ({ blocks, ...field }: RichTextArgs): RichTextField => (
   ...field,
   type: 'richText',
   editor: blocks ? blockEditors[blocks] : defaultEditor,
+  // The studio reads which blocks the text can embed from here (Lexical keeps it in its
+  // feature config, which is not meant to be read from outside).
+  custom: { ...field.custom, studio: { blocks: blocks ? [...blockSlugs[blocks]] : [] } },
 });
