@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import type { References } from '@/lib/references';
 import { checkField } from '@/lib/validate';
 
+import type { PickerList } from './lists/BlockPicker';
 import type { ListActions } from './lists/useListActions';
 
 type Data = Record<string, unknown>;
@@ -21,8 +22,10 @@ export interface PanelContext {
   addReferences: (references: References) => void;
   select: (path: string) => void;
   setValue: (path: string, value: unknown) => void;
-  /** Add, move, duplicate and delete rows of lists. */
+  /** Add, move, duplicate and delete rows of lists, and blocks in text. */
   lists: ListActions;
+  /** The block picker for a text field; `onPick` inserts the chosen block at the cursor. */
+  pickBlock: (list: PickerList, onPick: (blockType: string) => void) => void;
   touched: ReadonlySet<string>;
   /** Payload's errors from the last refused save, by field path. */
   serverErrors: ReadonlyMap<string, string>;

@@ -42,15 +42,29 @@ describe('collectReferences', () => {
       sections: [{ blockType: 'card', logo: 10, link: { relationTo: 'pages', value: 2 } }],
       content: {
         root: {
-          children: [{ type: 'block', fields: { blockType: 'card', logo: 11 } }],
+          children: [
+            { type: 'block', fields: { blockType: 'card', logo: 11 } },
+            // A link to a page and an image, in the text.
+            {
+              type: 'paragraph',
+              children: [
+                {
+                  type: 'link',
+                  fields: { linkType: 'internal', doc: { relationTo: 'pages', value: 7 } },
+                },
+                { type: 'link', fields: { linkType: 'custom', url: 'https://example.com' } },
+              ],
+            },
+            { type: 'upload', relationTo: 'media', value: 38 },
+          ],
         },
       },
     };
     const found = collectReferences(schema, doc);
     expect(Object.fromEntries([...found].map(([key, ids]) => [key, [...ids].sort()]))).toEqual({
       authors: [3, 4],
-      media: [10, 11, 9],
-      pages: [2],
+      media: [10, 11, 38, 9],
+      pages: [2, 7],
     });
   });
 

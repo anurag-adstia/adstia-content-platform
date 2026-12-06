@@ -7,7 +7,7 @@ import { Icon } from '@/components/shell/icons';
 import { cannotAdd } from '@/lib/lists';
 import { buildTree, type TreeNode } from '@/lib/tree';
 
-import { DragHandle, DropLine, onRowKeyDown, RowMenu, useRowDrag } from '../lists/rows';
+import { ActionMenu, DragHandle, DropLine, onRowKeyDown, RowMenu, useRowDrag } from '../lists/rows';
 import type { ListActions } from '../lists/useListActions';
 
 type Data = Record<string, unknown>;
@@ -251,8 +251,25 @@ function Line({
           )}
         </button>
         {place && <RowMenu actions={ctx.lists} place={place} label={node.label} />}
+        {node.kind === 'embedded' && <TextBlockMenu node={node} ctx={ctx} />}
       </div>
       {expandable && isOpen && <Nodes nodes={node.children} depth={depth + 1} ctx={ctx} />}
     </>
+  );
+}
+
+/** The menu of a block in text: the same actions, done in the text (milestone 5). */
+function TextBlockMenu({ node, ctx }: { node: Extract<TreeNode, { kind: 'embedded' }>; ctx: Ctx }) {
+  const hash = node.path.lastIndexOf('#');
+  const fieldPath = node.path.slice(0, hash);
+  const id = node.path.slice(hash + 1);
+  return (
+    <ActionMenu
+      label={node.label}
+      up={{ run: () => ctx.lists.text.move(fieldPath, id, -1) }}
+      down={{ run: () => ctx.lists.text.move(fieldPath, id, 1) }}
+      duplicate={{ run: () => ctx.lists.text.duplicate(fieldPath, id) }}
+      remove={{ run: () => ctx.lists.text.remove(fieldPath, id) }}
+    />
   );
 }

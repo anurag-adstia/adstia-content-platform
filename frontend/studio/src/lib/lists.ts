@@ -95,6 +95,12 @@ function renewIn(schema: StudioSchema, fields: StudioField[], data: Data): Data 
   return copy;
 }
 
+/** A copy of a block's data with fresh ids on it and on every row inside it. */
+export function copyBlock(schema: StudioSchema, block: Data): Data {
+  const fields = schema.blocks[String(block.blockType)]?.fields ?? [];
+  return { ...renewIn(schema, fields, structuredClone(block)), id: newId() };
+}
+
 function renewRow(schema: StudioSchema, list: StudioField, row: Data): Data {
   const fields =
     list.type === 'blocks'

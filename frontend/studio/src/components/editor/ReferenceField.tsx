@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { searchDocuments, type DocumentOption } from '@/app/actions';
+import { uploadMedia } from '@/app/editor-actions';
 import { referenceKey, referenceOf, type ReferenceInfo } from '@/lib/references';
+import { UPLOAD_ACCEPT, uploadProblem } from '@/lib/uploads';
 
 import type { InputProps } from './fields';
 import { usePanel } from './panel';
@@ -94,7 +96,7 @@ export function ReferenceField(props: InputProps) {
       )}
       {!field.readOnly &&
         (open ? (
-          <Picker
+          <DocumentPicker
             collections={collections}
             filter={field.filterOptions}
             onChoose={choose}
@@ -113,7 +115,7 @@ export function ReferenceField(props: InputProps) {
   );
 }
 
-function Thumbnail({ info }: { info: ReferenceInfo | undefined }) {
+export function Thumbnail({ info }: { info: ReferenceInfo | undefined }) {
   if (!info?.url || !info.mimeType?.startsWith('image/')) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a CMS file, shown as it is
@@ -121,7 +123,12 @@ function Thumbnail({ info }: { info: ReferenceInfo | undefined }) {
   );
 }
 
-function Picker({
+/**
+ * Search documents of the given collections (of the page's site, matching `filter`, readable by
+ * the editor) and choose one. For a file collection (media), a new file can be uploaded and is
+ * chosen at once.
+ */
+export function DocumentPicker({
   collections,
   filter,
   onChoose,
@@ -157,6 +164,7 @@ function Picker({
   }, [collection, search, siteId, filter]);
 
   const meta = schema.collections[collection];
+  const [uploading, setUploading] = useState(false);
   return (
     <div
       className="rounded-md border border-teal-600 bg-white p-2 shadow-sm"
@@ -205,6 +213,16 @@ function Picker({
           }}
           className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-teal-600"
         />
+        {meta?.upload && siteId !== null && (
+          <button
+            type="button"
+            aria-expanded={uploading}
+            onClick={() => setUploading((current) => !current)}
+            className="rounded border border-slate-300 px-2 text-sm font-medium text-teal-800 hover:bg-teal-50"
+          >
+            Upload
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}
@@ -213,6 +231,16 @@ function Picker({
           Cancel
         </button>
       </div>
+      {uploading && siteId !== null && (
+        <UploadForm
+          siteId={siteId}
+          onUploaded={(option) => {
+            const { id, ...info } = option;
+            addReferences({ [referenceKey(collection, id)]: info });
+            onChoose(collection, option);
+          }}
+        />
+      )}
       <div className="mt-2 max-h-72 overflow-y-auto" aria-live="polite">
         {state.status === 'loading' && <p className="p-2 text-sm text-slate-400">Searching…</p>}
         {state.status === 'failed' && (
@@ -247,6 +275,74 @@ function Picker({
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A new file for the media library: the file, its alt text, then Upload (milestone 5). */
+function UploadForm({
+  siteId,
+  onUploaded,
+}: {
+  siteId: number;
+  onUploaded: (option: DocumentOption) => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [alt, setAlt] = useState('');
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const altId = useId();
+
+  const upload = async () => {
+    const problem = uploadProblem(file, alt);
+    if (problem) return setState({ busy: false, error: problem });
+    setState({ busy: true, error: null });
+    const form = new FormData();
+    form.append('file', file!);
+    form.append('alt', alt);
+    form.append('siteId', String(siteId));
+    const result = await uploadMedia(form).catch(() => ({
+      ok: false as const,
+      message: 'The CMS cannot be reached. Try again.',
+    }));
+    if (result.ok) return onUploaded(result.option);
+    setState({ busy: false, error: result.message });
+  };
+
+  return (
+    <div className="mt-2 space-y-2 rounded-md bg-slate-50 p-2">
+      <input
+        type="file"
+        aria-label="File to upload"
+        accept={UPLOAD_ACCEPT}
+        onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+        className="block w-full text-sm file:mr-2 file:rounded file:border-0 file:bg-white file:px-2 file:py-1 file:text-sm"
+      />
+      <label htmlFor={altId} className="block text-xs font-semibold text-slate-700">
+        Alt text <span className="text-red-600">*</span>
+      </label>
+      <input
+        id={altId}
+        value={alt}
+        onChange={(event) => setAlt(event.target.value)}
+        placeholder='What it shows, e.g. "GEICO logo"'
+        className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-teal-600"
+      />
+      {state.error && (
+        <p role="alert" className="text-xs text-red-700">
+          {state.error}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={state.busy}
+        onClick={() => void upload()}
+        className="rounded bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+      >
+        {state.busy ? 'Uploading…' : 'Upload and choose'}
+      </button>
     </div>
   );
 }

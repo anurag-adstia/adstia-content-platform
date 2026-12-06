@@ -140,17 +140,27 @@ export function DragHandle(props: ReturnType<ReturnType<typeof useRowDrag>['hand
   );
 }
 
-/** Move up, Move down, Duplicate, Delete. */
-export function RowMenu({
-  actions,
-  place,
+/** What a menu entry does, and why it cannot now (shown as its tooltip), if so. */
+export interface MenuAction {
+  run: () => void;
+  disabled?: string | false | null;
+}
+
+/** Move up, Move down, Duplicate, Delete: for list rows and for blocks in text. */
+export function ActionMenu({
   label,
+  up,
+  down,
+  duplicate,
+  remove,
   align = 'right',
 }: {
-  actions: ListActions;
-  place: RowPlace;
   /** What the menu is for ("Hero"), for screen readers. */
   label: string;
+  up: MenuAction;
+  down: MenuAction;
+  duplicate: MenuAction;
+  remove: MenuAction;
   align?: 'left' | 'right';
 }) {
   const [open, setOpen] = useState(false);
@@ -175,18 +185,16 @@ export function RowMenu({
     };
   }, [open]);
 
-  const { listPath, field, index, length } = place;
-  const full = cannotAdd(field, length);
   const mod = isMac() ? '⌘' : 'Ctrl+';
-  const item = (text: string, keys: string, run: () => void, disabled?: string | false | null) => (
+  const item = (text: string, keys: string, action: MenuAction) => (
     <button
       type="button"
       role="menuitem"
-      disabled={Boolean(disabled)}
-      title={disabled || undefined}
+      disabled={Boolean(action.disabled)}
+      title={action.disabled || undefined}
       onClick={() => {
         setOpen(false);
-        run();
+        action.run();
       }}
       className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent"
     >
@@ -217,24 +225,48 @@ export function RowMenu({
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
-          {item(
-            'Move up',
-            '⌥↑',
-            () => actions.move(listPath, index, index - 1),
-            index === 0 && 'Already first',
-          )}
-          {item(
-            'Move down',
-            '⌥↓',
-            () => actions.move(listPath, index, index + 1),
-            index === length - 1 && 'Already last',
-          )}
-          {item('Duplicate', `${mod}D`, () => actions.duplicate(listPath, index), full)}
+          {item('Move up', '⌥↑', up)}
+          {item('Move down', '⌥↓', down)}
+          {item('Duplicate', `${mod}D`, duplicate)}
           <div className="my-1 border-t border-slate-100" />
-          {item('Delete', '⌫', () => actions.remove(listPath, index))}
+          {item('Delete', '⌫', remove)}
         </div>
       )}
     </div>
+  );
+}
+
+/** The menu of a list row. */
+export function RowMenu({
+  actions,
+  place,
+  label,
+  align,
+}: {
+  actions: ListActions;
+  place: RowPlace;
+  label: string;
+  align?: 'left' | 'right';
+}) {
+  const { listPath, field, index, length } = place;
+  return (
+    <ActionMenu
+      label={label}
+      align={align}
+      up={{
+        run: () => actions.move(listPath, index, index - 1),
+        disabled: index === 0 && 'Already first',
+      }}
+      down={{
+        run: () => actions.move(listPath, index, index + 1),
+        disabled: index === length - 1 && 'Already last',
+      }}
+      duplicate={{
+        run: () => actions.duplicate(listPath, index),
+        disabled: cannotAdd(field, length),
+      }}
+      remove={{ run: () => actions.remove(listPath, index) }}
+    />
   );
 }
 
