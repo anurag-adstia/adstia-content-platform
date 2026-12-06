@@ -29,8 +29,11 @@ import {
 } from './transform';
 import type { DocRef, Resolvers, Snapshot, SnapshotStory, StoryblokAsset, Warning } from './types';
 
-/** Writes relax the media alt-text rule, keep publish dates, and skip per-document events. */
-const CONTEXT = { migration: true, disableOutbox: true };
+/**
+ * Writes relax the media alt-text rule, keep publish dates, and skip per-document events and
+ * activity entries (migrated content shows no last editor; studio-admin.md §7).
+ */
+const CONTEXT = { migration: true, disableOutbox: true, disableActivity: true };
 
 type Id = number | string;
 type DocCollection = 'pages' | 'authors';

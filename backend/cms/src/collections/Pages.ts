@@ -30,6 +30,7 @@ import { breadcrumbsField, heroSectionField, listItemsField } from '../fields/sh
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
 import { showWhen } from '../lib/showWhen';
 import { ADMIN_GROUPS } from './groups';
+import { activityHooks } from '../hooks/activity';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
 import { studioFilter } from '../lib/studioFilter';
 
@@ -167,6 +168,8 @@ const legalRequired = (value: unknown, { data }: { data: Partial<{ template: str
     ? 'Legal pages need a title.'
     : true;
 
+const activity = activityHooks('pages');
+
 export const Pages: CollectionConfig = {
   slug: 'pages',
   labels: { singular: 'Page', plural: 'Pages' },
@@ -201,8 +204,9 @@ export const Pages: CollectionConfig = {
   hooks: {
     beforeValidate: [resolvePath('pages')],
     beforeChange: [snapshotLiveRow('pages'), requirePathOnPublish('pages'), setPublishDates],
-    afterChange: [redirectOnMove, pageChangeEvents('pages')],
+    afterChange: [redirectOnMove, pageChangeEvents('pages'), activity.afterChange],
     beforeDelete: [pageDeleteEvent('pages')],
+    afterDelete: [activity.afterDelete],
   },
   fields: [
     nameField,

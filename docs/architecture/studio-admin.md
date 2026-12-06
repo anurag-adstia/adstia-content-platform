@@ -103,3 +103,34 @@ Per user and saved in the CMS (a `favorites` field on the user: site ids and pag
 4. **A4 Editor chrome:** top bar, rails, Info and Config panels, Form view, Publish/Unpublish; then `studio.md` milestones 4–6 fill Layers, Blocks, History and locking.
 
 Testing as for the editor: unit tests for every list's query building and every action's checks; access tests (a user sees only their sites, and only what their role allows); browser tests of the whole flow on the parity data.
+
+---
+
+## 11. A2 details (decided while building, 2026-12-06)
+
+**Activity entries.** Collection `activity`, site-scoped by the multi-tenant plugin (readers see only their sites' entries). Fields: `site`, `user` (relationship, for "My last edits"), `userName` (the name at the time: editors may read only their own user record, so names of others cannot be looked up), `action`, `collection` (pages · folders · authors), `docId`, `docName`, `docPath`. `createdAt` is when it started, `updatedAt` the latest change it covers; lists sort by `updatedAt`. Nobody can create, change or delete entries through the API; hooks write them with SQL in the change's transaction.
+
+**What becomes which action.**
+
+| Change                                                                             | Action      |
+| ---------------------------------------------------------------------------------- | ----------- |
+| created                                                                            | created     |
+| pages/authors: the live page now sits at a new path (published with a new slug)    | moved       |
+| pages/authors: the live page became published, or a published page got new content | published   |
+| pages/authors: the live page stopped being published                               | unpublished |
+| pages/authors: any draft save, autosave included (also a slug typed in a draft)    | updated     |
+| folders: the path changed (renamed slug, other parent)                             | moved       |
+| folders: any other change                                                          | updated     |
+| deleted                                                                            | deleted     |
+
+Published/unpublished come from the same before/after comparison of the live row the outbox uses (one read, shared by both hooks). A draft's slug is not a move: the live page has not moved, and slug typing autosaves would otherwise end every merge. Moving a folder records a "moved" entry for the folder and for each subfolder; its pages are moved by SQL with it and get no entries of their own.
+
+**Merging.** An "updated" change is merged into the document's latest entry when that entry is also "updated", by the same user, and its `updatedAt` is less than 10 minutes old: the entry's `updatedAt`, name and path move forward. Anything else (another user, a publish in between, a longer pause) starts a new entry.
+
+**Skipped:** the legacy importer (`req.context.disableActivity`), so migrated content shows "—" as agreed. Scheduled publishing runs without a user and is recorded as "System".
+
+**Dashboard counts** come from one CMS endpoint, `GET /api/studio/site-summary?site=<id>`, read with the user's own access (404 if they cannot read the site), except Users: members with a role on the site are counted by the server, because editors may not list other users. Blocks = block types in the studio schema.
+
+**Until A3:** the dashboard also lists the 15 most recently changed pages, the only way into the editor before the content list exists; A3 removes it.
+
+**Not in A2:** retention of old entries (merging keeps the table small; revisit if it grows), activity for media, redirects and site settings, links for folder and author entries (the studio opens pages only until A3/A4).

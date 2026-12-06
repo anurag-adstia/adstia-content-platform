@@ -1,4 +1,4 @@
-import type { Page, Site, User } from '@adstia/types';
+import type { Activity, Page, Site, User } from '@adstia/types';
 
 import { HttpError, type RequestInit_ } from './http.js';
 import { toQueryString } from './query.js';
@@ -20,6 +20,31 @@ export type LoginResult =
 export type PageListItem = Pick<
   Page,
   'id' | 'name' | 'path' | 'template' | '_status' | 'updatedAt'
+>;
+
+/** The site dashboard's counts (GET /api/studio/site-summary). */
+export interface SiteSummary {
+  pages: number;
+  assets: number;
+  blocks: number;
+  folders: number;
+  authors: number;
+  users: number;
+  redirects: number;
+}
+
+/** One activity log entry, as the dashboard shows it (studio-admin.md §7). */
+export type ActivityEntry = Pick<
+  Activity,
+  | 'id'
+  | 'user'
+  | 'userName'
+  | 'action'
+  | 'docCollection'
+  | 'docId'
+  | 'docName'
+  | 'docPath'
+  | 'updatedAt'
 >;
 
 /** What POST /api/studio/preview-token returns. */
@@ -259,6 +284,45 @@ export function createStudioApi(request: Request) {
       nullOn([403, 404], () =>
         request<Site>(`/api/sites/${id}?${toQueryString({ depth: 0 })}`, NO_STORE),
       ),
+
+    /** The dashboard's counts for a site; null if the editor has no role on it. */
+    siteSummary: (siteId: number) =>
+      nullOn([404], () =>
+        request<SiteSummary>(
+          `/api/studio/site-summary?${toQueryString({ site: siteId })}`,
+          NO_STORE,
+        ),
+      ),
+
+    /** A site's latest activity, newest first; only one user's when `userId` is given. */
+    async activity(
+      siteId: number,
+      { userId, limit = 20 }: { userId?: number; limit?: number } = {},
+    ): Promise<ActivityEntry[]> {
+      const where: Record<string, unknown> = { site: { equals: siteId } };
+      if (userId !== undefined) where.user = { equals: userId };
+      const query = {
+        where,
+        depth: 0,
+        limit,
+        sort: '-updatedAt',
+        select: {
+          user: true,
+          userName: true,
+          action: true,
+          docCollection: true,
+          docId: true,
+          docName: true,
+          docPath: true,
+          updatedAt: true,
+        },
+      };
+      const { docs } = await request<{ docs: ActivityEntry[] }>(
+        `/api/activity?${toQueryString(query)}`,
+        NO_STORE,
+      );
+      return docs;
+    },
 
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     previewToken: (pageId: number) =>
