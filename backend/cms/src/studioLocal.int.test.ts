@@ -135,3 +135,93 @@ describe('studio calls in process', () => {
     expect(result).toMatchObject({ ok: false, status: 403 });
   });
 });
+
+describe('milestone 6: locks, history, schedule', () => {
+  let page: number;
+  let editorA2: NonNullable<PayloadRequest['user']>;
+  let reviewer: NonNullable<PayloadRequest['user']>;
+
+  beforeAll(async () => {
+    editorA2 = (await makeUser(payload, 'local-a2@test.dev', 'member', [
+      { site: siteA, role: 'editor' },
+    ]))!;
+    reviewer = (await makeUser(payload, 'local-rev@test.dev', 'member', [
+      { site: siteA, role: 'reviewer' },
+    ]))!;
+    page = (
+      await payload.create({
+        collection: 'pages',
+        data: { site: siteA, name: 'Locked page', template: 'about', _status: 'published' },
+        ...asSuper,
+      })
+    ).id;
+  });
+
+  it('lock a page for its first editor; a second sees who has it and cannot save', async () => {
+    const a = studioAs(payload, editorA);
+    const b = studioAs(payload, editorA2);
+    expect(await a.openLock(page)).toEqual({ ok: true });
+    const seen = await b.openLock(page);
+    expect(seen).toMatchObject({ ok: false, by: { name: 'local-a@test.dev' } });
+    expect(await b.saveDraft(page, { name: 'B was here' })).toMatchObject({
+      ok: false,
+      status: 423,
+    });
+    // The holder saves, and keeps the lock (Payload drops it on save; the studio takes it again).
+    expect(await a.saveDraft(page, { name: 'A saved' })).toMatchObject({ ok: true });
+    expect(await b.checkLock(page)).toMatchObject({ ok: false });
+  });
+
+  it('let the second editor take over: the first can then no longer save', async () => {
+    const a = studioAs(payload, editorA);
+    const b = studioAs(payload, editorA2);
+    expect(await b.takeLock(page)).toBe(true);
+    expect(await a.checkLock(page)).toMatchObject({ ok: false, by: { name: 'local-a2@test.dev' } });
+    expect(await a.saveDraft(page, { name: 'A again' })).toMatchObject({ ok: false, status: 423 });
+    expect(await b.saveDraft(page, { name: 'B saved' })).toMatchObject({ ok: true });
+    await b.releaseLock(page);
+    expect(await a.openLock(page)).toEqual({ ok: true });
+  });
+
+  it('take no lock on a page the editor cannot read', async () => {
+    expect(await studioAs(payload, editorB).openLock(page)).toBeNull();
+    expect(await studioAs(payload, editorB).takeLock(page)).toBe(false);
+  });
+
+  it('list versions and restore one as the current draft, leaving the live page alone', async () => {
+    const a = studioAs(payload, editorA);
+    const versions = await a.versions(page);
+    expect(versions[0]).toMatchObject({ latest: true, name: 'B saved' });
+    const first = versions.find((version) => version.name === 'Locked page')!;
+    expect(first).toMatchObject({ status: 'published' });
+    const restored = await a.restoreVersion(page, first.id, ['name']);
+    expect(restored).toMatchObject({ ok: true, doc: { name: 'Locked page', _status: 'draft' } });
+    expect((await a.page(page))?.name).toBe('Locked page');
+    expect((await a.livePage(page))?._status).toBe('published');
+    // Another page's version is not restored into this one.
+    const other = (await a.versions(pageId))[0]!;
+    expect(await a.restoreVersion(page, other.id, ['name'])).toBeNull();
+  });
+
+  it('schedule and cancel a publish for editors who may publish; not for others', async () => {
+    const a = studioAs(payload, editorA);
+    const at = new Date(Date.now() + 3_600_000);
+    expect(await a.schedule(page, 'publish', at)).toEqual({ ok: true });
+    const scheduled = await a.upcoming(page);
+    expect(scheduled).toHaveLength(1);
+    expect(scheduled[0]).toMatchObject({ type: 'publish', at: at.toISOString() });
+    expect(await a.schedule(page, 'publish', new Date(Date.now() + 1000))).toMatchObject({
+      ok: false,
+    });
+    expect(await studioAs(payload, editorB).upcoming(page)).toEqual([]);
+    expect(await studioAs(payload, editorB).cancelSchedule(page, scheduled[0]!.id)).toBe(false);
+    expect(await a.cancelSchedule(pageId, scheduled[0]!.id)).toBe(false);
+    expect(await a.cancelSchedule(page, scheduled[0]!.id)).toBe(true);
+    expect(await a.upcoming(page)).toEqual([]);
+    // A reviewer reads the page but may not publish it, so may not schedule it either.
+    expect(await studioAs(payload, reviewer).schedule(page, 'publish', at)).toMatchObject({
+      ok: false,
+      message: 'You may not publish this page.',
+    });
+  });
+});

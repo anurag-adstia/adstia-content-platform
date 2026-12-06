@@ -5,14 +5,21 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon } from '@/studio/components/shell/icons';
 import { DANGER_BUTTON, Modal } from '@/studio/components/shell/Modal';
 
-/** Publish ▾ (studio-admin.md §13): Publish, and Unpublish in the menu when the page is live. */
+import { ScheduleDialog } from './ScheduleDialog';
+
+/**
+ * Publish ▾ (studio-admin.md §13): Publish; in the menu, Schedule (milestone 6) and Unpublish
+ * when the page is live.
+ */
 export function PublishMenu({
+  pageId,
   live,
   changed,
   busy,
   onPublish,
   onUnpublish,
 }: {
+  pageId: number;
   live: boolean;
   changed: boolean;
   busy: boolean;
@@ -21,6 +28,7 @@ export function PublishMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -81,6 +89,17 @@ export function PublishMenu({
           >
             Publish
           </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setScheduling(true);
+            }}
+            className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+          >
+            Schedule…
+          </button>
           {live ? (
             <button
               type="button"
@@ -97,6 +116,9 @@ export function PublishMenu({
             <p className="px-3 py-2 text-xs text-slate-500">Not on the site yet.</p>
           )}
         </div>
+      )}
+      {scheduling && (
+        <ScheduleDialog pageId={pageId} live={live} onClose={() => setScheduling(false)} />
       )}
       {confirming && (
         <Modal

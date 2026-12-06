@@ -7,7 +7,8 @@ import type { FieldError } from '@adstia/sdk';
  * - a failure to reach the CMS is retried after 2, 5 and 10 s, then waits for a retry or edit;
  * - a refusal (validation, permissions) is not retried: it waits for the next edit;
  * - a signed-out session waits too: the editor signs in again (in another tab, so nothing typed
- *   is lost) and presses Retry.
+ *   is lost) and presses Retry;
+ * - a page locked by another editor waits until the editor takes it over (milestone 6).
  * Fields whose save failed stay changed, so nothing typed is dropped.
  */
 
@@ -15,6 +16,7 @@ export type SaveOutcome =
   | { kind: 'saved'; doc: Record<string, unknown> }
   | { kind: 'refused'; message: string; fieldErrors: FieldError[] }
   | { kind: 'signed-out' }
+  | { kind: 'locked' }
   | { kind: 'unavailable' };
 
 export type AutosaveStatus =
@@ -24,7 +26,8 @@ export type AutosaveStatus =
   | { status: 'saved'; at: number }
   | { status: 'refused'; message: string; fieldErrors: FieldError[] }
   | { status: 'offline'; retryAt: number | null }
-  | { status: 'signed-out' };
+  | { status: 'signed-out' }
+  | { status: 'locked' };
 
 export interface AutosaveOptions {
   save: (data: Record<string, unknown>) => Promise<SaveOutcome>;
@@ -39,6 +42,8 @@ export interface AutosaveOptions {
 
 export class Autosave {
   private readonly changed = new Set<string>();
+  /** The fields of the save in progress. */
+  private inFlight: string[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving = false;
   /** The save in progress, to wait for. */
@@ -60,6 +65,11 @@ export class Autosave {
   /** Fields changed and not saved yet. */
   get unsaved(): boolean {
     return this.changed.size > 0 || this.saving;
+  }
+
+  /** The top-level fields not saved yet, including those of a save in progress. */
+  get unsavedKeys(): string[] {
+    return [...new Set([...this.changed, ...this.inFlight])];
   }
 
   /** A top-level field changed. */
@@ -122,6 +132,7 @@ export class Autosave {
     const values = this.options.read();
     const data = Object.fromEntries(keys.map((key) => [key, values[key] ?? null]));
     this.saving = true;
+    this.inFlight = keys;
     this.options.onStatus({ status: 'saving' });
 
     let outcome: SaveOutcome;
@@ -131,6 +142,7 @@ export class Autosave {
       outcome = { kind: 'unavailable' };
     }
     this.saving = false;
+    this.inFlight = [];
     if (this.stopped) return;
 
     if (outcome.kind === 'saved') {
@@ -149,6 +161,8 @@ export class Autosave {
     keys.forEach((key) => this.changed.add(key));
     if (outcome.kind === 'signed-out') {
       this.options.onStatus({ status: 'signed-out' });
+    } else if (outcome.kind === 'locked') {
+      this.options.onStatus({ status: 'locked' });
     } else if (outcome.kind === 'refused') {
       this.options.onStatus({
         status: 'refused',

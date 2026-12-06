@@ -20,6 +20,18 @@ import { env } from '@/env';
 import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio';
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
+import {
+  cancelSchedule,
+  checkLock,
+  listVersions,
+  openLock,
+  releaseLock,
+  schedule,
+  takeLock,
+  upcoming,
+  versionData,
+  type LockResult,
+} from '@/studio/lib/publishing';
 
 /**
  * The studio's reads and writes, made in the CMS's own process (studio-in-admin.md §4, step 4)
@@ -94,6 +106,21 @@ export function studioAs(payload: Payload, user: Editor) {
     return slug as 'pages';
   };
 
+  /** Whether the editor may read the page's draft (locks are only taken on pages they can). */
+  const canRead = async (id: number) =>
+    Boolean(
+      await payload
+        .findByID({ collection: 'pages', id, draft: true, depth: 0, select: {}, ...as })
+        .catch(() => null),
+    );
+
+  /** A save that went through dropped the page's locks: the editor's is taken again. */
+  const locked = async <T extends { ok: boolean }>(id: number, write: () => Promise<T>) => {
+    const result = await write();
+    if (result.ok) await takeLock(payload, user, id);
+    return result;
+  };
+
   return {
     /** The signed-in editor. */
     me: async (): Promise<User> => user as unknown as User,
@@ -109,33 +136,93 @@ export function studioAs(payload: Payload, user: Editor) {
           (await payload.findByID({ collection: 'pages', id, draft: true, depth, ...as })) as Page,
       ),
 
-    /** Saves changed top-level fields into the page's draft, as an autosave. */
-    saveDraft: (id: number, data: Record<string, unknown>): Promise<SaveResult> =>
-      refusable(
-        async () =>
-          (await payload.update({
-            collection: 'pages',
-            id,
-            data,
-            draft: true,
-            autosave: true,
-            depth: 0,
-            ...as,
-          })) as Page,
+    /**
+     * Saves changed top-level fields into the page's draft, as an autosave. Refused (423) while
+     * another user holds the page's lock; Payload drops the lock on save, so it is taken again.
+     */
+    saveDraft: (
+      id: number,
+      data: Record<string, unknown>,
+      { autosave = true }: { autosave?: boolean } = {},
+    ): Promise<SaveResult> =>
+      locked(id, () =>
+        refusable(
+          async () =>
+            (await payload.update({
+              collection: 'pages',
+              id,
+              data,
+              draft: true,
+              autosave,
+              depth: 0,
+              overrideLock: false,
+              ...as,
+            })) as Page,
+        ),
       ),
 
     /** Publishes the page's latest saved draft, or takes the page off the site. */
     setPageStatus: (id: number, status: 'published' | 'draft'): Promise<SaveResult> =>
-      refusable(
-        async () =>
-          (await payload.update({
-            collection: 'pages',
-            id,
-            data: { _status: status },
-            depth: 0,
-            ...as,
-          })) as Page,
+      locked(id, () =>
+        refusable(
+          async () =>
+            (await payload.update({
+              collection: 'pages',
+              id,
+              data: { _status: status },
+              depth: 0,
+              overrideLock: false,
+              ...as,
+            })) as Page,
+        ),
       ),
+
+    /**
+     * Makes a version the page's current draft (a saved draft, not an autosave): the live page
+     * stays as it is until someone publishes. Only fields an editor may change are copied.
+     */
+    async restoreVersion(
+      id: number,
+      versionId: number,
+      keys: Iterable<string>,
+    ): Promise<SaveResult | null> {
+      const data = await versionData(payload, user, id, versionId, keys);
+      if (!data) return null;
+      return locked(id, () =>
+        refusable(
+          async () =>
+            (await payload.update({
+              collection: 'pages',
+              id,
+              data,
+              draft: true,
+              depth: 0,
+              overrideLock: false,
+              ...as,
+            })) as Page,
+        ),
+      );
+    },
+
+    /** The page's versions, newest first. */
+    versions: (id: number) => listVersions(payload, user, id),
+
+    /** Opening the page: the lock, unless another editor holds it. */
+    openLock: async (id: number): Promise<LockResult | null> =>
+      (await canRead(id)) ? openLock(payload, user, id) : null,
+    /** Take over: the lock, from whoever holds it. */
+    takeLock: async (id: number): Promise<boolean> => {
+      if (!(await canRead(id))) return false;
+      await takeLock(payload, user, id);
+      return true;
+    },
+    checkLock: (id: number) => checkLock(payload, user, id),
+    releaseLock: (id: number) => releaseLock(payload, user, id),
+
+    upcoming: (id: number) => upcoming(payload, user, id),
+    schedule: (id: number, type: 'publish' | 'unpublish', at: Date) =>
+      schedule(payload, user, id, type, at),
+    cancelSchedule: (id: number, jobId: number) => cancelSchedule(payload, user, id, jobId),
 
     /** The live page (not its draft): status, address and publishing dates; null if unreadable. */
     livePage: (id: number) =>

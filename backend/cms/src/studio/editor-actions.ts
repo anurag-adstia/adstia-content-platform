@@ -30,6 +30,7 @@ export async function setPageStatus(
       return { kind: 'saved', doc: { path, _status, updatedAt, publishedAt, firstPublishedAt } };
     }
     if (result.status === 401) return { kind: 'signed-out' };
+    if (result.status === 423) return { kind: 'locked' };
     const message =
       result.status === 403
         ? `You may not ${status === 'published' ? 'publish' : 'unpublish'} this page.`

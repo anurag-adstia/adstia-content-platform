@@ -31,10 +31,15 @@ export async function renewPreview(pageId: number): Promise<PreviewResult> {
 /**
  * Autosave (studio.md §8, milestone 3): saves changed top-level fields into the page's draft.
  * Only fields an editor may change are accepted; system fields (site, status) never are.
+ *
+ * Payload keeps one autosave version and overwrites it on every autosave, so the first save of
+ * an editing session (`startsSession`) is saved as a regular draft version instead: each
+ * session then keeps its own entry in History (milestone 6).
  */
 export async function saveDraft(
   pageId: number,
   data: Record<string, unknown>,
+  startsSession = false,
 ): Promise<SaveOutcome> {
   if (!Number.isSafeInteger(pageId) || pageId <= 0 || !isPlainObject(data)) {
     return { kind: 'refused', message: 'Nothing to save.', fieldErrors: [] };
@@ -51,13 +56,14 @@ export async function saveDraft(
         fieldErrors: [],
       };
     }
-    const result = await cms.saveDraft(pageId, data);
+    const result = await cms.saveDraft(pageId, data, { autosave: startsSession !== true });
     if (result.ok) {
       // Only what the server works out itself goes back: the editor's values stay theirs.
       const { path, slug, _status, updatedAt } = result.doc;
       return { kind: 'saved', doc: { path, slug, _status, updatedAt } };
     }
     if (result.status === 401) return { kind: 'signed-out' };
+    if (result.status === 423) return { kind: 'locked' };
     return { kind: 'refused', message: result.message, fieldErrors: result.fieldErrors };
   } catch {
     return { kind: 'unavailable' };
