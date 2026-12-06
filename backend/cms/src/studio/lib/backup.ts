@@ -1,0 +1,56 @@
+/**
+ * Changes not saved yet, kept in this browser's storage until they are (studio.md §5,
+ * milestone 6), so a crash, a closed laptop or a lost lock does not lose them.
+ */
+
+type Data = Record<string, unknown>;
+
+/** Changes not saved yet, kept in this browser: when, and the top-level fields. */
+export interface Backup {
+  at: number;
+  data: Data;
+}
+
+export const backupKeyOf = (pageId: number) => `adstia-studio:unsaved:${pageId}`;
+
+/** JSON with object keys sorted, so equal values compare equal whatever their key order. */
+const stable = (value: unknown): string =>
+  JSON.stringify(value, (_key, item: unknown) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(
+          Object.entries(item as Data).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+        )
+      : item,
+  );
+
+/**
+ * Nothing to offer back: the page was saved after the copy was made (by this editor or another),
+ * or the copy holds what the page already has.
+ */
+export function isStale(backup: Backup, page: Data): boolean {
+  const savedAt = typeof page.updatedAt === 'string' ? Date.parse(page.updatedAt) : NaN;
+  if (savedAt > backup.at) return true;
+  return Object.entries(backup.data).every(
+    ([key, value]) => stable(value) === stable(page[key] ?? null),
+  );
+}
+
+export function readBackup(key: string): Backup | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) ?? 'null') as Backup | null;
+    return parsed && typeof parsed.at === 'number' && typeof parsed.data === 'object' && parsed.data
+      ? parsed
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeBackup(key: string, backup: Backup | null) {
+  try {
+    if (backup) localStorage.setItem(key, JSON.stringify(backup));
+    else localStorage.removeItem(key);
+  } catch {
+    // Storage full or blocked: the beforeunload warning still applies.
+  }
+}

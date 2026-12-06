@@ -1,7 +1,13 @@
 import { evaluateShowRule, type ShowRule } from '@adstia/blocks';
 import type { Condition } from 'payload';
 
-const rules = new WeakMap<Condition, ShowRule>();
+/**
+ * The rule rides on the condition function itself, under a global symbol: Next bundles this
+ * module more than once (Payload's config in one bundle, the studio's views in another), and a
+ * module-level map would only know the conditions of its own copy.
+ */
+const RULE = Symbol.for('adstia.showWhen.rule');
+type Tagged = Condition & { [RULE]?: ShowRule };
 
 /**
  * An `admin.condition` built from a declarative rule. Use it for every conditional field: the
@@ -9,12 +15,12 @@ const rules = new WeakMap<Condition, ShowRule>();
  * The schema contract test fails on any condition written as a bare function.
  */
 export function showWhen(rule: ShowRule): Condition {
-  const condition: Condition = (data, siblingData) =>
+  const condition: Tagged = (data, siblingData) =>
     evaluateShowRule(rule, data as Record<string, unknown>, siblingData as Record<string, unknown>);
-  rules.set(condition, rule);
+  condition[RULE] = rule;
   return condition;
 }
 
 /** The rule a condition was built from, or undefined for a bare function. */
 export const showRuleOf = (condition: unknown): ShowRule | undefined =>
-  typeof condition === 'function' ? rules.get(condition as Condition) : undefined;
+  typeof condition === 'function' ? (condition as Tagged)[RULE] : undefined;

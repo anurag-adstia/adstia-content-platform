@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { StudioApi } from '@adstia/sdk';
+import type { StudioCms } from '@/studio/lib/local';
 import type { User } from '@adstia/types';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
@@ -9,7 +9,7 @@ import { requireEditor } from '@/studio/lib/cms';
 import { siteCards, type SiteCard } from '@/studio/lib/sites';
 
 /** The latest change to any page of each site (one small query per site). */
-async function lastPageChanges(cms: StudioApi, siteIds: number[]) {
+async function lastPageChanges(cms: StudioCms, siteIds: number[]) {
   const entries = await Promise.all(
     siteIds.map(async (id) => {
       const [latest] = await cms
@@ -40,7 +40,7 @@ export const getSiteCards = cache(async (next: string) => {
 
 /** The site at `/admin/studio/sites/<slug>`, if the editor may open it; else a 404. */
 export const requireSite = cache(
-  async (slug: string, next: string): Promise<{ user: User; cms: StudioApi; site: SiteCard }> => {
+  async (slug: string, next: string): Promise<{ user: User; cms: StudioCms; site: SiteCard }> => {
     const editor = await requireEditor(next);
     const sites = await editor.cms.sites();
     const site = siteCards(editor.user, sites, new Map()).find((card) => card.slug === slug);

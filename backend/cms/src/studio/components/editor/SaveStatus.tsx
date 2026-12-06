@@ -82,6 +82,10 @@ export function SaveStatus({
         </>
       );
       break;
+    case 'locked':
+      tone = 'text-red-700';
+      text = 'Another editor has this page: not saved.';
+      break;
   }
   return (
     <span

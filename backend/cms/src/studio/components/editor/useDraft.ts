@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { saveDraft } from '@/studio/actions';
 import { Autosave, type AutosaveStatus } from '@/studio/lib/autosave';
+import { backupKeyOf, isStale, readBackup, storeBackup, type Backup } from '@/studio/lib/backup';
 import { remapPath, type IndexMap } from '@/studio/lib/lists';
 import { setIn, topKeyOf } from '@/studio/lib/values';
 
@@ -38,14 +39,53 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
   }, [onSaved]);
 
   const autosave = useRef<Autosave | null>(null);
+  // The next save starts an editing session (opening the page, taking it over): see saveDraft.
+  const sessionStart = useRef(true);
+
+  // Unsaved changes are kept in this browser until saved (studio.md §5): a crash, a closed laptop
+  // or a lost lock does not lose them. Only the changed top-level fields are kept.
+  const backupKey = backupKeyOf(pageId);
+  const backupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const writeBackup = useCallback(() => {
+    clearTimeout(backupTimer.current);
+    backupTimer.current = setTimeout(() => {
+      const keys = autosave.current?.unsavedKeys ?? [];
+      const data = Object.fromEntries(keys.map((key) => [key, valuesRef.current[key] ?? null]));
+      storeBackup(backupKey, keys.length ? { at: Date.now(), data } : null);
+    }, 300);
+  }, [backupKey]);
+  const [recovered, setRecovered] = useState<Backup | null>(null);
+  useEffect(() => {
+    // The browser's storage exists only after hydration: read it once, against the page as it
+    // was loaded, just after the first render.
+    const timer = setTimeout(() => {
+      const backup = readBackup(backupKey);
+      if (!backup) return;
+      if (isStale(backup, initial)) storeBackup(backupKey, null);
+      else setRecovered(backup);
+    });
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backupKey]);
+
   useEffect(() => {
     const instance = new Autosave({
       read: () => valuesRef.current,
-      save: (data) => saveDraft(pageId, data),
+      save: async (data) => {
+        const outcome = await saveDraft(pageId, data, sessionStart.current);
+        if (outcome.kind === 'saved') sessionStart.current = false;
+        return outcome;
+      },
       onStatus: (next) => {
         setStatus(next);
         if (next.status === 'refused') setServerErrors(next.fieldErrors);
         if (next.status === 'saved') setServerErrors([]);
+        if (next.status === 'pending') writeBackup();
+        if (next.status === 'saved') {
+          // All saved: the copy goes at once (a reload right after must not offer it back).
+          clearTimeout(backupTimer.current);
+          storeBackup(backupKey, null);
+        }
       },
       onSaved: (doc) => {
         setMeta({ path: doc.path, _status: doc._status, updatedAt: doc.updatedAt });
@@ -54,50 +94,64 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     });
     autosave.current = instance;
     return () => instance.dispose();
-  }, [pageId]);
+  }, [pageId, writeBackup, backupKey]);
 
-  const setValue = useCallback((path: string, value: unknown) => {
-    valuesRef.current = setIn(valuesRef.current, path, value);
-    setValues(valuesRef.current);
-    setTouched((current) => (current.has(path) ? current : new Set(current).add(path)));
-    // The field changed: Payload's old complaint about it no longer applies.
-    setServerErrors((current) =>
-      current.some((error) => error.path === path)
-        ? current.filter((error) => error.path !== path)
-        : current,
-    );
-    autosave.current?.change(topKeyOf(path));
-  }, []);
+  const setValue = useCallback(
+    (path: string, value: unknown) => {
+      valuesRef.current = setIn(valuesRef.current, path, value);
+      setValues(valuesRef.current);
+      setTouched((current) => (current.has(path) ? current : new Set(current).add(path)));
+      // The field changed: Payload's old complaint about it no longer applies.
+      setServerErrors((current) =>
+        current.some((error) => error.path === path)
+          ? current.filter((error) => error.path !== path)
+          : current,
+      );
+      autosave.current?.change(topKeyOf(path));
+      writeBackup();
+    },
+    [writeBackup],
+  );
 
   /**
    * A structural change (add, move, duplicate, delete): the whole list at `listPath` replaced,
    * with what refers to its rows by path (touched fields, Payload's errors) following its row.
    */
-  const changeList = useCallback((listPath: string, list: unknown[], map: IndexMap) => {
-    valuesRef.current = setIn(valuesRef.current, listPath, list);
-    setValues(valuesRef.current);
-    const follow = (path: string) => remapPath(path, listPath, map);
-    setTouched((current) => {
-      const next = new Set<string>();
-      for (const path of current) {
-        const moved = follow(path);
-        if (moved !== null) next.add(moved);
-      }
-      return next.add(listPath);
-    });
-    setServerErrors((current) =>
-      current.flatMap((error) => {
-        const moved = follow(error.path);
-        return moved === null ? [] : [{ ...error, path: moved }];
-      }),
-    );
-    autosave.current?.change(topKeyOf(listPath));
-  }, []);
+  const changeList = useCallback(
+    (listPath: string, list: unknown[], map: IndexMap) => {
+      valuesRef.current = setIn(valuesRef.current, listPath, list);
+      setValues(valuesRef.current);
+      const follow = (path: string) => remapPath(path, listPath, map);
+      setTouched((current) => {
+        const next = new Set<string>();
+        for (const path of current) {
+          const moved = follow(path);
+          if (moved !== null) next.add(moved);
+        }
+        return next.add(listPath);
+      });
+      setServerErrors((current) =>
+        current.flatMap((error) => {
+          const moved = follow(error.path);
+          return moved === null ? [] : [{ ...error, path: moved }];
+        }),
+      );
+      autosave.current?.change(topKeyOf(listPath));
+      writeBackup();
+    },
+    [writeBackup],
+  );
 
   /** The values as of now, including changes not rendered yet (two key presses in a row). */
   const current = useCallback(() => valuesRef.current, []);
 
   const retry = useCallback(() => autosave.current?.retry(), []);
+
+  /** After taking the page over: a new session, then the waiting changes are saved. */
+  const resume = useCallback(() => {
+    sessionStart.current = true;
+    autosave.current?.retry();
+  }, []);
 
   /** Save what is pending now: true when everything is saved (studio-admin.md §13). */
   const flush = useCallback(() => autosave.current?.flush() ?? Promise.resolve(true), []);
@@ -120,6 +174,18 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
+  /** Puts the changes found in this browser back (they then save as usual). */
+  const restoreRecovered = useCallback(() => {
+    if (!recovered) return;
+    for (const [key, value] of Object.entries(recovered.data)) setValue(key, value);
+    setRecovered(null);
+  }, [recovered, setValue]);
+
+  const discardRecovered = useCallback(() => {
+    storeBackup(backupKey, null);
+    setRecovered(null);
+  }, [backupKey]);
+
   const serverErrorMap = useMemo(
     () => new Map(serverErrors.map((error) => [error.path, error.message])),
     [serverErrors],
@@ -136,8 +202,12 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     serverErrorMap,
     meta,
     retry,
+    resume,
     flush,
     showErrors,
     updateMeta,
+    recovered,
+    restoreRecovered,
+    discardRecovered,
   };
 }

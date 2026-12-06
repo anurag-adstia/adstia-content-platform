@@ -1,21 +1,15 @@
 import 'server-only';
 
-import type { StudioApi, StudioSchema } from '@adstia/sdk';
+import type { StudioSchema } from '@adstia/sdk';
 
+import type { StudioCms } from '@/studio/lib/local';
 import { dataFields } from '@/studio/lib/selection';
 
 /**
- * The studio schema, kept for a minute: it only changes with a CMS deploy, and every save checks
- * against it. Any signed-in editor may read it, so one copy serves everyone.
+ * The studio schema. It is built from the CMS's config once per process (it only changes with a
+ * deploy), and any signed-in editor may read it.
  */
-let cached: { schema: StudioSchema; until: number } | undefined;
-
-export async function getSchema(cms: StudioApi): Promise<StudioSchema> {
-  if (cached && cached.until > Date.now()) return cached.schema;
-  const schema = await cms.schema();
-  cached = { schema, until: Date.now() + 60_000 };
-  return schema;
-}
+export const getSchema = (cms: StudioCms): Promise<StudioSchema> => cms.schema();
 
 /** Top-level page fields an editor may change: named, not system, hidden or read-only. */
 export function editableTopLevel(schema: StudioSchema): Set<string> {

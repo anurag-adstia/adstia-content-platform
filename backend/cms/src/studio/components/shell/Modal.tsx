@@ -19,6 +19,7 @@ export function Modal({
   onSubmit,
   children,
   actions,
+  cancelLabel = 'Cancel',
 }: {
   title: string;
   onClose: () => void;
@@ -26,6 +27,7 @@ export function Modal({
   children: ReactNode;
   /** The submit button(s); Cancel is added. */
   actions: ReactNode;
+  cancelLabel?: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -62,7 +64,7 @@ export function Modal({
             onClick={onClose}
             className="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100"
           >
-            Cancel
+            {cancelLabel}
           </button>
           {actions}
         </div>

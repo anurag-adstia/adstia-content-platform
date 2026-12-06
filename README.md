@@ -5,7 +5,7 @@ Architecture and build plan: [docs/architecture/design.md](docs/architecture/des
 
 | Folder         | What                                                   | Local URL                                  |
 | -------------- | ------------------------------------------------------ | ------------------------------------------ |
-| `backend/cms`  | Payload CMS: admin, content REST API                   | http://localhost:3001/admin                |
+| `backend/cms`  | Payload CMS: admin, studio (visual editor), REST API   | http://localhost:3001/admin                |
 | `backend/api`  | NestJS HTTP API (AI, workflow, integrations)           | http://localhost:4000 (OpenAPI at `/docs`) |
 | `backend/api`  | NestJS worker (BullMQ jobs), `src/main.worker.ts`      | no port                                    |
 | `frontend/web` | Next.js public sites                                   | http://localhost:3000                      |
@@ -30,11 +30,13 @@ sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/cms/.env.example > ba
 sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/api/.env.example > backend/api/.env
 cp frontend/web/.env.example frontend/web/.env
 # api and web share REVALIDATE_SECRET (cache revalidation); api and cms share JOBS_RUN_SECRET
-# (scheduled publish). Without them pages refresh only after CMS_CACHE_SECONDS.
-reval=$(openssl rand -hex 32); jobs=$(openssl rand -hex 32)
+# (scheduled publish); cms and web share PREVIEW_SECRET (the studio's live preview). Without the
+# first two, pages refresh only after CMS_CACHE_SECONDS; without the last, no studio preview.
+reval=$(openssl rand -hex 32); jobs=$(openssl rand -hex 32); preview=$(openssl rand -hex 32)
 for f in frontend/web/.env backend/api/.env backend/cms/.env; do
   sed -i.bak -e "s/^REVALIDATE_SECRET=.*/REVALIDATE_SECRET=$reval/" \
-    -e "s/^JOBS_RUN_SECRET=.*/JOBS_RUN_SECRET=$jobs/" "$f" && rm "$f.bak"
+    -e "s/^JOBS_RUN_SECRET=.*/JOBS_RUN_SECRET=$jobs/" \
+    -e "s/^PREVIEW_SECRET=.*/PREVIEW_SECRET=$preview/" "$f" && rm "$f.bak"
 done
 
 pnpm migrate                       # the "ops" schema (api), then the "payload" schema (cms)
@@ -45,6 +47,9 @@ pnpm dev                           # cms, api, worker, web + package watchers
 
 Then open http://localhost:3001/admin to create the first user; it becomes the super-admin.
 Give other users a role per site (site admin, editor, reviewer) under Admin → Users.
+Editors work in the studio, http://localhost:3001/admin/studio (first link in the admin's sidebar):
+opening a page anywhere in the admin opens it there, with a live preview from the web app on
+:3000; "Edit as form" switches to Payload's form.
 Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
 
 ## Everyday commands

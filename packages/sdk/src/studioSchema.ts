@@ -1,7 +1,7 @@
 /**
  * The form schema the studio builds its editor from (docs/architecture/studio.md §3.2). The CMS
- * serves it from GET /api/studio/schema (built from the real Payload config); the studio reads it
- * through `createStudioApi`. One definition, shared by both.
+ * builds it from the real Payload config and serves it from GET /api/studio/schema; the studio,
+ * inside the CMS, reads it in process. One definition, shared by both.
  */
 import type { ShowRule } from '@adstia/blocks';
 

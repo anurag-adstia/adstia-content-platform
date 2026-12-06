@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { logout, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
+import { restorePageVersion } from '@/studio/publishing-actions';
 import { Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
 import { contentHref, folderOfPath } from '@/studio/lib/content';
 import { pageFormHref } from '@/studio/lib/entry';
@@ -29,9 +30,11 @@ import { getIn } from '@/studio/lib/values';
 
 import { Breadcrumb } from './Breadcrumb';
 import { ContentDrawer } from './chrome/ContentDrawer';
+import { HistoryPanel } from './chrome/HistoryPanel';
 import { InfoPanel } from './chrome/InfoPanel';
 import { LayersPanel } from './chrome/LayersPanel';
 import { PublishMenu } from './chrome/PublishMenu';
+import { LockDialog, usePageLock } from './usePageLock';
 import { FieldsPanel } from './FieldsPanel';
 import { BlockPicker, type PickerList } from './lists/BlockPicker';
 import { RowMenu } from './lists/rows';
@@ -98,7 +101,7 @@ export function Editor({
     onPick?: (blockType: string) => void;
   } | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
-  const [tab, setTab] = useState<'edit' | 'info' | 'config'>('edit');
+  const [tab, setTab] = useState<RightTab>('edit');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [preview, setPreview] = useState(initialPreview);
@@ -131,6 +134,7 @@ export function Editor({
     refreshPreview();
   }, [refreshPreview]);
   const draft = useDraft(pageId, initialDoc, onSaved);
+  const { lock, takeOver } = usePageLock(pageId, draft.status.status === 'locked', draft.resume);
   const doc = draft.values;
 
   const selection = useMemo(
@@ -352,6 +356,8 @@ export function Editor({
       draft.showErrors(outcome.fieldErrors);
       if (outcome.fieldErrors.length) setTab('edit');
       setNotice({ tone: 'error', text: outcome.message });
+    } else if (outcome.kind === 'locked') {
+      setNotice({ tone: 'error', text: 'Another editor has this page: nothing was changed.' });
     } else if (outcome.kind === 'signed-out') {
       setNotice({ tone: 'error', text: 'Your session has ended.', signIn: true });
     } else {
@@ -398,7 +404,39 @@ export function Editor({
   };
   const width = DEVICES[device].width;
 
-  const panelTitle = tab === 'edit' ? title : tab === 'info' ? 'Info' : 'Page settings';
+  const panelTitle =
+    tab === 'edit'
+      ? title
+      : tab === 'info'
+        ? 'Info'
+        : tab === 'history'
+          ? 'History'
+          : 'Page settings';
+
+  /** History: a version becomes the current draft, then the page is loaded again. */
+  const restore = async (versionId: number) => {
+    setBusy(true);
+    setNotice(null);
+    if (!(await draft.flush())) {
+      setBusy(false);
+      setNotice({
+        tone: 'error',
+        text: 'Not restored: the latest changes are not saved. See the message beside Save now.',
+      });
+      return;
+    }
+    const result = await restorePageVersion(pageId, versionId).catch(() => ({
+      ok: false as const,
+      message: 'The CMS cannot be reached. Try again.',
+    }));
+    if (result.ok) {
+      window.location.reload();
+      return;
+    }
+    setBusy(false);
+    setNotice({ tone: 'error', text: result.message });
+  };
+
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
@@ -471,6 +509,7 @@ export function Editor({
           </a>
         )}
         <PublishMenu
+          pageId={pageId}
           live={live.status === 'published'}
           changed={changed}
           busy={busy}
@@ -479,6 +518,34 @@ export function Editor({
         />
       </header>
 
+      {lock.state === 'other' && (
+        <LockDialog lock={lock} onTakeOver={takeOver} onBack={() => router.push(backHref)} />
+      )}
+      {draft.recovered && (
+        <div
+          role="alert"
+          className="flex items-center gap-3 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+        >
+          <span className="flex-1">
+            Changes made at {new Date(draft.recovered.at).toLocaleString('en-GB')} were not saved.
+            They were kept in this browser.
+          </span>
+          <button
+            type="button"
+            onClick={draft.restoreRecovered}
+            className="rounded-md border border-current px-2.5 py-0.5 font-semibold hover:bg-white/60"
+          >
+            Restore them
+          </button>
+          <button
+            type="button"
+            onClick={draft.discardRecovered}
+            className="rounded-md px-2.5 py-0.5 hover:bg-white/60"
+          >
+            Discard
+          </button>
+        </div>
+      )}
       {notice && (
         <div
           role={notice.tone === 'error' ? 'alert' : 'status'}
@@ -766,6 +833,14 @@ export function Editor({
                     part="settings"
                   />
                 )}
+                {tab === 'history' && (
+                  <HistoryPanel
+                    pageId={pageId}
+                    updatedAt={draft.meta.updatedAt}
+                    busy={busy}
+                    onRestore={restore}
+                  />
+                )}
                 {tab === 'info' && (
                   <InfoPanel
                     siteId={site.id}
@@ -825,9 +900,12 @@ const STATE_CHIP = {
   draft: { label: 'Draft', tone: 'bg-slate-100 text-slate-700' },
 } as const;
 
-const RIGHT_TABS: { key: 'edit' | 'info' | 'config'; label: string; icon: IconName }[] = [
+type RightTab = 'edit' | 'info' | 'history' | 'config';
+
+const RIGHT_TABS: { key: RightTab; label: string; icon: IconName }[] = [
   { key: 'edit', label: 'Edit', icon: 'pencil' },
   { key: 'info', label: 'Info', icon: 'info' },
+  { key: 'history', label: 'History', icon: 'history' },
   { key: 'config', label: 'Config', icon: 'settings' },
 ];
 

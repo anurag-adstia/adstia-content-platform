@@ -120,7 +120,7 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 - **Views** are registered under `/studio`. The content list uses `/studio/sites/:slug/content/:folder*` with `exact` (Payload's matcher is path-to-regexp 6). Views read the address from `params.segments` (`lib/route.ts`).
 - **Titles:** Payload gives a custom view one fixed title and Next streams it in after the page renders. `DocumentTitle` puts the studio's title back ("Car Insurance · Editor · Adstia Studio").
 - **Settings carried over:**
-  - the 11 MB Server Action limit, until step 4;
+  - the 11 MB Server Action limit (removed in step 4);
   - `frame-ancestors 'none'` on `/admin/studio/*`;
   - `STUDIO_WEB_URL`, which was the studio app's `WEB_URL`;
   - the web app's `STUDIO_ORIGIN` is now the CMS's origin.
@@ -144,3 +144,18 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
   - versions, other collections, Payload's create form (the new page stays in the form) and the versions view's Edit tab stay in Payload;
   - no console errors.
 - **Found on the way:** Payload's create form creates a draft page when it opens. The first attempt sent that page to the studio, which is why the create cookie was added.
+
+**Step 4 done** (2026-12-07): direct calls.
+
+- **Sign-in:** `payload.auth` reads Payload's admin cookie, as Payload's own admin does. No token is passed around.
+- **Data:** `src/studio/lib/local.ts` (`studioAs(payload, user)`) has the same calls and result shapes as the old HTTP client. Every call uses Payload's local API with the editor as `user` and `overrideAccess: false`, or calls the `/api/studio/*` handlers' functions. Refusals (4xx `APIError`s) are results, with Payload's field errors, as before. Integration tests in `src/studioLocal.int.test.ts` cover access across sites, field errors on publish, drafts, the content list, favourites and adding sites.
+- **Uploads** go from the browser to `POST /api/media`. The 11 MB Server Action limit is gone (Next's 1 MB default applies to autosave).
+- **Removed** from `@adstia/sdk`: the studio client (`createStudioClient`, `StudioApi`, login and refresh). Its shared types moved to `studioTypes.ts`. The `/api/studio/*` endpoints stay: the web app reads `preview-page`.
+- **Checked in the browser on parity data:** A1–A4, milestones 4–5, the step 3 entry points and signed-out redirects give the same results as step 2, apart from ids and leftover test data. M5's upload is one `POST /api/media`. No new console errors.
+- **Still open:** Payload's media collection accepts any `image/*` (SVG included) with no size limit. The studio's form blocks SVG and files over 10 MB, but only in the browser. Enforcing both in the collection would be a separate change.
+
+**Step 5 done** (2026-12-07): docs and run instructions.
+
+- **README:** the studio's address and how to open it. The first-run script now also writes a shared `PREVIEW_SECRET` into the cms and web env files.
+- **Env examples:** `backend/cms/.env.example` gains `PREVIEW_SECRET` (it was missing, so a fresh setup had no preview). `frontend/web/.env.example` loses a duplicate `PREVIEW_SECRET`.
+- **CI** is unchanged: the studio's unit and integration tests run with the CMS's in `pnpm turbo run lint typecheck test build`. The rich-text round trip needs a running CMS with content, so it stays a manual command.

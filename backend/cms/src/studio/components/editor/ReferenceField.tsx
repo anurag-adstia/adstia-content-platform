@@ -1,11 +1,17 @@
 'use client';
 
+import type { StudioCollection } from '@adstia/sdk';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { searchDocuments, type DocumentOption } from '@/studio/actions';
-import { uploadMedia } from '@/studio/editor-actions';
-import { referenceKey, referenceOf, type ReferenceInfo } from '@/studio/lib/references';
-import { UPLOAD_ACCEPT, uploadProblem } from '@/studio/lib/uploads';
+import { infoOf, referenceKey, referenceOf, type ReferenceInfo } from '@/studio/lib/references';
+import {
+  MEDIA_UPLOAD_URL,
+  UPLOAD_ACCEPT,
+  uploadOutcome,
+  uploadProblem,
+  uploadRequest,
+} from '@/studio/lib/uploads';
 
 import type { InputProps } from './fields';
 import { usePanel } from './panel';
@@ -231,8 +237,9 @@ export function DocumentPicker({
           Cancel
         </button>
       </div>
-      {uploading && siteId !== null && (
+      {uploading && siteId !== null && meta?.upload && (
         <UploadForm
+          media={meta}
           siteId={siteId}
           onUploaded={(option) => {
             const { id, ...info } = option;
@@ -281,9 +288,11 @@ export function DocumentPicker({
 
 /** A new file for the media library: the file, its alt text, then Upload (milestone 5). */
 function UploadForm({
+  media,
   siteId,
   onUploaded,
 }: {
+  media: StudioCollection;
   siteId: number;
   onUploaded: (option: DocumentOption) => void;
 }) {
@@ -299,15 +308,14 @@ function UploadForm({
     const problem = uploadProblem(file, alt);
     if (problem) return setState({ busy: false, error: problem });
     setState({ busy: true, error: null });
-    const form = new FormData();
-    form.append('file', file!);
-    form.append('alt', alt);
-    form.append('siteId', String(siteId));
-    const result = await uploadMedia(form).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
-    if (result.ok) return onUploaded(result.option);
+    const result = await fetch(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId))
+      .then(async (response) =>
+        uploadOutcome(response.status, await response.json().catch(() => null)),
+      )
+      .catch(() => uploadOutcome(0, null));
+    if (result.ok) {
+      return onUploaded({ id: result.doc.id as number, ...infoOf(media, result.doc) });
+    }
     setState({ busy: false, error: result.message });
   };
 

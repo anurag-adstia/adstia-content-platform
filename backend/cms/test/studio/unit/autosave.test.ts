@@ -173,4 +173,33 @@ describe('Autosave', () => {
     await expect(autosave.flush()).resolves.toBe(false);
     expect(autosave.unsaved).toBe(true);
   });
+
+  it('waits on a page another editor holds, keeping the fields, until Retry after take over', async () => {
+    const autosave = make();
+    outcomes.push({ kind: 'locked' });
+    autosave.change('name');
+    await vi.advanceTimersByTimeAsync(800);
+    expect(statuses.at(-1)).toBe('locked');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(saves).toHaveLength(1);
+    expect(autosave.unsavedKeys).toEqual(['name']);
+    autosave.retry();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(saves).toEqual([{ name: 'A' }, { name: 'A' }]);
+    expect(statuses.at(-1)).toBe('saved');
+    expect(autosave.unsavedKeys).toEqual([]);
+  });
+
+  it('counts the fields of a save in progress as unsaved', async () => {
+    let finish: (outcome: SaveOutcome) => void = () => {};
+    outcomes.push(new Promise<SaveOutcome>((resolve) => (finish = resolve)));
+    const autosave = make();
+    autosave.change('name');
+    await vi.advanceTimersByTimeAsync(800);
+    autosave.change('slug');
+    expect(autosave.unsavedKeys.sort()).toEqual(['name', 'slug']);
+    finish({ kind: 'saved', doc: {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(autosave.unsavedKeys).toEqual(['slug']);
+  });
 });

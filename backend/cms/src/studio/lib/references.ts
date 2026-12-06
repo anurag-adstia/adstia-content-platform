@@ -1,4 +1,4 @@
-import type { StudioField, StudioSchema } from '@adstia/sdk';
+import type { StudioCollection, StudioField, StudioSchema } from '@adstia/sdk';
 
 /**
  * Documents the page points to (authors, media, pages…). Values are stored as ids (depth 0), so
@@ -20,6 +20,32 @@ export interface ReferenceInfo {
 export type References = Record<string, ReferenceInfo>;
 
 export const referenceKey = (collection: string, id: string | number) => `${collection}:${id}`;
+
+/** Fields read from a document of `collection` to show it. */
+export const selectFor = (collection: StudioCollection) =>
+  collection.upload
+    ? [collection.useAsTitle, 'filename', 'url', 'mimeType', 'alt']
+    : // Pages and authors have a path, which tells two documents with one name apart.
+      [collection.useAsTitle, 'path'];
+
+export const infoOf = (
+  collection: StudioCollection,
+  doc: Record<string, unknown>,
+): ReferenceInfo => {
+  const title = doc[collection.useAsTitle];
+  const info: ReferenceInfo = {
+    label:
+      typeof title === 'string' && title
+        ? title
+        : `${collection.labels.singular} #${String(doc.id)}`,
+  };
+  if (typeof doc.path === 'string' && doc.path) info.detail = doc.path;
+  if (collection.upload) {
+    if (typeof doc.url === 'string') info.url = doc.url;
+    if (typeof doc.mimeType === 'string') info.mimeType = doc.mimeType;
+  }
+  return info;
+};
 
 const isRecord = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

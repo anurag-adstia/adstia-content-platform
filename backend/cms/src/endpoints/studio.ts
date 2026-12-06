@@ -105,7 +105,8 @@ export async function readPreviewPage(
 }
 
 let cachedSchema: StudioSchema | undefined;
-const studioSchema = (payload: Payload) => (cachedSchema ??= buildStudioSchema(payload.config));
+export const studioSchema = (payload: Payload) =>
+  (cachedSchema ??= buildStudioSchema(payload.config));
 
 /**
  * The dashboard's counts for a site the user has a role on (else null). Every count is read with
