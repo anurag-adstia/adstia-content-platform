@@ -75,7 +75,7 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 2. **Move all screens** with the SDK over HTTP (§4, step 1): dashboard, content list, editor, Server Actions, preview. The browser tests from A1–A4 and milestones 1–5 run against the new addresses.
 3. **Entry points:** the page redirect with "Edit as form", the Studio link in Payload's sidebar and the Admin link in the studio.
 4. **Direct calls** (§4, step 2), uploads straight to `/api/media`; the SDK's studio client removed when unused.
-5. **Remove `frontend/studio`**, update the docs, CI and run instructions.
+5. **Docs, CI and run instructions** for the single app. (`frontend/studio` itself is removed in step 2: once its code has moved it cannot build, and the workspace check would fail.)
 
 ## 8. Risks and checks
 
@@ -106,3 +106,26 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
   - The studio's sites list matches the separate app element by element (54 of 54).
   - Starring a site is saved.
   - No console errors.
+
+**Step 2 done** (2026-12-06): every studio screen runs inside Payload's admin, and `frontend/studio` is gone.
+
+- **Moved with `git mv`:**
+  - `components/` and `lib/` into `backend/cms/src/studio/`, replacing step 1's copies;
+  - the Server Actions (`actions.ts`, `content-actions.ts`, `editor-actions.ts`);
+  - the app routes, which became the views `DashboardPage`, `ContentPage`, `EditorPage` and `PageAddress`;
+  - the site layout, which became `SiteFrame`;
+  - the tests, into `backend/cms/test/studio/` (163 unit tests run with the CMS's).
+- **Removed:** the login page, `studio_session` and the token refresh proxy. The rich-text round trip is now `pnpm --filter @adstia/cms rich-text:roundtrip`.
+- **Views** are registered under `/studio`. The content list uses `/studio/sites/:slug/content/:folder*` with `exact` (Payload's matcher is path-to-regexp 6). Views read the address from `params.segments` (`lib/route.ts`).
+- **Titles:** Payload gives a custom view one fixed title and Next streams it in after the page renders. `DocumentTitle` puts the studio's title back ("Car Insurance · Editor · Adstia Studio").
+- **Settings carried over:**
+  - the 11 MB Server Action limit, until step 4;
+  - `frame-ancestors 'none'` on `/admin/studio/*`;
+  - `STUDIO_WEB_URL`, which was the studio app's `WEB_URL`;
+  - the web app's `STUDIO_ORIGIN` is now the CMS's origin.
+- **Checked in the browser on parity data**, against the old studio run from the previous commit:
+  - the A1–A4 and milestone 4–5 tests give the same results, apart from addresses and ids;
+  - every studio address goes to Payload's login when signed out, with the right return address;
+  - Payload's own pages still have identical computed styles;
+  - on a production build, keystroke to preview is 1.33 s (old: 1.32 s) and moving between folders takes 60–90 ms, as before;
+  - no new console errors.

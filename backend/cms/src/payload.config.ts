@@ -43,6 +43,31 @@ export default buildConfig({
           exact: true,
           meta: { title: 'Studio' },
         },
+        studioDashboard: {
+          Component: '/studio/views/DashboardPage#DashboardPage',
+          path: '/studio/sites/:slug',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioContent: {
+          Component: '/studio/views/ContentPage#ContentPage',
+          // Any folder depth: /studio/sites/a/content, …/content/car-insurance/types.
+          path: '/studio/sites/:slug/content/:folder*',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioEditor: {
+          Component: '/studio/views/EditorPage#EditorPage',
+          path: '/studio/sites/:slug/pages/:id',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
+        studioPage: {
+          Component: '/studio/views/PageAddress#PageAddress',
+          path: '/studio/pages/:id',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
       },
     },
   },

@@ -23,4 +23,3 @@ backend/cms/.migration/
 # Parity check output
 frontend/web/.parity/
 # Studio checks against the parity stack
-frontend/studio/.verify/

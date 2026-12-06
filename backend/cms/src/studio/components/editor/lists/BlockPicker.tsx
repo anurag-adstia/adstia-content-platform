@@ -1,0 +1,166 @@
+'use client';
+
+import { BLOCK_GROUP, BLOCK_GROUPS, type BlockSlug } from '@adstia/blocks';
+import type { StudioSchema } from '@adstia/sdk';
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { Icon } from '@/studio/components/shell/icons';
+import { FORM_INPUT } from '@/studio/components/shell/Modal';
+
+export interface PickerList {
+  path: string;
+  label: string;
+  /** Blocks this list accepts. */
+  blocks: string[];
+}
+
+/** Picker groups, then search: the blocks `allowed` here, by group, matching `search`. */
+export function pickerGroups(schema: StudioSchema, allowed: string[], search: string) {
+  const query = search.trim().toLowerCase();
+  const blocks = allowed
+    .map((slug) => schema.blocks[slug])
+    .filter((block) => block !== undefined)
+    .filter(
+      (block) =>
+        !query ||
+        block.labels.singular.toLowerCase().includes(query) ||
+        block.slug.toLowerCase().includes(query),
+    )
+    .sort((a, b) => a.labels.singular.localeCompare(b.labels.singular));
+  const groupOf = (slug: string) => BLOCK_GROUP[slug as BlockSlug] ?? 'Other';
+  return [...BLOCK_GROUPS, 'Other' as const]
+    .map((group) => ({ group, blocks: blocks.filter((block) => groupOf(block.slug) === group) }))
+    .filter((entry) => entry.blocks.length > 0);
+}
+
+/**
+ * Add a block (studio.md §8, milestone 4): only the blocks the list accepts, grouped and
+ * searchable. When the place is not known yet (the Blocks rail with nothing selected in a
+ * blocks list), the editor first chooses the list; the block goes at its end.
+ */
+export function BlockPicker({
+  schema,
+  lists,
+  initial,
+  onPick,
+  onClose,
+}: {
+  schema: StudioSchema;
+  /** One list (the place is known), or every blocks list on the page to choose from. */
+  lists: PickerList[];
+  initial?: string;
+  onPick: (listPath: string, blockType: string) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [search, setSearch] = useState('');
+  const [listPath, setListPath] = useState(initial ?? lists[0]?.path ?? '');
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  const list = lists.find((entry) => entry.path === listPath);
+  const groups = list ? pickerGroups(schema, list.blocks, search) : [];
+  const first = groups[0]?.blocks[0];
+
+  return (
+    <dialog
+      ref={dialog}
+      onClose={(event) => {
+        if (!event.currentTarget.open) onClose();
+      }}
+      aria-labelledby={titleId}
+      className="m-auto flex max-h-[80vh] w-full max-w-xl flex-col rounded-xl p-0 backdrop:bg-slate-900/40"
+    >
+      <div className="border-b border-slate-200 p-5">
+        <div className="flex items-start justify-between gap-4">
+          <h2 id={titleId} className="text-lg font-semibold text-[#1b2440]">
+            Add a block
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="rounded px-1.5 text-lg text-slate-500 hover:bg-slate-100"
+          >
+            ×
+          </button>
+        </div>
+        {lists.length > 1 ? (
+          <label className="mt-3 block">
+            <span className="mb-1 block text-xs font-semibold text-slate-700">Add to</span>
+            <select
+              className={FORM_INPUT}
+              value={listPath}
+              onChange={(event) => setListPath(event.target.value)}
+            >
+              {lists.map((entry) => (
+                <option key={entry.path} value={entry.path}>
+                  {entry.label}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-slate-500">The block goes at its end.</span>
+          </label>
+        ) : (
+          list && <p className="mt-1 text-sm text-slate-500">In {list.label}</p>
+        )}
+        <label className="mt-3 flex items-center gap-2 rounded-md border border-slate-300 px-2.5 focus-within:border-teal-600">
+          <Icon name="search" width={16} height={16} className="text-slate-400" />
+          <input
+            autoFocus
+            type="search"
+            aria-label="Search blocks"
+            placeholder="Search blocks…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && first) {
+                event.preventDefault();
+                onPick(listPath, first.slug);
+              }
+            }}
+            className="w-full py-2 text-sm outline-none"
+          />
+        </label>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        {lists.length === 0 && (
+          <p className="text-sm text-slate-500">This page has no list that takes blocks.</p>
+        )}
+        {list && groups.length === 0 && (
+          <p className="text-sm text-slate-500">No block matches “{search}”.</p>
+        )}
+        {groups.map(({ group, blocks }) => (
+          <section key={group} className="mb-5 last:mb-0">
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              {group}
+            </h3>
+            <ul className="grid grid-cols-2 gap-2">
+              {blocks.map((block) => (
+                <li key={block.slug}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(listPath, block.slug)}
+                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+                  >
+                    <Icon
+                      name="blocks"
+                      width={16}
+                      height={16}
+                      className="shrink-0 text-slate-400"
+                    />
+                    {block.labels.singular}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </dialog>
+  );
+}

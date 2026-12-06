@@ -38,7 +38,7 @@ export const getSiteCards = cache(async (next: string) => {
   return { ...editor, cards: siteCards(editor.user, sites, changes) };
 });
 
-/** The site at `/sites/<slug>`, if the editor may open it; else a 404. */
+/** The site at `/admin/studio/sites/<slug>`, if the editor may open it; else a 404. */
 export const requireSite = cache(
   async (slug: string, next: string): Promise<{ user: User; cms: StudioApi; site: SiteCard }> => {
     const editor = await requireEditor(next);
