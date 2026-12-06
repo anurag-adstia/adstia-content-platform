@@ -4,7 +4,7 @@ import { evaluateShowRule } from '@adstia/blocks';
 import type { StudioField } from '@adstia/sdk';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { embeddedBlocks, richTextExcerpt, rowSummary } from '@/lib/display';
+import { rowSummary } from '@/lib/display';
 import { cannotAdd } from '@/lib/lists';
 import { blockLabel, fieldLabel, type Target } from '@/lib/selection';
 
@@ -18,7 +18,8 @@ import {
   RowMenu,
   useRowDrag,
 } from './lists/rows';
-import { Panel, usePanel, type PanelContext } from './panel';
+import { fieldId, Panel, useFieldError, usePanel, type PanelContext } from './panel';
+import { RichTextField } from './richtext/RichTextField';
 
 type Data = Record<string, unknown>;
 
@@ -246,34 +247,28 @@ function ListView({ field, data, base }: { field: StudioField; data: Data; base:
 }
 
 function RichTextView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
-  const { schema } = usePanel();
+  const { setValue } = usePanel();
   const value = field.name ? data[field.name] : undefined;
   const path = join(base, field.name ?? '');
-  const text = richTextExcerpt(value);
-  const blocks = embeddedBlocks(value);
+  const error = useFieldError(field, path, value);
+  const id = fieldId(path);
   return (
     <div>
       <Label field={field} />
-      <div
-        className={`rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm ${
-          text ? 'text-slate-800' : 'text-slate-400'
-        }`}
-      >
-        {text || 'Empty'}
-      </div>
-      {blocks.length > 0 && (
-        <ul className="mt-2 space-y-1">
-          {blocks.map((block) => (
-            <li key={block.id}>
-              <RowButton
-                path={`${path}#${block.id}`}
-                title={blockLabel(schema, block.blockType)}
-                summary={rowSummary(schema.blocks[block.blockType]?.fields ?? [], block.data)}
-                note="in text"
-              />
-            </li>
-          ))}
-        </ul>
+      <RichTextField
+        // A different text (another block selected) is a different editor.
+        key={path}
+        id={id}
+        field={field}
+        path={path}
+        value={value}
+        onChange={(next) => setValue(path, next)}
+        describedBy={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <p id={`${id}-error`} className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
       )}
     </div>
   );
@@ -283,13 +278,11 @@ function RowButton({
   path,
   title,
   summary,
-  note,
   onKeyDown,
 }: {
   path: string;
   title: string;
   summary: string | null;
-  note?: string;
   onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const { select } = usePanel();
@@ -302,10 +295,7 @@ function RowButton({
       className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium text-slate-800">
-          {title}
-          {note && <span className="ml-2 text-xs font-normal text-slate-400">{note}</span>}
-        </span>
+        <span className="block text-sm font-medium text-slate-800">{title}</span>
         {summary && <span className="block truncate text-xs text-slate-500">{summary}</span>}
       </span>
       <span aria-hidden className="text-slate-400">

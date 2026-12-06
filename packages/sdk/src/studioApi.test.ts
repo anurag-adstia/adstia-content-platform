@@ -314,6 +314,44 @@ describe('sites and favourites', () => {
     });
   });
 
+  it('uploads a file with its data, as Payload takes it, and returns refusals', async () => {
+    const ok = client(() => Response.json({ doc: { id: 40, filename: 'logo.png' } }), 'JWT a');
+    const file = new Blob(['png-bytes'], { type: 'image/png' });
+    await expect(
+      ok.studio.uploadMedia(file, 'logo.png', { alt: 'Logo', site: 2 }),
+    ).resolves.toEqual({
+      ok: true,
+      doc: { id: 40, filename: 'logo.png' },
+    });
+    const { url, init, headers } = call(ok.fetchMock);
+    expect(url.pathname).toBe('/api/media');
+    expect(init.method).toBe('POST');
+    // The browser-style multipart body: fetch sets its own content type with the boundary.
+    expect(headers.get('content-type')).toBeNull();
+    const form = init.body as FormData;
+    expect((form.get('file') as File).name).toBe('logo.png');
+    expect(JSON.parse(String(form.get('_payload')))).toEqual({ alt: 'Logo', site: 2 });
+
+    const refused = client(
+      () =>
+        Response.json(
+          {
+            errors: [
+              { message: 'Invalid', data: { errors: [{ path: 'alt', message: 'Describe it' }] } },
+            ],
+          },
+          { status: 400 },
+        ),
+      'JWT a',
+    );
+    await expect(
+      refused.studio.uploadMedia(file, 'x.png', { alt: '', site: 2 }),
+    ).resolves.toMatchObject({
+      ok: false,
+      fieldErrors: [{ path: 'alt', message: 'Describe it' }],
+    });
+  });
+
   it('saves favourites on the user', async () => {
     const { studio, fetchMock } = client(() => Response.json({ doc: {} }), 'JWT a');
     await studio.saveFavorites(4, { sites: [1], pages: [] });

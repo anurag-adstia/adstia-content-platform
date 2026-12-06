@@ -13,6 +13,12 @@ import {
   removeRow,
   type IndexMap,
 } from '@/lib/lists';
+import {
+  duplicateTextBlock,
+  moveTextBlock,
+  removeTextBlock,
+  restoreTextBlock,
+} from '@/lib/richtext/blocks';
 import { blockLabel, fieldLabel } from '@/lib/selection';
 import { listFieldAt } from '@/lib/tree';
 import { getIn } from '@/lib/values';
@@ -29,6 +35,15 @@ export interface ListActions {
   duplicate: (listPath: string, index: number) => void;
   /** Delete at once; the editor offers Undo. */
   remove: (listPath: string, index: number) => void;
+  /**
+   * Blocks embedded in rich text (milestone 5), by the text field's path and the block's id.
+   * Inserting happens in the text editor, at the cursor.
+   */
+  text: {
+    move: (fieldPath: string, id: string, by: -1 | 1) => void;
+    duplicate: (fieldPath: string, id: string) => void;
+    remove: (fieldPath: string, id: string) => void;
+  };
 }
 
 /** Puts keyboard focus on the row `path` inside `scope` once it has rendered. */
@@ -45,6 +60,7 @@ export function useListActions({
   schema,
   current,
   changeList,
+  setValue,
   selected,
   select,
   openPicker,
@@ -55,6 +71,7 @@ export function useListActions({
   /** The page's values as of now. */
   current: () => Data;
   changeList: (listPath: string, list: unknown[], map: IndexMap) => void;
+  setValue: (path: string, value: unknown) => void;
   selected: string | null;
   select: (path: string | null) => void;
   openPicker: (listPath: string, at: number) => void;
@@ -137,6 +154,49 @@ export function useListActions({
           insert(listPath, index, change.removed);
         });
       },
+      text: {
+        move: (fieldPath, id, by) => {
+          const next = moveTextBlock(getIn(current(), fieldPath), id, by);
+          if (next) setValue(fieldPath, next);
+        },
+        duplicate: (fieldPath, id) => {
+          const result = duplicateTextBlock(schema, getIn(current(), fieldPath), id);
+          if (!result) return;
+          setValue(fieldPath, result.value);
+          selectedRef.current = `${fieldPath}#${result.id}`;
+          select(selectedRef.current);
+        },
+        remove: (fieldPath, id) => {
+          const result = removeTextBlock(getIn(current(), fieldPath), id);
+          if (!result) return;
+          const label = blockLabel(schema, (result.node.fields as Data).blockType);
+          setValue(fieldPath, result.value);
+          // The block (or something inside it) was selected: go to what holds the text.
+          const was = selectedRef.current;
+          if (
+            was !== null &&
+            (was === `${fieldPath}#${id}` || was.startsWith(`${fieldPath}#${id}.`))
+          ) {
+            const dot = fieldPath.lastIndexOf('.');
+            selectedRef.current = dot === -1 ? null : fieldPath.slice(0, dot);
+            select(selectedRef.current);
+          }
+          offerUndo(`Deleted ${label}.`, () => {
+            const restored = restoreTextBlock(
+              getIn(current(), fieldPath),
+              result.index,
+              result.node,
+            );
+            if (!restored) {
+              report(`${label} could not be put back: its text is no longer on the page.`);
+              return;
+            }
+            setValue(fieldPath, restored);
+            selectedRef.current = `${fieldPath}#${id}`;
+            select(selectedRef.current);
+          });
+        },
+      },
     } satisfies ListActions;
-  }, [schema, current, changeList, select, openPicker, offerUndo, report]);
+  }, [schema, current, changeList, setValue, select, openPicker, offerUndo, report]);
 }

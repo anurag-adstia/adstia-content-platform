@@ -327,6 +327,36 @@ export function createStudioApi(request: Request) {
       }
     },
 
+    /**
+     * Uploads a file to the media library of a site, with the user's own access. Refusals (no
+     * alt text, a file type the library does not take, no access) come back as results.
+     */
+    async uploadMedia(
+      file: Blob,
+      filename: string,
+      data: { alt: string; site: number },
+    ): Promise<
+      | { ok: true; doc: Record<string, unknown> }
+      | { ok: false; status: number; message: string; fieldErrors: FieldError[] }
+    > {
+      const form = new FormData();
+      form.append('file', file, filename);
+      form.append('_payload', JSON.stringify(data));
+      try {
+        const { doc } = await request<{ doc: Record<string, unknown> }>('/api/media?depth=0', {
+          ...NO_STORE,
+          method: 'POST',
+          body: form,
+        });
+        return { ok: true, doc };
+      } catch (error) {
+        if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+          return { ok: false, status: error.status, ...saveErrors(error.body) };
+        }
+        throw error;
+      }
+    },
+
     /** Saves the signed-in user's studio favourites (only their own: CMS access). */
     async saveFavorites(userId: number, favorites: { sites: number[]; pages: number[] }) {
       await request(`/api/users/${userId}?depth=0`, {

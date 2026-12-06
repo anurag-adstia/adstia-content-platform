@@ -51,7 +51,7 @@ export function collectReferences(
   doc: Data,
 ): Map<string, Set<string | number>> {
   const found = new Map<string, Set<string | number>>();
-  const add = (field: StudioField, value: unknown) => {
+  const add = (field: Pick<StudioField, 'relationTo'>, value: unknown) => {
     const reference = referenceOf(field, value);
     if (!reference) return;
     if (!found.has(reference.collection)) found.set(reference.collection, new Set());
@@ -103,6 +103,14 @@ export function collectReferences(
     if (!isRecord(node)) return;
     if (isRecord(node.root)) return walkRichText(node.root);
     if (node.type === 'block') walkBlock(node.fields);
+    // Links to pages of the site, and images, in the text (milestone 5 shows their names).
+    if (node.type === 'link' && isRecord(node.fields) && isRecord(node.fields.doc)) {
+      const { relationTo, value } = node.fields.doc;
+      if (typeof relationTo === 'string') add({ relationTo }, value);
+    }
+    if (node.type === 'upload' && typeof node.relationTo === 'string') {
+      add({ relationTo: node.relationTo }, node.value);
+    }
     if (Array.isArray(node.children)) node.children.forEach(walkRichText);
   };
 

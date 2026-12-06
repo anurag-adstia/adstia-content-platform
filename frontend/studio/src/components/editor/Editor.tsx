@@ -90,7 +90,12 @@ export function Editor({
   const [view, setView] = useState<'preview' | 'form'>('preview');
   const [fullScreen, setFullScreen] = useState(false);
   const [drawer, setDrawer] = useState<'layers' | 'content' | null>(null);
-  const [picker, setPicker] = useState<{ lists: PickerList[]; at: number | null } | null>(null);
+  const [picker, setPicker] = useState<{
+    lists: PickerList[];
+    at: number | null;
+    /** Instead of adding to a list: what to do with the chosen block (a block in text). */
+    onPick?: (blockType: string) => void;
+  } | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
   const [tab, setTab] = useState<'edit' | 'info' | 'config'>('edit');
   const [busy, setBusy] = useState(false);
@@ -167,6 +172,7 @@ export function Editor({
     schema,
     current: draft.current,
     changeList: draft.changeList,
+    setValue: draft.setValue,
     selected,
     select,
     openPicker,
@@ -191,9 +197,17 @@ export function Editor({
   const pick = (listPath: string, blockType: string) => {
     // No place chosen (the Blocks rail without a selection): the end of the chosen list.
     const at = picker?.at ?? Number.MAX_SAFE_INTEGER;
+    const onPick = picker?.onPick;
     setPicker(null);
-    lists.insertBlock(listPath, at, blockType);
+    if (onPick) onPick(blockType);
+    else lists.insertBlock(listPath, at, blockType);
   };
+  /** The picker for a text field's blocks; the text editor inserts the choice at its cursor. */
+  const pickBlock = useCallback(
+    (list: PickerList, onPick: (blockType: string) => void) =>
+      setPicker({ lists: [list], at: null, onPick }),
+    [],
+  );
 
   // Messages from the preview: only from its origin and its window.
   useEffect(() => {
@@ -256,7 +270,10 @@ export function Editor({
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       // In a field, Escape belongs to the field.
-      if (event.target instanceof Element && event.target.closest('input, textarea, select')) {
+      if (
+        event.target instanceof Element &&
+        event.target.closest('input, textarea, select, [contenteditable="true"]')
+      ) {
         return;
       }
       if (fullScreen) return setFullScreen(false);
@@ -374,6 +391,7 @@ export function Editor({
     select,
     setValue: draft.setValue,
     lists,
+    pickBlock,
     touched: draft.touched,
     serverErrors: draft.serverErrorMap,
   };
