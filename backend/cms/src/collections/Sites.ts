@@ -3,6 +3,10 @@ import { ValidationError } from 'payload';
 
 import { siteRecordUpdate, superAdminField, superAdminOnly } from '../access/roles';
 import { ADMIN_GROUPS } from './groups';
+import { liveEvents, siteOfSelf } from '../hooks/outbox';
+
+/** Domains, name or status changed: refresh host lookups and everything of the site. */
+const siteEvents = liveEvents('site.changed', siteOfSelf);
 
 /** "https://WWW.Example.com/" → "www.example.com" */
 export const normalizeDomain = (value: unknown): string =>
@@ -37,6 +41,8 @@ export const Sites: CollectionConfig = {
     delete: superAdminOnly,
   },
   hooks: {
+    afterChange: [siteEvents.afterChange],
+    afterDelete: [siteEvents.afterDelete],
     beforeValidate: [
       async ({ data, originalDoc, req }) => {
         const domains: string[] = (data?.domains ?? [])

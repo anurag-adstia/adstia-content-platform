@@ -18,8 +18,22 @@ export const getEnv = () =>
     z.object({
       /** backend/cms root, reachable from this server. */
       CMS_URL: z.url().default('http://localhost:3001'),
-      /** Seconds a cached CMS read lives before it is refetched (until phase 3 revalidation). */
-      CMS_CACHE_SECONDS: z.coerce.number().int().min(0).default(60),
+      /**
+       * Safety net: seconds a cached CMS read lives even if no revalidation arrives. Publishes
+       * clear the cache through POST /api/revalidate within seconds.
+       */
+      CMS_CACHE_SECONDS: z.coerce.number().int().min(0).default(3600),
+      /**
+       * Seconds proxy.ts keeps sites and redirects in memory. Revalidation clears it on the
+       * instance that receives it; other instances catch up within this time.
+       */
+      PROXY_CACHE_SECONDS: z.coerce.number().int().min(0).default(30),
+      /** Shared with the api worker: verifies signed POST /api/revalidate calls. */
+      REVALIDATE_SECRET: z
+        .string()
+        .min(32)
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
       /** Hosts /api/proxy-image may fetch from, besides the CMS (comma separated). */
       IMAGE_PROXY_HOSTS: csv,
     }),

@@ -25,6 +25,13 @@ export const env = parseEnv(
       PAYLOAD_SECRET: z.string().min(32, 'must be at least 32 characters'),
       CMS_PUBLIC_URL: z.url().default('http://localhost:3001'),
       CORS_ORIGINS: csv,
+      // Shared with the api worker, which runs due scheduled-publish jobs. Unset: only
+      // super-admins can run jobs (scheduled publishing then needs a manual run).
+      JOBS_RUN_SECRET: z
+        .string()
+        .min(32)
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),

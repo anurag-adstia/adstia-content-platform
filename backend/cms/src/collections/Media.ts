@@ -3,6 +3,10 @@ import type { CollectionConfig } from 'payload';
 import { anyone, contentAccess } from '../access/roles';
 import { legacyIdField } from '../fields/page';
 import { ADMIN_GROUPS } from './groups';
+import { liveEvents, siteOfField } from '../hooks/outbox';
+
+/** A replaced or deleted file changes the pages using it (new uploads change nothing yet). */
+const mediaEvents = liveEvents('media.changed', siteOfField, { onCreate: false });
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -14,6 +18,10 @@ export const Media: CollectionConfig = {
     defaultColumns: ['filename', 'alt', 'mimeType', 'updatedAt'],
     listSearchableFields: ['filename', 'alt', 'title'],
     pagination: { defaultLimit: 50 },
+  },
+  hooks: {
+    afterChange: [mediaEvents.afterChange],
+    afterDelete: [mediaEvents.afterDelete],
   },
   access: {
     read: anyone,

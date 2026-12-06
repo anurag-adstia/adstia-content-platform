@@ -10,10 +10,16 @@
     "start:worker": "node --env-file-if-exists=.env --enable-source-maps dist/main.worker.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "node --env-file-if-exists=.env dist/scripts/db-migrate.js",
+    "outbox:retry": "node --env-file-if-exists=.env dist/scripts/outbox-retry.js",
+    "predb:migrate": "tsc -p tsconfig.build.json",
+    "preoutbox:retry": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "@adstia/config": "workspace:*",
+    "@adstia/ops": "workspace:*",
+    "@adstia/sdk": "workspace:*",
     "@adstia/types": "workspace:*",
     "@nestjs/bullmq": "^12.0.2",
     "@nestjs/common": "^12.6.3",

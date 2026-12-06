@@ -20,6 +20,7 @@ import {
   slugify,
 } from '../lib/paths';
 import { clearRedirectsFrom, recordMove } from '../lib/redirects';
+import { enqueue } from './outbox';
 
 type Id = number | string;
 
@@ -297,6 +298,7 @@ export const moveFolderContents: CollectionAfterChangeHook = async ({
   const pages = await db.execute<{ id: Id; path: string | null; status: string | null }>(
     sql`select id, path, _status as status from "payload"."pages" where folder_id = ${doc.id}`,
   );
+  let movedLivePages = 0;
   for (const page of pages.rows) {
     if (!page.path) continue;
     const newPath = rebasePath(page.path, oldPrefix, newPrefix);
@@ -307,7 +309,18 @@ export const moveFolderContents: CollectionAfterChangeHook = async ({
     );
     if (page.status === 'published' && site !== null) {
       await recordMove(req, site, page.path, newPath);
+      movedLivePages++;
     }
+  }
+  if (movedLivePages && site !== null) {
+    await enqueue(req, {
+      type: 'page.moved',
+      siteId: Number(site),
+      collection: 'folders',
+      docId: doc.id,
+      path: newPrefix,
+      oldPath: oldPrefix,
+    });
   }
   return doc;
 };

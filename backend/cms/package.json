@@ -24,6 +24,7 @@
   "dependencies": {
     "@adstia/blocks": "workspace:*",
     "@adstia/config": "workspace:*",
+    "@adstia/ops": "workspace:*",
     "@adstia/types": "workspace:*",
     "@payloadcms/db-postgres": "3.94.2",
     "@payloadcms/next": "3.94.2",
@@ -42,13 +43,13 @@
   },
   "devDependencies": {
     "@types/node": "^24",
+    "@types/pg": "^8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
+    "pg": "^8.16.3",
     "sass": "^1",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2",
-    "pg": "^8.16.3",
-    "@types/pg": "^8"
+    "vitest": "^5.1.2"
   }
 }

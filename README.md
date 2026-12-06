@@ -3,13 +3,13 @@
 Multi-site content platform: Payload CMS + NestJS backend and a Next.js frontend, in one repo.
 Architecture and build plan: [docs/architecture/design.md](docs/architecture/design.md).
 
-| Folder         | What                                              | Local URL                                  |
-| -------------- | ------------------------------------------------- | ------------------------------------------ |
-| `backend/cms`  | Payload CMS: admin, content REST API              | http://localhost:3001/admin                |
-| `backend/api`  | NestJS HTTP API (AI, workflow, integrations)      | http://localhost:4000 (OpenAPI at `/docs`) |
-| `backend/api`  | NestJS worker (BullMQ jobs), `src/main.worker.ts` | no port                                    |
-| `frontend/web` | Next.js public sites                              | http://localhost:3000                      |
-| `packages/*`   | Shared `blocks`, `ui`, `sdk`, `types`, `config`   | —                                          |
+| Folder         | What                                                   | Local URL                                  |
+| -------------- | ------------------------------------------------------ | ------------------------------------------ |
+| `backend/cms`  | Payload CMS: admin, content REST API                   | http://localhost:3001/admin                |
+| `backend/api`  | NestJS HTTP API (AI, workflow, integrations)           | http://localhost:4000 (OpenAPI at `/docs`) |
+| `backend/api`  | NestJS worker (BullMQ jobs), `src/main.worker.ts`      | no port                                    |
+| `frontend/web` | Next.js public sites                                   | http://localhost:3000                      |
+| `packages/*`   | Shared `blocks`, `ui`, `sdk`, `types`, `ops`, `config` | —                                          |
 
 `frontend/` and `backend/` never import each other; they talk over HTTP through `@adstia/sdk`.
 `pnpm boundaries` enforces this.
@@ -29,8 +29,15 @@ secret=$(openssl rand -hex 32)
 sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/cms/.env.example > backend/cms/.env
 sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/api/.env.example > backend/api/.env
 cp frontend/web/.env.example frontend/web/.env
+# api and web share REVALIDATE_SECRET (cache revalidation); api and cms share JOBS_RUN_SECRET
+# (scheduled publish). Without them pages refresh only after CMS_CACHE_SECONDS.
+reval=$(openssl rand -hex 32); jobs=$(openssl rand -hex 32)
+for f in frontend/web/.env backend/api/.env backend/cms/.env; do
+  sed -i.bak -e "s/^REVALIDATE_SECRET=.*/REVALIDATE_SECRET=$reval/" \
+    -e "s/^JOBS_RUN_SECRET=.*/JOBS_RUN_SECRET=$jobs/" "$f" && rm "$f.bak"
+done
 
-pnpm --filter @adstia/cms migrate  # create the "payload" schema and tables
+pnpm migrate                       # the "ops" schema (api), then the "payload" schema (cms)
 pnpm --filter @adstia/cms seed     # the affordableplans site, served on localhost
 pnpm --filter @adstia/cms seed:demo  # demo pages, then open http://affordableplans.localhost:3000
 pnpm dev                           # cms, api, worker, web + package watchers
@@ -48,6 +55,10 @@ Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
 | `pnpm --filter @adstia/cms migrate:create`   | new Payload migration after a schema change                                  |
 | `pnpm --filter @adstia/cms generate:types`   | regenerate `payload-types.ts`                                                |
 | `pnpm --filter @adstia/cms test:integration` | CMS tests against Postgres (database `adstia_platform_test`, reset each run) |
+| `pnpm --filter @adstia/api test`             | API tests; the outbox ones use database `adstia_api_test`, reset each run    |
+| `pnpm migrate`                               | apply the `ops` (Drizzle) and `payload` migrations                           |
+| `pnpm --filter @adstia/ops db:generate`      | new `ops` migration after changing `packages/ops/src/schema.ts`              |
+| `pnpm --filter @adstia/api outbox:retry`     | requeue outbox rows that failed 10 deliveries (the worker logs them)         |
 | `pnpm --filter @adstia/cms seed`             | create/update the local affordableplans site                                 |
 | `pnpm --filter @adstia/cms seed:demo`        | demo homepage, article, author, legal page and navigation                    |
 | `pnpm infra:down`                            | stop Postgres and Redis (data is kept)                                       |

@@ -37,6 +37,18 @@ export default buildConfig({
   // blocks nest (contentSection inside an accordion inside a contentSection).
   blocks,
   editor: lexicalEditor(),
+  // Scheduled publish (design §8.2): Payload queues a job per schedule; the api worker calls
+  // GET /api/payload-jobs/run every minute with JOBS_RUN_SECRET to run due jobs. Publishing then
+  // goes through the normal hooks, so the outbox revalidates the site.
+  jobs: {
+    access: {
+      run: ({ req }) =>
+        isSuperAdminUser(req.user) ||
+        (Boolean(env.JOBS_RUN_SECRET) &&
+          req.headers.get('authorization') === `Bearer ${env.JOBS_RUN_SECRET}`),
+    },
+    tasks: [],
+  },
   // REST only (design decision D8).
   graphQL: { disable: true },
   db: postgresAdapter({
