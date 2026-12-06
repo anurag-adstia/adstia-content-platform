@@ -5,6 +5,8 @@
 import config from '@payload-config';
 import { getPayload } from 'payload';
 
+import { richText } from './lib/lexical';
+
 const SITE = {
   slug: 'affordableplans',
   name: 'Affordable Plans',
@@ -41,15 +43,46 @@ const site = existing.docs[0]
     })
   : await payload.create({ collection: 'sites', data, overrideAccess: true });
 
-const settings = await payload.count({
+/** The legal disclaimer the legacy footer hard-coded; now site content. */
+const FOOTER_DISCLAIMER = richText(
+  'This website is operated by Tyler Victor Moallem and is not the Health Insurance Marketplace website. In offering this website, Tyler Victor Moallem is required to comply with all applicable federal law, including the standards established under 45 C.F.R. 155.220(c) and (d) and standards established under 45 C.F.R. 155.260 to protect the privacy and security of personally identifiable information.',
+  'This website may not display all data on Affordable Plans being offered in your state through the Health Insurance Marketplace website. To see all available data on Affordable Plans options in your state, go to Health Insurance Marketplace website at HealthCare.gov. Affordableplans.net is an independent broker, Tyler Victor Moallem, and is licensed. Licenses available upon request. This website is privately owned and operated by Tyler Victor Moallem, a licensed insurance agent, NPN #16129631. License numbers are available upon request and are provided where required by law. Our residential California Insurance License #: 0H29378.',
+);
+
+const { docs: settingsDocs } = await payload.find({
   collection: 'site-settings',
   where: { site: { equals: site.id } },
+  limit: 1,
+  depth: 0,
   overrideAccess: true,
 });
-if (!settings.totalDocs) {
+const settings = settingsDocs[0];
+if (!settings) {
   await payload.create({
     collection: 'site-settings',
-    data: { site: site.id },
+    data: {
+      site: site.id,
+      mainFooter: { footerDisclaimer: FOOTER_DISCLAIMER },
+      organization: { name: SITE.name, url: 'https://affordableplans.net' },
+    },
+    overrideAccess: true,
+  });
+} else {
+  // Fill in defaults an editor has not set yet; never overwrite their content.
+  await payload.update({
+    collection: 'site-settings',
+    id: settings.id,
+    data: {
+      mainFooter: {
+        ...settings.mainFooter,
+        footerDisclaimer: settings.mainFooter?.footerDisclaimer ?? FOOTER_DISCLAIMER,
+      },
+      organization: {
+        ...settings.organization,
+        name: settings.organization?.name || SITE.name,
+        url: settings.organization?.url || 'https://affordableplans.net',
+      },
+    },
     overrideAccess: true,
   });
 }

@@ -1,0 +1,356 @@
+/* ===============================
+   TEXT COLOR UTILITIES
+================================ */
+@utility text-primary-600 {
+  color: var(--primary-600);
+}
+
+@utility text-primary-500 {
+  color: var(--primary-500);
+}
+
+@utility text-primary-400 {
+  color: var(--primary-400);
+}
+
+@utility text-primary-300 {
+  color: var(--primary-300);
+}
+
+@utility text-primary-200 {
+  color: var(--primary-200);
+}
+
+@utility text-primary-100 {
+  color: var(--primary-100);
+}
+
+@utility text-primary-50 {
+  color: var(--primary-50);
+}
+
+@utility text-secondary-500 {
+  color: var(--secondary-500);
+}
+
+@utility text-secondary-400 {
+  color: var(--secondary-400);
+}
+
+@utility text-secondary-300 {
+  color: var(--secondary-300);
+}
+
+@utility text-secondary-200 {
+  color: var(--secondary-200);
+}
+
+@utility text-secondary-100 {
+  color: var(--secondary-100);
+}
+
+@utility text-secondary-50 {
+  color: var(--secondary-50);
+}
+
+@utility text-neutrals-500 {
+  color: var(--neutrals-500);
+}
+
+@utility text-neutrals-400 {
+  color: var(--neutrals-400);
+}
+
+@utility text-neutrals-300 {
+  color: var(--neutrals-300);
+}
+
+@utility text-neutrals-200 {
+  color: var(--neutrals-200);
+}
+
+@utility text-neutrals-100 {
+  color: var(--neutrals-100);
+}
+
+@utility text-neutrals-50 {
+  color: var(--neutrals-50);
+}
+
+@utility text-success-500 {
+  color: var(--success-500);
+}
+
+@utility text-success-400 {
+  color: var(--success-400);
+}
+
+@utility text-success-300 {
+  color: var(--success-300);
+}
+
+@utility text-success-200 {
+  color: var(--success-200);
+}
+
+@utility text-success-100 {
+  color: var(--success-100);
+}
+
+@utility text-error-500 {
+  color: var(--error-500);
+}
+
+@utility text-error-400 {
+  color: var(--error-400);
+}
+
+@utility text-error-300 {
+  color: var(--error-300);
+}
+
+@utility text-error-200 {
+  color: var(--error-200);
+}
+
+@utility text-error-100 {
+  color: var(--error-100);
+}
+
+/* ===============================
+   BACKGROUND COLOR UTILITIES
+================================ */
+@utility bg-primary-600 {
+  background-color: var(--primary-600);
+}
+
+@utility bg-primary-500 {
+  background-color: var(--primary-500);
+}
+
+@utility bg-primary-400 {
+  background-color: var(--primary-400);
+}
+
+@utility bg-primary-300 {
+  background-color: var(--primary-300);
+}
+
+@utility bg-primary-200 {
+  background-color: var(--primary-200);
+}
+
+@utility bg-primary-100 {
+  background-color: var(--primary-100);
+}
+
+@utility bg-primary-50 {
+  background-color: var(--primary-50);
+}
+
+@utility bg-secondary-500 {
+  background-color: var(--secondary-500);
+}
+
+@utility bg-secondary-400 {
+  background-color: var(--secondary-400);
+}
+
+@utility bg-secondary-300 {
+  background-color: var(--secondary-300);
+}
+
+@utility bg-secondary-200 {
+  background-color: var(--secondary-200);
+}
+
+@utility bg-secondary-100 {
+  background-color: var(--secondary-100);
+}
+
+@utility bg-secondary-50 {
+  background-color: var(--secondary-50);
+}
+
+@utility bg-neutrals-500 {
+  background-color: var(--neutrals-500);
+}
+
+@utility bg-neutrals-400 {
+  background-color: var(--neutrals-400);
+}
+
+@utility bg-neutrals-300 {
+  background-color: var(--neutrals-300);
+}
+
+@utility bg-neutrals-200 {
+  background-color: var(--neutrals-200);
+}
+
+@utility bg-neutrals-100 {
+  background-color: var(--neutrals-100);
+}
+
+@utility bg-neutrals-50 {
+  background-color: var(--neutrals-50);
+}
+
+@utility bg-success-500 {
+  background-color: var(--success-500);
+}
+
+@utility bg-success-400 {
+  background-color: var(--success-400);
+}
+
+@utility bg-success-300 {
+  background-color: var(--success-300);
+}
+
+@utility bg-success-200 {
+  background-color: var(--success-200);
+}
+
+@utility bg-success-100 {
+  background-color: var(--success-100);
+}
+
+@utility bg-error-500 {
+  background-color: var(--error-500);
+}
+
+@utility bg-error-400 {
+  background-color: var(--error-400);
+}
+
+@utility bg-error-300 {
+  background-color: var(--error-300);
+}
+
+@utility bg-error-200 {
+  background-color: var(--error-200);
+}
+
+@utility bg-error-100 {
+  background-color: var(--error-100);
+}
+
+/* ===============================
+   BORDER COLOR UTILITIES
+================================ */
+@utility border-primary-600 {
+  border-color: var(--primary-600);
+}
+
+@utility border-primary-500 {
+  border-color: var(--primary-500);
+}
+
+@utility border-primary-400 {
+  border-color: var(--primary-400);
+}
+
+@utility border-primary-300 {
+  border-color: var(--primary-300);
+}
+
+@utility border-primary-200 {
+  border-color: var(--primary-200);
+}
+
+@utility border-primary-100 {
+  border-color: var(--primary-100);
+}
+
+@utility border-primary-50 {
+  border-color: var(--primary-50);
+}
+
+@utility border-secondary-500 {
+  border-color: var(--secondary-500);
+}
+
+@utility border-secondary-400 {
+  border-color: var(--secondary-400);
+}
+
+@utility border-secondary-300 {
+  border-color: var(--secondary-300);
+}
+
+@utility border-secondary-200 {
+  border-color: var(--secondary-200);
+}
+
+@utility border-secondary-100 {
+  border-color: var(--secondary-100);
+}
+
+@utility border-secondary-50 {
+  border-color: var(--secondary-50);
+}
+
+@utility border-neutrals-500 {
+  border-color: var(--neutrals-400);
+}
+
+@utility border-neutrals-400 {
+  border-color: var(--neutrals-400);
+}
+
+@utility border-neutrals-300 {
+  border-color: var(--neutrals-300);
+}
+
+@utility border-neutrals-200 {
+  border-color: var(--neutrals-200);
+}
+
+@utility border-neutrals-100 {
+  border-color: var(--neutrals-100);
+}
+
+@utility border-neutrals-50 {
+  border-color: var(--neutrals-50);
+}
+
+@utility border-success-500 {
+  border-color: var(--success-500);
+}
+
+@utility border-success-400 {
+  border-color: var(--success-400);
+}
+
+@utility border-success-300 {
+  border-color: var(--success-300);
+}
+
+@utility border-success-200 {
+  border-color: var(--success-200);
+}
+
+@utility border-success-100 {
+  border-color: var(--success-100);
+}
+
+@utility border-error-500 {
+  border-color: var(--error-500);
+}
+
+@utility border-error-400 {
+  border-color: var(--error-400);
+}
+
+@utility border-error-300 {
+  border-color: var(--error-300);
+}
+
+@utility border-error-200 {
+  border-color: var(--error-200);
+}
+
+@utility border-error-100 {
+  border-color: var(--error-100);
+}

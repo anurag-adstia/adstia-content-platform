@@ -162,13 +162,18 @@ NestJS owns Postgres schema **`ops`**, managed with Drizzle migrations. It never
 
 ### 4.3 `frontend/web`: Next.js
 
-- One deploy serves all sites. `proxy.ts` (middleware) maps the request host to a `siteId`.
-- `app/[[...slug]]/page.tsx` resolves path → page through the sdk, then renders blocks with `packages/ui`.
-- Published pages are cached with tags (`site:{id}`, `page:{id}`, `nav:{siteId}`). The cache is cleared only by the revalidate endpoint.
-- Draft mode (`/api/preview`) for live preview, guarded by a signed token (§7.3).
-- `POST /api/revalidate`, which accepts only HMAC-signed calls from the worker.
-- Sitemaps, robots.txt and redirects per site.
-- Tracking and lead forms (GTM, Jitsu, Pabbly) are ported from the current site.
+- One deploy serves all sites. `proxy.ts` maps the request host to a site (404 for unknown hosts) and applies the site's redirects before any page renders.
+- `app/[[...slug]]/page.tsx` resolves path → page or author through the sdk (`cms.content.pageByPath`), then picks the template from `page.template` and renders blocks through the block registry.
+- All content reads go through `src/cms` (server-only), which wraps `@adstia/sdk`. Nothing else in `web` reads content.
+- Published reads are cached with tags (`sites`, `site:{id}`, `nav:{siteId}`, `redirects:{siteId}`). Until the revalidate endpoint lands (phase 3), cached reads also expire after `CMS_CACHE_SECONDS`.
+- Draft mode (`/api/preview`) for live preview, guarded by a signed token (§7.3). Phase 5.
+- `POST /api/revalidate`, which accepts only HMAC-signed calls from the worker. Phase 3.
+- Per site: header and footer from `site-settings` navigation, Organization JSON-LD from `site-settings.organization`, page JSON-LD by template, metadata with the site's name and origin, `sitemap.xml`, `robots.txt`.
+- Tracking per site from `site-settings.tracking` (GTM, Clarity, Jitsu host, Ahrefs key). GTM, Clarity and Ahrefs are off on local hosts (`localhost`, `*.localhost`).
+- `/api/proxy-image` serves remote images from the site's origin. It only fetches from the CMS and `IMAGE_PROXY_HOSTS`, so it is not an open proxy.
+- The carrier data API (carrier cards) is external and set with `NEXT_PUBLIC_CARRIERS_API_URL`.
+- The ported block and template components live in `frontend/web/src/components` for now. They move to `packages/ui` when the CMS needs them too (live preview and builder thumbnails, phase 5).
+- Lead forms and the quiz routes are not ported yet (see §14).
 
 ---
 

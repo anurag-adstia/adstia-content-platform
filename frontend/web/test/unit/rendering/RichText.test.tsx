@@ -1,0 +1,108 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import { RichText } from '@/components/rich-text/RichText';
+
+/**
+ * The HTML must match what storyblok-rich-text-react-renderer produced, so the site's CSS keeps
+ * working (docs/architecture/payload-migration-design.md, P2).
+ */
+type Node = { type: string; [key: string]: unknown };
+const text = (value: string, format = 0): Node => ({ type: 'text', text: value, format });
+const p = (...children: Node[]): Node => ({ type: 'paragraph', children });
+// React 19 adds <link rel="preload"> for images; in a real page it goes into <head>.
+const withoutPreloads = (markup: string) => markup.replace(/<link rel="preload"[^>]*\/>/g, '');
+const html = (...children: Node[]) =>
+  withoutPreloads(renderToStaticMarkup(<RichText value={{ root: { type: 'root', children } }} />));
+
+describe('RichText', () => {
+  it('renders nothing for empty values', () => {
+    expect(renderToStaticMarkup(<RichText value={null} />)).toBe('');
+    expect(html()).toBe('');
+  });
+
+  it('drops empty paragraphs, like the Storyblok renderer', () => {
+    expect(html(p(), p(text('Hi')), p())).toBe('<p>Hi</p>');
+  });
+
+  it('renders headings with their level, defaulting to h2', () => {
+    expect(html({ type: 'heading', tag: 'h3', children: [text('A')] })).toBe('<h3>A</h3>');
+    expect(html({ type: 'heading', tag: 'bogus', children: [text('A')] })).toBe('<h2>A</h2>');
+  });
+
+  it('renders text colour as a span around the formatting, as Storyblok did', () => {
+    expect(html(p({ ...text('x', 1), style: 'color: #077DFF;' }))).toBe(
+      '<p><span style="color:#077DFF"><b>x</b></span></p>',
+    );
+    expect(html(p({ ...text('y'), style: 'font-size: 2px' }))).toBe('<p>y</p>');
+  });
+
+  it('nests text formats in a stable order', () => {
+    expect(html(p(text('x', 1 | 2)))).toBe('<p><b><i>x</i></b></p>');
+    expect(html(p(text('x', 16)), p(text('y', 64)))).toBe(
+      '<p><code>x</code></p><p><sup>y</sup></p>',
+    );
+  });
+
+  it('wraps list item text in <p>, as Storyblok stored it', () => {
+    const list: Node = {
+      type: 'list',
+      listType: 'bullet',
+      children: [
+        { type: 'listitem', children: [text('one')] },
+        {
+          type: 'listitem',
+          children: [
+            text('two'),
+            {
+              type: 'list',
+              listType: 'number',
+              children: [{ type: 'listitem', children: [text('2a')] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(html(list)).toBe(
+      '<ul><li><p>one</p></li><li><p>two</p><ol><li><p>2a</p></li></ol></li></ul>',
+    );
+  });
+
+  it('renders links with href and target only (plus rel on new tabs)', () => {
+    const custom: Node = {
+      type: 'link',
+      fields: { linkType: 'custom', url: 'https://example.com', newTab: true },
+      children: [text('ext')],
+    };
+    const internal: Node = {
+      type: 'link',
+      fields: { linkType: 'internal', doc: { relationTo: 'pages', value: { id: 1, path: '/' } } },
+      children: [text('home')],
+    };
+    expect(html(p(custom, internal))).toBe(
+      '<p><a href="https://example.com" target="_blank" rel="noopener noreferrer">ext</a><a href="/">home</a></p>',
+    );
+  });
+
+  it('renders quotes, rules, line breaks and uploads', () => {
+    expect(
+      html(
+        { type: 'quote', children: [text('q')] },
+        { type: 'horizontalrule' },
+        p(text('a'), { type: 'linebreak' }, text('b')),
+        { type: 'upload', value: { url: '/media/a.png', alt: 'A' } },
+        { type: 'upload', value: 12 },
+      ),
+    ).toBe('<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><img src="/media/a.png" alt="A"/>');
+  });
+
+  it('shows a placeholder for an embedded block with no renderer (development)', () => {
+    const out = html({ type: 'block', fields: { blockType: 'faqSection', id: 'b1' } });
+    expect(out).toContain('faqSection');
+    expect(out).toContain('has no renderer');
+  });
+
+  it('keeps the content of unknown container nodes', () => {
+    expect(html({ type: 'mystery', children: [p(text('kept'))] })).toBe('<p>kept</p>');
+  });
+});

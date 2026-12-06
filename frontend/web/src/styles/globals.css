@@ -1,0 +1,106 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+}
+
+@import './typography/typography.css';
+@import './utilities/colors.css';
+@import './components/forms.css';
+@import './sections/herosection.css';
+@import './layout/custom.css';
+
+/* Box sizing */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --background: lab(100 0 0, 1);
+  --foreground: lab(9.1 0.3 -1.1, 1);
+
+  /* Primary */
+  --primary-600: #09306a;
+  --primary-500: #0660c4;
+  --primary-400: #077dff;
+  --primary-300: #4da1fd;
+  --primary-200: #a3c7f7;
+  --primary-100: #c5deff;
+  --primary-50: #f0f6ff;
+
+  /* Secondary */
+  --secondary-500: #044120;
+  --secondary-400: #0d944b;
+  --secondary-300: #14e071;
+  --secondary-200: #71ffb1;
+  --secondary-100: #befad9;
+  --secondary-50: #ebfff5;
+
+  /* Neutrals */
+  --neutrals-500: #100f0f;
+  --neutrals-400: #4f4f4f;
+  --neutrals-300: #c8c8c8;
+  --neutrals-200: #ebecee;
+  --neutrals-100: #f8f8f8;
+  --neutrals-50: #ffffff;
+
+  /* Success */
+  --success-300: #044120;
+  --success-200: #12e071;
+  --success-100: #72ffb1;
+
+  /* Error */
+  --error-300: #740c0d;
+  --error-200: #c01818;
+  --error-100: #f64c4c;
+}
+
+body {
+  @apply font-body bg-(--background) antialiased;
+  color: var(--neutrals-500);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  @apply font-heading;
+}
+
+.ReactModal__Overlay.ReactModal__Overlay--after-open {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+}
+
+.ReactModal__Content.ReactModal__Content--after-open {
+  padding: 50px 25px !important;
+  border-radius: 8px !important;
+  max-width: 500px;
+  height: fit-content;
+  width: 100%;
+  outline: none;
+  margin: auto;
+  z-index: 51;
+  inset: 0 !important;
+  text-align: center;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}

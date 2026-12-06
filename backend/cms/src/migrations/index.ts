@@ -1,5 +1,6 @@
 import * as migration_20261206_061705_initial from './20261206_061705_initial';
 import * as migration_20261206_063652_content_core from './20261206_063652_content_core';
+import * as migration_20261206_065306_site_settings_ahrefs from './20261206_065306_site_settings_ahrefs';
 
 export const migrations = [
   {
@@ -10,6 +11,11 @@ export const migrations = [
   {
     up: migration_20261206_063652_content_core.up,
     down: migration_20261206_063652_content_core.down,
-    name: '20261206_063652_content_core'
+    name: '20261206_063652_content_core',
+  },
+  {
+    up: migration_20261206_065306_site_settings_ahrefs.up,
+    down: migration_20261206_065306_site_settings_ahrefs.down,
+    name: '20261206_065306_site_settings_ahrefs'
   },
 ];

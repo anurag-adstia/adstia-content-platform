@@ -1,0 +1,151 @@
+import type { PageMatch } from '@adstia/sdk';
+import type { Author, Page } from '@adstia/types';
+
+import { absoluteImageUrl } from '@/lib/carriers/schema';
+import { generateBreadcrumbSchema, type BreadcrumbItem } from '@/lib/schema.utils';
+
+import { linkHref, type LinkValue } from './links';
+import { mediaUrl } from './media';
+import { pagePath } from './paths';
+import { richTextPlainText } from './richText';
+
+/**
+ * The page's structured data (JSON-LD): Article and Dataset for articles, Person for authors,
+ * AboutPage, CollectionPage for the knowledge hub and archive, WebPage for legal pages, and a
+ * BreadcrumbList for pages with breadcrumbs. Same schemas as the legacy site, per site origin.
+ */
+
+type Schema = Record<string, unknown>;
+
+export type SchemaSite = { name: string; origin: string };
+
+const image = (value: unknown): string | undefined => {
+  const url = mediaUrl(value);
+  return url ? absoluteImageUrl(url) : undefined;
+};
+
+const pageUrl = (origin: string, path?: string | null) => {
+  const normalized = pagePath(path) ?? '/';
+  return normalized === '/' ? `${origin}/` : `${origin}${normalized}`;
+};
+
+const organization = (origin: string) => ({ '@id': `${origin}/#organization` });
+
+/** A person (author, editor, reviewer) as schema.org Person. */
+const person = (author: Author, jobTitle: string, origin: string): Schema => ({
+  '@type': 'Person',
+  name: author.name,
+  url: pageUrl(origin, author.path),
+  image: image(author.profileImage),
+  jobTitle,
+  description: richTextPlainText(author.shortBio),
+  worksFor: organization(origin),
+});
+
+const people = (
+  list: (number | Author)[] | null | undefined,
+  jobTitle: string,
+  origin: string,
+): Schema[] =>
+  (list ?? [])
+    .filter((item): item is Author => typeof item === 'object' && item !== null)
+    .map((author) => person(author, jobTitle, origin));
+
+/** "/car-insurance/" → "car-insurance" */
+const bare = (path: string) => path.replace(/^\/+|\/+$/g, '');
+
+const breadcrumbList = (doc: Page, origin: string): Schema | null => {
+  const items: BreadcrumbItem[] = (doc.breadcrumbs?.items ?? []).map((item) => {
+    const href = linkHref(item.link as LinkValue | undefined);
+    let label = item.label ?? '';
+    // Kept from the legacy layout: fixes two known label mix-ups.
+    if (bare(href) === 'car-insurance' && label.includes('Homeowners')) label = 'Car Insurance';
+    else if (bare(href) === 'home-insurance' && label.includes('Car')) label = 'Home Insurance';
+    // An item without a link ("#") points at the site root.
+    const url = href === '/' || href === '#' || !href ? `${origin}/` : href;
+    return { label, url: url.startsWith('/') ? `${origin}${url}` : url };
+  });
+  return items.length ? generateBreadcrumbSchema(items) : null;
+};
+
+const pageSchemas = (doc: Page, { name, origin }: SchemaSite): Schema[] => {
+  const context = { '@context': 'https://schema.org' };
+  const org = organization(origin);
+  const url = pageUrl(origin, doc.path);
+
+  switch (doc.template) {
+    case 'insurance': {
+      const title = doc.metaTitle || doc.name;
+      const seoImage = image(doc.seoImage);
+      const authors = people(doc.author, 'Expert Writer', origin);
+      return [
+        {
+          ...context,
+          '@type': 'Article',
+          headline: title,
+          description: doc.metaDescription ?? undefined,
+          image: seoImage ? [seoImage] : [],
+          datePublished: doc.firstPublishedAt ?? undefined,
+          dateModified: doc.updatedAt || doc.publishedAt || doc.firstPublishedAt || undefined,
+          author: authors.length ? authors : org,
+          editor: people(doc.editor, 'Editor', origin),
+          publisher: org,
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': url,
+            reviewedBy: people(doc.reviewer, 'Reviewer', origin),
+          },
+        },
+        {
+          ...context,
+          '@type': 'Dataset',
+          name: `${title} Research Data`,
+          description: doc.metaDescription || `Comparison and research data for ${title}.`,
+          url,
+          license: `${origin}/terms-condition`,
+          creator: { ...org, name },
+          isAccessibleForFree: true,
+          keywords: ['insurance', 'comparison', 'rates', 'quotes', 'research'],
+        },
+      ];
+    }
+    case 'legal':
+      return [
+        {
+          ...context,
+          '@type': 'WebPage',
+          name: doc.metaTitle || doc.title || doc.name,
+          description: doc.metaDescription ?? undefined,
+          url,
+          dateModified: doc.lastUpdated || doc.updatedAt,
+          publisher: org,
+        },
+      ];
+    case 'about':
+      return [{ ...context, '@type': 'AboutPage', mainEntity: org }];
+    case 'blog':
+    case 'archive':
+      return [
+        {
+          ...context,
+          '@type': 'CollectionPage',
+          name: doc.metaTitle || doc.name || 'Knowledge Center',
+          description: doc.metaDescription ?? undefined,
+          url,
+        },
+      ];
+    default:
+      return [];
+  }
+};
+
+export function buildPageSchemas(match: PageMatch, site: SchemaSite): Schema[] {
+  if (match.collection === 'authors') {
+    return [
+      { '@context': 'https://schema.org', ...person(match.doc, 'Expert Writer', site.origin) },
+    ];
+  }
+  const schemas = pageSchemas(match.doc, site);
+  const list = breadcrumbList(match.doc, site.origin);
+  return list ? [...schemas, list] : schemas;
+}

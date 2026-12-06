@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { createCmsClient } from './index.js';
+
+const json = (body: unknown) => Response.json(body);
+
+const client = (handler: (url: URL) => unknown) => {
+  const fetchMock = vi.fn(async (input: string | URL | Request, _init?: RequestInit) =>
+    json(handler(new URL(String(input)))),
+  );
+  return { cms: createCmsClient({ baseUrl: 'http://cms.test', fetch: fetchMock }), fetchMock };
+};
+
+describe('content api', () => {
+  it('finds a site by its lowercased domain', async () => {
+    const { cms, fetchMock } = client(() => ({ docs: [{ id: 7, name: 'A' }], totalDocs: 1 }));
+    await expect(cms.content.siteByDomain('Example.COM')).resolves.toMatchObject({ id: 7 });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe('/api/sites');
+    expect(url.searchParams.get('where[domains.domain][equals]')).toBe('example.com');
+    expect(url.searchParams.get('where[status][equals]')).toBe('active');
+  });
+
+  it('prefers a page over an author at the same path and filters published content', async () => {
+    const { cms, fetchMock } = client((url) =>
+      url.pathname === '/api/pages'
+        ? { docs: [{ id: 1, template: 'home' }], totalDocs: 1 }
+        : { docs: [{ id: 2 }], totalDocs: 1 },
+    );
+    const match = await cms.content.pageByPath(3, '/');
+    expect(match).toMatchObject({ collection: 'pages', doc: { id: 1 } });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.searchParams.get('where[and][0][site][equals]')).toBe('3');
+    expect(url.searchParams.get('where[and][1][path][equals]')).toBe('/');
+    expect(url.searchParams.get('where[and][2][_status][equals]')).toBe('published');
+    expect(url.searchParams.has('draft')).toBe(false);
+  });
+
+  it('reads drafts uncached and without the published filter', async () => {
+    const { cms, fetchMock } = client(() => ({ docs: [], totalDocs: 0 }));
+    await expect(cms.content.pageByPath(3, '/x', { draft: true })).resolves.toBeNull();
+    const [input, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const url = new URL(input);
+    expect(url.searchParams.get('draft')).toBe('true');
+    expect(url.searchParams.has('where[and][2][_status][equals]')).toBe(false);
+    expect(init.cache).toBe('no-store');
+  });
+
+  it('passes cache tags to Next.js on published reads', async () => {
+    const { cms, fetchMock } = client(() => ({ docs: [], totalDocs: 0 }));
+    await cms.content.siteSettings(3, { tags: ['nav:3'], revalidate: 60 });
+    const init = fetchMock.mock.calls[0]?.[1] as { next?: unknown };
+    expect(init.next).toEqual({ tags: ['nav:3'], revalidate: 60 });
+  });
+
+  it('merges pages and authors into a sorted sitemap', async () => {
+    const { cms } = client((url) =>
+      url.pathname === '/api/pages'
+        ? {
+            docs: [
+              { path: '/b', template: 'insurance', updatedAt: 't1' },
+              { path: null, updatedAt: 't' },
+            ],
+          }
+        : { docs: [{ path: '/authors/a', updatedAt: 't2' }] },
+    );
+    await expect(cms.content.sitemap(1)).resolves.toEqual([
+      { collection: 'authors', path: '/authors/a', updatedAt: 't2' },
+      { collection: 'pages', path: '/b', template: 'insurance', updatedAt: 't1' },
+    ]);
+  });
+});

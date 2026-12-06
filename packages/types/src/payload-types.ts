@@ -1779,6 +1779,7 @@ export interface SiteSetting {
     gtmContainerId?: string | null;
     clarityProjectId?: string | null;
     jitsuHost?: string | null;
+    ahrefsKey?: string | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2333,6 +2334,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         gtmContainerId?: T;
         clarityProjectId?: T;
         jitsuHost?: T;
+        ahrefsKey?: T;
       };
   updatedAt?: T;
   createdAt?: T;
