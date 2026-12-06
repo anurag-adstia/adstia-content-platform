@@ -23,7 +23,9 @@ export interface PreviewBlock {
 export type PreviewMessage =
   | { source: 'adstia-preview'; type: 'ready'; pageId: number; blocks: PreviewBlock[] }
   | { source: 'adstia-preview'; type: 'hover'; block: PreviewBlock | null }
-  | { source: 'adstia-preview'; type: 'select'; block: PreviewBlock };
+  | { source: 'adstia-preview'; type: 'select'; block: PreviewBlock }
+  /** "+" above (`before`) or below (`after`) a block in a blocks field: add a block there. */
+  | { source: 'adstia-preview'; type: 'insert'; path: string; where: 'before' | 'after' };
 
 /** Sent by the studio to the preview. */
 export type StudioMessage =
@@ -53,6 +55,12 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
       return data.block === null || isBlock(data.block) ? (data as PreviewMessage) : null;
     case 'select':
       return isBlock(data.block) ? (data as PreviewMessage) : null;
+    case 'insert':
+      return typeof data.path === 'string' &&
+        /\.(0|[1-9]\d*)$/.test(data.path) &&
+        (data.where === 'before' || data.where === 'after')
+        ? { source: 'adstia-preview', type: 'insert', path: data.path, where: data.where }
+        : null;
     default:
       return null;
   }

@@ -3,7 +3,7 @@ import type { Page } from '@adstia/types';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { blockLabel } from '@/components/studio/StudioBridge';
+import { blockLabel, insertable } from '@/components/studio/StudioBridge';
 import { HomeTemplate } from '@/components/templates/SitePageTemplate';
 import { collectBlockPaths } from '@/lib/studio/paths';
 
@@ -145,5 +145,25 @@ describe('blockLabel', () => {
     expect(blockLabel('detailedCarrierCardItem')).toBe('Detailed carrier card item');
     expect(blockLabel('faq_block')).toBe('Faq block');
     expect(blockLabel('heroSection')).toBe('Hero section');
+  });
+});
+
+describe('insert points', () => {
+  // Tests run without a DOM: a marker is what the bridge reads of it.
+  const marker = (path: string, kind: string) => {
+    const attributes: Record<string, string> = {
+      'data-studio-path': path,
+      'data-studio-kind': kind,
+    };
+    return { getAttribute: (name: string) => attributes[name] ?? null } as unknown as Element;
+  };
+
+  it('are offered for blocks in a blocks field only', () => {
+    expect(insertable(marker('layout.0', 'block'))).toBe(true);
+    expect(insertable(marker('sections.1.innerSection.12', 'block'))).toBe(true);
+    // A block in rich text is moved inside the text; a field area is not a block.
+    expect(insertable(marker('sections.1.paragraph#abc', 'block'))).toBe(false);
+    expect(insertable(marker('heroSection', 'field'))).toBe(false);
+    expect(insertable(marker('contentSections.0', 'field'))).toBe(false);
   });
 });

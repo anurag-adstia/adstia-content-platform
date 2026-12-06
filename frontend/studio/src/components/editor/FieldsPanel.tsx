@@ -2,12 +2,22 @@
 
 import { evaluateShowRule } from '@adstia/blocks';
 import type { StudioField } from '@adstia/sdk';
-import { useState, type ReactNode } from 'react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { embeddedBlocks, richTextExcerpt, rowSummary } from '@/lib/display';
+import { cannotAdd } from '@/lib/lists';
 import { blockLabel, fieldLabel, type Target } from '@/lib/selection';
 
 import { ValueField } from './fields';
+import {
+  AddButton,
+  DragHandle,
+  DropLine,
+  InsertGap,
+  onRowKeyDown,
+  RowMenu,
+  useRowDrag,
+} from './lists/rows';
 import { Panel, usePanel, type PanelContext } from './panel';
 
 type Data = Record<string, unknown>;
@@ -22,8 +32,9 @@ const parentOf = (path: string) => path.split('.').slice(0, -1).join('.');
 
 /**
  * The fields of what is selected: the page's own fields when nothing is selected, else the
- * selected block or field area. Value fields are edited here (milestone 3); lists of blocks, array
- * rows and blocks inside rich text open when clicked, and are selected in the preview too.
+ * selected block or field area. Value fields are edited here (milestone 3). Lists of blocks and
+ * array rows have their rows' controls (add, move, duplicate, delete: milestone 4); rows and
+ * blocks inside rich text open when clicked, and are selected in the preview too.
  */
 export function FieldsPanel({
   context,
@@ -170,20 +181,28 @@ function TabsView({ field, data, base }: { field: StudioField; data: Data; base:
 }
 
 function ListView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
-  const { schema } = usePanel();
+  const { schema, lists } = usePanel();
   const path = join(base, field.name ?? '');
   const rows = Array.isArray(field.name && data[field.name])
     ? (data[field.name!] as unknown[])
     : [];
+  const drag = useRowDrag(path, (from, to) => lists.move(path, from, to));
+  const full = cannotAdd(field, rows.length);
+  const noun = field.type === 'blocks' ? 'block' : (field.labels?.singular ?? 'item').toLowerCase();
   return (
     <div>
       <Label field={field} />
+      {field.minRows !== undefined && rows.length < field.minRows && (
+        <p className="mb-1 text-xs text-amber-700">
+          At least {field.minRows} needed before publishing.
+        </p>
+      )}
       {rows.length === 0 ? (
         <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-400">
           No {field.type === 'blocks' ? 'blocks' : 'items'}
         </p>
       ) : (
-        <ul className="space-y-1">
+        <ul data-row-scope>
           {rows.map((row, index) => {
             if (!isRecord(row)) return null;
             const block =
@@ -193,14 +212,35 @@ function ListView({ field, data, base }: { field: StudioField; data: Data; base:
                 ? blockLabel(schema, row.blockType)
                 : `${field.labels?.singular ?? fieldLabel(field)} ${index + 1}`;
             const summary = rowSummary(block?.fields ?? field.fields ?? [], row);
+            const place = { listPath: path, field, index, length: rows.length };
             return (
               <li key={typeof row.id === 'string' ? row.id : index}>
-                <RowButton path={`${path}.${index}`} title={title} summary={summary} />
+                {index > 0 && (
+                  <InsertGap
+                    label={`Add ${noun} here`}
+                    disabled={full}
+                    onClick={() => lists.add(path, index)}
+                  />
+                )}
+                <div {...drag.rowProps(index)} className="relative flex items-center gap-1">
+                  <DragHandle {...drag.handleProps(index)} />
+                  <RowButton
+                    path={`${path}.${index}`}
+                    title={title}
+                    summary={summary}
+                    onKeyDown={(event) => onRowKeyDown(event, lists, place)}
+                  />
+                  <RowMenu actions={lists} place={place} label={title} />
+                  {drag.over?.index === index && <DropLine where={drag.over.where} />}
+                </div>
               </li>
             );
           })}
         </ul>
       )}
+      <AddButton onClick={() => lists.add(path, rows.length)} disabled={full}>
+        Add {noun}
+      </AddButton>
     </div>
   );
 }
@@ -244,18 +284,22 @@ function RowButton({
   title,
   summary,
   note,
+  onKeyDown,
 }: {
   path: string;
   title: string;
   summary: string | null;
   note?: string;
+  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const { select } = usePanel();
   return (
     <button
       type="button"
+      data-row={path}
       onClick={() => select(path)}
-      className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+      onKeyDown={onKeyDown}
+      className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-slate-800">

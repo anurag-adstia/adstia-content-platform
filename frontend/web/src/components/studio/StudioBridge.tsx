@@ -29,6 +29,9 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
       const name = element.getAttribute('data-studio-name');
       return path && name && (kind === 'block' || kind === 'field') ? { path, kind, name } : null;
     };
+    // The bridge's own controls (the "+" buttons) are not part of the page.
+    const isOwn = (target: EventTarget | null) =>
+      target instanceof Element && target.closest('[data-studio-ui]') !== null;
     const markerAt = (target: EventTarget | null) =>
       target instanceof Element
         ? target.closest('[data-studio-path]:not([data-studio-path=""])')
@@ -45,6 +48,7 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
       });
 
     const onOver = (event: MouseEvent) => {
+      if (isOwn(event.target)) return;
       const marker = markerAt(event.target);
       setHovered(marker);
       const block = marker && blockOf(marker);
@@ -59,6 +63,19 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
       post({ source: 'adstia-preview', type: 'hover', block: null });
     };
     const onClick = (event: MouseEvent) => {
+      const own = event.target instanceof Element && event.target.closest('[data-studio-insert]');
+      if (own) {
+        // "+" above or below a block: the studio opens its block picker for that place.
+        event.preventDefault();
+        event.stopPropagation();
+        const path = own.getAttribute('data-studio-path-of');
+        const where = own.getAttribute('data-studio-insert');
+        if (path && (where === 'before' || where === 'after')) {
+          post({ source: 'adstia-preview', type: 'insert', path, where });
+        }
+        return;
+      }
+      if (isOwn(event.target)) return;
       // Editing, not browsing: links do not navigate away from the page being edited. Other
       // controls keep working (tabs, accordions), so content behind them can be reached.
       if (event.target instanceof Element && event.target.closest('a[href]')) {
@@ -136,6 +153,7 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
     <>
       {hovered && hovered !== selectedElement && <Outline element={hovered} variant="hover" />}
       {selectedElement && <Outline element={selectedElement} variant="selected" />}
+      {hovered && insertable(hovered) && <InsertPoints element={hovered} />}
     </>
   );
 }
@@ -149,6 +167,53 @@ export const blockLabel = (blockType: string) => {
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+/**
+ * Blocks of a blocks field get "+" above and below them (studio.md §8, milestone 4): their path
+ * ends in a row index. Field areas and blocks embedded in rich text do not.
+ */
+export const insertable = (element: Element) =>
+  element.getAttribute('data-studio-kind') === 'block' &&
+  /\.(0|[1-9]\d*)$/.test(element.getAttribute('data-studio-path') ?? '');
+
+function InsertPoints({ element }: { element: Element }) {
+  const box = boxOf(element);
+  const path = element.getAttribute('data-studio-path');
+  if (!box || !path) return null;
+  const button = (where: 'before' | 'after', top: number) => (
+    <button
+      type="button"
+      data-studio-insert={where}
+      data-studio-path-of={path}
+      title={where === 'before' ? 'Add a block above' : 'Add a block below'}
+      aria-label={where === 'before' ? 'Add a block above' : 'Add a block below'}
+      style={{
+        position: 'fixed',
+        top: top - 12,
+        left: box.left + box.width / 2 - 12,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        border: '2px solid #fff',
+        background: '#0f766e',
+        color: '#fff',
+        font: '600 16px/18px system-ui, sans-serif',
+        cursor: 'pointer',
+        boxShadow: '0 1px 4px rgba(0,0,0,.3)',
+        zIndex: 2147483647,
+        padding: 0,
+      }}
+    >
+      +
+    </button>
+  );
+  return (
+    <div data-studio-ui>
+      {button('before', Math.max(box.top, 12))}
+      {button('after', Math.min(box.bottom, window.innerHeight - 12))}
+    </div>
+  );
+}
 
 /** The box around a marker's content (a `display: contents` marker has no box of its own). */
 const boxOf = (element: Element): DOMRect | null => {

@@ -13,15 +13,28 @@ import { logout, renewPreview } from '@/app/actions';
 import { setPageStatus } from '@/app/editor-actions';
 import { Avatar, Icon, initialsOf, type IconName } from '@/components/shell/icons';
 import { contentHref, folderOfPath } from '@/lib/content';
+import { rowOf } from '@/lib/lists';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/lib/preview';
 import type { References } from '@/lib/references';
-import { blockLabel, findField, pageSelection, resolveSelection } from '@/lib/selection';
+import {
+  blockLabel,
+  fieldLabel,
+  findField,
+  pageSelection,
+  resolveSelection,
+} from '@/lib/selection';
+import { blockLists, buildTree, insertPointFor, listFieldAt } from '@/lib/tree';
+import { getIn } from '@/lib/values';
 
 import { Breadcrumb } from './Breadcrumb';
 import { ContentDrawer } from './chrome/ContentDrawer';
 import { InfoPanel } from './chrome/InfoPanel';
+import { LayersPanel } from './chrome/LayersPanel';
 import { PublishMenu } from './chrome/PublishMenu';
 import { FieldsPanel } from './FieldsPanel';
+import { BlockPicker, type PickerList } from './lists/BlockPicker';
+import { RowMenu } from './lists/rows';
+import { useListActions } from './lists/useListActions';
 import type { PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
 import { useDraft } from './useDraft';
@@ -76,7 +89,8 @@ export function Editor({
   );
   const [view, setView] = useState<'preview' | 'form'>('preview');
   const [fullScreen, setFullScreen] = useState(false);
-  const [drawer, setDrawer] = useState(false);
+  const [drawer, setDrawer] = useState<'layers' | 'content' | null>(null);
+  const [picker, setPicker] = useState<{ lists: PickerList[]; at: number | null } | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
   const [tab, setTab] = useState<'edit' | 'info' | 'config'>('edit');
   const [busy, setBusy] = useState(false);
@@ -88,6 +102,10 @@ export function Editor({
   const [device, setDevice] = useState<Device>('desktop');
   const [references, setReferences] = useState(initialReferences);
   const frame = useRef<HTMLIFrameElement>(null);
+  // Read by the preview's message handler, which is set up once.
+  const selectedRef = useRef(selected);
+  const inPreviewRef = useRef<ReadonlySet<string>>(new Set());
+  const openPickerRef = useRef<(listPath: string, at: number) => void>(() => {});
   const origin = preview.ok ? preview.origin : null;
 
   const post = useCallback(
@@ -123,6 +141,60 @@ export function Editor({
     [post],
   );
 
+  /** The picker for the blocks list at `listPath`, adding at `at`. */
+  const openPicker = useCallback(
+    (listPath: string, at: number) => {
+      const values = draft.current();
+      const field = listFieldAt(schema, values, listPath);
+      if (field?.type !== 'blocks') return;
+      const named = blockLists(buildTree(schema, values)).find((list) => list.path === listPath);
+      setPicker({
+        lists: [
+          { path: listPath, label: named?.label ?? fieldLabel(field), blocks: field.blocks ?? [] },
+        ],
+        at,
+      });
+    },
+    [schema, draft],
+  );
+  const offerUndo = useCallback(
+    (text: string, undo: () => void) =>
+      setNotice({ tone: 'undo', text, action: { label: 'Undo', run: undo } }),
+    [],
+  );
+  const report = useCallback((text: string) => setNotice({ tone: 'error', text }), []);
+  const lists = useListActions({
+    schema,
+    current: draft.current,
+    changeList: draft.changeList,
+    selected,
+    select,
+    openPicker,
+    offerUndo,
+    report,
+  });
+
+  /** Blocks (left rail): after the selected block, or choose a list (studio.md §8, M4). */
+  const openBlocks = () => {
+    const values = draft.current();
+    const point = insertPointFor(schema, values, selected);
+    if (point) return openPicker(point.list, point.at);
+    setPicker({
+      lists: blockLists(buildTree(schema, values)).map((list) => ({
+        path: list.path,
+        label: list.label,
+        blocks: listFieldAt(schema, values, list.path)?.blocks ?? [],
+      })),
+      at: null,
+    });
+  };
+  const pick = (listPath: string, blockType: string) => {
+    // No place chosen (the Blocks rail without a selection): the end of the chosen list.
+    const at = picker?.at ?? Number.MAX_SAFE_INTEGER;
+    setPicker(null);
+    lists.insertBlock(listPath, at, blockType);
+  };
+
   // Messages from the preview: only from its origin and its window.
   useEffect(() => {
     if (!origin) return;
@@ -132,9 +204,20 @@ export function Editor({
       if (!message) return;
       if (message.type === 'ready') {
         if (message.pageId !== pageId) return;
-        setInPreview(new Set(message.blocks.map((block) => block.path)));
+        const paths = new Set(message.blocks.map((block) => block.path));
+        // A block added a moment ago is on the page now: scroll to it and outline it.
+        const wanted = selectedRef.current;
+        if (wanted && paths.has(wanted) && !inPreviewRef.current.has(wanted)) {
+          post({ source: 'adstia-studio', type: 'select', path: wanted });
+        }
+        inPreviewRef.current = paths;
+        setInPreview(paths);
       } else if (message.type === 'hover') {
         setHovered(message.block);
+      } else if (message.type === 'insert') {
+        // "+" above or below a block in the preview.
+        const row = rowOf(message.path);
+        if (row) openPickerRef.current(row.list, row.index + (message.where === 'after' ? 1 : 0));
       } else {
         // Selected in the preview: it is already outlined there.
         setSelected(message.block.path);
@@ -142,7 +225,12 @@ export function Editor({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [origin, pageId]);
+  }, [origin, pageId, post]);
+
+  useEffect(() => {
+    selectedRef.current = selected;
+    openPickerRef.current = openPicker;
+  }, [selected, openPicker]);
 
   // A reloaded preview (renewed token) shows the current selection again.
   const onFrameLoad = () => {
@@ -198,8 +286,8 @@ export function Editor({
 
   // Success notices go away by themselves; problems stay until dismissed.
   useEffect(() => {
-    if (notice?.tone !== 'success') return;
-    const timer = setTimeout(() => setNotice(null), 5000);
+    if (notice?.tone !== 'success' && notice?.tone !== 'undo') return;
+    const timer = setTimeout(() => setNotice(null), notice.tone === 'undo' ? 10_000 : 5000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -268,6 +356,15 @@ export function Editor({
       ? `https://${site.domain}${live.path}`
       : null;
   const backHref = contentHref(site.slug, folderOfPath(draftPath ?? live.path));
+  // The selected block or array row: the panel header offers its row menu.
+  const selectedRow = (() => {
+    const row = target.path === null ? null : rowOf(target.path);
+    const field = row && listFieldAt(schema, doc, row.list);
+    const rows = row && (getIn(doc, row.list) as unknown[] | undefined);
+    return row && field && Array.isArray(rows)
+      ? { listPath: row.list, field, index: row.index, length: rows.length }
+      : null;
+  })();
   const context: PanelContext = {
     schema,
     doc,
@@ -276,6 +373,7 @@ export function Editor({
     addReferences: (more) => setReferences((current) => ({ ...current, ...more })),
     select,
     setValue: draft.setValue,
+    lists,
     touched: draft.touched,
     serverErrors: draft.serverErrorMap,
   };
@@ -354,9 +452,7 @@ export function Editor({
       {notice && (
         <div
           role={notice.tone === 'error' ? 'alert' : 'status'}
-          className={`flex items-center gap-3 px-4 py-2 text-sm ${
-            notice.tone === 'error' ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'
-          }`}
+          className={`flex items-center gap-3 px-4 py-2 text-sm ${NOTICE_TONE[notice.tone]}`}
         >
           <span className="flex-1">
             {notice.text}
@@ -370,6 +466,18 @@ export function Editor({
               </>
             )}
           </span>
+          {notice.action && (
+            <button
+              type="button"
+              onClick={() => {
+                notice.action!.run();
+                setNotice(null);
+              }}
+              className="rounded-md border border-current px-2.5 py-0.5 text-sm font-semibold hover:bg-white/60"
+            >
+              {notice.action.label}
+            </button>
+          )}
           <button
             type="button"
             aria-label="Dismiss"
@@ -396,10 +504,25 @@ export function Editor({
               onClick={() => setView((current) => (current === 'form' ? 'preview' : 'form'))}
             />
             <RailButton
+              icon="layers"
+              label="Layers"
+              hint="The page’s blocks and rows"
+              pressed={drawer === 'layers'}
+              onClick={() => setDrawer((open) => (open === 'layers' ? null : 'layers'))}
+            />
+            <RailButton
+              icon="blocks"
+              label="Blocks"
+              hint="Add a block after the selected one"
+              pressed={picker !== null}
+              onClick={openBlocks}
+            />
+            <RailButton
               icon="content"
               label="Content"
-              pressed={drawer}
-              onClick={() => setDrawer((open) => !open)}
+              hint="Open another page"
+              pressed={drawer === 'content'}
+              onClick={() => setDrawer((open) => (open === 'content' ? null : 'content'))}
             />
             <div className="mt-auto flex flex-col items-center gap-2">
               <div className="relative">
@@ -445,12 +568,30 @@ export function Editor({
           </nav>
         )}
 
-        {drawer && !fullScreen && (
+        {drawer === 'content' && !fullScreen && (
           <ContentDrawer
             siteId={site.id}
             pageId={pageId}
             onOpen={(id) => void leave(`/sites/${site.slug}/pages/${id}`)}
-            onClose={() => setDrawer(false)}
+            onClose={() => setDrawer(null)}
+          />
+        )}
+        {drawer === 'layers' && !fullScreen && (
+          <LayersPanel
+            schema={schema}
+            doc={doc}
+            selected={selected}
+            select={select}
+            lists={lists}
+            onClose={() => setDrawer(null)}
+          />
+        )}
+        {picker && (
+          <BlockPicker
+            schema={schema}
+            lists={picker.lists}
+            onPick={pick}
+            onClose={() => setPicker(null)}
           />
         )}
 
@@ -552,9 +693,12 @@ export function Editor({
             <div className={view === 'form' ? 'mx-auto w-full max-w-3xl' : ''}>
               <div className="border-b border-slate-200 px-4 py-3">
                 {tab === 'edit' && <Breadcrumb crumbs={selection.crumbs} select={select} />}
-                <h2 className={`text-base font-semibold ${tab === 'edit' ? 'mt-2' : ''}`}>
-                  {panelTitle}
-                </h2>
+                <div className={`flex items-center gap-2 ${tab === 'edit' ? 'mt-2' : ''}`}>
+                  <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{panelTitle}</h2>
+                  {tab === 'edit' && selectedRow && (
+                    <RowMenu actions={lists} place={selectedRow} label={panelTitle} />
+                  )}
+                </div>
                 {tab === 'edit' &&
                   target.path !== null &&
                   !inPreview.has(target.path) &&
@@ -627,10 +771,18 @@ export function Editor({
 }
 
 interface Notice {
-  tone: 'success' | 'error';
+  /** undo: a deletion, with Undo for 10 s. */
+  tone: 'success' | 'error' | 'undo';
   text: string;
   signIn?: boolean;
+  action?: { label: string; run: () => void };
 }
+
+const NOTICE_TONE: Record<Notice['tone'], string> = {
+  success: 'bg-emerald-50 text-emerald-800',
+  error: 'bg-red-50 text-red-800',
+  undo: 'bg-slate-800 text-white',
+};
 
 const STATE_CHIP = {
   published: { label: 'Published', tone: 'bg-emerald-50 text-emerald-700' },
@@ -647,6 +799,9 @@ const RIGHT_TABS: { key: 'edit' | 'info' | 'config'; label: string; icon: IconNa
 const SHORTCUTS: [string, string][] = [
   ['Esc', 'Select the parent'],
   ['⌘ S', 'Save now'],
+  ['⌥ ↑ / ⌥ ↓', 'Move the focused row'],
+  ['⌘ D', 'Duplicate the focused row'],
+  ['⌫', 'Delete the focused row'],
 ];
 
 function findTemplateLabel(schema: StudioSchema, value: unknown): string | null {

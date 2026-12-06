@@ -164,7 +164,7 @@ A plain update of a page with a newer draft would publish or unpublish that draf
 
 ## 13. A4 details (decided while building, 2026-12-06)
 
-**Only what works is shown** (the product owner's rule, §9). History, the avatar of others on the page, Layers, Blocks and Schedule arrive with `studio.md` milestones 4–6 and are left out until then, not shown disabled.
+**Only what works is shown** (the product owner's rule, §9). History, the avatar of others on the page, Layers, Blocks and Schedule arrive with `studio.md` milestones 4–6 and are left out until then, not shown disabled. Layers and Blocks came with milestone 4 (`studio.md` §8): the left rail now reads Form, Layers, Blocks, Content.
 
 **Top bar:** "← <site>" (to the content list, in the page's folder), page name and path, status chip (_Published_, _Changed_ since published, _Draft_: as in the content list), save status with **Save now**, **Open** (the preview in a new tab; "View live" too when published), **Publish ▾** (Publish; Unpublish in the menu when the page is live).
 
