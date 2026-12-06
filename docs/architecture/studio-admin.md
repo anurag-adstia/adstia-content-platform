@@ -56,6 +56,8 @@ A dark left sidebar, as in Storyblok:
 
 ## 6. Page editor chrome
 
+> **Revised 2026-12-07:** the editor now lives inside Content, with the site's sidebar as icons and a breadcrumb top bar; see [studio-editor-in-content.md](studio-editor-in-content.md).
+
 The editor from `studio.md` (preview + fields) gets Storyblok's frame:
 
 - **Top bar:** page name and slug · save status (autosave stays: "Saved 3 s ago"; Storyblok's Save button becomes "Save now", which saves at once) · **History** · avatar of who else has the page open (milestone 6, locking) · open the page in a new tab · status icon · **Publish ▾** (Publish, Unpublish, Schedule).
@@ -179,3 +181,24 @@ A plain update of a page with a newer draft would publish or unpublish that draf
 **Preview toolbar:** Desktop · Tablet · Mobile · Full screen (preview only, rails and panel hidden; Escape or the button leaves it), and the page's public address.
 
 **Right rail:** **Edit**: the fields panel; at page level the content fields only, titled with the template ("Legal page"); a selected block keeps its name. **Info**: id, address, template, status, created, last update and who made it (activity log), first and last published. **Config**: the page settings Payload shows in its sidebar (template, folder, slug, source, publishing dates), always the page's, whatever is selected.
+
+## 14. Assets (built 2026-12-07)
+
+The site's media library at `/admin/studio/sites/<slug>/assets`, in the sidebar after Content; the dashboard's Assets card opens it.
+
+- **Grid**, newest first, 48 at a time with Load more. Each card shows the thumbnail (or "PDF"), the file name and the alt text; legacy files without alt text say so in amber.
+- **Search** by file name, alt text or title, and a **type filter** (all, images, PDFs), both in the address like the content list.
+- **Upload:** the Upload button, or a file dropped anywhere on the page, opens a form with the file and its alt text (required). It goes straight to Payload's `POST /api/media`, with the same checks as the editor's upload (types, 10 MB, no SVG).
+- **Details** (click a file): preview, type, size, dimensions, upload date, the address with Copy, and the alt text and title, which can be changed and saved.
+- **Not here:** replacing a file, its focal point and deleting it stay in Payload's form, linked from the details. Deleting removes the file from every page that uses it, and the studio cannot show where a file is used yet.
+- **Access:** members of the site only (the list checks the site role; Payload's access checks every read and save).
+
+## 15. Block library (built 2026-12-07)
+
+A read-only catalogue at `/admin/studio/sites/<slug>/blocks`, in the sidebar after Content; the dashboard's Blocks card opens it. Blocks stay in code (§9).
+
+- **Table** of every block: name and slug, where it can be added, its number of fields, and how many of the site's pages use it. Search by name, filter (all, used, not used) and sort (name, most used), all in the browser: the list is small.
+- **Where it can be added** comes from the schema: every blocks field and every rich-text field naming the block, as a path ("Page Section › Inner Section", "Tabs › Items › Content (rich text)").
+- **Usage** counts the site's pages (latest drafts) whose content has the block anywhere: in block lists or inside rich text. One read of the site's pages per visit (about 100 pages here).
+- **Details** (click a block): where it can be added, its fields (required ones marked) and the pages that use it, each opening in the editor.
+- **Not here:** thumbnails (open question §11 in studio.md) and editing block definitions.
