@@ -10,79 +10,10 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { ShowRule } from '@adstia/blocks';
+import type { StudioBlock, StudioField, StudioOption, StudioSchema, StudioTab } from '@adstia/sdk';
 import type { Block, Field, SanitizedConfig } from 'payload';
 
 import { showRuleOf } from './showWhen';
-
-export type StudioFieldType =
-  | 'text'
-  | 'textarea'
-  | 'number'
-  | 'checkbox'
-  | 'select'
-  | 'radio'
-  | 'date'
-  | 'upload'
-  | 'relationship'
-  | 'array'
-  | 'blocks'
-  | 'group'
-  | 'row'
-  | 'collapsible'
-  | 'tabs'
-  | 'richText';
-
-export interface StudioOption {
-  label: string;
-  value: string;
-}
-
-export interface StudioTab {
-  name?: string;
-  label?: string;
-  description?: string;
-  showWhen?: ShowRule;
-  fields: StudioField[];
-}
-
-export interface StudioField {
-  type: StudioFieldType;
-  /** Absent for layout fields (row, collapsible, tabs) and unnamed groups. */
-  name?: string;
-  label?: string | false;
-  description?: string;
-  required?: boolean;
-  readOnly?: boolean;
-  /** Not shown to editors (system fields such as _status, timestamps). */
-  hidden?: boolean;
-  /** Shown in the sidebar in Payload's admin; the studio puts these under page settings. */
-  position?: 'sidebar';
-  width?: string;
-  showWhen?: ShowRule;
-  defaultValue?: unknown;
-  hasMany?: boolean;
-  min?: number;
-  max?: number;
-  minLength?: number;
-  maxLength?: number;
-  minRows?: number;
-  maxRows?: number;
-  options?: StudioOption[];
-  relationTo?: string | string[];
-  filterOptions?: Record<string, unknown>;
-  /** Only documents of the page's own site can be chosen (multi-tenant collections). */
-  sameSite?: boolean;
-  /** Blocks a blocks field, or a rich-text field, accepts (slugs). */
-  blocks?: string[];
-  labels?: { singular?: string; plural?: string };
-  pickerAppearance?: string;
-  initCollapsed?: boolean;
-  /** A field the studio never edits, and why (see SYSTEM_FIELDS). */
-  system?: string;
-  fields?: StudioField[];
-  tabs?: StudioTab[];
-}
 
 /**
  * Top-level page fields the studio never edits, with the reason it shows instead. Only these
@@ -92,19 +23,6 @@ const SYSTEM_FIELDS: Record<string, string> = {
   site: 'Set from the site being edited; moving a page to another site is done in the admin.',
   _status: 'Draft or published: changed by Save and Publish, not edited as a field.',
 };
-
-export interface StudioBlock {
-  slug: string;
-  labels: { singular: string; plural: string };
-  fields: StudioField[];
-}
-
-export interface StudioSchema {
-  /** Changes whenever the schema does; the studio reloads its forms when it changes. */
-  version: string;
-  pages: StudioField[];
-  blocks: Record<string, StudioBlock>;
-}
 
 export class StudioSchemaError extends Error {
   constructor(path: string, problem: string) {

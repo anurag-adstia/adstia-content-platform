@@ -1,0 +1,326 @@
+'use client';
+
+import { evaluateShowRule } from '@adstia/blocks';
+import type { StudioField, StudioSchema } from '@adstia/sdk';
+import { createContext, useContext, useState, type ReactNode } from 'react';
+
+import { displayValue, embeddedBlocks, richTextExcerpt, rowSummary } from '@/lib/display';
+import { blockLabel, fieldLabel, type Target } from '@/lib/selection';
+
+type Data = Record<string, unknown>;
+
+interface PanelContext {
+  schema: StudioSchema;
+  /** The whole page: what "document" show/hide rules read. */
+  doc: Data;
+  select: (path: string) => void;
+}
+
+const Panel = createContext<PanelContext | null>(null);
+const usePanel = () => {
+  const context = useContext(Panel);
+  if (!context) throw new Error('FieldView outside FieldsPanel');
+  return context;
+};
+
+const isRecord = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const join = (base: string, name: string) => (base ? `${base}.${name}` : name);
+
+/** "a.b.3" → "a.b" (the data level a whole-list target lives at). */
+const parentOf = (path: string) => path.split('.').slice(0, -1).join('.');
+
+/**
+ * The fields of what is selected, read-only (milestone 2): the page's own fields when nothing is
+ * selected, else the selected block or field area. Lists of blocks, array rows and blocks inside
+ * rich text open when clicked, and are selected in the preview too.
+ */
+export function FieldsPanel({
+  schema,
+  doc,
+  target,
+  select,
+}: {
+  schema: StudioSchema;
+  doc: Data;
+  target: Target;
+  select: (path: string) => void;
+}) {
+  let body: ReactNode;
+  if (target.kind === 'page') {
+    const main = target.fields.filter((field) => field.position !== 'sidebar');
+    const sidebar = target.fields.filter((field) => field.position === 'sidebar');
+    body = (
+      <>
+        <FieldList fields={main} data={target.data} base="" />
+        <Section title="Page details">
+          <FieldList fields={sidebar} data={target.data} base="" />
+        </Section>
+      </>
+    );
+  } else if (
+    target.kind === 'field' &&
+    target.fields.length === 1 &&
+    target.fields[0] === target.field
+  ) {
+    // A whole list (array or blocks field): its rows.
+    body = <FieldList fields={target.fields} data={target.data} base={parentOf(target.path)} />;
+  } else {
+    body = <FieldList fields={target.fields} data={target.data} base={target.path} />;
+  }
+  return <Panel.Provider value={{ schema, doc, select }}>{body}</Panel.Provider>;
+}
+
+function FieldList({ fields, data, base }: { fields: StudioField[]; data: Data; base: string }) {
+  return (
+    <div className="space-y-4">
+      {fields.map((field, index) => (
+        <FieldView
+          key={field.name ?? `${field.type}-${index}`}
+          field={field}
+          data={data}
+          base={base}
+        />
+      ))}
+    </div>
+  );
+}
+
+function useShown(field: Pick<StudioField, 'showWhen' | 'hidden'>, data: Data) {
+  const { doc } = usePanel();
+  if (field.hidden) return false;
+  return field.showWhen ? evaluateShowRule(field.showWhen, doc, data) : true;
+}
+
+function FieldView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
+  const shown = useShown(field, data);
+  if (!shown) return null;
+
+  switch (field.type) {
+    case 'row':
+      return (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FieldList fields={field.fields ?? []} data={data} base={base} />
+        </div>
+      );
+    case 'collapsible':
+      return (
+        <Section title={fieldLabel(field)} initiallyOpen={!field.initCollapsed}>
+          <FieldList fields={field.fields ?? []} data={data} base={base} />
+        </Section>
+      );
+    case 'tabs':
+      return <TabsView field={field} data={data} base={base} />;
+    case 'group': {
+      const value = field.name ? data[field.name] : data;
+      const inner = field.name ? join(base, field.name) : base;
+      return (
+        <Section title={fieldLabel(field)} description={field.description}>
+          <FieldList fields={field.fields ?? []} data={isRecord(value) ? value : {}} base={inner} />
+        </Section>
+      );
+    }
+    case 'array':
+    case 'blocks':
+      return <ListView field={field} data={data} base={base} />;
+    case 'richText':
+      return <RichTextView field={field} data={data} base={base} />;
+    default:
+      return <ValueView field={field} value={field.name ? data[field.name] : undefined} />;
+  }
+}
+
+function Label({ field }: { field: StudioField }) {
+  return (
+    <div className="mb-1">
+      <span className="text-xs font-semibold text-slate-700">
+        {fieldLabel(field)}
+        {field.required && <span className="text-red-600"> *</span>}
+      </span>
+      {field.description && <p className="text-xs text-slate-500">{field.description}</p>}
+    </div>
+  );
+}
+
+function ValueView({ field, value }: { field: StudioField; value: unknown }) {
+  const text = displayValue(field, value);
+  return (
+    <div>
+      <Label field={field} />
+      <div
+        className={`rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words whitespace-pre-wrap ${
+          text === null ? 'text-slate-400' : 'text-slate-800'
+        }`}
+      >
+        {text ?? 'Empty'}
+      </div>
+    </div>
+  );
+}
+
+function TabsView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
+  const { doc } = usePanel();
+  const tabs = (field.tabs ?? []).filter((tab) =>
+    tab.showWhen ? evaluateShowRule(tab.showWhen, doc, data) : true,
+  );
+  const [active, setActive] = useState(0);
+  const tab = tabs[Math.min(active, tabs.length - 1)];
+  if (!tab) return null;
+  const value = tab.name ? data[tab.name] : data;
+  return (
+    <div>
+      <div role="tablist" className="mb-4 flex flex-wrap gap-1 border-b border-slate-200">
+        {tabs.map((item, index) => (
+          <button
+            key={item.name ?? item.label ?? index}
+            type="button"
+            role="tab"
+            aria-selected={item === tab}
+            onClick={() => setActive(index)}
+            className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold ${
+              item === tab
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {item.label ?? (item.name ? fieldLabel({ name: item.name }) : `Tab ${index + 1}`)}
+          </button>
+        ))}
+      </div>
+      {tab.description && <p className="mb-3 text-xs text-slate-500">{tab.description}</p>}
+      <FieldList
+        fields={tab.fields}
+        data={isRecord(value) ? value : {}}
+        base={tab.name ? join(base, tab.name) : base}
+      />
+    </div>
+  );
+}
+
+function ListView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
+  const { schema } = usePanel();
+  const path = join(base, field.name ?? '');
+  const rows = Array.isArray(field.name && data[field.name])
+    ? (data[field.name!] as unknown[])
+    : [];
+  return (
+    <div>
+      <Label field={field} />
+      {rows.length === 0 ? (
+        <p className="rounded-md border border-dashed border-slate-300 px-3 py-2 text-sm text-slate-400">
+          No {field.type === 'blocks' ? 'blocks' : 'items'}
+        </p>
+      ) : (
+        <ul className="space-y-1">
+          {rows.map((row, index) => {
+            if (!isRecord(row)) return null;
+            const block =
+              field.type === 'blocks' ? schema.blocks[String(row.blockType)] : undefined;
+            const title =
+              field.type === 'blocks'
+                ? blockLabel(schema, row.blockType)
+                : `${field.labels?.singular ?? fieldLabel(field)} ${index + 1}`;
+            const summary = rowSummary(block?.fields ?? field.fields ?? [], row);
+            return (
+              <li key={typeof row.id === 'string' ? row.id : index}>
+                <RowButton path={`${path}.${index}`} title={title} summary={summary} />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RichTextView({ field, data, base }: { field: StudioField; data: Data; base: string }) {
+  const { schema } = usePanel();
+  const value = field.name ? data[field.name] : undefined;
+  const path = join(base, field.name ?? '');
+  const text = richTextExcerpt(value);
+  const blocks = embeddedBlocks(value);
+  return (
+    <div>
+      <Label field={field} />
+      <div
+        className={`rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm ${
+          text ? 'text-slate-800' : 'text-slate-400'
+        }`}
+      >
+        {text || 'Empty'}
+      </div>
+      {blocks.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {blocks.map((block) => (
+            <li key={block.id}>
+              <RowButton
+                path={`${path}#${block.id}`}
+                title={blockLabel(schema, block.blockType)}
+                summary={rowSummary(schema.blocks[block.blockType]?.fields ?? [], block.data)}
+                note="in text"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function RowButton({
+  path,
+  title,
+  summary,
+  note,
+}: {
+  path: string;
+  title: string;
+  summary: string | null;
+  note?: string;
+}) {
+  const { select } = usePanel();
+  return (
+    <button
+      type="button"
+      onClick={() => select(path)}
+      className="flex w-full items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-slate-800">
+          {title}
+          {note && <span className="ml-2 text-xs font-normal text-slate-400">{note}</span>}
+        </span>
+        {summary && <span className="block truncate text-xs text-slate-500">{summary}</span>}
+      </span>
+      <span aria-hidden className="text-slate-400">
+        ›
+      </span>
+    </button>
+  );
+}
+
+function Section({
+  title,
+  description,
+  initiallyOpen = true,
+  children,
+}: {
+  title: string;
+  description?: string;
+  initiallyOpen?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <details open={initiallyOpen} className="group rounded-md border border-slate-200">
+      <summary className="cursor-pointer list-none px-3 py-2 text-xs font-semibold tracking-wide text-slate-600 uppercase select-none">
+        <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
+        {title}
+      </summary>
+      <div className="border-t border-slate-200 p-3">
+        {description && <p className="mb-3 text-xs text-slate-500">{description}</p>}
+        {children}
+      </div>
+    </details>
+  );
+}

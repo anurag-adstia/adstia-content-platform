@@ -377,6 +377,61 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(tsx@4.23.15))
 
+  frontend/studio:
+    dependencies:
+      '@adstia/blocks':
+        specifier: workspace:*
+        version: link:../../packages/blocks
+      '@adstia/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@adstia/sdk':
+        specifier: workspace:*
+        version: link:../../packages/sdk
+      '@adstia/types':
+        specifier: workspace:*
+        version: link:../../packages/types
+      next:
+        specifier: 16.5.0
+        version: 16.5.0(@babel/core@7.29.17(supports-color@8.1.1))(@types/node@24.19.4)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.108.2)
+      react:
+        specifier: ^19.2.9
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.2.9
+        version: 19.3.1(react@19.3.1)
+      server-only:
+        specifier: ^0.0.1
+        version: 0.0.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.3.5
+        version: 4.3.5
+      '@types/node':
+        specifier: ^24
+        version: 24.19.4
+      '@types/react':
+        specifier: ^19
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19
+        version: 19.3.0(@types/react@19.3.3)
+      eslint:
+        specifier: ^9
+        version: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)
+      tailwindcss:
+        specifier: ^4.3.5
+        version: 4.3.5
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.4)(happy-dom@20.14.6)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.108.2)(tsx@4.23.15))
+
   frontend/web:
     dependencies:
       '@adstia/config':
@@ -544,6 +599,9 @@ importers:
 
   packages/sdk:
     dependencies:
+      '@adstia/blocks':
+        specifier: workspace:*
+        version: link:../blocks
       '@adstia/types':
         specifier: workspace:*
         version: link:../types

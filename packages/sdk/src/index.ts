@@ -1,6 +1,7 @@
 import type { HealthStatus } from '@adstia/types';
 import { createContentApi } from './content.js';
 import { createHttp, type ClientOptions } from './http.js';
+import { createStudioApi } from './studioApi.js';
 
 export { HttpError } from './http.js';
 export type { ClientOptions } from './http.js';
@@ -31,6 +32,21 @@ export {
   type StudioMessage,
 } from './studio.js';
 export type {
+  StudioBlock,
+  StudioField,
+  StudioFieldType,
+  StudioOption,
+  StudioSchema,
+  StudioTab,
+} from './studioSchema.js';
+export type {
+  LoginResult,
+  PageListItem,
+  PreviewTokenResponse,
+  StudioApi,
+  StudioSession,
+} from './studioApi.js';
+export type {
   ArticleSummary,
   CacheOptions,
   ContentApi,
@@ -47,6 +63,14 @@ export function createCmsClient(options: ClientOptions) {
     health: () => request<HealthStatus>('/health', { cache: 'no-store' }),
     content: createContentApi(request),
   };
+}
+
+/**
+ * Client for the studio's calls to backend/cms. Create one per request with the editor's JWT
+ * (`authorization: 'JWT <token>'`); only `login` works without it.
+ */
+export function createStudioClient(options: ClientOptions) {
+  return createStudioApi(createHttp(options));
 }
 
 /** Client for backend/api (NestJS). */

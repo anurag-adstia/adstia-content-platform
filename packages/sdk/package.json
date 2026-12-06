@@ -20,6 +20,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@adstia/blocks": "workspace:*",
     "@adstia/types": "workspace:*"
   },
   "peerDependencies": {},
