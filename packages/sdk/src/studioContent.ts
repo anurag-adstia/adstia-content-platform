@@ -17,12 +17,15 @@ export interface LastEditor {
 }
 
 export interface FolderRow {
+  /** 0 for the Authors folder, which is not a folder record (`virtual`). */
   id: number;
   name: string;
   slug: string | null;
   path: string | null;
   updatedAt: string;
   lastEditor: LastEditor | null;
+  /** The Authors folder: the site's authors, listed as a folder (no record of its own). */
+  virtual?: true;
 }
 
 export interface PageRow {
@@ -34,6 +37,8 @@ export interface PageRow {
   status: ContentStatus;
   updatedAt: string;
   lastEditor: LastEditor | null;
+  /** An author, in the Authors folder (pages leave it out). */
+  collection?: 'authors';
 }
 
 /** GET /api/studio/content */
@@ -70,7 +75,7 @@ export interface ContentParams {
 }
 
 export interface ContentItem {
-  collection: 'pages' | 'folders';
+  collection: 'pages' | 'folders' | 'authors';
   id: number;
 }
 

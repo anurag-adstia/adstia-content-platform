@@ -226,6 +226,37 @@ describe('milestone 6: locks, history, schedule', () => {
   });
 });
 
+describe('authors (studio-editor-in-content.md §7)', () => {
+  it('save, lock, publish and keep the history of an author like a page', async () => {
+    const author = await payload.create({
+      collection: 'authors',
+      data: { site: siteA, name: 'Local Author', _status: 'published' },
+      ...asSuper,
+    });
+    const ref = { collection: 'authors' as const, id: author.id };
+    const a = studioAs(payload, editorA);
+    const b = studioAs(payload, editorB);
+    expect(await a.openLock(ref)).toEqual({ ok: true });
+    expect(await a.saveDraft(ref, { jobTitle: 'Editor' })).toMatchObject({
+      ok: true,
+      doc: { id: author.id, jobTitle: 'Editor', _status: 'draft' },
+    });
+    expect(await a.page(ref)).toMatchObject({ name: 'Local Author', jobTitle: 'Editor' });
+    expect(await a.livePage(ref)).toMatchObject({
+      _status: 'published',
+      path: '/authors/local-author',
+    });
+    expect(await a.setPageStatus(ref, 'published')).toMatchObject({ ok: true });
+    expect((await a.versions(ref)).length).toBeGreaterThan(1);
+    // A page with the same id is not the author: the lock is the author's only.
+    expect(await a.checkLock({ collection: 'pages', id: author.id })).toEqual({ ok: true });
+    // Another site's editor cannot read or change it.
+    expect(await b.page(ref)).toBeNull();
+    expect((await b.saveDraft(ref, { jobTitle: 'Nope' })).ok).toBe(false);
+    await a.releaseLock(ref);
+  });
+});
+
 describe('assets', () => {
   let mediaId: number;
   beforeAll(async () => {

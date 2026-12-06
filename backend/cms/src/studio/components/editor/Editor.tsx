@@ -15,13 +15,15 @@ import { restorePageVersion } from '@/studio/publishing-actions';
 import { Icon, type IconName } from '@/studio/components/shell/icons';
 import { useLeaveGuard } from '@/studio/components/shell/leaveGuard';
 import {
+  AUTHORS_FOLDER_PATH,
   contentHref,
   editorHref,
   folderCrumbs,
   folderOfPath,
   listKeyOf,
 } from '@/studio/lib/content';
-import { pageFormHref } from '@/studio/lib/entry';
+import { payloadFormHref } from '@/studio/lib/entry';
+import type { EditedCollection } from '@/studio/lib/docRef';
 import { rowOf } from '@/studio/lib/lists';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
 import type { References } from '@/studio/lib/references';
@@ -81,6 +83,7 @@ export function Editor({
   preview: initialPreview,
   references: initialReferences,
   folders,
+  collection = 'pages',
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -92,6 +95,11 @@ export function Editor({
   references: References;
   /** The site's folders, for the breadcrumb's names. */
   folders: { name: string; path: string }[];
+  /**
+   * What is edited: a page, or an author (studio-editor-in-content.md §7). An author has no
+   * preview in the studio yet, so it opens in the form view; `schema` has its fields as root.
+   */
+  collection?: EditedCollection;
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -99,7 +107,9 @@ export function Editor({
   const [changed, setChanged] = useState(
     initialLive.status === 'published' && initialDoc._status !== 'published',
   );
-  const [view, setView] = useState<'preview' | 'form'>('preview');
+  const docRef = useMemo(() => ({ collection, id: pageId }), [collection, pageId]);
+  const formOnly = collection !== 'pages';
+  const [view, setView] = useState<'preview' | 'form'>(formOnly ? 'form' : 'preview');
   const [fullScreen, setFullScreen] = useState(false);
   const [drawer, setDrawer] = useState<'layers' | 'content' | null>(null);
   const [picker, setPicker] = useState<{
@@ -141,8 +151,8 @@ export function Editor({
     setChanged(true);
     refreshPreview();
   }, [refreshPreview]);
-  const draft = useDraft(pageId, initialDoc, onSaved);
-  const { lock, takeOver } = usePageLock(pageId, draft.status.status === 'locked', draft.resume);
+  const draft = useDraft(docRef, initialDoc, onSaved);
+  const { lock, takeOver } = usePageLock(docRef, draft.status.status === 'locked', draft.resume);
   const doc = draft.values;
 
   const selection = useMemo(
@@ -344,7 +354,7 @@ export function Editor({
       });
       return;
     }
-    const outcome = await setPageStatus(pageId, status).catch(
+    const outcome = await setPageStatus(docRef, status).catch(
       () => ({ kind: 'unavailable' }) as const,
     );
     setBusy(false);
@@ -360,14 +370,14 @@ export function Editor({
         text:
           status === 'published'
             ? `Published at ${String(path)}.`
-            : 'Unpublished: the page is off the site.',
+            : `Unpublished: the ${formOnly ? 'author page' : 'page'} is off the site.`,
       });
     } else if (outcome.kind === 'refused') {
       draft.showErrors(outcome.fieldErrors);
       if (outcome.fieldErrors.length) setTab('edit');
       setNotice({ tone: 'error', text: outcome.message });
     } else if (outcome.kind === 'locked') {
-      setNotice({ tone: 'error', text: 'Another editor has this page: nothing was changed.' });
+      setNotice({ tone: 'error', text: 'Another editor has this: nothing was changed.' });
     } else if (outcome.kind === 'signed-out') {
       setNotice({ tone: 'error', text: 'Your session has ended.', signIn: true });
     } else {
@@ -376,7 +386,9 @@ export function Editor({
   };
 
   const target = selection.target;
-  const templateLabel = findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page');
+  const templateLabel = formOnly
+    ? 'Author'
+    : (findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page'));
   const title =
     target.kind === 'page'
       ? templateLabel
@@ -389,7 +401,8 @@ export function Editor({
     live.status === 'published' && site.domain && live.path !== null
       ? `https://${site.domain}${live.path}`
       : null;
-  const folderPath = folderOfPath(draftPath ?? live.path);
+  const folderPath =
+    collection === 'authors' ? AUTHORS_FOLDER_PATH : folderOfPath(draftPath ?? live.path);
   const backHref = contentHref(site.slug, folderPath);
   /** Close: the list the page was opened from (this tab), or the page's folder (§3.2). */
   const close = () => {
@@ -398,7 +411,7 @@ export function Editor({
   };
   const crumbs = folderCrumbs(folderPath, folders);
   // The page moved folder while open: the address follows, without a reload.
-  const address = editorHref(site.slug, pageId, draftPath);
+  const address = editorHref(site.slug, pageId, draftPath, collection);
   useEffect(() => {
     if (window.location.pathname !== address) {
       window.history.replaceState(null, '', address + window.location.search);
@@ -449,7 +462,7 @@ export function Editor({
       });
       return;
     }
-    const result = await restorePageVersion(pageId, versionId).catch(() => ({
+    const result = await restorePageVersion(docRef, versionId).catch(() => ({
       ok: false as const,
       message: 'The CMS cannot be reached. Try again.',
     }));
@@ -510,12 +523,12 @@ export function Editor({
           <Icon name="save" width={16} height={16} /> Save now
         </button>
         <a
-          href={pageFormHref(pageId)}
+          href={payloadFormHref(docRef)}
           onClick={(event) => {
             event.preventDefault();
-            void leave(pageFormHref(pageId));
+            void leave(payloadFormHref(docRef));
           }}
-          title="Open this page in Payload's form (saves first)"
+          title="Open this in Payload's form (saves first)"
           className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
         >
           <Icon name="form" width={14} height={14} /> Edit as form
@@ -543,7 +556,7 @@ export function Editor({
           </a>
         )}
         <PublishMenu
-          pageId={pageId}
+          doc={docRef}
           live={live.status === 'published'}
           changed={changed}
           busy={busy}
@@ -638,14 +651,15 @@ export function Editor({
             aria-label="Editor tools"
             className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-3"
           >
-            <RailButton
-              icon="form"
-              label="Form"
-              hint="Fields only, without the preview"
-
-              pressed={view === 'form'}
-              onClick={() => setView((current) => (current === 'form' ? 'preview' : 'form'))}
-            />
+            {!formOnly && (
+              <RailButton
+                icon="form"
+                label="Form"
+                hint="Fields only, without the preview"
+                pressed={view === 'form'}
+                onClick={() => setView((current) => (current === 'form' ? 'preview' : 'form'))}
+              />
+            )}
             <RailButton
               icon="layers"
               label="Layers"
@@ -802,7 +816,7 @@ export function Editor({
                       {' '}
                       <a
                         className="text-teal-700 underline"
-                        href={`/admin/login?redirect=${encodeURIComponent(editorHref(site.slug, pageId, draftPath))}`}
+                        href={`/admin/login?redirect=${encodeURIComponent(editorHref(site.slug, pageId, draftPath, collection))}`}
                         target="_blank"
                         rel="noopener"
                       >
@@ -849,7 +863,9 @@ export function Editor({
                 )}
                 {tab === 'config' && (
                   <p className="mt-1 text-xs text-slate-500">
-                    Template, address and publishing: always the page’s own.
+                    {formOnly
+                      ? 'Address and publishing: always the author’s own.'
+                      : 'Template, address and publishing: always the page’s own.'}
                   </p>
                 )}
               </div>
@@ -866,7 +882,7 @@ export function Editor({
                 )}
                 {tab === 'history' && (
                   <HistoryPanel
-                    pageId={pageId}
+                    doc={docRef}
                     updatedAt={draft.meta.updatedAt}
                     busy={busy}
                     onRestore={restore}
@@ -875,7 +891,7 @@ export function Editor({
                 {tab === 'info' && (
                   <InfoPanel
                     siteId={site.id}
-                    pageId={pageId}
+                    doc={docRef}
                     template={templateLabel}
                     status={STATE_CHIP[state].label}
                     draftPath={draftPath}

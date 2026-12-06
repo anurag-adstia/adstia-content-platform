@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
@@ -22,13 +23,13 @@ export type PageLock =
  * The page's lock (studio.md §5, milestone 6), shared with Payload's form: taken on opening,
  * released on leaving, checked every 30 s and whenever a save is refused because of it.
  */
-export function usePageLock(pageId: number, saveRefused: boolean, onTaken: () => void) {
+export function usePageLock(doc: DocRef, saveRefused: boolean, onTaken: () => void) {
   const [lock, setLock] = useState<PageLock>({ state: 'opening' });
   const held = useRef(false);
 
   useEffect(() => {
     let current = true;
-    openPageLock(pageId)
+    openPageLock(doc)
       .catch(() => ({ ok: false as const }))
       .then((result) => {
         if (!current) return;
@@ -41,22 +42,22 @@ export function usePageLock(pageId: number, saveRefused: boolean, onTaken: () =>
           setLock({ state: 'unknown' });
         }
       });
-    const release = () => void releasePageLock(pageId);
+    const release = () => void releasePageLock(doc);
     window.addEventListener('pagehide', release);
     return () => {
       current = false;
       window.removeEventListener('pagehide', release);
       release();
     };
-  }, [pageId]);
+  }, [doc]);
 
   const check = useCallback(async () => {
-    const result = await checkPageLock(pageId).catch(() => null);
+    const result = await checkPageLock(doc).catch(() => null);
     if (result && !result.ok && 'by' in result) {
       setLock({ state: 'other', by: result.by, lost: held.current });
     }
     return result;
-  }, [pageId]);
+  }, [doc]);
 
   // Someone may take the page over from Payload's form or another studio tab.
   useEffect(() => {
@@ -66,13 +67,13 @@ export function usePageLock(pageId: number, saveRefused: boolean, onTaken: () =>
   }, [lock.state, check]);
 
   const takeOver = useCallback(async () => {
-    const result = await takePageLock(pageId).catch(() => ({ ok: false }));
+    const result = await takePageLock(doc).catch(() => ({ ok: false }));
     if (!result.ok) return false;
     held.current = true;
     setLock({ state: 'mine' });
     onTaken();
     return true;
-  }, [pageId, onTaken]);
+  }, [doc, onTaken]);
 
   // A save refused because of a lock: say who has the page. If their lock has just run out,
   // the page is free again: take it and save.

@@ -27,14 +27,14 @@ export interface ActivityLine {
   did: string;
   target: string;
   path: string | null;
-  /** Where the entry opens: the page in the editor, unless it was deleted or is not a page. */
+  /** Where the entry opens: the page or author in the editor, unless deleted or a folder. */
   href: string | null;
   at: string;
 }
 
 /** One activity entry as the dashboard shows it (studio-admin.md §4). */
 export function activityLine(entry: ActivityEntry, siteSlug: string): ActivityLine {
-  const opens = entry.docCollection === 'pages' && entry.action !== 'deleted';
+  const opens = entry.docCollection !== 'folders' && entry.action !== 'deleted';
   return {
     id: entry.id,
     action: entry.action,
@@ -42,7 +42,14 @@ export function activityLine(entry: ActivityEntry, siteSlug: string): ActivityLi
     did: `${VERBS[entry.action]} ${KINDS[entry.docCollection]}`.trim(),
     target: entry.docName || `#${entry.docId}`,
     path: entry.docPath ?? null,
-    href: opens ? editorHref(siteSlug, entry.docId, entry.docPath) : null,
+    href: opens
+      ? editorHref(
+          siteSlug,
+          entry.docId,
+          entry.docPath,
+          entry.docCollection === 'authors' ? 'authors' : 'pages',
+        )
+      : null,
     at: entry.updatedAt,
   };
 }

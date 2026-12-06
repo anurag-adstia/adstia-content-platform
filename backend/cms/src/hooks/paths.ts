@@ -227,6 +227,13 @@ export const resolveFolderPath: CollectionBeforeValidateHook = async ({
   }
 
   data.path = slug ? joinPath(parentPath, slug) : null;
+  // Author pages live at /authors, and the studio shows them there as a folder of their own.
+  if (data.path === AUTHORS_BASE_PATH) {
+    throw new ValidationError({
+      collection: 'folders',
+      errors: [{ path: 'slug', message: `${AUTHORS_BASE_PATH} is where author pages live.` }],
+    });
+  }
   if (data.path && site !== null) {
     const { docs } = await req.payload.find({
       collection: 'folders',

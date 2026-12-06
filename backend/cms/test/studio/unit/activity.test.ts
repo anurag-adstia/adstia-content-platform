@@ -28,13 +28,20 @@ describe('activityLine', () => {
     expect(activityLine(entry({ action: 'updated' }), 'ap').did).toBe('edited');
   });
 
-  it('does not link deleted pages, folders or authors', () => {
+  it('does not link deleted documents or folders', () => {
     expect(activityLine(entry({ action: 'deleted' }), 'ap').href).toBeNull();
     const folder = activityLine(entry({ docCollection: 'folders', action: 'created' }), 'ap');
     expect(folder).toMatchObject({ did: 'created the folder', href: null });
     expect(activityLine(entry({ docCollection: 'authors' }), 'ap').did).toBe(
       'published the author',
     );
+  });
+
+  it('opens authors in the Authors folder', () => {
+    const line = activityLine(entry({ docCollection: 'authors', docPath: '/authors/jo' }), 'ap');
+    expect(line.href).toBe('/admin/studio/sites/ap/content/authors/~/42');
+    const deleted = activityLine(entry({ docCollection: 'authors', action: 'deleted' }), 'ap');
+    expect(deleted.href).toBeNull();
   });
 
   it('names the system, and falls back to the id', () => {

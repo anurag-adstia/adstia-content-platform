@@ -9,6 +9,10 @@ const richText = (name: string, blocks: string[]): StudioField => ({
 
 export const schema: StudioSchema = {
   version: 'test',
+  authors: [
+    { type: 'text', name: 'name', required: true },
+    { type: 'text', name: 'jobTitle' },
+  ],
   collections: {
     authors: {
       slug: 'authors',

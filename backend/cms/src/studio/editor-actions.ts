@@ -4,6 +4,7 @@ import type { ActivityEntry, LivePage, PageRow } from '@adstia/sdk';
 
 import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor } from '@/studio/lib/cms';
+import { docRefOf, nounOf, type DocRef } from '@/studio/lib/docRef';
 
 /** Server actions of the editor's frame (studio-admin.md §6, §13). */
 
@@ -15,16 +16,17 @@ const positive = (value: unknown): value is number =>
  * changes first (Autosave.flush), so what is published is what the editor sees.
  */
 export async function setPageStatus(
-  pageId: number,
+  doc: DocRef,
   status: 'published' | 'draft',
 ): Promise<SaveOutcome> {
-  if (!positive(pageId) || (status !== 'published' && status !== 'draft')) {
+  const ref = docRefOf(doc);
+  if (!ref || (status !== 'published' && status !== 'draft')) {
     return { kind: 'refused', message: 'Bad request.', fieldErrors: [] };
   }
   const cms = await actionEditor();
   if (!cms) return { kind: 'signed-out' };
   try {
-    const result = await cms.setPageStatus(pageId, status);
+    const result = await cms.setPageStatus(ref, status);
     if (result.ok) {
       const { path, _status, updatedAt, publishedAt, firstPublishedAt } = result.doc;
       return { kind: 'saved', doc: { path, _status, updatedAt, publishedAt, firstPublishedAt } };
@@ -33,7 +35,7 @@ export async function setPageStatus(
     if (result.status === 423) return { kind: 'locked' };
     const message =
       result.status === 403
-        ? `You may not ${status === 'published' ? 'publish' : 'unpublish'} this page.`
+        ? `You may not ${status === 'published' ? 'publish' : 'unpublish'} this ${nounOf(ref)}.`
         : result.fieldErrors.length > 0
           ? `${result.fieldErrors.length} field${result.fieldErrors.length > 1 ? 's' : ''} to fix before publishing.`
           : result.message;
@@ -46,15 +48,16 @@ export async function setPageStatus(
 /** The Info panel: the live page and who changed it last. */
 export async function pageInfo(
   siteId: number,
-  pageId: number,
+  doc: DocRef,
 ): Promise<{ ok: true; live: LivePage | null; last: ActivityEntry | null } | { ok: false }> {
-  if (!positive(siteId) || !positive(pageId)) return { ok: false };
+  const ref = docRefOf(doc);
+  if (!positive(siteId) || !ref) return { ok: false };
   const cms = await actionEditor();
   if (!cms) return { ok: false };
   try {
     const [live, activity] = await Promise.all([
-      cms.livePage(pageId),
-      cms.activity(siteId, { page: pageId, limit: 1 }),
+      cms.livePage(ref),
+      cms.activity(siteId, { page: ref, limit: 1 }),
     ]);
     return { ok: true, live, last: activity[0] ?? null };
   } catch {

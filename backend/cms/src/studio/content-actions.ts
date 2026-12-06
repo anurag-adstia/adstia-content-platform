@@ -97,6 +97,30 @@ export async function createPage(input: {
   }
 }
 
+/** A new author (the Authors folder's Create new), as a draft; the editor opens it next. */
+export async function createAuthor(input: { siteId: number; name: string }): Promise<CreateResult> {
+  const name = String(input.name ?? '').trim();
+  if (!name) return { ok: false, message: 'Give the author a name.', fieldErrors: [] };
+  if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
+  try {
+    const result = await cms.create<{ id: number }>(
+      'authors',
+      { site: input.siteId, name },
+      { draft: true },
+    );
+    if (result.ok) return { ok: true, id: result.doc.id };
+    return {
+      ok: false,
+      message: result.status === 403 ? 'You may not create authors on this site.' : result.message,
+      fieldErrors: result.fieldErrors,
+    };
+  } catch {
+    return { ok: false, message: UNREACHABLE, fieldErrors: [] };
+  }
+}
+
 /** A new folder inside another (or at the top level). */
 export async function createFolder(input: {
   siteId: number;

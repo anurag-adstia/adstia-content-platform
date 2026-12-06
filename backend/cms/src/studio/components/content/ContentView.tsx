@@ -17,6 +17,7 @@ import { toggleFavorite } from '@/studio/actions';
 import { loadMorePages, runContentAction } from '@/studio/content-actions';
 import { Avatar, Icon, initialsOf } from '@/studio/components/shell/icons';
 import {
+  AUTHORS_FOLDER_PATH,
   contentHref,
   editorHref,
   filterCount,
@@ -30,7 +31,7 @@ import {
 import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
-import { CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
+import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
 
 const SELECT =
@@ -82,7 +83,7 @@ export function ContentView({
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [favorites, setFavorites] = useState(() => new Set(initialFavorites));
-  const [creating, setCreating] = useState<'page' | 'folder' | null>(null);
+  const [creating, setCreating] = useState<'page' | 'folder' | 'author' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -110,13 +111,17 @@ export function ContentView({
     return () => clearTimeout(timer);
   }, [search]); // eslint-disable-line react-hooks/exhaustive-deps -- only typing starts a search
 
+  // The Authors folder (§7): its own Create new, filters and actions.
+  const inAuthors = list.folder?.id === 0 && list.folder.path === AUTHORS_FOLDER_PATH;
   const rows: (ContentItem & { name: string })[] = [
-    ...list.folders.map((folder) => ({
-      collection: 'folders' as const,
-      id: folder.id,
-      name: folder.name,
+    ...list.folders
+      .filter((folder) => !folder.virtual)
+      .map((folder) => ({ collection: 'folders' as const, id: folder.id, name: folder.name })),
+    ...pages.map((page) => ({
+      collection: page.collection ?? ('pages' as const),
+      id: page.id,
+      name: page.name,
     })),
-    ...pages.map((page) => ({ collection: 'pages' as const, id: page.id, name: page.name })),
   ];
   const allSelected = rows.length > 0 && rows.every((row) => selected.has(keyOf(row)));
   const headerBox = useRef<HTMLInputElement>(null);
@@ -210,12 +215,12 @@ export function ContentView({
               className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
               onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
             >
-              {(['page', 'folder'] as const).map((kind) => (
+              {(inAuthors ? (['author'] as const) : (['page', 'folder'] as const)).map((kind) => (
                 <button
                   key={kind}
                   type="button"
                   role="menuitem"
-                  autoFocus={kind === 'page'}
+                  autoFocus={kind !== 'folder'}
                   onClick={() => {
                     setMenuOpen(false);
                     setCreating(kind);
@@ -223,7 +228,7 @@ export function ContentView({
                   className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
                 >
                   <Icon name={kind} width={16} height={16} className="text-slate-400" />
-                  {kind === 'page' ? 'Page' : 'Folder'}
+                  {kind === 'page' ? 'Page' : kind === 'author' ? 'Author' : 'Folder'}
                 </button>
               ))}
             </div>
@@ -286,27 +291,31 @@ export function ContentView({
           id="content-filters"
           className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
         >
-          <FilterSelect
-            label="Content type"
-            value={view.template}
-            options={templates}
-            onChange={(template) => go({ template })}
-          />
+          {!inAuthors && (
+            <FilterSelect
+              label="Content type"
+              value={view.template}
+              options={templates}
+              onChange={(template) => go({ template })}
+            />
+          )}
           <FilterSelect
             label="Status"
             value={view.status}
             options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))}
             onChange={(status) => go({ status: status as ContentStatus | '' })}
           />
-          <FilterSelect
-            label="Author"
-            value={view.author ? String(view.author) : ''}
-            options={filters.authors.map((entry) => ({
-              value: String(entry.id),
-              label: entry.name,
-            }))}
-            onChange={(author) => go({ author: author ? Number(author) : null })}
-          />
+          {!inAuthors && (
+            <FilterSelect
+              label="Author"
+              value={view.author ? String(view.author) : ''}
+              options={filters.authors.map((entry) => ({
+                value: String(entry.id),
+                label: entry.name,
+              }))}
+              onChange={(author) => go({ author: author ? Number(author) : null })}
+            />
+          )}
           <FilterSelect
             label="Last editor"
             value={view.editor ? String(view.editor) : ''}
@@ -423,7 +432,12 @@ export function ContentView({
         <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[#1b2440] px-4 py-2.5 text-sm text-white">
           <span className="mr-2 font-medium">{selected.size} selected</span>
           {(
-            ['publish', 'unpublish', 'move', ...(canDelete ? ['delete'] : [])] as ContentAction[]
+            [
+              'publish',
+              'unpublish',
+              ...(inAuthors ? [] : ['move']),
+              ...(canDelete ? ['delete'] : []),
+            ] as ContentAction[]
           ).map((action) => (
             <button
               key={action}
@@ -480,13 +494,15 @@ export function ContentView({
               return (
                 <tr key={keyOf(item)} className="hover:bg-slate-50">
                   <td className="py-3 pl-4">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select folder ${folder.name}`}
-                      className="size-4 accent-teal-700"
-                      checked={selected.has(keyOf(item))}
-                      onChange={() => toggle(item)}
-                    />
+                    {!folder.virtual && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select folder ${folder.name}`}
+                        className="size-4 accent-teal-700"
+                        checked={selected.has(keyOf(item))}
+                        onChange={() => toggle(item)}
+                      />
+                    )}
                   </td>
                   <td className="py-3">
                     <Icon name="folder" width={18} height={18} className="text-amber-500" />
@@ -500,7 +516,9 @@ export function ContentView({
                     </Link>
                     <div className="text-xs text-slate-500">{folder.path}</div>
                   </td>
-                  <td className="py-3 text-slate-500">Folder</td>
+                  <td className="py-3 text-slate-500">
+                    {folder.virtual ? 'Authors folder' : 'Folder'}
+                  </td>
                   <td className="py-3 text-slate-500">{timeAgo(folder.updatedAt, now)}</td>
                   <td className="py-3">
                     <Editor editor={folder.lastEditor} />
@@ -509,20 +527,27 @@ export function ContentView({
                 </tr>
               );
             })}
-            {pages.map((page) => (
-              <PageLine
-                key={page.id}
-                page={page}
-                siteSlug={site.slug}
-                siteWide={list.siteWide}
-                template={templateLabel.get(page.template) ?? page.template}
-                selected={selected.has(`pages:${page.id}`)}
-                onSelect={() => toggle({ collection: 'pages', id: page.id })}
-                favorite={favorites.has(page.id)}
-                onStar={() => star(page.id)}
-                now={now}
-              />
-            ))}
+            {pages.map((page) => {
+              const item = { collection: page.collection ?? ('pages' as const), id: page.id };
+              return (
+                <PageLine
+                  key={keyOf(item)}
+                  page={page}
+                  siteSlug={site.slug}
+                  siteWide={list.siteWide}
+                  template={
+                    page.collection === 'authors'
+                      ? 'Author'
+                      : (templateLabel.get(page.template) ?? page.template)
+                  }
+                  selected={selected.has(keyOf(item))}
+                  onSelect={() => toggle(item)}
+                  favorite={favorites.has(page.id)}
+                  onStar={page.collection === 'authors' ? null : () => star(page.id)}
+                  now={now}
+                />
+              );
+            })}
           </tbody>
         </table>
         {rows.length === 0 && (
@@ -564,6 +589,9 @@ export function ContentView({
           onClose={() => setCreating(null)}
         />
       )}
+      {creating === 'author' && (
+        <CreateAuthorDialog site={site} onClose={() => setCreating(null)} />
+      )}
       {creating === 'folder' && (
         <CreateFolderDialog
           site={site}
@@ -575,7 +603,7 @@ export function ContentView({
       {bulk && (
         <BulkDialog
           action={bulk}
-          pages={chosen.filter((row) => row.collection === 'pages').length}
+          pages={chosen.filter((row) => row.collection !== 'folders').length}
           folders={chosen.filter((row) => row.collection === 'folders').length}
           folderOptions={folders}
           movingFolders={list.folders
@@ -639,7 +667,8 @@ function PageLine({
   selected: boolean;
   onSelect: () => void;
   favorite: boolean;
-  onStar: () => void;
+  /** Null: no favourite (authors). */
+  onStar: (() => void) | null;
   now: number;
 }) {
   return (
@@ -663,7 +692,7 @@ function PageLine({
       </td>
       <td className="py-3">
         <Link
-          href={editorHref(siteSlug, page.id, page.path)}
+          href={editorHref(siteSlug, page.id, page.path, page.collection ?? 'pages')}
           className="font-medium text-[#1b2440] hover:text-teal-700"
         >
           {page.name}
@@ -678,15 +707,17 @@ function PageLine({
         <Editor editor={page.lastEditor} />
       </td>
       <td className="py-3 pr-4">
-        <button
-          type="button"
-          onClick={onStar}
-          aria-pressed={favorite}
-          aria-label={favorite ? `Unstar ${page.name}` : `Star ${page.name}`}
-          className={`rounded p-1 ${favorite ? 'text-amber-500' : 'text-slate-300 hover:text-slate-500'}`}
-        >
-          <Icon name="star" filled width={18} height={18} />
-        </button>
+        {onStar && (
+          <button
+            type="button"
+            onClick={onStar}
+            aria-pressed={favorite}
+            aria-label={favorite ? `Unstar ${page.name}` : `Star ${page.name}`}
+            className={`rounded p-1 ${favorite ? 'text-amber-500' : 'text-slate-300 hover:text-slate-500'}`}
+          >
+            <Icon name="star" filled width={18} height={18} />
+          </button>
+        )}
       </td>
     </tr>
   );

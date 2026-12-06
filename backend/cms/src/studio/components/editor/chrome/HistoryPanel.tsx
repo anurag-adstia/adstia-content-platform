@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useState } from 'react';
 
 import { PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
@@ -12,12 +13,12 @@ import { pageVersions } from '@/studio/publishing-actions';
  * makes it the current draft; the live page changes only when someone publishes.
  */
 export function HistoryPanel({
-  pageId,
+  doc,
   updatedAt,
   busy,
   onRestore,
 }: {
-  pageId: number;
+  doc: DocRef;
   /** The last save: a new one reloads the list. */
   updatedAt: unknown;
   busy: boolean;
@@ -27,7 +28,7 @@ export function HistoryPanel({
   const [confirming, setConfirming] = useState<VersionRow | null>(null);
   useEffect(() => {
     let current = true;
-    pageVersions(pageId)
+    pageVersions(doc)
       .catch(() => ({ ok: false as const }))
       .then((result) => {
         if (current) setVersions(result.ok ? result.versions : 'failed');
@@ -35,7 +36,7 @@ export function HistoryPanel({
     return () => {
       current = false;
     };
-  }, [pageId, updatedAt]);
+  }, [doc, updatedAt]);
 
   if (versions === 'loading') return <p className="text-sm text-slate-400">Loading…</p>;
   if (versions === 'failed') {

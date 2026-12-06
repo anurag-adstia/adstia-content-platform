@@ -104,7 +104,9 @@ describe('content list', () => {
   it('lists the top level: folders first, then pages', async () => {
     const result = (await list(''))!;
     expect(result).toMatchObject({ folder: null, crumbs: [], siteWide: false });
-    expect(names(result.folders)).toEqual(['Empty', 'Guides']);
+    // The Authors folder comes first: the site's authors (§7), not a folder record.
+    expect(names(result.folders)).toEqual(['Authors', 'Empty', 'Guides']);
+    expect(result.folders[0]).toMatchObject({ id: 0, path: '/authors', virtual: true });
     expect(names(result.pages)).toEqual(['Root page', 'Under_score 100%']);
     expect(result.totalPages).toBe(2);
   });
@@ -359,5 +361,57 @@ describe('bulk actions', () => {
       folder: foreign.id,
     });
     expect(result).toMatchObject({ ok: false, message: 'The target folder was not found.' });
+  });
+});
+
+describe('authors in Content (studio-editor-in-content.md §7)', () => {
+  it('lists the authors in the Authors folder, searchable and filtered by status', async () => {
+    const draft = await payload.create({
+      collection: 'authors',
+      data: { site, name: 'Bea Draft' },
+      draft: true,
+      ...asSuper,
+    });
+    const all = (await list('folder=/authors'))!;
+    expect(all).toMatchObject({ folder: { id: 0, name: 'Authors' }, siteWide: false, folders: [] });
+    expect(all.pages.map((row) => [row.name, row.status, row.collection, row.template])).toEqual([
+      ['Ann Writer', 'published', 'authors', 'author'],
+      ['Bea Draft', 'draft', 'authors', 'author'],
+    ]);
+    // Search and status stay inside the folder.
+    expect(names((await list('folder=/authors&q=bea'))!.pages)).toEqual(['Bea Draft']);
+    expect(names((await list('folder=/authors&status=published'))!.pages)).toEqual(['Ann Writer']);
+    await payload.delete({ collection: 'authors', id: draft.id, ...asSuper });
+  });
+
+  it('publishes, unpublishes and deletes authors, and does not move them', async () => {
+    const author = await payload.create({
+      collection: 'authors',
+      data: { site, name: 'Cy Bulk' },
+      draft: true,
+      ...asSuper,
+    });
+    const item = { collection: 'authors' as const, id: author.id };
+    const run = (action: ActionRequest['action']) =>
+      runContentAction(payload, siteAdmin, site, { action, items: [item], folder: null });
+    expect(await run('publish')).toEqual([{ ...item, ok: true }]);
+    const live = () => payload.findByID({ collection: 'authors', id: author.id, ...asSuper });
+    expect((await live())._status).toBe('published');
+    expect(await run('move')).toEqual([
+      { ...item, ok: false, message: 'Authors stay in the Authors folder.' },
+    ]);
+    expect(await run('unpublish')).toEqual([{ ...item, ok: true }]);
+    expect((await live())._status).toBe('draft');
+    expect(await run('delete')).toEqual([{ ...item, ok: true }]);
+  });
+
+  it('keeps /authors for the author pages: no folder may take it', async () => {
+    const error = await payload
+      .create({ collection: 'folders', data: { site, name: 'Authors' }, ...as(editor) })
+      .then(
+        () => null,
+        (caught: { data?: { errors?: { message?: string }[] } }) => caught,
+      );
+    expect(error?.data?.errors?.[0]?.message).toBe('/authors is where author pages live.');
   });
 });

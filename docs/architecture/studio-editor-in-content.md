@@ -1,6 +1,6 @@
 # Studio: editing a page inside Content
 
-Status: **agreed** (2026-12-07; decisions in §6). Steps 1 and 2 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
+Status: **agreed** (2026-12-07; decisions in §6). Steps 1–3 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
 
 ## 1. The problem
 
@@ -89,3 +89,14 @@ The current addresses (`…/pages/<id>` and `/admin/studio/pages/<id>`) redirect
 1. **Address:** A, the folder path and the id: `…/content/<folder path>/~/<page id>`.
 2. **Sidebar in the editor:** icons, with Content highlighted (Storyblok's layout).
 3. **Authors:** later, after the editor move (step 3), as a virtual Authors folder in Content.
+
+## 7. Step 3: authors in Content (2026-12-07)
+
+Authors stay their own collection (pages link to them; their pages are served at `/authors/<slug>`). The studio shows them as Storyblok shows an author folder:
+
+- **An "Authors" folder** at the top of the site's Content, first among the folders, at `…/content/authors` (the address of the author pages on the site). It lists the site's authors with the page columns: status, name and address, content type "Author", last update and last editor.
+- **A real folder cannot use `/authors`**: the CMS refuses it, so the address is never ambiguous.
+- **Inside the folder:** search, the status filter and sort apply to the authors; the folder does not go site-wide. Create new makes an author (name only). Bulk actions: publish, unpublish and delete (authors are not moved). No favourites for authors.
+- **Opening an author:** `…/content/authors/~/<id>`, the same editor: breadcrumb "Content / Authors / name", autosave, Save now, Publish ▾ (with Schedule), History, Info, the lock. It opens in the form view: the site renders author pages, but the studio's preview does not cover them yet. Its fields are the author's (profile, links, SEO); the Layers and Blocks rails work on the rich text that allows blocks.
+- **The dashboard:** activity lines about authors open the author.
+- **Outside the folder:** site-wide search and filters list pages and folders, as now. Payload's own author form keeps working; it is not redirected to the studio.

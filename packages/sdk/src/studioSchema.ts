@@ -96,6 +96,8 @@ export interface StudioSchema {
   /** Changes whenever the schema does; the studio reloads its forms when it changes. */
   version: string;
   pages: StudioField[];
+  /** The author fields (authors are edited in the studio's Content too). */
+  authors: StudioField[];
   blocks: Record<string, StudioBlock>;
   /** Every collection a relationship or upload field points to. */
   collections: Record<string, StudioCollection>;

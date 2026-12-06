@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
@@ -12,14 +13,14 @@ import { ScheduleDialog } from './ScheduleDialog';
  * when the page is live.
  */
 export function PublishMenu({
-  pageId,
+  doc,
   live,
   changed,
   busy,
   onPublish,
   onUnpublish,
 }: {
-  pageId: number;
+  doc: DocRef;
   live: boolean;
   changed: boolean;
   busy: boolean;
@@ -117,9 +118,7 @@ export function PublishMenu({
           )}
         </div>
       )}
-      {scheduling && (
-        <ScheduleDialog pageId={pageId} live={live} onClose={() => setScheduling(false)} />
-      )}
+      {scheduling && <ScheduleDialog doc={doc} live={live} onClose={() => setScheduling(false)} />}
       {confirming && (
         <Modal
           title="Unpublish this page?"

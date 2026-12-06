@@ -18,6 +18,15 @@ describe('editorHref', () => {
   });
 });
 
+describe('editorHref for authors', () => {
+  it('keeps authors in the Authors folder, with or without an address yet', () => {
+    expect(editorHref('ap', 3, '/authors/jo', 'authors')).toBe(
+      '/admin/studio/sites/ap/content/authors/~/3',
+    );
+    expect(editorHref('ap', 3, null, 'authors')).toBe('/admin/studio/sites/ap/content/authors/~/3');
+  });
+});
+
 describe('folderCrumbs', () => {
   const folders = [
     { name: 'Car Insurance', path: '/car-insurance' },

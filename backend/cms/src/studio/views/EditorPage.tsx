@@ -6,7 +6,9 @@ import { notFound, redirect } from 'next/navigation';
 import { DocumentTitle } from '@/studio/components/DocumentTitle';
 import { Editor } from '@/studio/components/editor/Editor';
 import { SiteFrame } from '@/studio/components/shell/SiteFrame';
-import { editorHref, folderOfPath, folderPathOf } from '@/studio/lib/content';
+import { AUTHORS_FOLDER_PATH, editorHref, folderOfPath, folderPathOf } from '@/studio/lib/content';
+import { schemaFor, type EditedCollection } from '@/studio/lib/docRef';
+import type { PreviewResult } from '@/studio/lib/preview';
 import { openPreview } from '@/studio/lib/preview-server';
 import { collectReferences } from '@/studio/lib/references';
 import { lookupReferences } from '@/studio/lib/references-server';
@@ -18,7 +20,12 @@ export const pageIdOf = (raw: string | undefined) =>
   raw && /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null;
 
 /** The draft as stored (depth 0), read once per request (the title needs it too). */
-const draftOf = cache((cms: StudioCms, id: number) => cms.page(id));
+const draftOf = cache((cms: StudioCms, collection: EditedCollection, id: number) =>
+  cms.page({ collection, id }),
+);
+
+/** Authors have no preview in the studio yet: they open in the form view (§7). */
+const NO_PREVIEW: PreviewResult = { ok: false, reason: 'not-found' };
 
 /**
  * The editor, inside Content (studio-editor-in-content.md §3):
@@ -39,20 +46,28 @@ export async function EditorInContent({
   if (pageId === null || folderPath === undefined) notFound();
   const here = `${STUDIO}/sites/${slug}/content${folderPath ?? ''}/~/${pageId}`;
   const { user, cms, site } = await requireSite(slug, here);
+  // The Authors folder holds authors (§7); every other folder, pages.
+  const collection: EditedCollection = folderPath === AUTHORS_FOLDER_PATH ? 'authors' : 'pages';
+  const ref = { collection, id: pageId };
   // The draft as stored (depth 0): what the editor changes and saves back.
-  const [doc, schema] = await Promise.all([draftOf(cms, pageId), getSchema(cms)]);
+  const [doc, fullSchema] = await Promise.all([draftOf(cms, collection, pageId), getSchema(cms)]);
   if (!doc) notFound();
-  // A page of another site: its own address (the old one may still be bookmarked).
-  if (doc.site !== site.id) redirect(`${STUDIO}/pages/${pageId}`);
-  const path = typeof doc.path === 'string' ? doc.path : null;
-  if (folderOfPath(path) !== folderPath) redirect(editorHref(site.slug, pageId, path));
+  if (collection === 'authors') {
+    if (doc.site !== site.id) notFound();
+  } else {
+    // A page of another site: its own address (the old one may still be bookmarked).
+    if (doc.site !== site.id) redirect(`${STUDIO}/pages/${pageId}`);
+    const path = typeof doc.path === 'string' ? doc.path : null;
+    if (folderOfPath(path) !== folderPath) redirect(editorHref(site.slug, pageId, path));
+  }
+  const schema = schemaFor(fullSchema, collection);
 
   const values = doc as unknown as Record<string, unknown>;
   const [preview, references, live, folders] = await Promise.all([
-    openPreview(cms, pageId),
+    collection === 'pages' ? openPreview(cms, pageId) : NO_PREVIEW,
     lookupReferences(cms, schema, collectReferences(schema, values)),
     // The live row: the draft above may be ahead of it (studio-admin.md §13).
-    cms.livePage(pageId),
+    cms.livePage(ref),
     // The breadcrumb's folder names (the page may move while it is open).
     cms.findDocuments('folders', {
       where: { site: { equals: site.id } },
@@ -63,20 +78,30 @@ export async function EditorInContent({
   ]);
   return (
     <SiteFrame site={site} user={user} compact>
-      <DocumentTitle title={doc.name ? `${String(doc.name)} · Editor` : `Page ${pageId}`} />
+      <DocumentTitle
+        title={
+          doc.name
+            ? `${String(doc.name)} · Editor`
+            : `${collection === 'authors' ? 'Author' : 'Page'} ${pageId}`
+        }
+      />
       <Editor
-        key={pageId}
+        key={`${collection}:${pageId}`}
         pageId={pageId}
+        collection={collection}
         site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}
         doc={values}
         live={{ status: String(live?._status ?? 'draft'), path: live?.path ?? null }}
         schema={schema}
         preview={preview}
         references={references}
-        folders={folders.map((folder) => ({
-          name: String(folder.name),
-          path: String(folder.path ?? ''),
-        }))}
+        folders={[
+          { name: 'Authors', path: AUTHORS_FOLDER_PATH },
+          ...folders.map((folder) => ({
+            name: String(folder.name),
+            path: String(folder.path ?? ''),
+          })),
+        ]}
       />
     </SiteFrame>
   );

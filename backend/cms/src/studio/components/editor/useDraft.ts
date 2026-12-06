@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import type { FieldError } from '@adstia/sdk';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -22,7 +23,7 @@ export interface PageMeta {
  * The page being edited: its values, what the editor has touched, and autosave
  * (studio.md §8, milestone 3). `onSaved` runs after every successful save (the preview refresh).
  */
-export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
+export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
   const [values, setValues] = useState(initial);
   const valuesRef = useRef(initial);
   const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
@@ -44,7 +45,7 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
 
   // Unsaved changes are kept in this browser until saved (studio.md §5): a crash, a closed laptop
   // or a lost lock does not lose them. Only the changed top-level fields are kept.
-  const backupKey = backupKeyOf(pageId);
+  const backupKey = backupKeyOf(doc);
   const backupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const writeBackup = useCallback(() => {
     clearTimeout(backupTimer.current);
@@ -72,7 +73,7 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     const instance = new Autosave({
       read: () => valuesRef.current,
       save: async (data) => {
-        const outcome = await saveDraft(pageId, data, sessionStart.current);
+        const outcome = await saveDraft(doc, data, sessionStart.current);
         if (outcome.kind === 'saved') sessionStart.current = false;
         return outcome;
       },
@@ -94,7 +95,7 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     });
     autosave.current = instance;
     return () => instance.dispose();
-  }, [pageId, writeBackup, backupKey]);
+  }, [doc, writeBackup, backupKey]);
 
   const setValue = useCallback(
     (path: string, value: unknown) => {
