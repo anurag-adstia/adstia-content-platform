@@ -1,7 +1,14 @@
 import type { Site } from '@adstia/types';
 import { describe, expect, it } from 'vitest';
 
-import { arrangeSites, favoritesOf, siteCards, timeAgo, toggleFavorite } from '@/studio/lib/sites';
+import {
+  arrangeSites,
+  favoritesOf,
+  membersLabel,
+  siteCards,
+  timeAgo,
+  toggleFavorite,
+} from '@/studio/lib/sites';
 
 const site = (id: number, name: string, updatedAt: string, extra: Partial<Site> = {}) =>
   ({
@@ -97,5 +104,13 @@ describe('timeAgo', () => {
     expect(timeAgo('2026-12-06T11:00:00.000Z', now)).toBe('1 hour ago');
     expect(timeAgo('2026-12-03T12:00:00.000Z', now)).toBe('3 days ago');
     expect(timeAgo('2026-05-01T12:00:00.000Z', now)).toBe('7 months ago');
+  });
+});
+
+describe('membersLabel', () => {
+  it('counts members', () => {
+    expect(membersLabel(1)).toBe('1 member');
+    expect(membersLabel(0)).toBe('0 members');
+    expect(membersLabel(4)).toBe('4 members');
   });
 });

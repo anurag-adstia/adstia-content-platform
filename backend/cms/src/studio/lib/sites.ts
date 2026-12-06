@@ -21,6 +21,8 @@ export interface SiteCard {
   favorite: boolean;
   /** ISO time of the latest change to a page of the site, or of the site record. */
   updatedAt: string;
+  /** Users with a role on the site (the sites list only). */
+  members?: number;
 }
 
 const idOf = (value: unknown): number | null => {
@@ -118,3 +120,6 @@ export function timeAgo(iso: string, now: number): string {
   }
   return 'just now';
 }
+
+/** "1 member", "4 members". */
+export const membersLabel = (count: number) => `${count} ${count === 1 ? 'member' : 'members'}`;

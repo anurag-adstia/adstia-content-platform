@@ -9,6 +9,7 @@ import { Icon } from '@/studio/components/shell/icons';
 import {
   arrangeSites,
   ROLE_LABELS,
+  membersLabel,
   timeAgo,
   type SiteCard,
   type SiteSort,
@@ -155,7 +156,10 @@ function SiteCardView({ card, now, onStar }: { card: SiteCard; now: number; onSt
         </span>
       </div>
       <div className="mt-4 text-sm text-slate-500">
-        <p>Updated {timeAgo(card.updatedAt, now)}</p>
+        <p>
+          Updated {timeAgo(card.updatedAt, now)}
+          {card.members !== undefined && <> · {membersLabel(card.members)}</>}
+        </p>
         <p className="truncate" title={card.domain ?? undefined}>
           {card.domain ?? 'No domain'} ·{' '}
           <span className={card.active ? '' : 'font-medium text-red-700'}>

@@ -287,7 +287,7 @@ export function ContentView({
           className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
         >
           <FilterSelect
-            label="Template"
+            label="Content type"
             value={view.template}
             options={templates}
             onChange={(template) => go({ template })}
@@ -466,7 +466,7 @@ export function ContentView({
                 <span className="sr-only">Status</span>
               </th>
               <th className="py-3">Name</th>
-              <th className="py-3">Template</th>
+              <th className="py-3">Content type</th>
               <th className="py-3">Last update</th>
               <th className="py-3">Last editor</th>
               <th className="w-12 py-3 pr-4">

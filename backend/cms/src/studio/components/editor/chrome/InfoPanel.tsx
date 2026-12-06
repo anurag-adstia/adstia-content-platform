@@ -52,7 +52,7 @@ export function InfoPanel({
     ...(draftPath && draftPath !== liveAddress
       ? ([['Address when published', draftPath]] as [string, string][])
       : []),
-    ['Template', template],
+    ['Content type', template],
     ['Status', status],
     ['Created', when(live?.createdAt)],
     [

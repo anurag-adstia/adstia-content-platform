@@ -84,7 +84,7 @@ export function CreatePageDialog({
           onChange={(event) => setName(event.target.value)}
         />
       </FormField>
-      <FormField label="Template" error={fields.template}>
+      <FormField label="Content type" error={fields.template}>
         <select
           className={FORM_INPUT}
           value={template}

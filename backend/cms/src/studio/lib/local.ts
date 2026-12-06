@@ -325,6 +325,24 @@ export function studioAs(payload: Payload, user: Editor) {
       ),
 
     /** The dashboard's counts for a site; null if the editor has no role on it. */
+    /**
+     * Members of each site, counted as the dashboard counts them (users with a role on it). Only
+     * for sites the caller lists after narrowing to the user's own (editors may not list users).
+     */
+    async memberCounts(siteIds: number[]): Promise<Map<number, number>> {
+      const counts = await Promise.all(
+        siteIds.map(async (id) => {
+          const { totalDocs } = await payload.count({
+            collection: 'users',
+            where: { 'sites.site': { equals: id } },
+            overrideAccess: true,
+          });
+          return [id, totalDocs] as const;
+        }),
+      );
+      return new Map(counts);
+    },
+
     siteSummary: (siteId: number): Promise<SiteSummary | null> =>
       siteSummary(payload, user, siteId),
 

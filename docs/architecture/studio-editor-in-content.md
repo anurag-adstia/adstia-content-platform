@@ -1,6 +1,6 @@
 # Studio: editing a page inside Content
 
-Status: **agreed** (2026-12-07; decisions in §6). Step 1 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
+Status: **agreed** (2026-12-07; decisions in §6). Steps 1 and 2 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
 
 ## 1. The problem
 
