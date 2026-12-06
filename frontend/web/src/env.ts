@@ -34,6 +34,21 @@ export const getEnv = () =>
         .min(32)
         .optional()
         .or(z.literal('').transform(() => undefined)),
+      /** Shared with the CMS: verifies studio preview tokens. Unset: no studio preview. */
+      PREVIEW_SECRET: z
+        .string()
+        .min(32)
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
+      /**
+       * The studio's origin (e.g. https://studio.example.com). The preview only talks to a
+       * parent window at this origin. Unset: previews render, without click-to-edit.
+       */
+      STUDIO_ORIGIN: z
+        .url()
+        .optional()
+        .or(z.literal('').transform(() => undefined))
+        .transform((value) => (value ? new URL(value).origin : undefined)),
       /** Hosts /api/proxy-image may fetch from, besides the CMS (comma separated). */
       IMAGE_PROXY_HOSTS: csv,
     }),

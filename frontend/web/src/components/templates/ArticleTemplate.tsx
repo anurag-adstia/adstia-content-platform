@@ -14,6 +14,7 @@ import {
   tocItems,
 } from './article';
 import { PageHero } from './PageHero';
+import { StudioRegion } from '@/components/studio/StudioRegion';
 
 /**
  * Page context of each article template, as the legacy templates passed it:
@@ -63,18 +64,24 @@ export async function ArticleTemplate({ doc }: { doc: Page }) {
 
       {doc.contentSections?.map((group, index) =>
         group.contentSection?.length ? (
-          <ArticleLayoutView
+          <StudioRegion
             key={group.id ?? index}
-            tocItems={tocItems(group)}
-            postHeader={doc.showLastUpdatedBelowHero ? { bylines, dates } : null}
-            bgColor={group.bgColor}
-            padding={group.padding}
-            related={<RelatedArticles {...related} />}
+            path={`contentSections.${index}`}
+            label="Section group"
           >
-            {group.contentSection.map((block, blockIndex) => (
-              <BlockRenderer key={block.id ?? blockIndex} block={block} context={context} />
-            ))}
-          </ArticleLayoutView>
+            <ArticleLayoutView
+              key={group.id ?? index}
+              tocItems={tocItems(group)}
+              postHeader={doc.showLastUpdatedBelowHero ? { bylines, dates } : null}
+              bgColor={group.bgColor}
+              padding={group.padding}
+              related={<RelatedArticles {...related} />}
+            >
+              {group.contentSection.map((block, blockIndex) => (
+                <BlockRenderer key={block.id ?? blockIndex} block={block} context={context} />
+              ))}
+            </ArticleLayoutView>
+          </StudioRegion>
         ) : null,
       )}
     </article>

@@ -1,6 +1,7 @@
 import type { Field, Tab, TextField } from 'payload';
 
 import { validateSlug } from '../lib/paths';
+import { showWhen } from '../lib/showWhen';
 
 /** Internal document name. Also the default slug and the fallback meta title. */
 export const nameField: TextField = {
@@ -84,7 +85,7 @@ export const legacyIdField: Field = {
   admin: {
     position: 'sidebar',
     readOnly: true,
-    condition: (data) => Boolean(data?.legacyId),
+    condition: showWhen({ field: 'legacyId', truthy: true }),
   },
   hooks: { beforeDuplicate: [() => null] },
 };

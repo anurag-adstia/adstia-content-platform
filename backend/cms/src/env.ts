@@ -32,6 +32,12 @@ export const env = parseEnv(
         .min(32)
         .optional()
         .or(z.literal('').transform(() => undefined)),
+      // Shared with the web app: signs studio preview tokens. Unset: no studio preview.
+      PREVIEW_SECRET: z
+        .string()
+        .min(32)
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),

@@ -28,8 +28,10 @@ import {
 import { richText } from '../fields/richText';
 import { breadcrumbsField, heroSectionField, listItemsField } from '../fields/shared';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
+import { showWhen } from '../lib/showWhen';
 import { ADMIN_GROUPS } from './groups';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
+import { studioFilter } from '../lib/studioFilter';
 
 /**
  * One collection for every page on a site. `template` picks the layout and which fields show.
@@ -47,10 +49,8 @@ export const PAGE_TEMPLATES = [
 
 type Template = (typeof PAGE_TEMPLATES)[number]['value'];
 
-const isTemplate =
-  (...templates: Template[]): Condition =>
-  (data) =>
-    templates.includes(data?.template);
+const isTemplate = (...templates: Template[]): Condition =>
+  showWhen({ field: 'template', in: templates });
 
 const ARTICLE: Template[] = ['insurance', 'carrier'];
 const isArticle = isTemplate(...ARTICLE);
@@ -228,12 +228,15 @@ export const Pages: CollectionConfig = {
           relationTo: 'folders',
           admin: {
             description: 'The folder decides the start of the URL. Empty for top level.',
-            condition: (data) => data?.template !== 'home',
+            condition: showWhen({ field: 'template', notIn: ['home'] }),
           },
         },
         {
           ...slugField,
-          admin: { ...slugField.admin, condition: (data) => data?.template !== 'home' },
+          admin: {
+            ...slugField.admin,
+            condition: showWhen({ field: 'template', notIn: ['home'] }),
+          },
         },
         pathField,
       ],
@@ -399,7 +402,7 @@ export const Pages: CollectionConfig = {
         },
         {
           label: 'Page settings',
-          admin: { condition: (data) => data?.template !== 'legal' },
+          admin: { condition: showWhen({ field: 'template', notIn: ['legal'] }) },
           fields: [
             {
               type: 'row',
@@ -443,8 +446,12 @@ export const Pages: CollectionConfig = {
                       admin: {
                         width: '50%',
                         description: 'Two-letter state code, e.g. TX. Filters carrier data.',
-                        condition: (_, siblingData) =>
-                          Boolean(siblingData?.statePage || siblingData?.stateList),
+                        condition: showWhen({
+                          any: [
+                            { field: 'statePage', from: 'siblings', truthy: true },
+                            { field: 'stateList', from: 'siblings', truthy: true },
+                          ],
+                        }),
                       },
                     },
                   ],
@@ -514,8 +521,8 @@ export const Pages: CollectionConfig = {
                   type: 'relationship',
                   relationTo: 'pages',
                   hasMany: true,
-                  filterOptions: { template: { in: ARTICLE } },
-                  admin: { condition: (data) => data?.relatedMode === 'manual' },
+                  ...studioFilter({ template: { in: ARTICLE } }),
+                  admin: { condition: showWhen({ field: 'relatedMode', in: ['manual'] }) },
                 },
               ],
             },

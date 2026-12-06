@@ -1,5 +1,6 @@
 import '@/styles/globals.css';
 
+import { PREVIEW_PARAM } from '@adstia/sdk';
 import type { Metadata } from 'next';
 import { Inter, Roboto } from 'next/font/google';
 import { headers } from 'next/headers';
@@ -24,6 +25,7 @@ import SchemaJson from '@/components/ui/SchemaJson';
 import { buildNavigation } from '@/lib/content/navigation';
 import { buildPageSchemas } from '@/lib/content/pageSchemas';
 import { siteMetadata } from '@/lib/seo.config';
+import { getPreview, STUDIO_PREVIEW_HEADER } from '@/lib/studio/preview';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -55,10 +57,15 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     );
   }
 
-  const pathname = (await headers()).get('x-pathname') ?? '/';
+  const requestHeaders = await headers();
+  const pathname = requestHeaders.get('x-pathname') ?? '/';
+  // A studio preview shows a draft to an editor: no analytics, and no published-page schema.
+  const preview = await getPreview({
+    [PREVIEW_PARAM]: requestHeaders.get(STUDIO_PREVIEW_HEADER) ?? undefined,
+  });
   const [settings, match, origin, host] = await Promise.all([
     getSiteSettings(),
-    getPageByPath(pathname),
+    preview ? null : getPageByPath(pathname),
     getSiteOrigin(),
     getRequestHost(),
   ]);
@@ -66,7 +73,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const schemaSite = { name: site.name, origin };
   const pageSchemas = match ? buildPageSchemas(match, schemaSite) : [];
   const tracking = settings?.tracking;
-  const trackingEnabled = !isLocalHost(hostnameOf(host));
+  const trackingEnabled = !preview && !isLocalHost(hostnameOf(host));
 
   return (
     <html lang="en" suppressHydrationWarning>
