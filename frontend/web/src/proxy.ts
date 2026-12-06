@@ -62,7 +62,6 @@ export async function proxy(request: NextRequest) {
 
   const headers = new Headers(request.headers);
   headers.set('x-pathname', request.nextUrl.pathname);
-  headers.set('x-site-id', String(siteId));
   return NextResponse.next({ request: { headers } });
 }
 
