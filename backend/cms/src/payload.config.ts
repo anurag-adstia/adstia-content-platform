@@ -34,6 +34,8 @@ export default buildConfig({
     importMap: { baseDir: path.resolve(dirname) },
     meta: { titleSuffix: ' · Adstia CMS' },
     components: {
+      // "Studio" at the top of Payload's sidebar (studio-in-admin.md §1).
+      beforeNavLinks: ['/studio/components/StudioNavLink#StudioNavLink'],
       // The studio (docs/architecture/studio-in-admin.md): full-screen views of their own, which
       // Payload renders without its sidebar and header.
       views: {

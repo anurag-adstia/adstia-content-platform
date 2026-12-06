@@ -28,6 +28,7 @@ import { AssignTenantFieldTrigger as AssignTenantFieldTrigger_1d0591e3cf4f332c83
 import { WatchTenantCollection as WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a } from '@payloadcms/plugin-multi-tenant/client'
 import { GlobalViewRedirect as GlobalViewRedirect_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
 import { TenantSelector as TenantSelector_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
+import { StudioNavLink as StudioNavLink_eb20f99dcbc0a05c29c5dc73285b2944 } from '../../../studio/components/StudioNavLink'
 import { TenantSelectionProvider as TenantSelectionProvider_d6d5f193a167989e2ee7d14202901e62 } from '@payloadcms/plugin-multi-tenant/rsc'
 import { SitesPage as SitesPage_dee98842633c8e990ea843a9cc57ac84 } from '../../../studio/views/SitesPage'
 import { DashboardPage as DashboardPage_bcedb532551b9d9697ec3a966c6c551f } from '../../../studio/views/DashboardPage'
@@ -69,6 +70,7 @@ export const importMap = {
   "@payloadcms/plugin-multi-tenant/client#WatchTenantCollection": WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a,
   "@payloadcms/plugin-multi-tenant/rsc#GlobalViewRedirect": GlobalViewRedirect_d6d5f193a167989e2ee7d14202901e62,
   "@payloadcms/plugin-multi-tenant/rsc#TenantSelector": TenantSelector_d6d5f193a167989e2ee7d14202901e62,
+  "/studio/components/StudioNavLink#StudioNavLink": StudioNavLink_eb20f99dcbc0a05c29c5dc73285b2944,
   "@payloadcms/plugin-multi-tenant/rsc#TenantSelectionProvider": TenantSelectionProvider_d6d5f193a167989e2ee7d14202901e62,
   "/studio/views/SitesPage#SitesPage": SitesPage_dee98842633c8e990ea843a9cc57ac84,
   "/studio/views/DashboardPage#DashboardPage": DashboardPage_bcedb532551b9d9697ec3a966c6c551f,

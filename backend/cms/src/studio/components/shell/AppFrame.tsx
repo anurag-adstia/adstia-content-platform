@@ -90,6 +90,8 @@ export function AppFrame({
             ),
           )}
         </nav>
+        {/* Back to the rest of Payload's admin (studio-in-admin.md §1). */}
+        {item('/admin', 'Admin', 'settings', false)}
         <form action={logout} className="mt-4 border-t border-white/10 pt-4">
           <div className={`flex items-center gap-3 px-2 ${collapsed ? 'flex-col' : ''}`}>
             <Avatar initials={user.initials} />

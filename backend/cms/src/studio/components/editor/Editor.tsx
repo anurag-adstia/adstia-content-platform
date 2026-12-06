@@ -13,6 +13,7 @@ import { logout, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
 import { Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
 import { contentHref, folderOfPath } from '@/studio/lib/content';
+import { pageFormHref } from '@/studio/lib/entry';
 import { rowOf } from '@/studio/lib/lists';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
 import type { References } from '@/studio/lib/references';
@@ -436,6 +437,17 @@ export function Editor({
         >
           <Icon name="save" width={16} height={16} /> Save now
         </button>
+        <a
+          href={pageFormHref(pageId)}
+          onClick={(event) => {
+            event.preventDefault();
+            void leave(pageFormHref(pageId));
+          }}
+          title="Open this page in Payload's form (saves first)"
+          className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+        >
+          <Icon name="form" width={14} height={14} /> Edit as form
+        </a>
         {preview.ok && (
           <a
             href={preview.url}

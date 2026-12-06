@@ -35,11 +35,12 @@ Everything inside the studio screens stays exactly as built in A1–A4 and miles
 
 ## 3. Opening a page goes to the studio
 
-A redirect in the CMS's Next proxy (`backend/cms/src/proxy.ts`): `GET /admin/collections/pages/:id` goes to `/admin/studio/pages/:id`, which finds the page's site and goes on to the editor. It does **not** redirect:
+A redirect in the CMS's Next proxy (`backend/cms/src/proxy.ts`, rules in `src/studio/lib/entry.ts`): `GET /admin/collections/pages/:id` goes to `/admin/studio/pages/:id`, which finds the page's site and goes on to the editor. It does **not** redirect:
 
-- `?form` (the "Edit as form" link), or any sub-view (`/versions`, `/api`, `/preview`);
-- `/admin/collections/pages/create` (creating stays in the studio's "Create new" and in Payload's form);
-- any other collection.
+- `?form` (the "Edit as form" link in the editor's top bar, which saves first);
+- any sub-view (`/versions`, `/api`, `/preview`), `/admin/collections/pages/create`, lists and other collections;
+- a navigation from one of Payload's own page screens (form, create, versions), told by the request's `Referer`: Payload moves within them itself (Duplicate, the Edit tab), and an editor who chose the form stays in it;
+- a page just made in Payload's create form. With autosave on, Payload creates the page on the server and redirects to its address, so nothing in that request says where it came from. Opening the create form therefore sets a cookie (`studio-created-in-form`, 60 seconds, path `/admin/collections/pages`), which the new page's first address uses once.
 
 A proxy redirect was chosen over replacing Payload's edit view: replacing it would remove Payload's form, which "Edit as form" still needs, and Payload's own view component is not part of its public API. The proxy also covers Payload's in-app navigation, which fetches the same address.
 
@@ -129,3 +130,17 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
   - Payload's own pages still have identical computed styles;
   - on a production build, keystroke to preview is 1.33 s (old: 1.32 s) and moving between folders takes 60–90 ms, as before;
   - no new console errors.
+
+**Step 3 done** (2026-12-07): the entry points.
+
+- **Studio** is the first link in Payload's sidebar (`beforeNavLinks`, Payload's own link classes).
+- **Admin** sits in the studio's sidebar.
+- **Edit as form** is in the editor's top bar.
+- **The page redirect** follows §3. It has unit tests for every case above, including the Referer and the create cookie.
+- **Checked in the browser on parity data:**
+  - the Studio and Admin links work;
+  - a row in Payload's pages list, and a typed page address, open the editor;
+  - Edit as form saves pending typing, then shows Payload's form;
+  - versions, other collections, Payload's create form (the new page stays in the form) and the versions view's Edit tab stay in Payload;
+  - no console errors.
+- **Found on the way:** Payload's create form creates a draft page when it opens. The first attempt sent that page to the studio, which is why the create cookie was added.
