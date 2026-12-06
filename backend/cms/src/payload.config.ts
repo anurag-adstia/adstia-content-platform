@@ -1,10 +1,21 @@
 import { postgresAdapter } from '@payloadcms/db-postgres';
+import { multiTenantPlugin } from '@payloadcms/plugin-multi-tenant';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
+import { s3Storage } from '@payloadcms/storage-s3';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildConfig } from 'payload';
 import sharp from 'sharp';
 
+import { isSuperAdminUser, SITE_ROLE_OPTIONS, superAdminField } from './access/roles';
+import { blocks } from './blocks';
+import { Authors } from './collections/Authors';
+import { Folders } from './collections/Folders';
+import { Media } from './collections/Media';
+import { Pages } from './collections/Pages';
+import { Redirects } from './collections/Redirects';
+import { Sites } from './collections/Sites';
+import { SiteSettings } from './collections/SiteSettings';
 import { Users } from './collections/Users';
 import { env } from './env';
 import { migrations } from './migrations';
@@ -19,8 +30,12 @@ export default buildConfig({
   admin: {
     user: Users.slug,
     importMap: { baseDir: path.resolve(dirname) },
+    meta: { titleSuffix: ' · Adstia CMS' },
   },
-  collections: [Users],
+  collections: [Pages, Folders, Authors, Media, SiteSettings, Redirects, Sites, Users],
+  // Registered once and referenced by slug (blockReferences): keeps the admin fast and lets
+  // blocks nest (contentSection inside an accordion inside a contentSection).
+  blocks,
   editor: lexicalEditor(),
   // REST only (design decision D8).
   graphQL: { disable: true },
@@ -33,9 +48,70 @@ export default buildConfig({
     migrationDir: path.resolve(dirname, 'migrations'),
     prodMigrations: migrations,
   }),
+  plugins: [
+    multiTenantPlugin({
+      tenantsSlug: 'sites',
+      tenantField: {
+        name: 'site',
+        // Moving a document to another site is a super-admin action.
+        access: { update: superAdminField },
+      },
+      tenantsArrayField: {
+        includeDefaultField: true,
+        arrayFieldName: 'sites',
+        arrayTenantFieldName: 'site',
+        arrayFieldAccess: { create: superAdminField, update: superAdminField },
+        rowFields: [
+          {
+            name: 'role',
+            type: 'select',
+            required: true,
+            defaultValue: 'editor',
+            options: SITE_ROLE_OPTIONS,
+          },
+        ],
+      },
+      userHasAccessToAllTenants: (user) => isSuperAdminUser(user),
+      collections: {
+        pages: {},
+        folders: {},
+        authors: {},
+        media: {},
+        redirects: {},
+        'site-settings': { isGlobal: true },
+      },
+      i18n: {
+        translations: {
+          en: {
+            'nav-tenantSelector-label': 'Site',
+            'assign-tenant-button-label': 'Move to another site',
+            'field-assignedTenant-label': 'Site',
+          },
+        },
+      },
+    }),
+    // Media goes to S3 when a bucket is configured; otherwise to backend/cms/media (local dev).
+    s3Storage({
+      enabled: Boolean(env.S3_BUCKET),
+      collections: { media: true },
+      bucket: env.S3_BUCKET ?? '',
+      config: {
+        region: env.S3_REGION,
+        endpoint: env.S3_ENDPOINT,
+        forcePathStyle: Boolean(env.S3_ENDPOINT),
+        credentials:
+          env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY
+            ? { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY }
+            : undefined,
+      },
+    }),
+  ],
   sharp,
   typescript: {
-    outputFile: path.resolve(dirname, 'payload-types.ts'),
+    // Shared with the frontend through @adstia/types. The `declare module 'payload'`
+    // augmentation lives in src/payload-generated.d.ts so the frontend doesn't need payload.
+    outputFile: path.resolve(dirname, '../../../packages/types/src/payload-types.ts'),
+    declare: false,
   },
   telemetry: false,
 });

@@ -34,18 +34,18 @@ Replaces: the single-app setup in `affordableplans-payload` (that repo stays unt
 
 ## 2. Key decisions
 
-| #   | Decision                                                                                                                         | Why                                                                                                                                             |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **Payload stays the CMS.** It owns content, admin UI, auth, drafts, versions and media.                                          | Rebuilding these would take months and add nothing new.                                                                                         |
-| D2  | **NestJS sits beside Payload, not in front of it.** It handles AI, jobs, the publishing workflow, revalidation and integrations. | Payload is weak at long jobs and workflows. A gateway in front of Payload would duplicate its API for no gain.                                  |
-| D3  | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo).                                | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own.              |
-| D4  | **Multi-site through a `site` field on every document,** not a separate database per site.                                       | One editor login works across sites, sharing is easy, and access rules isolate the data.                                                        |
-| D5  | **One block definition produces everything:** Payload fields, TypeScript types, the React renderer and the AI output schema.     | A block can't drift between admin, site and AI.                                                                                                 |
-| D6  | **The page builder is a custom view inside Payload's admin.**                                                                    | It reuses Payload's login, roles and drafts, and the editor UI is still our own React code. It can move into its own app later if needed (§13). |
-| D7  | **Publishing uses an outbox.** A Payload hook writes an event in the same database transaction, and a NestJS worker delivers it. | Revalidation, sitemaps and webhooks get retries. A publish never ends up half done.                                                             |
-| D8  | **REST + OpenAPI, no GraphQL.**                                                                                                  | One API style. Typed clients are generated for the frontend.                                                                                    |
-| D9  | **Redis is required** (BullMQ queues and rate limits).                                                                           | Background jobs need it. It is not optional.                                                                                                    |
-| D10 | **The frontend reads data only through `packages/sdk`.**                                                                         | The frontend never imports Payload or touches the database, so the backend can change without frontend rewrites.                                |
+| #   | Decision                                                                                                                                                                                                                                     | Why                                                                                                                                                                                                                                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Payload stays the CMS.** It owns content, admin UI, auth, drafts, versions and media.                                                                                                                                                      | Rebuilding these would take months and add nothing new.                                                                                                                                                                                               |
+| D2  | **NestJS sits beside Payload, not in front of it.** It handles AI, jobs, the publishing workflow, revalidation and integrations.                                                                                                             | Payload is weak at long jobs and workflows. A gateway in front of Payload would duplicate its API for no gain.                                                                                                                                        |
+| D3  | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo).                                                                                                                                            | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own.                                                                                                                    |
+| D4  | **Multi-site through a `site` field on every document,** using Payload's official multi-tenant plugin (`sites` is the tenant collection), not a separate database per site.                                                                  | One editor login works across sites, the admin gets a site switcher, and access rules isolate the data.                                                                                                                                               |
+| D5  | **Payload block configs are the source of truth** (`backend/cms/src/blocks`). `packages/blocks` holds the Payload-free shared parts: slugs, nesting tiers and select values. Types come from `payload generate:types` into `packages/types`. | Blocks use Payload-only features (block references, rich text with embedded blocks, conditional fields, short table names) that a Zod schema can't express. _Revised in phase 1; the AI output schema is derived from the Payload fields in phase 6._ |
+| D6  | **The page builder is a custom view inside Payload's admin.**                                                                                                                                                                                | It reuses Payload's login, roles and drafts, and the editor UI is still our own React code. It can move into its own app later if needed (§13).                                                                                                       |
+| D7  | **Publishing uses an outbox.** A Payload hook writes an event in the same database transaction, and a NestJS worker delivers it.                                                                                                             | Revalidation, sitemaps and webhooks get retries. A publish never ends up half done.                                                                                                                                                                   |
+| D8  | **REST + OpenAPI, no GraphQL.**                                                                                                                                                                                                              | One API style. Typed clients are generated for the frontend.                                                                                                                                                                                          |
+| D9  | **Redis is required** (BullMQ queues and rate limits).                                                                                                                                                                                       | Background jobs need it. It is not optional.                                                                                                                                                                                                          |
+| D10 | **The frontend reads data only through `packages/sdk`.**                                                                                                                                                                                     | The frontend never imports Payload or touches the database, so the backend can change without frontend rewrites.                                                                                                                                      |
 
 ---
 
@@ -102,13 +102,13 @@ adstia-content-platform/
 ├─ frontend/
 │  └─ web/            Next.js 16: all public sites, chosen by domain
 ├─ packages/
-│  ├─ blocks/         block definitions (Zod), field builders, registry
+│  ├─ blocks/         block slugs, rich-text nesting tiers, select option values
 │  ├─ ui/             React block components (used by web AND live preview)
 │  ├─ sdk/            typed client for the cms + api REST endpoints
 │  ├─ types/          generated Payload types + shared DTOs
 │  └─ config/         tsconfig, eslint, prettier, env validation helpers
 ├─ docs/architecture/
-├─ docker-compose.yml Postgres + Redis for local dev (local S3 added in phase 1)
+├─ docker-compose.yml Postgres + Redis for local dev (media goes to local disk)
 ├─ pnpm-workspace.yaml
 └─ turbo.json
 ```
@@ -133,7 +133,7 @@ Allowed import directions. A lint rule (`eslint-plugin-boundaries`) enforces the
 - Collections, globals, access control, hooks (§5).
 - The admin UI with custom views: the **Page Builder** (§7) and **AI Generate** (a form that calls `api`).
 - Content REST API at `/api/*`. The frontend (through the sdk) and the worker call it.
-- Media uploads to S3 through `@payloadcms/storage-s3`.
+- Media uploads to S3 through `@payloadcms/storage-s3` when `S3_BUCKET` is set; to `backend/cms/media` in local dev.
 - Authentication for editors (Payload auth) and API-key users (for `api` and the worker).
 - Database migrations for schema `payload`.
 
@@ -178,25 +178,26 @@ All content collections have a required `site` relationship, indexed. Access rul
 
 ### 5.1 Collections (schema `payload`)
 
-| Collection  | Purpose                                                                 | Key fields                                                                                                                                                                                                                                                                 |
-| ----------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sites`     | One row per website                                                     | `name`, `domains[]`, `defaultLocale`, `theme`, `trackingConfig` (GTM id, Jitsu, lead endpoints), `status`                                                                                                                                                                  |
-| `folders`   | Content tree; a folder decides the URL prefix                           | `site`, `name`, `slug`, `parent`, computed `path`                                                                                                                                                                                                                          |
-| `pages`     | All page types in one collection                                        | `site`, `folder`, `slug`, computed `path`, `template` (`article`, `insurance`, `carrier`, `legal`, `landing`, …), `layout` (blocks), `seo`, `author`, `publishedAt`, `scheduledAt`, `workflowState`, `source` (`manual`/`ai`/`template`/`migration`); drafts + versions on |
-| `templates` | Starting points for new pages                                           | `site` (or global), `name`, `template`, `layout` (blocks), `thumbnail`                                                                                                                                                                                                     |
-| `sections`  | Reusable, shared sections (for example a shared CTA used on 200 pages)  | `site`, `name`, `blocks`; referenced from pages via a `sectionRef` block                                                                                                                                                                                                   |
-| `authors`   | Bylines                                                                 | `site`, `name`, `slug`, `bio`, `avatar`, `credentials`                                                                                                                                                                                                                     |
-| `media`     | Images/files in S3                                                      | `site`, `alt`, `caption`, sizes, focal point                                                                                                                                                                                                                               |
-| `redirects` | URL redirects per site                                                  | `site`, `from`, `to`, `type` (301/302); created automatically when a page `path` changes                                                                                                                                                                                   |
-| `forms`     | Config-driven forms and quizzes (replaces the 8 hard-coded quiz routes) | `site`, `steps[]`, `fields[]`, `submitTarget`, `successPage`                                                                                                                                                                                                               |
-| `users`     | Editors                                                                 | `email`, `roles` (`super-admin`, `site-admin`, `editor`, `reviewer`), `sites[]`                                                                                                                                                                                            |
-| `api-keys`  | Machine users for `api`/worker                                          | `name`, `scopes`, `sites[]` (Payload `useAPIKey`)                                                                                                                                                                                                                          |
+| Collection      | Purpose                                                                 | Key fields                                                                                                                                                                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites`         | One row per website (the plugin's tenant collection)                    | `name`, `slug`, `domains[]`, `status`                                                                                                                                                                                                                                                                                      |
+| `site-settings` | One document per site: navigation, organization schema, tracking IDs    | `site`, `mainMenu`, `mainFooter`, `organization`, `tracking`                                                                                                                                                                                                                                                               |
+| `folders`       | Content tree; a folder decides the URL prefix                           | `site`, `name`, `slug`, `parent`, computed `path`                                                                                                                                                                                                                                                                          |
+| `pages`         | All page types in one collection                                        | `site`, `folder`, `slug`, computed `path`, `template` (`home`, `about`, `blog`, `archive`, `insurance`, `carrier`, `legal`), template fields, `seo`, authors, `publishedAt`, `source` (`manual`/`ai`/`template`/`migration`), `legacyId`; drafts + versions on. `scheduledAt` and `workflowState` arrive in phases 3 and 5 |
+| `templates`     | Starting points for new pages                                           | `site` (or global), `name`, `template`, `layout` (blocks), `thumbnail`                                                                                                                                                                                                                                                     |
+| `sections`      | Reusable, shared sections (for example a shared CTA used on 200 pages)  | `site`, `name`, `blocks`; referenced from pages via a `sectionRef` block                                                                                                                                                                                                                                                   |
+| `authors`       | Bylines with a public profile at `/authors/<slug>`                      | `site`, `name`, `slug`, computed `path`, bios, `profileImage`, `credentials`; drafts + versions on                                                                                                                                                                                                                         |
+| `media`         | Images/files in S3                                                      | `site`, `alt`, `caption`, sizes, focal point                                                                                                                                                                                                                                                                               |
+| `redirects`     | URL redirects per site                                                  | `site`, `from`, `to`, `type` (301/302); created automatically when a page `path` changes                                                                                                                                                                                                                                   |
+| `forms`         | Config-driven forms and quizzes (replaces the 8 hard-coded quiz routes) | `site`, `steps[]`, `fields[]`, `submitTarget`, `successPage`                                                                                                                                                                                                                                                               |
+| `users`         | Editors                                                                 | `email`, `role` (`super-admin` or `member`), `sites[]` = `{ site, role }` with role `site-admin`, `editor` or `reviewer`                                                                                                                                                                                                   |
+| `api-keys`      | Machine users for `api`/worker                                          | `name`, `scopes`, `sites[]` (Payload `useAPIKey`)                                                                                                                                                                                                                                                                          |
 
 **Merging the four page collections:** `Pages`, `InsurancePages`, `CarrierPages` and `LegalPages` become one `pages` collection with a `template` field. Template-specific fields sit in a group that shows only when its template is selected. One collection makes folders, search, the URL tree, templates and AI simpler. The migration maps each old collection to a `template` value (§11).
 
 ### 5.2 Globals → per-site documents
 
-Payload globals are single documents, so they can't be per site. `SiteNavigation` and `SiteSchema` become fields on `sites` (or one-to-one `site-settings` documents), edited from the site's admin screen.
+Payload globals are single documents, so they can't be per site. `SiteNavigation` and `SiteSchema` become the `site-settings` collection, which the multi-tenant plugin runs in `isGlobal` mode: one document per site, opened from the admin like a global for the selected site.
 
 ### 5.3 Tables owned by NestJS (schema `ops`)
 
@@ -209,47 +210,33 @@ Payload globals are single documents, so they can't be per site. `SiteNavigation
 
 ### 5.4 URL resolution
 
-`page.path = site-relative folder path + "/" + slug`, computed in a `beforeChange` hook and unique per site (`unique(site, path)` index). Moving a page or renaming a folder recomputes the paths of everything below it and creates `redirects` rows, all in the same transaction. Old URLs never break.
+`page.path = folder path + "/" + slug` ("/" for the home template; `/authors/<slug>` for authors), computed in a `beforeValidate` hook and unique per site across pages and authors (hook check + `unique(site, path)` index). In the same transaction:
+
+- A published page whose path changes gets a redirect from the old path. Older redirects to the old path are re-pointed (no chains), and a redirect away from the new path is removed.
+- Renaming or moving a folder re-saves its subfolders (which cascade further) and rewrites the paths of its pages with SQL, in the main table and every version. Going through the Local API would add a version per page and could bury unpublished drafts. Only published pages get redirects.
+- A folder that still has pages or subfolders can't be deleted.
 
 ---
 
-## 6. Block system (`packages/blocks`)
+## 6. Block system
 
-Each block is defined once:
+_Revised in phase 1 (see D5)._ Each block is a Payload `Block` config in `backend/cms/src/blocks`, registered once on the Payload config (`config.blocks`) and used by slug from `blocks` fields (`blockReferences`) and from rich text (`BlocksFeature`). Registering once keeps the admin fast and lets blocks nest.
 
-```ts
-// packages/blocks/src/hero/definition.ts
-export const hero = defineBlock({
-  slug: 'hero',
-  label: 'Hero',
-  category: 'sections',
-  schema: z.object({
-    heading: z.string().min(1).max(120),
-    subheading: z.string().max(300).optional(),
-    image: mediaRef().optional(),
-    cta: link().optional(),
-    style: sectionStyle(), // shared: background, spacing, width
-  }),
-  thumbnail: '/blocks/hero.png',
-  ai: { describe: 'Top-of-page banner with a headline and one call to action.' },
-});
-```
+| Where                          | What                                                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `backend/cms/src/blocks`       | Payload block configs (fields, labels, admin UI, short `dbName`s for Postgres' 63-character identifier limit)                 |
+| `packages/blocks`              | Slugs, where each block may be used, rich-text nesting tiers, select option values. No Payload runtime, safe for the frontend |
+| `packages/types`               | Generated types for every block and collection (`pnpm --filter @adstia/cms generate:types`)                                   |
+| `packages/ui` + `frontend/web` | Block components typed with the generated types, mapped by slug in `<BlockRenderer>` (phase 2)                                |
+| `backend/api` (phase 6)        | JSON schema for structured LLM output and validation of what the LLM returns, derived from the Payload fields                 |
 
-From that one definition:
-
-| Consumer       | Gets                                                                               |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `backend/cms`  | `toPayloadBlock(hero)` → Payload `Block` config (fields, labels, admin UI)         |
-| `packages/ui`  | `HeroBlock` component typed with `z.infer<typeof hero.schema>`                     |
-| `frontend/web` | the registry `{ hero: HeroBlock, … }` used by `<BlockRenderer>`                    |
-| `backend/api`  | JSON schema for structured LLM output, plus Zod validation of what the LLM returns |
+Rich text can embed blocks, but Lexical can't handle cycles, so rich-text editors come in three tiers (FULL ⊃ MID ⊃ LEAF; see `packages/blocks/src/slugs.ts`). A unit test keeps blocks that embed blocks out of the LEAF tier.
 
 Rules:
 
-- A test checks that every block has a renderer, a Payload config and a thumbnail, and fails if one is missing.
-- `pnpm new:block <name>` generates the definition, component, story and test.
-- Shared field builders (`sectionStyle`, `link`, `mediaRef`, `richText`) keep options consistent across blocks.
-- Existing blocks from `affordableplans-payload` (`content`, `sections`, `carriers`, `charts`) are ported as-is first. Only then are they refactored.
+- A test checks that every block has a renderer, and fails if one is missing (phase 2).
+- `pnpm new:block <name>` generates the config, component and test (phase 5).
+- The 26 blocks from `affordableplans-payload` were ported unchanged in phase 1; refactors come after rendering parity is proven.
 
 ---
 
@@ -362,7 +349,7 @@ sequenceDiagram
 | `web` → `cms`    | Read-only API key                                                                         | Published content; drafts only in draft mode        |
 | Worker → `web`   | HMAC signature + timestamp (5-minute window)                                              | Revalidate only                                     |
 
-Roles: `super-admin` (all sites, users, API keys), `site-admin` (users and settings of their sites), `editor` (create/edit/publish if the workflow allows), `reviewer` (approve/reject). Access functions live in `backend/cms/src/access/` and each one has unit tests.
+Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin` (content, site settings, redirects, deletes), `editor` (create, edit, publish if the workflow allows; no deletes), `reviewer` (read; approve/reject from phase 5). Only super-admins manage users in phase 1. The first account created becomes a super-admin. The multi-tenant plugin limits members to their own sites; on top of that, update and delete rules always filter on the stored document's site, never on incoming data. Access functions live in `backend/cms/src/access/`, with unit tests, and integration tests cover them against Postgres.
 
 ---
 

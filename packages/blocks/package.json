@@ -20,15 +20,12 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {},
-  "peerDependencies": {
-    "zod": "^4"
-  },
+  "peerDependencies": {},
   "devDependencies": {
     "@adstia/config": "workspace:*",
     "@types/node": "^24.19.4",
     "eslint": "^9",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2",
-    "zod": "^4.6.7"
+    "vitest": "^5.1.2"
   }
 }

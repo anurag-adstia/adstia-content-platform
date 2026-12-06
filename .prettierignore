@@ -5,4 +5,4 @@ dist
 coverage
 backend/cms/src/migrations
 backend/cms/src/app/(payload)/admin/importMap.js
-backend/cms/src/payload-types.ts
+packages/types/src/payload-types.ts

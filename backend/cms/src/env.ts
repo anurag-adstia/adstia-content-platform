@@ -11,13 +11,29 @@ const csv = z
       .filter(Boolean),
   );
 
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+
 export const env = parseEnv(
   'cms',
-  z.object({
-    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    DATABASE_URL: z.url(),
-    PAYLOAD_SECRET: z.string().min(32, 'must be at least 32 characters'),
-    CMS_PUBLIC_URL: z.url().default('http://localhost:3001'),
-    CORS_ORIGINS: csv,
-  }),
+  z
+    .object({
+      NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+      DATABASE_URL: z.url(),
+      PAYLOAD_SECRET: z.string().min(32, 'must be at least 32 characters'),
+      CMS_PUBLIC_URL: z.url().default('http://localhost:3001'),
+      CORS_ORIGINS: csv,
+      // Media storage. Unset in local dev: files go to backend/cms/media.
+      S3_BUCKET: optional,
+      S3_REGION: z.string().default('us-east-1'),
+      S3_ENDPOINT: optional,
+      S3_ACCESS_KEY_ID: optional,
+      S3_SECRET_ACCESS_KEY: optional,
+    })
+    .refine((env) => !env.S3_BUCKET || (env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY), {
+      message: 'S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required when S3_BUCKET is set',
+      path: ['S3_BUCKET'],
+    }),
 );

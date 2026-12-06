@@ -1,9 +1,15 @@
 import * as migration_20261206_061705_initial from './20261206_061705_initial';
+import * as migration_20261206_063652_content_core from './20261206_063652_content_core';
 
 export const migrations = [
   {
     up: migration_20261206_061705_initial.up,
     down: migration_20261206_061705_initial.down,
-    name: '20261206_061705_initial'
+    name: '20261206_061705_initial',
+  },
+  {
+    up: migration_20261206_063652_content_core.up,
+    down: migration_20261206_063652_content_core.down,
+    name: '20261206_063652_content_core'
   },
 ];

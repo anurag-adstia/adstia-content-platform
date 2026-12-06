@@ -1,0 +1,45 @@
+import {
+  BlocksFeature,
+  FixedToolbarFeature,
+  LinkFeature,
+  lexicalEditor,
+} from '@payloadcms/richtext-lexical';
+import type { BlockSlug, RichTextField } from 'payload';
+
+import {
+  FULL_RICH_TEXT_BLOCK_SLUGS,
+  LEAF_RICH_TEXT_BLOCK_SLUGS,
+  MID_RICH_TEXT_BLOCK_SLUGS,
+} from '@adstia/blocks';
+import { LINKABLE_COLLECTIONS } from './link';
+
+const editor = (blocks?: readonly BlockSlug[]) =>
+  lexicalEditor({
+    features: ({ defaultFeatures }) => [
+      ...defaultFeatures.filter((feature) => feature.key !== 'link'),
+      LinkFeature({ enabledCollections: LINKABLE_COLLECTIONS }),
+      ...(blocks ? [BlocksFeature({ blocks: [...blocks] })] : []),
+      FixedToolbarFeature(),
+    ],
+  });
+
+/** Lexical defaults, internal links to page collections, fixed toolbar. No embedded blocks. */
+export const defaultEditor = editor();
+
+/** Rich-text editors that can embed blocks. See the tiers explained in blocks/slugs.ts. */
+const blockEditors = {
+  full: editor(FULL_RICH_TEXT_BLOCK_SLUGS),
+  mid: editor(MID_RICH_TEXT_BLOCK_SLUGS),
+  leaf: editor(LEAF_RICH_TEXT_BLOCK_SLUGS),
+};
+
+type RichTextArgs = Omit<RichTextField, 'type' | 'editor'> & {
+  /** Which blocks can be embedded. Omit for plain rich text. */
+  blocks?: keyof typeof blockEditors;
+};
+
+export const richText = ({ blocks, ...field }: RichTextArgs): RichTextField => ({
+  ...field,
+  type: 'richText',
+  editor: blocks ? blockEditors[blocks] : defaultEditor,
+});

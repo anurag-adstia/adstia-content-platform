@@ -30,21 +30,25 @@ sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/cms/.env.example > ba
 sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/api/.env.example > backend/api/.env
 cp frontend/web/.env.example frontend/web/.env
 
-pnpm --filter @adstia/cms migrate  # create the "payload" schema
+pnpm --filter @adstia/cms migrate  # create the "payload" schema and tables
+pnpm --filter @adstia/cms seed     # the affordableplans site, served on localhost
 pnpm dev                           # cms, api, worker, web + package watchers
 ```
 
-Then open http://localhost:3001/admin to create the first admin user.
+Then open http://localhost:3001/admin to create the first user; it becomes the super-admin.
+Give other users a role per site (site admin, editor, reviewer) under Admin → Users.
 Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
 
 ## Everyday commands
 
-| Command                                    | Does                                                     |
-| ------------------------------------------ | -------------------------------------------------------- |
-| `pnpm check`                               | lint, typecheck, test, build everything + boundary check |
-| `pnpm --filter @adstia/cms migrate:create` | new Payload migration after a schema change              |
-| `pnpm --filter @adstia/cms generate:types` | regenerate `payload-types.ts`                            |
-| `pnpm infra:down`                          | stop Postgres and Redis (data is kept)                   |
+| Command                                      | Does                                                                         |
+| -------------------------------------------- | ---------------------------------------------------------------------------- |
+| `pnpm check`                                 | lint, typecheck, test, build everything + boundary check                     |
+| `pnpm --filter @adstia/cms migrate:create`   | new Payload migration after a schema change                                  |
+| `pnpm --filter @adstia/cms generate:types`   | regenerate `payload-types.ts`                                                |
+| `pnpm --filter @adstia/cms test:integration` | CMS tests against Postgres (database `adstia_platform_test`, reset each run) |
+| `pnpm --filter @adstia/cms seed`             | create/update the local affordableplans site                                 |
+| `pnpm infra:down`                            | stop Postgres and Redis (data is kept)                                       |
 
 ## Git workflow
 

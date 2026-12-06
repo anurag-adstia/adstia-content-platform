@@ -13,7 +13,20 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: adstia
+          POSTGRES_PASSWORD: adstia
+          POSTGRES_DB: adstia_platform_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U adstia" --health-interval 2s --health-timeout 3s --health-retries 30
     env:
+      # CMS integration tests (backend/cms/src/**/*.int.test.ts)
+      TEST_DATABASE_URL: postgres://adstia:adstia@127.0.0.1:5432/adstia_platform_test
       # Build-time placeholders only; nothing connects to them during build or unit tests.
       DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
       PAYLOAD_SECRET: ci-placeholder-secret-at-least-32-chars
