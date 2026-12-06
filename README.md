@@ -1,10 +1,51 @@
 # Adstia Content Platform
 
-Multi-site content platform: Payload CMS + NestJS backend, Next.js frontend, in one repo.
+Multi-site content platform: Payload CMS + NestJS backend and a Next.js frontend, in one repo.
+Architecture and build plan: [docs/architecture/design.md](docs/architecture/design.md).
 
-- `backend/cms`: Payload CMS (admin, page builder, content API)
-- `backend/api`: NestJS (AI generation, workflow, jobs, revalidation)
-- `frontend/web`: Next.js public sites
-- `packages/*`: shared blocks, UI, SDK, types, config
+| Folder         | What                                              | Local URL                                  |
+| -------------- | ------------------------------------------------- | ------------------------------------------ |
+| `backend/cms`  | Payload CMS: admin, content REST API              | http://localhost:3001/admin                |
+| `backend/api`  | NestJS HTTP API (AI, workflow, integrations)      | http://localhost:4000 (OpenAPI at `/docs`) |
+| `backend/api`  | NestJS worker (BullMQ jobs), `src/main.worker.ts` | no port                                    |
+| `frontend/web` | Next.js public sites                              | http://localhost:3000                      |
+| `packages/*`   | Shared `blocks`, `ui`, `sdk`, `types`, `config`   | —                                          |
 
-Design: [docs/architecture/design.md](docs/architecture/design.md) (draft, awaiting approval).
+`frontend/` and `backend/` never import each other; they talk over HTTP through `@adstia/sdk`.
+`pnpm boundaries` enforces this.
+
+## Requirements
+
+- Node 26 (`.nvmrc`), pnpm 12, Docker
+
+## First run
+
+```bash
+pnpm install
+pnpm infra:up                      # Postgres :5434, Redis :6380
+
+# Env files: copy the examples. cms and api must share the same PAYLOAD_SECRET.
+secret=$(openssl rand -hex 32)
+sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/cms/.env.example > backend/cms/.env
+sed "s/^PAYLOAD_SECRET=.*/PAYLOAD_SECRET=$secret/" backend/api/.env.example > backend/api/.env
+cp frontend/web/.env.example frontend/web/.env
+
+pnpm --filter @adstia/cms migrate  # create the "payload" schema
+pnpm dev                           # cms, api, worker, web + package watchers
+```
+
+Then open http://localhost:3001/admin to create the first admin user.
+Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
+
+## Everyday commands
+
+| Command                                    | Does                                                     |
+| ------------------------------------------ | -------------------------------------------------------- |
+| `pnpm check`                               | lint, typecheck, test, build everything + boundary check |
+| `pnpm --filter @adstia/cms migrate:create` | new Payload migration after a schema change              |
+| `pnpm --filter @adstia/cms generate:types` | regenerate `payload-types.ts`                            |
+| `pnpm infra:down`                          | stop Postgres and Redis (data is kept)                   |
+
+## Git workflow
+
+Branch from `main` as `feature/…`, `fix/…`, `chore/…` or `refactor/…`, and open a pull request. Never push to `main`.

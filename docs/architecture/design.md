@@ -34,18 +34,18 @@ Replaces: the single-app setup in `affordableplans-payload` (that repo stays unt
 
 ## 2. Key decisions
 
-| # | Decision | Why |
-|---|----------|-----|
-| D1 | **Payload stays the CMS.** It owns content, admin UI, auth, drafts, versions and media. | Rebuilding these would take months and add nothing new. |
-| D2 | **NestJS sits beside Payload, not in front of it.** It handles AI, jobs, the publishing workflow, revalidation and integrations. | Payload is weak at long jobs and workflows. A gateway in front of Payload would duplicate its API for no gain. |
-| D3 | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo). | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own. |
-| D4 | **Multi-site through a `site` field on every document,** not a separate database per site. | One editor login works across sites, sharing is easy, and access rules isolate the data. |
-| D5 | **One block definition produces everything:** Payload fields, TypeScript types, the React renderer and the AI output schema. | A block can't drift between admin, site and AI. |
-| D6 | **The page builder is a custom view inside Payload's admin.** | It reuses Payload's login, roles and drafts, and the editor UI is still our own React code. It can move into its own app later if needed (§13). |
-| D7 | **Publishing uses an outbox.** A Payload hook writes an event in the same database transaction, and a NestJS worker delivers it. | Revalidation, sitemaps and webhooks get retries. A publish never ends up half done. |
-| D8 | **REST + OpenAPI, no GraphQL.** | One API style. Typed clients are generated for the frontend. |
-| D9 | **Redis is required** (BullMQ queues and rate limits). | Background jobs need it. It is not optional. |
-| D10 | **The frontend reads data only through `packages/sdk`.** | The frontend never imports Payload or touches the database, so the backend can change without frontend rewrites. |
+| #   | Decision                                                                                                                         | Why                                                                                                                                             |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | **Payload stays the CMS.** It owns content, admin UI, auth, drafts, versions and media.                                          | Rebuilding these would take months and add nothing new.                                                                                         |
+| D2  | **NestJS sits beside Payload, not in front of it.** It handles AI, jobs, the publishing workflow, revalidation and integrations. | Payload is weak at long jobs and workflows. A gateway in front of Payload would duplicate its API for no gain.                                  |
+| D3  | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo).                                | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own.              |
+| D4  | **Multi-site through a `site` field on every document,** not a separate database per site.                                       | One editor login works across sites, sharing is easy, and access rules isolate the data.                                                        |
+| D5  | **One block definition produces everything:** Payload fields, TypeScript types, the React renderer and the AI output schema.     | A block can't drift between admin, site and AI.                                                                                                 |
+| D6  | **The page builder is a custom view inside Payload's admin.**                                                                    | It reuses Payload's login, roles and drafts, and the editor UI is still our own React code. It can move into its own app later if needed (§13). |
+| D7  | **Publishing uses an outbox.** A Payload hook writes an event in the same database transaction, and a NestJS worker delivers it. | Revalidation, sitemaps and webhooks get retries. A publish never ends up half done.                                                             |
+| D8  | **REST + OpenAPI, no GraphQL.**                                                                                                  | One API style. Typed clients are generated for the frontend.                                                                                    |
+| D9  | **Redis is required** (BullMQ queues and rate limits).                                                                           | Background jobs need it. It is not optional.                                                                                                    |
+| D10 | **The frontend reads data only through `packages/sdk`.**                                                                         | The frontend never imports Payload or touches the database, so the backend can change without frontend rewrites.                                |
 
 ---
 
@@ -108,19 +108,19 @@ adstia-content-platform/
 │  ├─ types/          generated Payload types + shared DTOs
 │  └─ config/         tsconfig, eslint, prettier, env validation helpers
 ├─ docs/architecture/
-├─ docker-compose.yml Postgres, Redis, MinIO (S3) for local dev
+├─ docker-compose.yml Postgres + Redis for local dev (local S3 added in phase 1)
 ├─ pnpm-workspace.yaml
 └─ turbo.json
 ```
 
 Allowed import directions. A lint rule (`eslint-plugin-boundaries`) enforces them:
 
-| From | May import |
-|------|-----------|
-| `frontend/*` | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only) |
+| From          | May import                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| `frontend/*`  | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only)    |
 | `backend/cms` | `packages/blocks`, `packages/ui` (for the preview and builder thumbnails), `packages/types` |
-| `backend/api` | `packages/blocks` (schemas for AI validation), `packages/types`, `packages/sdk` |
-| `packages/*` | other `packages/*` only, never an app |
+| `backend/api` | `packages/blocks` (schemas for AI validation), `packages/types`, `packages/sdk`             |
+| `packages/*`  | other `packages/*` only, never an app                                                       |
 
 `frontend/` never imports anything from `backend/`, and the reverse is also forbidden.
 
@@ -178,19 +178,19 @@ All content collections have a required `site` relationship, indexed. Access rul
 
 ### 5.1 Collections (schema `payload`)
 
-| Collection | Purpose | Key fields |
-|-----------|---------|-----------|
-| `sites` | One row per website | `name`, `domains[]`, `defaultLocale`, `theme`, `trackingConfig` (GTM id, Jitsu, lead endpoints), `status` |
-| `folders` | Content tree; a folder decides the URL prefix | `site`, `name`, `slug`, `parent`, computed `path` |
-| `pages` | All page types in one collection | `site`, `folder`, `slug`, computed `path`, `template` (`article`, `insurance`, `carrier`, `legal`, `landing`, …), `layout` (blocks), `seo`, `author`, `publishedAt`, `scheduledAt`, `workflowState`, `source` (`manual`/`ai`/`template`/`migration`); drafts + versions on |
-| `templates` | Starting points for new pages | `site` (or global), `name`, `template`, `layout` (blocks), `thumbnail` |
-| `sections` | Reusable, shared sections (for example a shared CTA used on 200 pages) | `site`, `name`, `blocks`; referenced from pages via a `sectionRef` block |
-| `authors` | Bylines | `site`, `name`, `slug`, `bio`, `avatar`, `credentials` |
-| `media` | Images/files in S3 | `site`, `alt`, `caption`, sizes, focal point |
-| `redirects` | URL redirects per site | `site`, `from`, `to`, `type` (301/302); created automatically when a page `path` changes |
-| `forms` | Config-driven forms and quizzes (replaces the 8 hard-coded quiz routes) | `site`, `steps[]`, `fields[]`, `submitTarget`, `successPage` |
-| `users` | Editors | `email`, `roles` (`super-admin`, `site-admin`, `editor`, `reviewer`), `sites[]` |
-| `api-keys` | Machine users for `api`/worker | `name`, `scopes`, `sites[]` (Payload `useAPIKey`) |
+| Collection  | Purpose                                                                 | Key fields                                                                                                                                                                                                                                                                 |
+| ----------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sites`     | One row per website                                                     | `name`, `domains[]`, `defaultLocale`, `theme`, `trackingConfig` (GTM id, Jitsu, lead endpoints), `status`                                                                                                                                                                  |
+| `folders`   | Content tree; a folder decides the URL prefix                           | `site`, `name`, `slug`, `parent`, computed `path`                                                                                                                                                                                                                          |
+| `pages`     | All page types in one collection                                        | `site`, `folder`, `slug`, computed `path`, `template` (`article`, `insurance`, `carrier`, `legal`, `landing`, …), `layout` (blocks), `seo`, `author`, `publishedAt`, `scheduledAt`, `workflowState`, `source` (`manual`/`ai`/`template`/`migration`); drafts + versions on |
+| `templates` | Starting points for new pages                                           | `site` (or global), `name`, `template`, `layout` (blocks), `thumbnail`                                                                                                                                                                                                     |
+| `sections`  | Reusable, shared sections (for example a shared CTA used on 200 pages)  | `site`, `name`, `blocks`; referenced from pages via a `sectionRef` block                                                                                                                                                                                                   |
+| `authors`   | Bylines                                                                 | `site`, `name`, `slug`, `bio`, `avatar`, `credentials`                                                                                                                                                                                                                     |
+| `media`     | Images/files in S3                                                      | `site`, `alt`, `caption`, sizes, focal point                                                                                                                                                                                                                               |
+| `redirects` | URL redirects per site                                                  | `site`, `from`, `to`, `type` (301/302); created automatically when a page `path` changes                                                                                                                                                                                   |
+| `forms`     | Config-driven forms and quizzes (replaces the 8 hard-coded quiz routes) | `site`, `steps[]`, `fields[]`, `submitTarget`, `successPage`                                                                                                                                                                                                               |
+| `users`     | Editors                                                                 | `email`, `roles` (`super-admin`, `site-admin`, `editor`, `reviewer`), `sites[]`                                                                                                                                                                                            |
+| `api-keys`  | Machine users for `api`/worker                                          | `name`, `scopes`, `sites[]` (Payload `useAPIKey`)                                                                                                                                                                                                                          |
 
 **Merging the four page collections:** `Pages`, `InsurancePages`, `CarrierPages` and `LegalPages` become one `pages` collection with a `template` field. Template-specific fields sit in a group that shows only when its template is selected. One collection makes folders, search, the URL tree, templates and AI simpler. The migration maps each old collection to a `template` value (§11).
 
@@ -200,12 +200,12 @@ Payload globals are single documents, so they can't be per site. `SiteNavigation
 
 ### 5.3 Tables owned by NestJS (schema `ops`)
 
-| Table | Purpose |
-|-------|---------|
-| `outbox` | `id`, `type` (`page.published`, `page.unpublished`, `page.moved`, `nav.changed`, …), `payload` JSON, `createdAt`, `processedAt`, `attempts`, `lastError` |
-| `ai_jobs` | `id`, `siteId`, `requestedBy`, `input` JSON, `status`, `resultPageId`, `model`, `tokens`, `cost`, `error`, timestamps |
-| `workflow_events` | Audit trail: who submitted, approved, rejected or published, and when |
-| `audit_log` | Sensitive admin actions (role changes, deletes, API-key use) |
+| Table             | Purpose                                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `outbox`          | `id`, `type` (`page.published`, `page.unpublished`, `page.moved`, `nav.changed`, …), `payload` JSON, `createdAt`, `processedAt`, `attempts`, `lastError` |
+| `ai_jobs`         | `id`, `siteId`, `requestedBy`, `input` JSON, `status`, `resultPageId`, `model`, `tokens`, `cost`, `error`, timestamps                                    |
+| `workflow_events` | Audit trail: who submitted, approved, rejected or published, and when                                                                                    |
+| `audit_log`       | Sensitive admin actions (role changes, deletes, API-key use)                                                                                             |
 
 ### 5.4 URL resolution
 
@@ -228,7 +228,7 @@ export const hero = defineBlock({
     subheading: z.string().max(300).optional(),
     image: mediaRef().optional(),
     cta: link().optional(),
-    style: sectionStyle(),          // shared: background, spacing, width
+    style: sectionStyle(), // shared: background, spacing, width
   }),
   thumbnail: '/blocks/hero.png',
   ai: { describe: 'Top-of-page banner with a headline and one call to action.' },
@@ -237,14 +237,15 @@ export const hero = defineBlock({
 
 From that one definition:
 
-| Consumer | Gets |
-|---------|------|
-| `backend/cms` | `toPayloadBlock(hero)` → Payload `Block` config (fields, labels, admin UI) |
-| `packages/ui` | `HeroBlock` component typed with `z.infer<typeof hero.schema>` |
-| `frontend/web` | the registry `{ hero: HeroBlock, … }` used by `<BlockRenderer>` |
-| `backend/api` | JSON schema for structured LLM output, plus Zod validation of what the LLM returns |
+| Consumer       | Gets                                                                               |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `backend/cms`  | `toPayloadBlock(hero)` → Payload `Block` config (fields, labels, admin UI)         |
+| `packages/ui`  | `HeroBlock` component typed with `z.infer<typeof hero.schema>`                     |
+| `frontend/web` | the registry `{ hero: HeroBlock, … }` used by `<BlockRenderer>`                    |
+| `backend/api`  | JSON schema for structured LLM output, plus Zod validation of what the LLM returns |
 
 Rules:
+
 - A test checks that every block has a renderer, a Payload config and a thumbnail, and fails if one is missing.
 - `pnpm new:block <name>` generates the definition, component, story and test.
 - Shared field builders (`sectionStyle`, `link`, `mediaRef`, `richText`) keep options consistent across blocks.
@@ -353,13 +354,13 @@ sequenceDiagram
 
 ## 10. Auth and access
 
-| Actor | How they authenticate | What they can do |
-|-------|----------------------|------------------|
-| Editor | Payload login (HTTP-only cookie) | Read and write content on their `sites[]`, by role |
+| Actor            | How they authenticate                                                                     | What they can do                                    |
+| ---------------- | ----------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Editor           | Payload login (HTTP-only cookie)                                                          | Read and write content on their `sites[]`, by role  |
 | Admin UI → `api` | Payload JWT forwarded as `Authorization: JWT …`; NestJS verifies it with `PAYLOAD_SECRET` | AI and workflow actions limited to the user's sites |
-| Worker → `cms` | Payload API key (`api-keys` collection), scoped per site | Create drafts, publish scheduled pages |
-| `web` → `cms` | Read-only API key | Published content; drafts only in draft mode |
-| Worker → `web` | HMAC signature + timestamp (5-minute window) | Revalidate only |
+| Worker → `cms`   | Payload API key (`api-keys` collection), scoped per site                                  | Create drafts, publish scheduled pages              |
+| `web` → `cms`    | Read-only API key                                                                         | Published content; drafts only in draft mode        |
+| Worker → `web`   | HMAC signature + timestamp (5-minute window)                                              | Revalidate only                                     |
 
 Roles: `super-admin` (all sites, users, API keys), `site-admin` (users and settings of their sites), `editor` (create/edit/publish if the workflow allows), `reviewer` (approve/reject). Access functions live in `backend/cms/src/access/` and each one has unit tests.
 
@@ -382,15 +383,15 @@ Roles: `super-admin` (all sites, users, API keys), `site-admin` (users and setti
 
 ## 12. Deployment and environments
 
-| Unit | Runs as | Scales on |
-|------|--------|-----------|
-| `frontend/web` | Vercel (or Node container behind CDN) | Traffic, mostly CDN-cached |
-| `backend/cms` | Node container (Next.js standalone) | Editor count (small) |
-| `backend/api` HTTP | Node container | API requests |
-| `backend/api` worker | Node container (1+ replicas) | Queue depth |
-| Postgres | Managed (RDS / Neon) | — |
-| Redis | Managed (ElastiCache / Upstash) | — |
-| S3 + CDN | AWS S3 + CloudFront | — |
+| Unit                 | Runs as                               | Scales on                  |
+| -------------------- | ------------------------------------- | -------------------------- |
+| `frontend/web`       | Vercel (or Node container behind CDN) | Traffic, mostly CDN-cached |
+| `backend/cms`        | Node container (Next.js standalone)   | Editor count (small)       |
+| `backend/api` HTTP   | Node container                        | API requests               |
+| `backend/api` worker | Node container (1+ replicas)          | Queue depth                |
+| Postgres             | Managed (RDS / Neon)                  | —                          |
+| Redis                | Managed (ElastiCache / Upstash)       | —                          |
+| S3 + CDN             | AWS S3 + CloudFront                   | —                          |
 
 - Environments: `local` (docker-compose), `staging`, `production`. Every environment has its own database, Redis, bucket and secrets.
 - CI (GitHub Actions) with Turborepo affected-only runs: lint, typecheck, test, build. Payload and Drizzle migration checks fail the build if the schema changed without a migration.
@@ -419,17 +420,17 @@ Roles: `super-admin` (all sites, users, API keys), `site-admin` (users and setti
 
 Each phase is one or more PRs and ends in something that works.
 
-| Phase | Delivers | Done when |
-|-------|---------|-----------|
-| **0. Foundations** | Monorepo scaffold, docker-compose, `packages/config`, CI, empty apps that boot | `pnpm dev` starts cms, api, worker and web locally; CI green |
-| **1. Content core** | `sites`, `users` with site access, `folders`, `pages`, `media`, `authors`, `redirects`; block system with the existing blocks ported | Editors can create a page in a folder on a chosen site in Payload's default editor |
-| **2. Public rendering** | `web` with host → site, path → page, all ported block components, SEO, sitemap, tracking | A page created in phase 1 renders on `affordableplans.localhost` |
-| **3. Publish pipeline** | Outbox, worker, revalidation, scheduled publish | A publish shows on web in < 5s; a killed worker catches up when restarted |
-| **4. Migration + parity** | Legacy migration script, parity crawler | 100% parity on all affordableplans.net URLs on staging |
-| **5. Page builder** | Builder view, block picker with thumbnails, templates, shared sections, content tree, preview tokens | An editor creates a page from a template in under 5 minutes |
-| **6. AI generation** | `api` AI endpoints, worker job, admin AI view, cost tracking | AI produces a valid draft from a brief; invalid output never reaches Payload |
-| **7. Cutover** | Production deploy, DNS switch, old app read-only | affordableplans.net served by the new platform |
-| **8. Second site** | Onboard the next Adstia site | A new site goes live with config + content only, no code fork |
+| Phase                     | Delivers                                                                                                                             | Done when                                                                          |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| **0. Foundations**        | Monorepo scaffold, docker-compose, `packages/config`, CI, empty apps that boot                                                       | `pnpm dev` starts cms, api, worker and web locally; CI green                       |
+| **1. Content core**       | `sites`, `users` with site access, `folders`, `pages`, `media`, `authors`, `redirects`; block system with the existing blocks ported | Editors can create a page in a folder on a chosen site in Payload's default editor |
+| **2. Public rendering**   | `web` with host → site, path → page, all ported block components, SEO, sitemap, tracking                                             | A page created in phase 1 renders on `affordableplans.localhost`                   |
+| **3. Publish pipeline**   | Outbox, worker, revalidation, scheduled publish                                                                                      | A publish shows on web in < 5s; a killed worker catches up when restarted          |
+| **4. Migration + parity** | Legacy migration script, parity crawler                                                                                              | 100% parity on all affordableplans.net URLs on staging                             |
+| **5. Page builder**       | Builder view, block picker with thumbnails, templates, shared sections, content tree, preview tokens                                 | An editor creates a page from a template in under 5 minutes                        |
+| **6. AI generation**      | `api` AI endpoints, worker job, admin AI view, cost tracking                                                                         | AI produces a valid draft from a brief; invalid output never reaches Payload       |
+| **7. Cutover**            | Production deploy, DNS switch, old app read-only                                                                                     | affordableplans.net served by the new platform                                     |
+| **8. Second site**        | Onboard the next Adstia site                                                                                                         | A new site goes live with config + content only, no code fork                      |
 
 Forms/quizzes (`forms` collection replacing the 8 hard-coded quiz routes) fit after phase 5, or before cutover if the quiz pages must move at the same time.
 
