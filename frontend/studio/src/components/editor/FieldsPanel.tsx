@@ -25,19 +25,25 @@ const parentOf = (path: string) => path.split('.').slice(0, -1).join('.');
  * selected block or field area. Value fields are edited here (milestone 3); lists of blocks, array
  * rows and blocks inside rich text open when clicked, and are selected in the preview too.
  */
-export function FieldsPanel({ context, target }: { context: PanelContext; target: Target }) {
+export function FieldsPanel({
+  context,
+  target,
+  part = 'content',
+}: {
+  context: PanelContext;
+  target: Target;
+  /**
+   * At page level: the content fields (Edit) or the page settings Payload keeps in its sidebar
+   * (Config, studio-admin.md §13).
+   */
+  part?: 'content' | 'settings';
+}) {
   let body: ReactNode;
   if (target.kind === 'page') {
-    const main = target.fields.filter((field) => field.position !== 'sidebar');
-    const sidebar = target.fields.filter((field) => field.position === 'sidebar');
-    body = (
-      <>
-        <FieldList fields={main} data={target.data} base="" />
-        <Section title="Page details">
-          <FieldList fields={sidebar} data={target.data} base="" />
-        </Section>
-      </>
+    const fields = target.fields.filter(
+      (field) => (field.position === 'sidebar') === (part === 'settings'),
     );
+    body = <FieldList fields={fields} data={target.data} base="" />;
   } else if (
     target.kind === 'field' &&
     target.fields.length === 1 &&

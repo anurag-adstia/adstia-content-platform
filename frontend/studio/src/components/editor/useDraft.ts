@@ -70,6 +70,18 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
 
   const retry = useCallback(() => autosave.current?.retry(), []);
 
+  /** Save what is pending now: true when everything is saved (studio-admin.md §13). */
+  const flush = useCallback(() => autosave.current?.flush() ?? Promise.resolve(true), []);
+
+  /** Errors from elsewhere (publishing) shown on the fields, as autosave's are. */
+  const showErrors = useCallback((errors: FieldError[]) => setServerErrors(errors), []);
+
+  /** What a publish or unpublish changed on the server. */
+  const updateMeta = useCallback(
+    (doc: Partial<PageMeta>) => setMeta((current) => ({ ...current, ...doc })),
+    [],
+  );
+
   // Closing the tab with a change not saved yet: the browser asks first.
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -84,5 +96,17 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     [serverErrors],
   );
 
-  return { values, setValue, touched, status, serverErrors, serverErrorMap, meta, retry };
+  return {
+    values,
+    setValue,
+    touched,
+    status,
+    serverErrors,
+    serverErrorMap,
+    meta,
+    retry,
+    flush,
+    showErrors,
+    updateMeta,
+  };
 }

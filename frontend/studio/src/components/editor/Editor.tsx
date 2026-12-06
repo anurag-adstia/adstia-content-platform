@@ -6,15 +6,21 @@ import {
   type StudioMessage,
   type StudioSchema,
 } from '@adstia/sdk';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { logout, renewPreview } from '@/app/actions';
+import { setPageStatus } from '@/app/editor-actions';
+import { Avatar, Icon, initialsOf, type IconName } from '@/components/shell/icons';
+import { contentHref, folderOfPath } from '@/lib/content';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/lib/preview';
 import type { References } from '@/lib/references';
-import { blockLabel, pageSelection, resolveSelection } from '@/lib/selection';
+import { blockLabel, findField, pageSelection, resolveSelection } from '@/lib/selection';
 
 import { Breadcrumb } from './Breadcrumb';
+import { ContentDrawer } from './chrome/ContentDrawer';
+import { InfoPanel } from './chrome/InfoPanel';
+import { PublishMenu } from './chrome/PublishMenu';
 import { FieldsPanel } from './FieldsPanel';
 import type { PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
@@ -46,19 +52,35 @@ export function Editor({
   pageId,
   site,
   doc: initialDoc,
+  live: initialLive,
   schema,
   preview: initialPreview,
   references: initialReferences,
   user,
 }: {
   pageId: number;
-  site: { slug: string; name: string };
+  site: { id: number; slug: string; name: string; domain: string | null };
   doc: Data;
+  /** The live page's status and address (the draft may differ). */
+  live: { status: string; path: string | null };
   schema: StudioSchema;
   preview: PreviewResult;
   references: References;
   user: { email: string; name?: string | null };
 }) {
+  const router = useRouter();
+  const [live, setLive] = useState(initialLive);
+  // Saved since the last publish: the live page is behind the draft.
+  const [changed, setChanged] = useState(
+    initialLive.status === 'published' && initialDoc._status !== 'published',
+  );
+  const [view, setView] = useState<'preview' | 'form'>('preview');
+  const [fullScreen, setFullScreen] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [tab, setTab] = useState<'edit' | 'info' | 'config'>('edit');
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const [preview, setPreview] = useState(initialPreview);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<PreviewBlock | null>(null);
@@ -80,7 +102,11 @@ export function Editor({
     () => post({ source: 'adstia-studio', type: 'refresh' }),
     [post],
   );
-  const draft = useDraft(pageId, initialDoc, refreshPreview);
+  const onSaved = useCallback(() => {
+    setChanged(true);
+    refreshPreview();
+  }, [refreshPreview]);
+  const draft = useDraft(pageId, initialDoc, onSaved);
   const doc = draft.values;
 
   const selection = useMemo(
@@ -145,21 +171,103 @@ export function Editor({
       if (event.target instanceof Element && event.target.closest('input, textarea, select')) {
         return;
       }
+      if (fullScreen) return setFullScreen(false);
+      if (tab !== 'edit') return;
       const parent = selection.crumbs.at(-2);
       if (parent) select(parent.path);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selection, select]);
+  }, [selection, select, fullScreen, tab]);
+
+  // Save now: the button, and ⌘S / Ctrl+S instead of the browser's "save page".
+  const saveNow = useCallback(async () => {
+    const saved = await draft.flush();
+    if (!saved) setNotice({ tone: 'error', text: 'Not saved: see the message beside Save now.' });
+  }, [draft]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        void saveNow();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saveNow]);
+
+  // Success notices go away by themselves; problems stay until dismissed.
+  useEffect(() => {
+    if (notice?.tone !== 'success') return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  /** Leaving the page (a studio link): save first, or ask (studio-admin.md §13). */
+  const leave = async (href: string) => {
+    const saved = await draft.flush();
+    if (!saved && !window.confirm('Your latest changes are not saved. Leave without saving?')) {
+      return;
+    }
+    router.push(href);
+  };
+
+  const changeStatus = async (status: 'published' | 'draft') => {
+    setBusy(true);
+    setNotice(null);
+    const saved = await draft.flush();
+    if (!saved) {
+      setBusy(false);
+      setNotice({
+        tone: 'error',
+        text: `Not ${status === 'published' ? 'published' : 'unpublished'}: the latest changes are not saved. See the message beside Save now.`,
+      });
+      return;
+    }
+    const outcome = await setPageStatus(pageId, status).catch(
+      () => ({ kind: 'unavailable' }) as const,
+    );
+    setBusy(false);
+    if (outcome.kind === 'saved') {
+      const { path, _status, updatedAt } = outcome.doc;
+      draft.updateMeta({ path, _status, updatedAt });
+      draft.showErrors([]);
+      setLive({ status: String(_status), path: typeof path === 'string' ? path : null });
+      setChanged(false);
+      refreshPreview();
+      setNotice({
+        tone: 'success',
+        text:
+          status === 'published'
+            ? `Published at ${String(path)}.`
+            : 'Unpublished: the page is off the site.',
+      });
+    } else if (outcome.kind === 'refused') {
+      draft.showErrors(outcome.fieldErrors);
+      if (outcome.fieldErrors.length) setTab('edit');
+      setNotice({ tone: 'error', text: outcome.message });
+    } else if (outcome.kind === 'signed-out') {
+      setNotice({ tone: 'error', text: 'Your session has ended.', signIn: true });
+    } else {
+      setNotice({ tone: 'error', text: 'The CMS cannot be reached. Try again.' });
+    }
+  };
 
   const target = selection.target;
+  const templateLabel = findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page');
   const title =
     target.kind === 'page'
-      ? 'Page'
+      ? templateLabel
       : target.kind === 'block'
         ? target.block.labels.singular
         : (selection.crumbs.at(-1)?.label ?? '');
-  const status = draft.meta._status === 'published' ? 'Published' : 'Draft';
+  const state = live.status !== 'published' ? 'draft' : changed ? 'changed' : 'published';
+  const draftPath = typeof draft.meta.path === 'string' ? draft.meta.path : null;
+  const liveUrl =
+    live.status === 'published' && site.domain && live.path !== null
+      ? `https://${site.domain}${live.path}`
+      : null;
+  const backHref = contentHref(site.slug, folderOfPath(draftPath ?? live.path));
   const context: PanelContext = {
     schema,
     doc,
@@ -173,118 +281,411 @@ export function Editor({
   };
   const width = DEVICES[device].width;
 
+  const panelTitle = tab === 'edit' ? title : tab === 'info' ? 'Info' : 'Page settings';
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
-      <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4">
-        <Link
-          href={`/sites/${site.slug}`}
-          className="text-sm font-medium text-slate-500 hover:text-slate-900"
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
+        <a
+          href={backHref}
+          onClick={(event) => {
+            event.preventDefault();
+            void leave(backHref);
+          }}
+          className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
         >
-          ← {site.name}
-        </Link>
-        <div className="min-w-0 flex-1">
+          <Icon name="back" width={16} height={16} /> {site.name}
+        </a>
+        <div className="min-w-0 flex-1 border-l border-slate-200 pl-3">
           <div className="flex items-center gap-2">
             <h1 className="truncate text-sm font-semibold">{String(doc.name ?? 'Untitled')}</h1>
             <span
-              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                status === 'Published'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-amber-50 text-amber-700'
-              }`}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_CHIP[state].tone}`}
             >
-              {status}
+              {STATE_CHIP[state].label}
             </span>
           </div>
-          <p className="truncate text-xs text-slate-500">{String(draft.meta.path ?? '')}</p>
+          <p className="truncate text-xs text-slate-500">{draftPath ?? ''}</p>
         </div>
         <SaveStatus
           status={draft.status}
           errorCount={draft.serverErrors.length}
           retry={draft.retry}
         />
-        <div
-          role="radiogroup"
-          aria-label="Device"
-          className="flex rounded-md border border-slate-200 p-0.5"
+        <button
+          type="button"
+          onClick={() => void saveNow()}
+          disabled={draft.status.status === 'idle' || draft.status.status === 'saved'}
+          title="Save now (⌘S)"
+          className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:border-slate-200 disabled:text-slate-400"
         >
-          {(Object.keys(DEVICES) as Device[]).map((key) => (
-            <button
-              key={key}
-              type="button"
-              role="radio"
-              aria-checked={device === key}
-              onClick={() => setDevice(key)}
-              className={`rounded px-2.5 py-1 text-xs font-medium ${
-                device === key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {DEVICES[key].label}
-            </button>
-          ))}
-        </div>
-        <form action={logout} className="flex items-center gap-3">
-          <span className="hidden text-xs text-slate-500 md:inline">{user.name || user.email}</span>
-          <button type="submit" className="text-xs font-medium text-slate-500 hover:text-slate-900">
-            Sign out
-          </button>
-        </form>
+          <Icon name="save" width={16} height={16} /> Save now
+        </button>
+        {preview.ok && (
+          <a
+            href={preview.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Open the preview in a new tab"
+            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+          >
+            Preview <Icon name="external" width={14} height={14} />
+          </a>
+        )}
+        {liveUrl && (
+          <a
+            href={liveUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="The page on the site"
+            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+          >
+            View live <Icon name="external" width={14} height={14} />
+          </a>
+        )}
+        <PublishMenu
+          live={live.status === 'published'}
+          changed={changed}
+          busy={busy}
+          onPublish={() => void changeStatus('published')}
+          onUnpublish={() => changeStatus('draft')}
+        />
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        <main className="flex min-w-0 flex-1 justify-center overflow-auto p-4">
-          {preview.ok ? (
-            <iframe
-              ref={frame}
-              key={preview.url}
-              src={preview.url}
-              title="Page preview"
-              onLoad={onFrameLoad}
-              // Scripts run (the page and its click-to-edit bridge); the preview cannot navigate
-              // the studio, open windows or submit forms.
-              sandbox="allow-scripts allow-same-origin"
-              className="h-full rounded-md border border-slate-200 bg-white shadow-sm transition-[width]"
-              style={{ width: width ? `${width}px` : '100%' }}
-            />
-          ) : (
-            <p role="alert" className="m-auto max-w-md text-center text-sm text-slate-600">
-              {PREVIEW_PROBLEMS[preview.reason]}
-              {preview.reason === 'signed-out' && (
-                <>
-                  {' '}
-                  <a
-                    className="text-teal-700 underline"
-                    href={`/login?next=/sites/${site.slug}/pages/${pageId}`}
-                    target="_blank"
-                    rel="noopener"
-                  >
-                    Sign in
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-        </main>
-
-        <aside className="flex w-[420px] shrink-0 flex-col border-l border-slate-200 bg-white">
-          <div className="border-b border-slate-200 px-4 py-3">
-            <Breadcrumb crumbs={selection.crumbs} select={select} />
-            <div className="mt-2 flex items-center gap-2">
-              <h2 className="text-base font-semibold">{title}</h2>
-            </div>
-            {target.path !== null && !inPreview.has(target.path) && inPreview.size > 0 && (
-              <p className="mt-1 text-xs text-slate-500">Not shown on the page as it is now.</p>
+      {notice && (
+        <div
+          role={notice.tone === 'error' ? 'alert' : 'status'}
+          className={`flex items-center gap-3 px-4 py-2 text-sm ${
+            notice.tone === 'error' ? 'bg-red-50 text-red-800' : 'bg-emerald-50 text-emerald-800'
+          }`}
+        >
+          <span className="flex-1">
+            {notice.text}
+            {notice.signIn && (
+              <>
+                {' '}
+                <a href="/login" target="_blank" rel="noopener" className="font-semibold underline">
+                  Sign in in a new tab
+                </a>
+                , then try again.
+              </>
             )}
-            <p className="mt-1 h-4 truncate text-xs text-slate-400" aria-live="polite">
-              {hovered && hovered.path !== selected
-                ? `Hovering: ${hovered.kind === 'block' ? blockLabel(schema, hovered.name) : hovered.name}`
-                : ''}
-            </p>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <FieldsPanel context={context} target={target} />
-          </div>
-        </aside>
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setNotice(null)}
+            className="rounded px-1.5 hover:bg-white/60"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1">
+        {!fullScreen && (
+          <nav
+            aria-label="Editor tools"
+            className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-slate-200 bg-white py-3"
+          >
+            <RailButton
+              icon="form"
+              label="Form"
+              hint="Fields only, without the preview"
+
+              pressed={view === 'form'}
+              onClick={() => setView((current) => (current === 'form' ? 'preview' : 'form'))}
+            />
+            <RailButton
+              icon="content"
+              label="Content"
+              pressed={drawer}
+              onClick={() => setDrawer((open) => !open)}
+            />
+            <div className="mt-auto flex flex-col items-center gap-2">
+              <div className="relative">
+                <RailButton
+                  icon="keyboard"
+                  label="Keys"
+                  hint="Keyboard shortcuts"
+                  pressed={shortcuts}
+                  onClick={() => setShortcuts((open) => !open)}
+                />
+                {shortcuts && (
+                  <div
+                    role="dialog"
+                    aria-label="Keyboard shortcuts"
+                    className="absolute bottom-0 left-12 z-30 w-64 rounded-lg border border-slate-200 bg-white p-3 text-sm shadow-lg"
+                  >
+                    <dl className="space-y-2">
+                      {SHORTCUTS.map(([keys, what]) => (
+                        <div key={keys} className="flex justify-between gap-3">
+                          <dt className="text-slate-600">{what}</dt>
+                          <dd>
+                            <kbd className="rounded border border-slate-300 bg-slate-50 px-1.5 text-xs">
+                              {keys}
+                            </kbd>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+              </div>
+              <form action={logout}>
+                <button
+                  type="submit"
+                  title={`${user.name || user.email}: sign out`}
+                  aria-label="Sign out"
+                  className="rounded-full"
+                >
+                  <Avatar initials={initialsOf(user.name, user.email)} size="sm" />
+                </button>
+              </form>
+            </div>
+          </nav>
+        )}
+
+        {drawer && !fullScreen && (
+          <ContentDrawer
+            siteId={site.id}
+            pageId={pageId}
+            onOpen={(id) => void leave(`/sites/${site.slug}/pages/${id}`)}
+            onClose={() => setDrawer(false)}
+          />
+        )}
+
+        {view === 'preview' && (
+          <section aria-label="Preview" className="flex min-w-0 flex-1 flex-col">
+            <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
+              <div
+                role="radiogroup"
+                aria-label="Device"
+                className="flex rounded-md border border-slate-200 p-0.5"
+              >
+                {(Object.keys(DEVICES) as Device[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="radio"
+                    aria-checked={device === key}
+                    onClick={() => setDevice(key)}
+                    className={`rounded px-2.5 py-1 text-xs font-medium ${
+                      device === key
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {DEVICES[key].label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-pressed={fullScreen}
+                onClick={() => setFullScreen((current) => !current)}
+                className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              >
+                <Icon name={fullScreen ? 'collapse' : 'expand'} width={16} height={16} />
+                {fullScreen ? 'Exit full screen' : 'Full screen'}
+              </button>
+              <p className="min-w-0 flex-1 truncate text-right text-xs text-slate-500">
+                {liveUrl ? (
+                  <a
+                    href={liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:underline"
+                  >
+                    {liveUrl}
+                  </a>
+                ) : (
+                  <>
+                    Not on the site yet · {site.domain ?? ''}
+                    {draftPath ?? ''}
+                  </>
+                )}
+              </p>
+            </div>
+            <div className="flex min-h-0 flex-1 justify-center overflow-auto p-4">
+              {preview.ok ? (
+                <iframe
+                  ref={frame}
+                  key={preview.url}
+                  src={preview.url}
+                  title="Page preview"
+                  onLoad={onFrameLoad}
+                  // Scripts run (the page and its click-to-edit bridge); the preview cannot
+                  // navigate the studio, open windows or submit forms.
+                  sandbox="allow-scripts allow-same-origin"
+                  className="h-full rounded-md border border-slate-200 bg-white shadow-sm transition-[width]"
+                  style={{ width: width ? `${width}px` : '100%' }}
+                />
+              ) : (
+                <p role="alert" className="m-auto max-w-md text-center text-sm text-slate-600">
+                  {PREVIEW_PROBLEMS[preview.reason]}
+                  {preview.reason === 'signed-out' && (
+                    <>
+                      {' '}
+                      <a
+                        className="text-teal-700 underline"
+                        href={`/login?next=/sites/${site.slug}/pages/${pageId}`}
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        Sign in
+                      </a>
+                    </>
+                  )}
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {!fullScreen && (
+          <aside
+            aria-label={panelTitle}
+            className={`flex shrink-0 flex-col border-l border-slate-200 bg-white ${
+              view === 'form' ? 'min-w-0 flex-1' : 'w-[420px]'
+            }`}
+          >
+            <div className={view === 'form' ? 'mx-auto w-full max-w-3xl' : ''}>
+              <div className="border-b border-slate-200 px-4 py-3">
+                {tab === 'edit' && <Breadcrumb crumbs={selection.crumbs} select={select} />}
+                <h2 className={`text-base font-semibold ${tab === 'edit' ? 'mt-2' : ''}`}>
+                  {panelTitle}
+                </h2>
+                {tab === 'edit' &&
+                  target.path !== null &&
+                  !inPreview.has(target.path) &&
+                  inPreview.size > 0 && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Not shown on the page as it is now.
+                    </p>
+                  )}
+                {tab === 'edit' && (
+                  <p className="mt-1 h-4 truncate text-xs text-slate-400" aria-live="polite">
+                    {hovered && hovered.path !== selected
+                      ? `Hovering: ${hovered.kind === 'block' ? blockLabel(schema, hovered.name) : hovered.name}`
+                      : ''}
+                  </p>
+                )}
+                {tab === 'config' && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    Template, address and publishing: always the page’s own.
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className={`p-4 ${view === 'form' ? 'mx-auto w-full max-w-3xl' : ''}`}>
+                {tab === 'edit' && <FieldsPanel context={context} target={target} />}
+                {tab === 'config' && (
+                  <FieldsPanel
+                    context={context}
+                    target={pageSelection(schema, doc).target}
+                    part="settings"
+                  />
+                )}
+                {tab === 'info' && (
+                  <InfoPanel
+                    siteId={site.id}
+                    pageId={pageId}
+                    template={templateLabel}
+                    status={STATE_CHIP[state].label}
+                    draftPath={draftPath}
+                    updatedAt={draft.meta.updatedAt}
+                  />
+                )}
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {!fullScreen && (
+          <nav
+            aria-label="Panels"
+            role="tablist"
+            aria-orientation="vertical"
+            className="flex w-14 shrink-0 flex-col items-center gap-1 border-l border-slate-200 bg-white py-3"
+          >
+            {RIGHT_TABS.map((entry) => (
+              <RailButton
+                key={entry.key}
+                icon={entry.icon}
+                label={entry.label}
+                role="tab"
+                pressed={tab === entry.key}
+                onClick={() => setTab(entry.key)}
+              />
+            ))}
+          </nav>
+        )}
       </div>
     </div>
+  );
+}
+
+interface Notice {
+  tone: 'success' | 'error';
+  text: string;
+  signIn?: boolean;
+}
+
+const STATE_CHIP = {
+  published: { label: 'Published', tone: 'bg-emerald-50 text-emerald-700' },
+  changed: { label: 'Changed', tone: 'bg-amber-50 text-amber-800' },
+  draft: { label: 'Draft', tone: 'bg-slate-100 text-slate-700' },
+} as const;
+
+const RIGHT_TABS: { key: 'edit' | 'info' | 'config'; label: string; icon: IconName }[] = [
+  { key: 'edit', label: 'Edit', icon: 'pencil' },
+  { key: 'info', label: 'Info', icon: 'info' },
+  { key: 'config', label: 'Config', icon: 'settings' },
+];
+
+const SHORTCUTS: [string, string][] = [
+  ['Esc', 'Select the parent'],
+  ['⌘ S', 'Save now'],
+];
+
+function findTemplateLabel(schema: StudioSchema, value: unknown): string | null {
+  const field = findField(schema.pages, 'template');
+  return field?.options?.find((option) => option.value === value)?.label ?? null;
+}
+
+function RailButton({
+  icon,
+  label,
+  hint,
+  pressed,
+  onClick,
+  role,
+}: {
+  icon: IconName;
+  label: string;
+  /** Tooltip, when the label alone does not say enough. */
+  hint?: string;
+  pressed: boolean;
+  onClick: () => void;
+  role?: 'tab';
+}) {
+  const state = role === 'tab' ? { 'aria-selected': pressed } : { 'aria-pressed': pressed };
+  return (
+    <button
+      type="button"
+      role={role}
+      {...state}
+      title={hint ?? label}
+      onClick={onClick}
+      className={`flex w-11 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium ${
+        pressed
+          ? 'bg-teal-50 text-teal-800'
+          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
+      }`}
+    >
+      <Icon name={icon} width={18} height={18} />
+      <span className="max-w-full truncate">{label}</span>
+    </button>
   );
 }

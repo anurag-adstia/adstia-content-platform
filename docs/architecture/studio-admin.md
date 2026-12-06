@@ -161,3 +161,19 @@ A plain update of a page with a newer draft would publish or unpublish that draf
 **Favourites** are the page ids on the user (§8); the star in each row toggles them, as on the sites list.
 
 **Also in A3:** "Content" in the site sidebar; the dashboard's Pages and Folders cards open the content list; the dashboard's temporary page list (§11) is removed.
+
+## 13. A4 details (decided while building, 2026-12-06)
+
+**Only what works is shown** (the product owner's rule, §9). History, the avatar of others on the page, Layers, Blocks and Schedule arrive with `studio.md` milestones 4–6 and are left out until then, not shown disabled.
+
+**Top bar:** "← <site>" (to the content list, in the page's folder), page name and path, status chip (_Published_, _Changed_ since published, _Draft_: as in the content list), save status with **Save now**, **Open** (the preview in a new tab; "View live" too when published), **Publish ▾** (Publish; Unpublish in the menu when the page is live).
+
+**Leaving and publishing save first.** Autosave gets `flush()`: save what is pending now and say whether everything is saved. Save now, ⌘S / Ctrl+S, Publish, the back link and the Content drawer call it. If it fails (a refusal, the CMS unreachable, signed out), Publish stops and says why; leaving asks "Leave without saving?". Until now a link inside the studio could drop the last 800 ms of typing, because the browser's own warning only covers closing the tab.
+
+**Publish / Unpublish** are `PATCH /api/pages/:id` without `draft` (`_status: published` / `draft`), with the editor's access. Payload builds the update on the latest version, so Publish publishes exactly the saved draft. Field errors (a required field empty) are shown on the fields, as autosave's are. Unpublish asks first. The status chip follows the live row: the editor page loads it next to the draft, and any later save makes a published page _Changed_.
+
+**Left rail:** **Form** (fields full width without the preview; again to go back), **Content** (a drawer: the site's recently changed pages, and search, to jump to another page), and **Shortcuts** (Escape: select the parent; ⌘S: save now).
+
+**Preview toolbar:** Desktop · Tablet · Mobile · Full screen (preview only, rails and panel hidden; Escape or the button leaves it), and the page's public address.
+
+**Right rail:** **Edit**: the fields panel; at page level the content fields only, titled with the template ("Legal page"); a selected block keeps its name. **Info**: id, address, template, status, created, last update and who made it (activity log), first and last published. **Config**: the page settings Payload shows in its sidebar (template, folder, slug, source, publishing dates), always the page's, whatever is selected.

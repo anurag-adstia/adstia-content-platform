@@ -58,6 +58,7 @@ export type {
 export type {
   ActivityEntry,
   FieldError,
+  LivePage,
   SaveResult,
   SiteSummary,
   LoginResult,

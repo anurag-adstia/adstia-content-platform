@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contentHref,
   contentParams,
+  folderOfPath,
   folderPathOf,
   isSiteWide,
   summarize,
@@ -80,5 +81,14 @@ describe('summarize', () => {
       ],
       failed: 1,
     });
+  });
+});
+
+describe('folderOfPath', () => {
+  it("gives a page's folder, or the top level", () => {
+    expect(folderOfPath('/car-insurance/types/geico')).toBe('/car-insurance/types');
+    expect(folderOfPath('/about')).toBeNull();
+    expect(folderOfPath('/')).toBeNull();
+    expect(folderOfPath(null)).toBeNull();
   });
 });

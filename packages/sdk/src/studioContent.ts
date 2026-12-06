@@ -64,6 +64,8 @@ export interface ContentParams {
   editor?: number | null;
   ids?: number[] | null;
   sort?: ContentSort | null;
+  /** Every page of the site, flat. */
+  all?: boolean;
   offset?: number;
 }
 
