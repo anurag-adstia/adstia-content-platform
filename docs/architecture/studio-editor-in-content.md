@@ -1,6 +1,6 @@
 # Studio: editing a page inside Content
 
-Status: **agreed** (2026-12-07; decisions in §6). It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
+Status: **agreed** (2026-12-07; decisions in §6). Step 1 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
 
 ## 1. The problem
 
@@ -67,7 +67,7 @@ The current addresses (`…/pages/<id>` and `/admin/studio/pages/<id>`) redirect
 ### 3.3 Opening a page
 
 - A row in the content list, a page on the dashboard, a page in the Block library, or a search result opens the editor at its new address in the same tab, as now.
-- Payload's page redirect (studio-in-admin.md §3) sends `/admin/collections/pages/<id>` to the new address.
+- Payload's page redirect (studio-in-admin.md §3) sends `/admin/collections/pages/<id>` to the new address (by way of `/admin/studio/pages/<id>`, which looks up the page's site and folder).
 
 ## 4. Other gaps, smaller
 

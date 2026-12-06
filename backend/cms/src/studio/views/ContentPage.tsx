@@ -10,12 +10,24 @@ import { getSchema } from '@/studio/lib/schema-server';
 import { findField } from '@/studio/lib/selection';
 import { requireSite } from '@/studio/lib/site-server';
 import { favoritesOf } from '@/studio/lib/sites';
+import { EditorInContent } from '@/studio/views/EditorPage';
 import { STUDIO, searchParamsOf, studioSegments } from '@/studio/lib/route';
 
 /** A site's content: folders and pages (studio-admin.md §5, §12). */
 export async function ContentPage(props: AdminViewServerProps) {
   const [, slug, , ...segments] = studioSegments(props);
   if (!slug) notFound();
+  // A page in the editor: …/content/<folder path>/~/<id> (studio-editor-in-content.md §3.1).
+  const at = segments.indexOf('~');
+  if (at !== -1) {
+    return (
+      <EditorInContent
+        slug={slug}
+        folderSegments={segments.slice(0, at)}
+        rest={segments.slice(at + 1)}
+      />
+    );
+  }
   const folderPath = folderPathOf(segments.length ? segments : undefined);
   if (folderPath === undefined) notFound();
   const here = `${STUDIO}/sites/${slug}/content${folderPath ?? ''}`;

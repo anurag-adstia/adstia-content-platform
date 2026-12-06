@@ -21,7 +21,7 @@ export function ContentDrawer({
 }: {
   siteId: number;
   pageId: number;
-  onOpen: (id: number) => void;
+  onOpen: (id: number, path: string | null) => void;
   onClose: () => void;
 }) {
   const [search, setSearch] = useState('');
@@ -96,7 +96,7 @@ export function ContentDrawer({
                 <button
                   type="button"
                   aria-current={page.id === pageId ? 'page' : undefined}
-                  onClick={() => page.id !== pageId && onOpen(page.id)}
+                  onClick={() => page.id !== pageId && onOpen(page.id, page.path ?? null)}
                   className={`flex w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-slate-50 ${
                     page.id === pageId ? 'bg-teal-50' : ''
                   }`}

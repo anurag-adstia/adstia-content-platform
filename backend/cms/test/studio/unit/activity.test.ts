@@ -23,7 +23,7 @@ describe('activityLine', () => {
       did: 'published',
       target: 'Car Insurance',
       path: '/car-insurance',
-      href: '/admin/studio/sites/ap/pages/42',
+      href: '/admin/studio/sites/ap/content/~/42',
     });
     expect(activityLine(entry({ action: 'updated' }), 'ap').did).toBe('edited');
   });

@@ -18,7 +18,9 @@ import { loadMorePages, runContentAction } from '@/studio/content-actions';
 import { Avatar, Icon, initialsOf } from '@/studio/components/shell/icons';
 import {
   contentHref,
+  editorHref,
   filterCount,
+  listKeyOf,
   SORT_LABELS,
   STATUS_LABELS,
   summarize,
@@ -62,6 +64,13 @@ export function ContentView({
   now: number;
 }) {
   const router = useRouter();
+  // The editor's Close returns here, with this view's search, filter and sort (§3.2).
+  useEffect(() => {
+    window.sessionStorage.setItem(
+      listKeyOf(site.slug),
+      window.location.pathname + window.location.search,
+    );
+  });
   const go = (next: Partial<View>) =>
     router.push(contentHref(site.slug, folderPath, { ...view, ...next }));
 
@@ -654,7 +663,7 @@ function PageLine({
       </td>
       <td className="py-3">
         <Link
-          href={`/admin/studio/sites/${siteSlug}/pages/${page.id}`}
+          href={editorHref(siteSlug, page.id, page.path)}
           className="font-medium text-[#1b2440] hover:text-teal-700"
         >
           {page.name}

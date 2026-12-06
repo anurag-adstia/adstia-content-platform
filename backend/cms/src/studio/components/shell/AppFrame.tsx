@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { logout } from '@/studio/actions';
 
 import { Avatar, Icon, type IconName } from './icons';
+import { LeaveGuardProvider, useLeaveGuardStore } from './leaveGuard';
 
 export interface NavItem {
   href: string;
@@ -18,39 +19,61 @@ export interface NavItem {
 
 const COLLAPSED_KEY = 'studio:sidebar-collapsed';
 
+type FrameProps = {
+  back?: { href: string; label: string };
+  nav: NavItem[];
+  user: { initials: string; label: string };
+  /**
+   * The editor (studio-editor-in-content.md §3.2): the sidebar stays as icons, and expanding it
+   * opens it over the screen instead of pushing it. The screen may guard leaving (useLeaveGuard).
+   */
+  compact?: boolean;
+  children: ReactNode;
+};
+
 /**
  * The frame of every admin screen (studio-admin.md §2): a dark sidebar with the screen's
  * navigation and the account at the bottom, and the screen beside it. The sidebar folds to icons;
  * the choice is kept in the browser.
  */
-export function AppFrame({
-  back,
-  nav,
-  user,
-  children,
-}: {
-  back?: { href: string; label: string };
-  nav: NavItem[];
-  user: { initials: string; label: string };
-  children: ReactNode;
-}) {
+export function AppFrame(props: FrameProps) {
+  return (
+    <LeaveGuardProvider>
+      <Frame {...props} />
+    </LeaveGuardProvider>
+  );
+}
+
+function Frame({ back, nav, user, compact = false, children }: FrameProps) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = useState(false);
+  const guards = useLeaveGuardStore();
+  const [collapsed, setCollapsed] = useState(compact);
   useEffect(() => {
+    if (compact) return;
     // Read after mount: the server cannot know it, and the first render must match.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- one read of a browser setting
     setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === '1');
-  }, []);
+  }, [compact]);
   const toggle = () =>
     setCollapsed((current) => {
-      window.localStorage.setItem(COLLAPSED_KEY, current ? '0' : '1');
+      if (!compact) window.localStorage.setItem(COLLAPSED_KEY, current ? '0' : '1');
       return !current;
     });
+
+  /** A plain click on a frame link, while the screen guards leaving: the screen goes. */
+  const guarded = (event: MouseEvent, href: string) => {
+    const leave = guards?.get();
+    if (!leave || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    if (compact) setCollapsed(true);
+    leave(href);
+  };
 
   const item = (href: string, label: string, icon: IconName, active: boolean) => (
     <Link
       key={href}
       href={href}
+      onClick={(event) => guarded(event, href)}
       aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
       className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors ${
@@ -64,13 +87,28 @@ export function AppFrame({
 
   return (
     <div className="flex min-h-screen bg-white text-slate-900">
+      {compact && (
+        <>
+          {/* Keeps the icons' room; the sidebar itself lies over the screen when open. */}
+          <div className="w-[76px] shrink-0" />
+          {!collapsed && (
+            <button
+              type="button"
+              aria-label="Close the sidebar"
+              onClick={() => setCollapsed(true)}
+              className="fixed inset-0 z-30 cursor-default bg-slate-900/20"
+            />
+          )}
+        </>
+      )}
       <aside
-        className={`sticky top-0 flex h-screen shrink-0 flex-col bg-[#1b2440] px-3 py-5 text-white transition-[width] ${
-          collapsed ? 'w-[76px]' : 'w-64'
-        }`}
+        className={`top-0 flex h-screen shrink-0 flex-col bg-[#1b2440] px-3 py-5 text-white transition-[width] ${
+          compact ? 'fixed left-0 z-40 shadow-xl' : 'sticky'
+        } ${collapsed ? 'w-[76px]' : 'w-64'}`}
       >
         <Link
           href="/admin/studio"
+          onClick={(event) => guarded(event, '/admin/studio')}
           className="mb-6 flex items-center gap-2 px-3"
           aria-label="Adstia Studio"
         >

@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
 import type { LibraryBlock } from '@/studio/lib/blockLibrary';
-import { STUDIO } from '@/studio/lib/route';
+import { editorHref } from '@/studio/lib/content';
 
 type Use = 'all' | 'used' | 'unused';
 type Sort = 'name' | 'usage';
@@ -183,7 +183,7 @@ export function BlockLibraryView({
                   {current.pages.map((page) => (
                     <li key={page.id}>
                       <Link
-                        href={`${STUDIO}/sites/${siteSlug}/pages/${page.id}`}
+                        href={editorHref(siteSlug, page.id, page.path)}
                         className="block rounded px-2 py-1 hover:bg-slate-50"
                       >
                         <span className="block text-slate-800">{page.name}</span>
