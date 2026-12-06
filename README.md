@@ -49,19 +49,23 @@ Health checks: `:3001/health`, `:4000/health`, `:3000/api/health`.
 
 ## Everyday commands
 
-| Command                                      | Does                                                                         |
-| -------------------------------------------- | ---------------------------------------------------------------------------- |
-| `pnpm check`                                 | lint, typecheck, test, build everything + boundary check                     |
-| `pnpm --filter @adstia/cms migrate:create`   | new Payload migration after a schema change                                  |
-| `pnpm --filter @adstia/cms generate:types`   | regenerate `payload-types.ts`                                                |
-| `pnpm --filter @adstia/cms test:integration` | CMS tests against Postgres (database `adstia_platform_test`, reset each run) |
-| `pnpm --filter @adstia/api test`             | API tests; the outbox ones use database `adstia_api_test`, reset each run    |
-| `pnpm migrate`                               | apply the `ops` (Drizzle) and `payload` migrations                           |
-| `pnpm --filter @adstia/ops db:generate`      | new `ops` migration after changing `packages/ops/src/schema.ts`              |
-| `pnpm --filter @adstia/api outbox:retry`     | requeue outbox rows that failed 10 deliveries (the worker logs them)         |
-| `pnpm --filter @adstia/cms seed`             | create/update the local affordableplans site                                 |
-| `pnpm --filter @adstia/cms seed:demo`        | demo homepage, article, author, legal page and navigation                    |
-| `pnpm infra:down`                            | stop Postgres and Redis (data is kept)                                       |
+| Command                                                                                                                                   | Does                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                                                                                                              | lint, typecheck, test, build everything + boundary check                                                      |
+| `pnpm --filter @adstia/cms migrate:create`                                                                                                | new Payload migration after a schema change                                                                   |
+| `pnpm --filter @adstia/cms generate:types`                                                                                                | regenerate `payload-types.ts`                                                                                 |
+| `pnpm --filter @adstia/cms test:integration`                                                                                              | CMS tests against Postgres (database `adstia_platform_test`, reset each run)                                  |
+| `pnpm --filter @adstia/api test`                                                                                                          | API tests; the outbox ones use database `adstia_api_test`, reset each run                                     |
+| `pnpm migrate`                                                                                                                            | apply the `ops` (Drizzle) and `payload` migrations                                                            |
+| `pnpm --filter @adstia/ops db:generate`                                                                                                   | new `ops` migration after changing `packages/ops/src/schema.ts`                                               |
+| `pnpm --filter @adstia/api outbox:retry`                                                                                                  | requeue outbox rows that failed 10 deliveries (the worker logs them)                                          |
+| `pnpm --filter @adstia/cms seed`                                                                                                          | create/update the local affordableplans site                                                                  |
+| `pnpm --filter @adstia/cms seed:demo`                                                                                                     | demo homepage, article, author, legal page and navigation                                                     |
+| `pnpm --filter @adstia/cms migrate:legacy extract`                                                                                        | download the live Storyblok content (needs `STORYBLOK_CONTENT_TOKEN`)                                         |
+| `pnpm --filter @adstia/cms migrate:legacy dry-run`                                                                                        | transform it without writing; report in `backend/cms/.migration/report.md`                                    |
+| `pnpm --filter @adstia/cms migrate:legacy load`                                                                                           | write it into the site (re-runnable; see design §11)                                                          |
+| `pnpm --filter @adstia/web parity --old=https://affordableplans.net --new=<url> --paths-file=../../backend/cms/src/legacy/redirects.json` | compare the new site with the live one; report in `frontend/web/.parity/report.md`. Run the web with `TZ=UTC` |
+| `pnpm infra:down`                                                                                                                         | stop Postgres and Redis (data is kept)                                                                        |
 
 ## Git workflow
 

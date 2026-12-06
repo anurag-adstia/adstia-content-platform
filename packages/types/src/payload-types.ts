@@ -417,6 +417,9 @@ export interface Page {
   title?: string | null;
   subtitle?: string | null;
   effectiveDate?: string | null;
+  /**
+   * For search engines (structured data). The page itself shows when it was last saved.
+   */
   lastUpdated?: string | null;
   content?: {
     root: {
@@ -1789,6 +1792,20 @@ export interface SiteSetting {
     jitsuHost?: string | null;
     ahrefsKey?: string | null;
   };
+  seo?: {
+    /**
+     * Shown to X as the site and creator of every page (twitter:site).
+     */
+    twitterHandle?: string | null;
+    /**
+     * The content of the google-site-verification meta tag.
+     */
+    googleSiteVerification?: string | null;
+    /**
+     * HTML verification files Google asks for, e.g. google1234abcd.html. The site serves each at its root.
+     */
+    googleVerificationFiles?: string[] | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2435,6 +2452,13 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         clarityProjectId?: T;
         jitsuHost?: T;
         ahrefsKey?: T;
+      };
+  seo?:
+    | T
+    | {
+        twitterHandle?: T;
+        googleSiteVerification?: T;
+        googleVerificationFiles?: T;
       };
   updatedAt?: T;
   createdAt?: T;

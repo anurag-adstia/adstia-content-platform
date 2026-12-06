@@ -6,7 +6,8 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const origin = await getSiteOrigin();
   return {
     rules: [
-      { userAgent: '*', allow: '/', disallow: ['/api/'] },
+      // Everything is crawlable, as on the legacy site: images are served from /api/proxy-image.
+      { userAgent: '*', allow: '/' },
       // SEO crawlers: slowed down, as on the legacy site.
       {
         userAgent: [
@@ -19,10 +20,10 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           'rogerbot',
           'SemrushBot',
         ],
-        allow: '/',
         crawlDelay: 5,
       },
     ],
     sitemap: `${origin}/sitemap.xml`,
+    host: origin,
   };
 }

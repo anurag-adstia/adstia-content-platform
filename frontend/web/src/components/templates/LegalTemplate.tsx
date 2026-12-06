@@ -13,7 +13,8 @@ const formatDate = (value: string | null | undefined) =>
 /** Legal pages (terms, privacy, editorial policy...). "Last updated" falls back to the last save. */
 export function LegalTemplate({ doc }: { doc: Page }) {
   const effective = formatDate(doc.effectiveDate);
-  const updated = formatDate(doc.lastUpdated ?? doc.updatedAt);
+  // The page shows the last save time, as the live site did; lastUpdated feeds structured data.
+  const updated = formatDate(doc.updatedAt);
 
   return (
     <article className="legalPage" itemScope itemType="https://schema.org/WebPage">

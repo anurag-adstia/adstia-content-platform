@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { siteMetadata } from '@/lib/seo.config';
+import { siteMetadata, type SiteSeo } from '@/lib/seo.config';
 import { proxyImage } from '@/utils/proxyImage';
 
 import { asMedia } from './media';
@@ -17,9 +17,14 @@ type SeoFields = {
 /** Page metadata for a CMS document, on top of the site's defaults. */
 export const buildPageMetadata = (
   doc: SeoFields,
-  { siteName, origin, canonical }: { siteName: string; origin: string; canonical: string },
+  {
+    siteName,
+    origin,
+    canonical,
+    seo,
+  }: { siteName: string; origin: string; canonical: string; seo?: SiteSeo | null },
 ): Metadata => {
-  const defaults = siteMetadata({ name: siteName, origin });
+  const defaults = siteMetadata({ name: siteName, origin, seo });
   const title = doc.metaTitle || doc.name;
   const description = doc.metaDescription || defaults.description || undefined;
   const media = asMedia(doc.seoImage);

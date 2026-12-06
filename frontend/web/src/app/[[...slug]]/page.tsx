@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
-import { getPageByPath, getSiteOrigin, requireSite } from '@/cms';
+import { getPageByPath, getSiteOrigin, getSiteSettings, requireSite } from '@/cms';
 import { renderTemplate, type SearchParams } from '@/components/templates';
 import { buildPageMetadata } from '@/lib/content/metadata';
 import { pagePath } from '@/lib/content/paths';
@@ -17,10 +17,11 @@ const pathOf = (slug: string[] | undefined) =>
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const path = pathOf((await params).slug);
-  const [site, match, origin] = await Promise.all([
+  const [site, match, origin, settings] = await Promise.all([
     requireSite(),
     getPageByPath(path),
     getSiteOrigin(),
+    getSiteSettings(),
   ]);
   if (!match) return { title: 'Page not found' };
 
@@ -29,6 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     siteName: site.name,
     origin,
     canonical,
+    seo: settings?.seo,
   });
 }
 
