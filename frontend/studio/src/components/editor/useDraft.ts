@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { saveDraft } from '@/app/actions';
 import { Autosave, type AutosaveStatus } from '@/lib/autosave';
+import { remapPath, type IndexMap } from '@/lib/lists';
 import { setIn, topKeyOf } from '@/lib/values';
 
 type Data = Record<string, unknown>;
@@ -68,6 +69,34 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
     autosave.current?.change(topKeyOf(path));
   }, []);
 
+  /**
+   * A structural change (add, move, duplicate, delete): the whole list at `listPath` replaced,
+   * with what refers to its rows by path (touched fields, Payload's errors) following its row.
+   */
+  const changeList = useCallback((listPath: string, list: unknown[], map: IndexMap) => {
+    valuesRef.current = setIn(valuesRef.current, listPath, list);
+    setValues(valuesRef.current);
+    const follow = (path: string) => remapPath(path, listPath, map);
+    setTouched((current) => {
+      const next = new Set<string>();
+      for (const path of current) {
+        const moved = follow(path);
+        if (moved !== null) next.add(moved);
+      }
+      return next.add(listPath);
+    });
+    setServerErrors((current) =>
+      current.flatMap((error) => {
+        const moved = follow(error.path);
+        return moved === null ? [] : [{ ...error, path: moved }];
+      }),
+    );
+    autosave.current?.change(topKeyOf(listPath));
+  }, []);
+
+  /** The values as of now, including changes not rendered yet (two key presses in a row). */
+  const current = useCallback(() => valuesRef.current, []);
+
   const retry = useCallback(() => autosave.current?.retry(), []);
 
   /** Save what is pending now: true when everything is saved (studio-admin.md §13). */
@@ -99,6 +128,8 @@ export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
   return {
     values,
     setValue,
+    changeList,
+    current,
     touched,
     status,
     serverErrors,

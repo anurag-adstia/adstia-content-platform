@@ -40,6 +40,8 @@ const ICONS = {
   expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
   collapse: 'M9 4v5H4 M15 4v5h5 M9 20v-5H4 M15 20v-5h5',
   save: 'M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6',
+  layers: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',
+  grip: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
 } as const;
 
 export type IconName = keyof typeof ICONS;
@@ -56,7 +58,7 @@ export function Icon({
       height={20}
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
-      strokeWidth={name === 'dots' ? 3 : 1.75}
+      strokeWidth={name === 'dots' || name === 'grip' ? 3 : 1.75}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden

@@ -41,6 +41,42 @@ export const BLOCK_SLUGS = [
 
 export type BlockSlug = (typeof BLOCK_SLUGS)[number];
 
+/** The groups the studio's block picker lists blocks under, in this order. */
+export const BLOCK_GROUPS = ['Content', 'Charts', 'Carrier cards', 'Page sections'] as const;
+export type BlockGroup = (typeof BLOCK_GROUPS)[number];
+
+/** Each block's picker group (the sections of BLOCK_SLUGS above). */
+export const BLOCK_GROUP: Record<BlockSlug, BlockGroup> = {
+  accordian: 'Content',
+  button: 'Content',
+  cardsWrapper: 'Content',
+  contentSection: 'Content',
+  ctaBox: 'Content',
+  faq: 'Content',
+  illustratedCard: 'Content',
+  insuranceCalculator: 'Content',
+  logoCarousel: 'Content',
+  nestedContentSection: 'Content',
+  prosconsBlok: 'Content',
+  quickFacts: 'Content',
+  simpleTable: 'Content',
+  sources: 'Content',
+  tabs: 'Content',
+  chartBarGrouped: 'Charts',
+  chartBarHorizontal: 'Charts',
+  chartCircle: 'Charts',
+  carrierCardWrapper: 'Carrier cards',
+  carrierCardSmall: 'Carrier cards',
+  comparisonCarrierCard: 'Carrier cards',
+  DetailedCarrierCardItem: 'Carrier cards',
+  mapCarrierCardItem: 'Carrier cards',
+  reviewsCarrierCardItem: 'Carrier cards',
+  shortCarrierCardItem: 'Carrier cards',
+  smallCarrierCardGrid: 'Carrier cards',
+  homeHeroSection: 'Page sections',
+  pageSection: 'Page sections',
+};
+
 /*
  * Blocks embedded in rich text. Lexical can't handle cycles (an editor that allows a block
  * whose own rich text allows that block again), so rich-text blocks come in three tiers:

@@ -6,6 +6,8 @@ import { createContext, useContext } from 'react';
 import type { References } from '@/lib/references';
 import { checkField } from '@/lib/validate';
 
+import type { ListActions } from './lists/useListActions';
+
 type Data = Record<string, unknown>;
 
 /** What every field in the panel needs from the editor. */
@@ -19,6 +21,8 @@ export interface PanelContext {
   addReferences: (references: References) => void;
   select: (path: string) => void;
   setValue: (path: string, value: unknown) => void;
+  /** Add, move, duplicate and delete rows of lists. */
+  lists: ListActions;
   touched: ReadonlySet<string>;
   /** Payload's errors from the last refused save, by field path. */
   serverErrors: ReadonlyMap<string, string>;
