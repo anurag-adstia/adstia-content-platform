@@ -30,6 +30,23 @@ describe('RichText', () => {
     expect(html({ type: 'heading', tag: 'bogus', children: [text('A')] })).toBe('<h2>A</h2>');
   });
 
+  it('keeps empty headings, which the Storyblok renderer output too', () => {
+    expect(html({ type: 'heading', tag: 'h3', children: [] })).toBe('<h3></h3>');
+  });
+
+  it('renders the paragraphs and heading of a "Quick Answer" quote as they are', () => {
+    expect(
+      html({
+        type: 'quote',
+        children: [
+          { type: 'heading', tag: 'h2', children: [text('Quick Answer')] },
+          p(text('a')),
+          p(text('b')),
+        ],
+      }),
+    ).toBe('<blockquote><h2>Quick Answer</h2><p>a</p><p>b</p></blockquote>');
+  });
+
   it('renders text colour as a span around the formatting, as Storyblok did', () => {
     expect(html(p({ ...text('x', 1), style: 'color: #077DFF;' }))).toBe(
       '<p><span style="color:#077DFF"><b>x</b></span></p>',
@@ -93,7 +110,9 @@ describe('RichText', () => {
         { type: 'upload', value: { url: '/media/a.png', alt: 'A' } },
         { type: 'upload', value: 12 },
       ),
-    ).toBe('<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><img src="/media/a.png" alt="A"/>');
+    ).toBe(
+      '<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><p><img src="/media/a.png" alt="A"/></p>',
+    );
   });
 
   it('shows a placeholder for an embedded block with no renderer (development)', () => {

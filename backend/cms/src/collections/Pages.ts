@@ -170,6 +170,19 @@ const legalRequired = (value: unknown, { data }: { data: Partial<{ template: str
 export const Pages: CollectionConfig = {
   slug: 'pages',
   labels: { singular: 'Page', plural: 'Pages' },
+  // A page another document references (a link, a carrier card, a related article) brings only
+  // what the site reads from it. Fully populated, one article came to 20-30 MB (every linked
+  // page with all its blocks), too big for the web app's data cache.
+  defaultPopulate: {
+    name: true,
+    title: true,
+    slug: true,
+    path: true,
+    template: true,
+    legacyId: true,
+    metaDescription: true,
+    widgetContent: true,
+  },
   admin: {
     useAsTitle: 'name',
     group: ADMIN_GROUPS.content,
@@ -322,7 +335,12 @@ export const Pages: CollectionConfig = {
                 {
                   name: 'lastUpdated',
                   type: 'date',
-                  admin: { width: '50%', date: { pickerAppearance: 'dayOnly' } },
+                  admin: {
+                    width: '50%',
+                    date: { pickerAppearance: 'dayOnly' },
+                    description:
+                      'For search engines (structured data). The page itself shows when it was last saved.',
+                  },
                 },
               ],
             },

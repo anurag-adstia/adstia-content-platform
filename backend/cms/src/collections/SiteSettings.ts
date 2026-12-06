@@ -199,6 +199,42 @@ export const SiteSettings: CollectionConfig = {
             },
           ],
         },
+        {
+          name: 'seo',
+          label: 'SEO',
+          description: 'Site-wide search and social settings.',
+          fields: [
+            {
+              name: 'twitterHandle',
+              label: 'X / Twitter handle',
+              type: 'text',
+              admin: {
+                placeholder: '@affordableplans',
+                description: 'Shown to X as the site and creator of every page (twitter:site).',
+              },
+            },
+            {
+              name: 'googleSiteVerification',
+              label: 'Google site verification (meta tag)',
+              type: 'text',
+              admin: { description: 'The content of the google-site-verification meta tag.' },
+            },
+            {
+              name: 'googleVerificationFiles',
+              label: 'Google verification files',
+              type: 'text',
+              hasMany: true,
+              validate: (value: unknown) =>
+                !Array.isArray(value) ||
+                value.every((file) => /^google[0-9a-f]+\.html$/.test(String(file))) ||
+                'Use the file name Google gives, e.g. google1234abcd.html',
+              admin: {
+                description:
+                  'HTML verification files Google asks for, e.g. google1234abcd.html. The site serves each at its root.',
+              },
+            },
+          ],
+        },
       ],
     },
   ],

@@ -361,18 +361,23 @@ Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin`
 
 ---
 
-## 11. Migration from `affordableplans-payload`
+## 11. Migration from the live affordableplans.net
 
-1. Create site `affordableplans` with domain `affordableplans.net`.
-2. A script (`backend/cms/scripts/migrate-from-legacy.ts`) reads the old database (read-only connection) and writes through Payload's Local API:
-   - `Pages`, `InsurancePages`, `CarrierPages` and `LegalPages` → `pages` with the matching `template`
-   - URL prefixes → `folders`
-   - `Authors` and `Media` (S3 objects copied or re-pointed)
-   - `SiteNavigation`/`SiteSchema` → site settings
-   - Users → users with `sites: [affordableplans]`
-3. The script can be re-run safely: it keeps a `legacyId` on every document and upserts by it.
-4. **Parity check:** a script crawls every URL in the old sitemap on both old and new `web`, then compares status code, `<title>`, meta tags, canonical and normalized HTML of `<main>`. Any difference fails the check.
-5. Cutover: freeze edits in the old admin → final migration run → parity check → switch DNS/hosting → keep the old app read-only for 2 weeks for rollback.
+The live site reads its content from **Storyblok** (drafts included); the legacy Payload database was never filled. So Storyblok is the source.
+
+1. Create site `affordableplans` with domain `affordableplans.net` (`pnpm --filter @adstia/cms seed`).
+2. `backend/cms/src/legacy/` (`pnpm --filter @adstia/cms migrate:legacy <command>`):
+   - `extract` downloads every story (draft and published) and the asset list into `.migration/snapshot.json`. Needs `STORYBLOK_CONTENT_TOKEN` (read-only content token).
+   - `dry-run` transforms the snapshot, writes nothing, and writes `.migration/report.md` (errors, warnings, never-published stories).
+   - `load` writes the snapshot into the site through Payload's Local API, in passes: media → folders (one per parent path) → a stub per story → full content (the published version, or the draft if never published) → site settings (`siteNavigation`, `site-schema`) → the live site's redirects (`redirects.json`, taken from its `next.config.ts`, plus `/home → /`). It refuses a non-local database without `--allow-remote-database`.
+   - Mapping: `insurancePage`, `carrierPage`, `legalPage`, `homePage`, `aboutPage`, `knowledgePage`, `archivePage` → `pages` with the matching `template`; `author` → `authors`; rich text → Lexical (rendered to the same HTML); Storyblok `_uid`s are kept as block ids (a `_uid` copied into several stories gets `-<story id>`).
+   - Re-runnable: every document keeps `legacyId` (`storyblok:<uuid>`, `storyblok-asset:<id>`, `storyblok-folder:<path>`) and is updated, never duplicated. Redirects someone changed in the CMS are kept.
+   - Storyblok's created/published/updated times are kept. The load runs with the outbox off and ends with one `site.changed` event.
+   - Storyblok has no users to migrate: editors are invited in the new admin.
+3. **Parity check** (`pnpm --filter @adstia/web parity --old=<live> --new=<staging> --paths-file=../../backend/cms/src/legacy/redirects.json`): crawls the union of both sitemaps plus the old redirects, and compares per URL: status and redirect target (301 = 308), `<title>`, every named meta tag, canonical, JSON-LD, and the normalized `<main>` HTML (after resolving React's streamed Suspense segments, as a browser does). It also compares sitemap membership, robots.txt rules and `--extra` files. Report: `.parity/report.md`; exit code 1 on any unexplained difference.
+   - Known differences are listed in `scripts/parity.ts`: `ACCEPTED` (a field on matching pages) and `REWRITES` (a known string in the old page, replaced before comparing, so everything else is still compared). Each has a reason that the report prints. Current ones: legacy bugs the new site fixes (og:url, relative and redirected links, settings stories rendered as pages, the sitemap's 100-story cap, the `/home` duplicate) and content drift between the live pages and Storyblok, which the migration follows.
+   - The web app must run with `TZ=UTC`: dates are formatted on the server, as on the old host.
+4. Cutover: freeze edits in Storyblok → `extract` → `load` → parity check on staging → switch DNS → keep the old app for 2 weeks for rollback.
 
 ---
 
@@ -405,7 +410,7 @@ Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin`
   - Integration: Payload + Postgres in Docker; NestJS e2e with Testcontainers.
   - Visual: Storybook stories for every block in `packages/ui`.
   - E2E (Playwright): create page from template → edit → preview → publish → visible on web.
-  - Migration parity check (§11) runs in CI against a staging copy.
+  - Migration parity check (§11) runs against staging before cutover.
 
 **When the page builder moves out of Payload.** If the in-admin builder hits limits (for example multi-user editing, or an editor UI Payload's form state can't support), move it to `frontend/studio`, a Next.js app that uses the Payload REST API through the sdk with the editor's JWT. Because the builder already talks to content only through the sdk and the block registry, this is a move, not a rewrite.
 

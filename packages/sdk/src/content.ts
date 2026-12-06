@@ -144,7 +144,8 @@ export function createContentApi(request: Request) {
             firstPublishedAt: true,
             publishedAt: true,
           },
-          populate: { media: { url: true, alt: true }, authors: { name: true } },
+          // Payload derives a media url from its filename, so the filename must be selected too.
+          populate: { media: { url: true, filename: true, alt: true }, authors: { name: true } },
           depth: 1,
           pagination: false,
           sort: '-firstPublishedAt',

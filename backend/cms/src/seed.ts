@@ -43,6 +43,13 @@ const site = existing.docs[0]
     })
   : await payload.create({ collection: 'sites', data, overrideAccess: true });
 
+/** Site-wide SEO values the legacy site hard-coded (src/lib/seo.config.ts, public/). */
+const SEO = {
+  twitterHandle: '@affordableplans',
+  googleSiteVerification: 'googleecf84382c903c91c.html',
+  googleVerificationFiles: ['googleecf84382c903c91c.html'],
+};
+
 /** The legal disclaimer the legacy footer hard-coded; now site content. */
 const FOOTER_DISCLAIMER = richText(
   'This website is operated by Tyler Victor Moallem and is not the Health Insurance Marketplace website. In offering this website, Tyler Victor Moallem is required to comply with all applicable federal law, including the standards established under 45 C.F.R. 155.220(c) and (d) and standards established under 45 C.F.R. 155.260 to protect the privacy and security of personally identifiable information.',
@@ -64,6 +71,7 @@ if (!settings) {
       site: site.id,
       mainFooter: { footerDisclaimer: FOOTER_DISCLAIMER },
       organization: { name: SITE.name, url: 'https://affordableplans.net' },
+      seo: SEO,
     },
     overrideAccess: true,
   });
@@ -81,6 +89,13 @@ if (!settings) {
         ...settings.organization,
         name: settings.organization?.name || SITE.name,
         url: settings.organization?.url || 'https://affordableplans.net',
+      },
+      seo: {
+        twitterHandle: settings.seo?.twitterHandle || SEO.twitterHandle,
+        googleSiteVerification: settings.seo?.googleSiteVerification || SEO.googleSiteVerification,
+        googleVerificationFiles: settings.seo?.googleVerificationFiles?.length
+          ? settings.seo.googleVerificationFiles
+          : SEO.googleVerificationFiles,
       },
     },
     overrideAccess: true,

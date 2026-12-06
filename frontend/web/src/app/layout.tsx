@@ -39,7 +39,9 @@ const roboto = Roboto({
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSite();
-  return site ? siteMetadata({ name: site.name, origin: await getSiteOrigin() }) : {};
+  if (!site) return {};
+  const [origin, settings] = await Promise.all([getSiteOrigin(), getSiteSettings()]);
+  return siteMetadata({ name: site.name, origin, seo: settings?.seo });
 }
 
 /** Every page: the site's header, footer, structured data and tracking. */

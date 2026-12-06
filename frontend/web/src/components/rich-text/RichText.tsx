@@ -91,8 +91,12 @@ const linkHref = (fields: Record<string, unknown> | undefined): string => {
   return typeof fields.url === 'string' && fields.url ? fields.url : '#';
 };
 
-/** List item content: runs of inline nodes are wrapped in <p>, as Storyblok stored them. */
-const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
+/**
+ * Content of a list item or quote: runs of inline nodes are wrapped in <p>, as Storyblok stored
+ * them; child paragraphs, headings and lists (items and quotes with several paragraphs, the
+ * "Quick Answer" quotes with a heading) render as themselves.
+ */
+const renderParagraphs = (node: LexicalNode, ctx: BlockContext): ReactNode[] => {
   const parts: ReactNode[] = [];
   let run: LexicalNode[] = [];
   const flush = () => {
@@ -109,6 +113,11 @@ const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
     }
   }
   flush();
+  return parts;
+};
+
+const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
+  const parts = renderParagraphs(node, ctx);
   return <li>{parts.length ? parts : null}</li>;
 };
 
@@ -137,7 +146,8 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
       const children = renderNodes(node.children, ctx);
       const tag = typeof node.tag === 'string' && /^h[1-6]$/.test(node.tag) ? node.tag : 'h2';
       const Heading = tag as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-      return children ? <Heading>{children}</Heading> : null;
+      // Empty headings render too, as the Storyblok renderer did (they keep their margins).
+      return <Heading>{children}</Heading>;
     }
     case 'list': {
       const List = node.listType === 'number' ? 'ol' : 'ul';
@@ -146,20 +156,22 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
     case 'listitem':
       return renderListItem(node, ctx);
     case 'quote': {
-      const children = renderNodes(node.children, ctx);
-      return children ? (
-        <blockquote>
-          <p>{children}</p>
-        </blockquote>
-      ) : null;
+      const parts = renderParagraphs(node, ctx);
+      return parts.length ? <blockquote>{parts}</blockquote> : null;
     }
     case 'horizontalrule':
       return <hr />;
     case 'upload': {
       const media = asMedia(node.value);
       if (!media?.url) return null;
-      // eslint-disable-next-line @next/next/no-img-element -- same plain <img> the Storyblok renderer output
-      return <img src={mediaUrl(media)} alt={mediaAlt(media)} title={media.title ?? undefined} />;
+      // Images sat inside paragraphs in Storyblok, so the renderer output <p><img></p>; Lexical
+      // keeps uploads at the top level, and the <p> is added back here.
+      return (
+        <p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- same plain <img> the Storyblok renderer output */}
+          <img src={mediaUrl(media)} alt={mediaAlt(media)} title={media.title ?? undefined} />
+        </p>
+      );
     }
     case 'block': {
       const fields = node.fields as BlockData | undefined;
