@@ -7,15 +7,18 @@ import {
   type StudioSchema,
 } from '@adstia/sdk';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { logout, renewPreview } from '@/app/actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/lib/preview';
+import type { References } from '@/lib/references';
 import { blockLabel, pageSelection, resolveSelection } from '@/lib/selection';
 
 import { Breadcrumb } from './Breadcrumb';
 import { FieldsPanel } from './FieldsPanel';
+import type { PanelContext } from './panel';
+import { SaveStatus } from './SaveStatus';
+import { useDraft } from './useDraft';
 
 type Data = Record<string, unknown>;
 
@@ -27,7 +30,8 @@ export const DEVICES = {
 type Device = keyof typeof DEVICES;
 
 const PREVIEW_PROBLEMS: Record<Exclude<PreviewResult, { ok: true }>['reason'], string> = {
-  'signed-out': 'Your session has ended. Sign in again to keep working.',
+  'signed-out':
+    'Your session has ended. Sign in again in a new tab, then reload this preview. Nothing you typed is lost while this tab stays open.',
   'not-found':
     'This page can no longer be opened. It may have been deleted or moved to a site you cannot edit.',
   'no-site': 'The page’s site has no domain, so it cannot be previewed.',
@@ -36,40 +40,50 @@ const PREVIEW_PROBLEMS: Record<Exclude<PreviewResult, { ok: true }>['reason'], s
 /**
  * The visual editor (docs/architecture/studio.md §2): the page's preview, with its fields beside
  * it. Selecting works both ways: click a block in the preview, or a row or crumb in the panel.
- * Read-only in milestone 2.
+ * Changes are saved as a draft 800 ms after the last one, and the preview then re-renders it.
  */
 export function Editor({
   pageId,
-  doc,
+  doc: initialDoc,
   schema,
   preview: initialPreview,
+  references: initialReferences,
   user,
 }: {
   pageId: number;
   doc: Data;
   schema: StudioSchema;
   preview: PreviewResult;
+  references: References;
   user: { email: string; name?: string | null };
 }) {
-  const router = useRouter();
   const [preview, setPreview] = useState(initialPreview);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<PreviewBlock | null>(null);
   const [inPreview, setInPreview] = useState<ReadonlySet<string>>(new Set());
   const [device, setDevice] = useState<Device>('desktop');
+  const [references, setReferences] = useState(initialReferences);
   const frame = useRef<HTMLIFrameElement>(null);
   const origin = preview.ok ? preview.origin : null;
-
-  const selection = useMemo(
-    () => resolveSelection(schema, doc, selected) ?? pageSelection(schema, doc),
-    [schema, doc, selected],
-  );
 
   const post = useCallback(
     (message: StudioMessage) => {
       if (origin) frame.current?.contentWindow?.postMessage(message, origin);
     },
     [origin],
+  );
+
+  // Saved: the preview re-renders the draft on the server (studio.md §4.3).
+  const refreshPreview = useCallback(
+    () => post({ source: 'adstia-studio', type: 'refresh' }),
+    [post],
+  );
+  const draft = useDraft(pageId, initialDoc, refreshPreview);
+  const doc = draft.values;
+
+  const selection = useMemo(
+    () => resolveSelection(schema, doc, selected) ?? pageSelection(schema, doc),
+    [schema, doc, selected],
   );
 
   /** Selected in the studio (panel, breadcrumb, keyboard): show it in the preview too. */
@@ -115,19 +129,20 @@ export function Editor({
       const next = await renewPreview(pageId).catch(
         () => ({ ok: false, reason: 'not-found' }) as const,
       );
-      if (!next.ok && next.reason === 'signed-out') {
-        router.push(`/login?next=${encodeURIComponent(`/pages/${pageId}`)}`);
-        return;
-      }
+      // Signed out: the preview says so and offers to sign in (in a new tab, so edits stay).
       setPreview(next);
     }, wait);
     return () => clearTimeout(timer);
-  }, [preview, pageId, router]);
+  }, [preview, pageId]);
 
   // Escape selects the parent (as in Storyblok's breadcrumb).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // In a field, Escape belongs to the field.
+      if (event.target instanceof Element && event.target.closest('input, textarea, select')) {
+        return;
+      }
       const parent = selection.crumbs.at(-2);
       if (parent) select(parent.path);
     };
@@ -142,7 +157,18 @@ export function Editor({
       : target.kind === 'block'
         ? target.block.labels.singular
         : (selection.crumbs.at(-1)?.label ?? '');
-  const status = doc._status === 'published' ? 'Published' : 'Draft';
+  const status = draft.meta._status === 'published' ? 'Published' : 'Draft';
+  const context: PanelContext = {
+    schema,
+    doc,
+    siteId: typeof doc.site === 'number' ? doc.site : null,
+    references,
+    addReferences: (more) => setReferences((current) => ({ ...current, ...more })),
+    select,
+    setValue: draft.setValue,
+    touched: draft.touched,
+    serverErrors: draft.serverErrorMap,
+  };
   const width = DEVICES[device].width;
 
   return (
@@ -164,8 +190,13 @@ export function Editor({
               {status}
             </span>
           </div>
-          <p className="truncate text-xs text-slate-500">{String(doc.path ?? '')}</p>
+          <p className="truncate text-xs text-slate-500">{String(draft.meta.path ?? '')}</p>
         </div>
+        <SaveStatus
+          status={draft.status}
+          errorCount={draft.serverErrors.length}
+          retry={draft.retry}
+        />
         <div
           role="radiogroup"
           aria-label="Device"
@@ -215,7 +246,12 @@ export function Editor({
               {preview.reason === 'signed-out' && (
                 <>
                   {' '}
-                  <a className="text-teal-700 underline" href={`/login?next=/pages/${pageId}`}>
+                  <a
+                    className="text-teal-700 underline"
+                    href={`/login?next=/pages/${pageId}`}
+                    target="_blank"
+                    rel="noopener"
+                  >
                     Sign in
                   </a>
                 </>
@@ -229,9 +265,6 @@ export function Editor({
             <Breadcrumb crumbs={selection.crumbs} select={select} />
             <div className="mt-2 flex items-center gap-2">
               <h2 className="text-base font-semibold">{title}</h2>
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">
-                View only
-              </span>
             </div>
             {target.path !== null && !inPreview.has(target.path) && inPreview.size > 0 && (
               <p className="mt-1 text-xs text-slate-500">Not shown on the page as it is now.</p>
@@ -243,7 +276,7 @@ export function Editor({
             </p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <FieldsPanel schema={schema} doc={doc} target={target} select={select} />
+            <FieldsPanel context={context} target={target} />
           </div>
         </aside>
       </div>

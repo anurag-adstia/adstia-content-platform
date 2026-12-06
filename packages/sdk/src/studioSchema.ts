@@ -80,9 +80,23 @@ export interface StudioBlock {
   fields: StudioField[];
 }
 
+/** A collection that relationship and upload fields point to: what a picker needs. */
+export interface StudioCollection {
+  slug: string;
+  labels: { singular: string; plural: string };
+  /** The field that names a document (Payload's useAsTitle), e.g. `name` or `filename`. */
+  useAsTitle: string;
+  /** Files (media): pickers show thumbnails. */
+  upload: boolean;
+  /** Documents belong to one site: pickers only list the page's site. */
+  siteScoped: boolean;
+}
+
 export interface StudioSchema {
   /** Changes whenever the schema does; the studio reloads its forms when it changes. */
   version: string;
   pages: StudioField[];
   blocks: Record<string, StudioBlock>;
+  /** Every collection a relationship or upload field points to. */
+  collections: Record<string, StudioCollection>;
 }

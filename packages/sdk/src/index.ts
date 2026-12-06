@@ -33,13 +33,17 @@ export {
 } from './studio.js';
 export type {
   StudioBlock,
+  StudioCollection,
   StudioField,
   StudioFieldType,
   StudioOption,
   StudioSchema,
   StudioTab,
 } from './studioSchema.js';
+export { saveErrors } from './studioApi.js';
 export type {
+  FieldError,
+  SaveResult,
   LoginResult,
   PageListItem,
   PreviewTokenResponse,

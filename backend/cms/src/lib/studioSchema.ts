@@ -10,7 +10,14 @@
  */
 import { createHash } from 'node:crypto';
 
-import type { StudioBlock, StudioField, StudioOption, StudioSchema, StudioTab } from '@adstia/sdk';
+import type {
+  StudioBlock,
+  StudioCollection,
+  StudioField,
+  StudioOption,
+  StudioSchema,
+  StudioTab,
+} from '@adstia/sdk';
 import type { Block, Field, SanitizedConfig } from 'payload';
 
 import { showRuleOf } from './showWhen';
@@ -240,7 +247,7 @@ export function buildStudioSchema(config: SanitizedConfig): StudioSchema {
   (config.blocks ?? []).forEach(collect);
 
   // Collections the multi-tenant plugin scopes by site: they have a `site` relation to sites.
-  const siteScoped = new Set(
+  const siteScoped = new Set<string>(
     config.collections
       .filter((collection) =>
         collection.fields.some(
@@ -267,7 +274,29 @@ export function buildStudioSchema(config: SanitizedConfig): StudioSchema {
     done = all.length;
   }
 
-  const body = { pages: pageFields, blocks };
+  // The collections fields point to, so the studio's pickers need no per-collection code.
+  const targets = new Set<string>();
+  JSON.stringify({ pageFields, blocks }, (key, value: unknown) => {
+    if (key === 'relationTo') [value].flat().forEach((slug) => targets.add(String(slug)));
+    return value;
+  });
+  const collections: Record<string, StudioCollection> = {};
+  for (const slug of [...targets].sort()) {
+    const collection = config.collections.find((item) => item.slug === slug);
+    if (!collection) throw new StudioSchemaError(slug, 'relationTo names an unknown collection');
+    collections[slug] = {
+      slug,
+      labels: {
+        singular: text(collection.labels?.singular, slug, 'label') ?? slug,
+        plural: text(collection.labels?.plural, slug, 'label') ?? slug,
+      },
+      useAsTitle: collection.admin?.useAsTitle ?? 'id',
+      upload: Boolean(collection.upload),
+      siteScoped: siteScoped.has(slug),
+    };
+  }
+
+  const body = { pages: pageFields, blocks, collections };
   const version = createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 16);
   return { version, ...body };
 }

@@ -78,7 +78,7 @@ describe('studio api', () => {
     expect(call(fetchMock).url.pathname).toBe('/api/users/refresh-token');
   });
 
-  it('reads the draft of a page, one level deep, and returns null when it cannot', async () => {
+  it('reads the draft of a page in its stored shape (depth 0), and returns null when it cannot', async () => {
     const { studio, fetchMock } = client((url) =>
       url.pathname === '/api/pages/7'
         ? Response.json({ id: 7 })
@@ -87,7 +87,7 @@ describe('studio api', () => {
     await expect(studio.page(7)).resolves.toEqual({ id: 7 });
     const { url } = call(fetchMock);
     expect(url.searchParams.get('draft')).toBe('true');
-    expect(url.searchParams.get('depth')).toBe('1');
+    expect(url.searchParams.get('depth')).toBe('0');
     await expect(studio.page(8)).resolves.toBeNull();
   });
 
@@ -110,5 +110,69 @@ describe('studio api', () => {
     await expect(studio.previewToken(7)).resolves.toMatchObject({ token: 't', siteId: 2 });
     expect(call(fetchMock).url.pathname).toBe('/api/studio/preview-token');
     await expect(studio.previewToken(8)).resolves.toBeNull();
+  });
+});
+
+describe('saving a draft', () => {
+  it('patches only the given fields, as an autosave of the draft', async () => {
+    const { studio, fetchMock } = client(() => Response.json({ doc: { id: 7 } }), 'JWT a');
+    await expect(studio.saveDraft(7, { name: 'New' })).resolves.toEqual({
+      ok: true,
+      doc: { id: 7 },
+    });
+    const { url, init } = call(fetchMock);
+    expect(init.method).toBe('PATCH');
+    expect(url.pathname).toBe('/api/pages/7');
+    expect(url.searchParams.get('draft')).toBe('true');
+    expect(url.searchParams.get('autosave')).toBe('true');
+    expect(JSON.parse(String(init.body))).toEqual({ name: 'New' });
+  });
+
+  it("returns Payload's field errors", async () => {
+    const body = {
+      errors: [
+        {
+          name: 'ValidationError',
+          message: 'The following field is invalid: Slug',
+          data: {
+            collection: 'pages',
+            errors: [{ label: 'Slug', message: 'Already used.', path: 'slug' }],
+          },
+        },
+      ],
+    };
+    const { studio } = client(() => Response.json(body, { status: 400 }), 'JWT a');
+    await expect(studio.saveDraft(7, { slug: 'x' })).resolves.toEqual({
+      ok: false,
+      status: 400,
+      message: 'The following field is invalid: Slug',
+      fieldErrors: [{ path: 'slug', message: 'Already used.' }],
+    });
+  });
+
+  it('throws when the CMS fails, so the studio retries', async () => {
+    const { studio } = client(() => new Response('down', { status: 503 }), 'JWT a');
+    await expect(studio.saveDraft(7, {})).rejects.toThrow(/503/);
+  });
+});
+
+describe('findDocuments', () => {
+  it('queries a collection with the fields it needs', async () => {
+    const { studio, fetchMock } = client(() => Response.json({ docs: [{ id: 1 }] }), 'JWT a');
+    await studio.findDocuments('authors', {
+      where: { name: { like: 'jo' } },
+      select: ['name'],
+      limit: 5,
+    });
+    const { url } = call(fetchMock);
+    expect(url.pathname).toBe('/api/authors');
+    expect(url.searchParams.get('where[name][like]')).toBe('jo');
+    expect(url.searchParams.get('select[name]')).toBe('true');
+    expect(url.searchParams.get('limit')).toBe('5');
+  });
+
+  it('refuses a collection name that is not a slug', async () => {
+    const { studio } = client(() => Response.json({ docs: [] }), 'JWT a');
+    await expect(studio.findDocuments('../users', {})).rejects.toThrow(/Bad collection/);
   });
 });
