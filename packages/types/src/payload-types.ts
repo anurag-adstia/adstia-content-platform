@@ -1841,6 +1841,15 @@ export interface Redirect {
 export interface User {
   id: number;
   name?: string | null;
+  studioFavorites?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   /**
    * Super-admins manage every site, sites and users. Members get roles per site below.
    */
@@ -2500,6 +2509,7 @@ export interface SitesSelect<T extends boolean = true> {
  */
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
+  studioFavorites?: T;
   role?: T;
   sites?:
     | T

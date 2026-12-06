@@ -3,6 +3,7 @@ import type { Payload, PayloadRequest } from 'payload';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { issuePreviewToken, readPreviewPage } from './endpoints/studio';
+import { validateFavorites } from './collections/Users';
 import { buildStudioSchema } from './lib/studioSchema';
 import { makeSite, makeUser, testPayload } from '../test/helpers';
 
@@ -142,5 +143,36 @@ describe('preview page', () => {
       ...asSuper,
     });
     await expect(readPreviewPage(payload, token, SECRET)).resolves.not.toBeNull();
+  });
+});
+
+describe('studio favourites', () => {
+  it('are a list of site ids and page ids', () => {
+    expect(validateFavorites({ sites: [1], pages: [2, 3] })).toBe(true);
+    expect(validateFavorites(null)).toBe(true);
+    expect(validateFavorites({ sites: ['1'] })).toMatch(/list of ids/);
+    expect(validateFavorites({ other: [] })).toMatch(/Unknown/);
+    expect(validateFavorites([1])).toMatch(/object/);
+  });
+
+  it('are changed by their own user only', async () => {
+    await payload.update({
+      collection: 'users',
+      id: editorA.id,
+      data: { studioFavorites: { sites: [siteA], pages: [pageId] } },
+      overrideAccess: false,
+      user: editorA,
+    });
+    const self = await payload.findByID({ collection: 'users', id: editorA.id, ...asSuper });
+    expect(self.studioFavorites).toEqual({ sites: [siteA], pages: [pageId] });
+    await expect(
+      payload.update({
+        collection: 'users',
+        id: editorA.id,
+        data: { studioFavorites: { sites: [] } },
+        overrideAccess: false,
+        user: editorB,
+      }),
+    ).rejects.toThrow();
   });
 });

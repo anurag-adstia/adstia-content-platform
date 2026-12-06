@@ -44,6 +44,7 @@ const PREVIEW_PROBLEMS: Record<Exclude<PreviewResult, { ok: true }>['reason'], s
  */
 export function Editor({
   pageId,
+  site,
   doc: initialDoc,
   schema,
   preview: initialPreview,
@@ -51,6 +52,7 @@ export function Editor({
   user,
 }: {
   pageId: number;
+  site: { slug: string; name: string };
   doc: Data;
   schema: StudioSchema;
   preview: PreviewResult;
@@ -174,8 +176,11 @@ export function Editor({
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
       <header className="flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4">
-        <Link href="/" className="text-sm font-medium text-slate-500 hover:text-slate-900">
-          ← Pages
+        <Link
+          href={`/sites/${site.slug}`}
+          className="text-sm font-medium text-slate-500 hover:text-slate-900"
+        >
+          ← {site.name}
         </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -248,7 +253,7 @@ export function Editor({
                   {' '}
                   <a
                     className="text-teal-700 underline"
-                    href={`/login?next=/pages/${pageId}`}
+                    href={`/login?next=/sites/${site.slug}/pages/${pageId}`}
                     target="_blank"
                     rel="noopener"
                   >

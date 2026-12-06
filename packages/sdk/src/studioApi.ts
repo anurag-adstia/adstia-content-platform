@@ -217,6 +217,43 @@ export function createStudioApi(request: Request) {
       return docs;
     },
 
+    /** Every site the editor's account can read (the studio keeps those they have a role on). */
+    async sites(): Promise<Site[]> {
+      const { docs } = await request<{ docs: Site[] }>(
+        `/api/sites?${toQueryString({ depth: 0, limit: 500, sort: 'name' })}`,
+        NO_STORE,
+      );
+      return docs;
+    },
+
+    /** Creates a document; refusals are results with Payload's field errors. */
+    async create<T = Record<string, unknown>>(
+      collection: string,
+      data: Record<string, unknown>,
+    ): Promise<
+      | { ok: true; doc: T }
+      | { ok: false; status: number; message: string; fieldErrors: FieldError[] }
+    > {
+      if (!/^[a-z][a-z0-9-]*$/.test(collection)) throw new Error(`Bad collection "${collection}"`);
+      try {
+        const { doc } = await request<{ doc: T }>(`/api/${collection}?depth=0`, json(data));
+        return { ok: true, doc };
+      } catch (error) {
+        if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+          return { ok: false, status: error.status, ...saveErrors(error.body) };
+        }
+        throw error;
+      }
+    },
+
+    /** Saves the signed-in user's studio favourites (only their own: CMS access). */
+    async saveFavorites(userId: number, favorites: { sites: number[]; pages: number[] }) {
+      await request(`/api/users/${userId}?depth=0`, {
+        ...json({ studioFavorites: favorites }),
+        method: 'PATCH',
+      });
+    },
+
     /** A site (its domains give the preview's address), or null. */
     site: (id: number) =>
       nullOn([403, 404], () =>
