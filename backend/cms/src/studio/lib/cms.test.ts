@@ -1,38 +1,43 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const jar = new Map<string, string>();
-const clients: { baseUrl: string; authorization?: string }[] = [];
+/** The request's cookie, as Payload's admin sets it; Payload decides whose it is. */
+let cookie: string | undefined;
+const users: Record<string, { id: number; email: string; collection: string }> = {
+  'payload-token=good': { id: 1, email: 'e@example.com', collection: 'users' },
+};
+const acting: unknown[] = [];
 
 vi.mock('server-only', () => ({}));
 vi.mock('@payload-config', () => ({
-  default: Promise.resolve({ cookiePrefix: 'payload', routes: { admin: '/admin' } }),
+  default: Promise.resolve({ routes: { admin: '/admin' } }),
 }));
-vi.mock('@/env', () => ({ env: { CMS_PUBLIC_URL: 'http://cms.test' } }));
 vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { value: jar.get(name) } : undefined),
-  }),
+  headers: async () => new Headers(cookie ? { cookie } : {}),
 }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
   },
 }));
-vi.mock('@adstia/sdk', () => ({
-  createStudioClient: (options: { baseUrl: string; authorization?: string }) => {
-    clients.push(options);
-    return {
-      me: async () =>
-        options.authorization === 'JWT good' ? { id: 1, email: 'e@example.com' } : null,
-    };
+vi.mock('payload', () => ({
+  getPayload: async () => ({
+    auth: async ({ headers }: { headers: Headers }) => ({
+      user: users[headers.get('cookie') ?? ''] ?? null,
+    }),
+  }),
+}));
+vi.mock('@/studio/lib/local', () => ({
+  studioAs: (_payload: unknown, user: unknown) => {
+    acting.push(user);
+    return { actingAs: user };
   },
 }));
 
 const { actionEditor, requireEditor } = await import('./cms');
 
 beforeEach(() => {
-  jar.clear();
-  clients.length = 0;
+  cookie = undefined;
+  acting.length = 0;
 });
 
 describe('the studio inside Payload: who is signed in', () => {
@@ -42,23 +47,23 @@ describe('the studio inside Payload: who is signed in', () => {
     );
   });
 
-  it('sends a visitor whose token the CMS refuses to the login too', async () => {
-    jar.set('payload-token', 'stale');
+  it('sends a visitor whose token Payload refuses to the login too', async () => {
+    cookie = 'payload-token=stale';
     await expect(requireEditor('/admin/studio/sites/a?x=1')).rejects.toThrow(
       'redirect /admin/login?redirect=%2Fadmin%2Fstudio%2Fsites%2Fa%3Fx%3D1',
     );
   });
 
-  it('acts as the editor who holds Payload’s admin cookie', async () => {
-    jar.set('payload-token', 'good');
+  it('acts as the editor Payload finds for the request’s cookie', async () => {
+    cookie = 'payload-token=good';
     const editor = await requireEditor('/admin/studio');
     expect(editor.user).toMatchObject({ id: 1 });
-    expect(clients.at(-1)).toEqual({ baseUrl: 'http://cms.test', authorization: 'JWT good' });
+    expect(acting.at(-1)).toMatchObject({ id: 1, collection: 'users' });
   });
 
-  it('gives Server Actions no client when signed out', async () => {
+  it('gives Server Actions nothing to act with when signed out', async () => {
     expect(await actionEditor()).toBeNull();
-    jar.set('payload-token', 'good');
-    expect(await actionEditor()).not.toBeNull();
+    cookie = 'payload-token=good';
+    expect(await actionEditor()).toEqual({ actingAs: users['payload-token=good'] });
   });
 });

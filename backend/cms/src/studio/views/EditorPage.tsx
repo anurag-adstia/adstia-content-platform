@@ -1,4 +1,4 @@
-import type { StudioApi } from '@adstia/sdk';
+import type { StudioCms } from '@/studio/lib/local';
 import type { AdminViewServerProps } from 'payload';
 import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
@@ -16,7 +16,7 @@ import { STUDIO, studioSegments } from '@/studio/lib/route';
 const pageIdOf = (raw: string) => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null);
 
 /** The draft as stored (depth 0), read once per request (the title needs it too). */
-const draftOf = cache((cms: StudioApi, id: number) => cms.page(id));
+const draftOf = cache((cms: StudioCms, id: number) => cms.page(id));
 
 export async function EditorPage(props: AdminViewServerProps) {
   const [, slug = '', , id = ''] = studioSegments(props);

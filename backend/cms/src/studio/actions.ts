@@ -6,8 +6,8 @@ import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor, adminRoute } from '@/studio/lib/cms';
 import type { PreviewResult } from '@/studio/lib/preview';
 import { openPreview } from '@/studio/lib/preview-server';
-import type { ReferenceInfo, References } from '@/studio/lib/references';
-import { infoOf, lookupReferences, selectFor } from '@/studio/lib/references-server';
+import { infoOf, selectFor, type ReferenceInfo, type References } from '@/studio/lib/references';
+import { lookupReferences } from '@/studio/lib/references-server';
 import { editableTopLevel, getSchema } from '@/studio/lib/schema-server';
 import {
   favoritesOf,
