@@ -51,6 +51,38 @@ const errorMessage = (body: string): string | undefined => {
   }
 };
 
+/** A field Payload refused, by its path ("heroSection.heading", "pageSection.0.title"). */
+export interface FieldError {
+  path: string;
+  message: string;
+}
+
+export type SaveResult =
+  | { ok: true; doc: Page }
+  | { ok: false; status: number; message: string; fieldErrors: FieldError[] };
+
+/** Payload's ValidationError body → its message and the fields it names. */
+export function saveErrors(body: string): { message: string; fieldErrors: FieldError[] } {
+  const fieldErrors: FieldError[] = [];
+  let message: string | undefined;
+  try {
+    const parsed = JSON.parse(body) as {
+      errors?: { message?: unknown; data?: { errors?: { path?: unknown; message?: unknown }[] } }[];
+    };
+    for (const error of parsed.errors ?? []) {
+      if (typeof error.message === 'string') message ??= error.message;
+      for (const field of error.data?.errors ?? []) {
+        if (typeof field.path === 'string' && typeof field.message === 'string') {
+          fieldErrors.push({ path: field.path, message: field.message });
+        }
+      }
+    }
+  } catch {
+    // Not JSON: the generic message below.
+  }
+  return { message: message ?? 'The change could not be saved.', fieldErrors };
+}
+
 const nullOn = async <T>(statuses: number[], read: () => Promise<T>): Promise<T | null> => {
   try {
     return await read();
@@ -112,13 +144,62 @@ export function createStudioApi(request: Request) {
     schema: () => request<StudioSchema>('/api/studio/schema', NO_STORE),
 
     /**
-     * A page's latest draft, with relationships one level deep (so the panel can name them), or
-     * null when it does not exist or the editor cannot read it.
+     * A page's latest draft, or null when it does not exist or the editor cannot read it. At
+     * depth 0 (the default) relationships are ids: the stored shape, which is what the editor
+     * edits and sends back.
      */
-    page: (id: number) =>
+    page: (id: number, depth = 0) =>
       nullOn([403, 404], () =>
-        request<Page>(`/api/pages/${id}?${toQueryString({ draft: 'true', depth: 1 })}`, NO_STORE),
+        request<Page>(`/api/pages/${id}?${toQueryString({ draft: 'true', depth })}`, NO_STORE),
       ),
+
+    /**
+     * Saves changed top-level fields into the page's draft, as an autosave (Payload keeps one
+     * autosave version per draft). Refusals are results, with Payload's field errors.
+     */
+    async saveDraft(id: number, data: Record<string, unknown>): Promise<SaveResult> {
+      try {
+        const { doc } = await request<{ doc: Page }>(
+          `/api/pages/${id}?${toQueryString({ draft: 'true', autosave: 'true', depth: 0 })}`,
+          { ...json(data), method: 'PATCH' },
+        );
+        return { ok: true, doc };
+      } catch (error) {
+        if (error instanceof HttpError && error.status >= 400 && error.status < 500) {
+          return { ok: false, status: error.status, ...saveErrors(error.body) };
+        }
+        throw error;
+      }
+    },
+
+    /**
+     * Documents of a collection, for pickers and for naming references: `where` is Payload's
+     * query, read with the editor's access. Only `select`ed fields are returned (plus id).
+     */
+    async findDocuments(
+      collection: string,
+      options: {
+        where?: Record<string, unknown>;
+        select?: string[];
+        limit?: number;
+        sort?: string;
+      },
+    ): Promise<Record<string, unknown>[]> {
+      if (!/^[a-z][a-z0-9-]*$/.test(collection)) throw new Error(`Bad collection "${collection}"`);
+      const query = {
+        where: options.where,
+        select: options.select && Object.fromEntries(options.select.map((key) => [key, true])),
+        limit: options.limit ?? 20,
+        sort: options.sort,
+        depth: 0,
+        draft: collection === 'pages' ? 'true' : undefined,
+      };
+      const { docs } = await request<{ docs: Record<string, unknown>[] }>(
+        `/api/${collection}?${toQueryString(query)}`,
+        NO_STORE,
+      );
+      return docs;
+    },
 
     /** The pages the editor can read, most recently changed first. */
     async recentPages(limit = 50): Promise<PageListItem[]> {

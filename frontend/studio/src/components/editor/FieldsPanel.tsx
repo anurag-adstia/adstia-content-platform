@@ -1,27 +1,16 @@
 'use client';
 
 import { evaluateShowRule } from '@adstia/blocks';
-import type { StudioField, StudioSchema } from '@adstia/sdk';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import type { StudioField } from '@adstia/sdk';
+import { useState, type ReactNode } from 'react';
 
-import { displayValue, embeddedBlocks, richTextExcerpt, rowSummary } from '@/lib/display';
+import { embeddedBlocks, richTextExcerpt, rowSummary } from '@/lib/display';
 import { blockLabel, fieldLabel, type Target } from '@/lib/selection';
 
+import { ValueField } from './fields';
+import { Panel, usePanel, type PanelContext } from './panel';
+
 type Data = Record<string, unknown>;
-
-interface PanelContext {
-  schema: StudioSchema;
-  /** The whole page: what "document" show/hide rules read. */
-  doc: Data;
-  select: (path: string) => void;
-}
-
-const Panel = createContext<PanelContext | null>(null);
-const usePanel = () => {
-  const context = useContext(Panel);
-  if (!context) throw new Error('FieldView outside FieldsPanel');
-  return context;
-};
 
 const isRecord = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -32,21 +21,11 @@ const join = (base: string, name: string) => (base ? `${base}.${name}` : name);
 const parentOf = (path: string) => path.split('.').slice(0, -1).join('.');
 
 /**
- * The fields of what is selected, read-only (milestone 2): the page's own fields when nothing is
- * selected, else the selected block or field area. Lists of blocks, array rows and blocks inside
- * rich text open when clicked, and are selected in the preview too.
+ * The fields of what is selected: the page's own fields when nothing is selected, else the
+ * selected block or field area. Value fields are edited here (milestone 3); lists of blocks, array
+ * rows and blocks inside rich text open when clicked, and are selected in the preview too.
  */
-export function FieldsPanel({
-  schema,
-  doc,
-  target,
-  select,
-}: {
-  schema: StudioSchema;
-  doc: Data;
-  target: Target;
-  select: (path: string) => void;
-}) {
+export function FieldsPanel({ context, target }: { context: PanelContext; target: Target }) {
   let body: ReactNode;
   if (target.kind === 'page') {
     const main = target.fields.filter((field) => field.position !== 'sidebar');
@@ -69,7 +48,7 @@ export function FieldsPanel({
   } else {
     body = <FieldList fields={target.fields} data={target.data} base={target.path} />;
   }
-  return <Panel.Provider value={{ schema, doc, select }}>{body}</Panel.Provider>;
+  return <Panel.Provider value={context}>{body}</Panel.Provider>;
 }
 
 function FieldList({ fields, data, base }: { fields: StudioField[]; data: Data; base: string }) {
@@ -127,7 +106,9 @@ function FieldView({ field, data, base }: { field: StudioField; data: Data; base
     case 'richText':
       return <RichTextView field={field} data={data} base={base} />;
     default:
-      return <ValueView field={field} value={field.name ? data[field.name] : undefined} />;
+      return field.name ? (
+        <ValueField field={field} path={join(base, field.name)} value={data[field.name]} />
+      ) : null;
   }
 }
 
@@ -139,22 +120,6 @@ function Label({ field }: { field: StudioField }) {
         {field.required && <span className="text-red-600"> *</span>}
       </span>
       {field.description && <p className="text-xs text-slate-500">{field.description}</p>}
-    </div>
-  );
-}
-
-function ValueView({ field, value }: { field: StudioField; value: unknown }) {
-  const text = displayValue(field, value);
-  return (
-    <div>
-      <Label field={field} />
-      <div
-        className={`rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm break-words whitespace-pre-wrap ${
-          text === null ? 'text-slate-400' : 'text-slate-800'
-        }`}
-      >
-        {text ?? 'Empty'}
-      </div>
     </div>
   );
 }

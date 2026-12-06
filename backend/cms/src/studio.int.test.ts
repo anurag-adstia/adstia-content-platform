@@ -58,6 +58,19 @@ describe('studio schema contract', () => {
     for (const slug of accepted) expect(schema.blocks, `block "${slug}"`).toHaveProperty(slug);
     expect(buildStudioSchema(payload.config).version).toBe(schema.version);
   });
+
+  it('describes every collection a field points to', () => {
+    const schema = buildStudioSchema(payload.config);
+    const targets = new Set<string>();
+    JSON.stringify(schema.blocks, (key, value: unknown) => {
+      if (key === 'relationTo') [value].flat().forEach((slug) => targets.add(String(slug)));
+      return value;
+    });
+    for (const slug of targets) expect(schema.collections, slug).toHaveProperty(slug);
+    expect(schema.collections.media).toMatchObject({ upload: true, useAsTitle: 'filename' });
+    expect(schema.collections.authors).toMatchObject({ upload: false, siteScoped: true });
+    expect(schema.collections.pages).toMatchObject({ useAsTitle: 'name', siteScoped: true });
+  });
 });
 
 describe('preview tokens', () => {

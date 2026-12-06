@@ -1,0 +1,111 @@
+import type { StudioField, StudioSchema } from '@adstia/sdk';
+
+/**
+ * Documents the page points to (authors, media, pages…). Values are stored as ids (depth 0), so
+ * the editor looks their names and thumbnails up separately, by "collection:id".
+ */
+
+type Data = Record<string, unknown>;
+
+/** What the editor shows for a referenced document. */
+export interface ReferenceInfo {
+  label: string;
+  /** A second line that tells same-named documents apart (a page's or author's path). */
+  detail?: string;
+  /** Media: the file's address, for a thumbnail. */
+  url?: string;
+  mimeType?: string;
+}
+
+export type References = Record<string, ReferenceInfo>;
+
+export const referenceKey = (collection: string, id: string | number) => `${collection}:${id}`;
+
+const isRecord = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isId = (value: unknown): value is string | number =>
+  (typeof value === 'number' && Number.isFinite(value)) ||
+  (typeof value === 'string' && value !== '');
+
+/** One stored relationship value → (collection, id), for one or many collections. */
+export function referenceOf(
+  field: Pick<StudioField, 'relationTo'>,
+  value: unknown,
+): { collection: string; id: string | number } | null {
+  if (Array.isArray(field.relationTo)) {
+    // Polymorphic: { relationTo, value }.
+    return isRecord(value) && typeof value.relationTo === 'string' && isId(value.value)
+      ? { collection: value.relationTo, id: value.value }
+      : null;
+  }
+  if (typeof field.relationTo !== 'string') return null;
+  if (isId(value)) return { collection: field.relationTo, id: value };
+  // A populated document (should not happen at depth 0, but is harmless).
+  return isRecord(value) && isId(value.id) ? { collection: field.relationTo, id: value.id } : null;
+}
+
+/** Every document the page's fields point to, grouped by collection. */
+export function collectReferences(
+  schema: StudioSchema,
+  doc: Data,
+): Map<string, Set<string | number>> {
+  const found = new Map<string, Set<string | number>>();
+  const add = (field: StudioField, value: unknown) => {
+    const reference = referenceOf(field, value);
+    if (!reference) return;
+    if (!found.has(reference.collection)) found.set(reference.collection, new Set());
+    found.get(reference.collection)!.add(reference.id);
+  };
+
+  const walkFields = (fields: StudioField[], data: Data) => {
+    for (const field of fields) {
+      if (!field.name) {
+        if (field.fields) walkFields(field.fields, data);
+        for (const tab of field.tabs ?? []) {
+          const value = tab.name ? data[tab.name] : data;
+          if (isRecord(value)) walkFields(tab.fields, value);
+        }
+        continue;
+      }
+      if (field.system) continue;
+      const value = data[field.name];
+      switch (field.type) {
+        case 'relationship':
+        case 'upload':
+          (Array.isArray(value) && field.hasMany ? value : [value]).forEach((item) =>
+            add(field, item),
+          );
+          break;
+        case 'group':
+          if (isRecord(value)) walkFields(field.fields ?? [], value);
+          break;
+        case 'array':
+          if (Array.isArray(value)) {
+            value.forEach((row) => isRecord(row) && walkFields(field.fields ?? [], row));
+          }
+          break;
+        case 'blocks':
+          if (Array.isArray(value)) value.forEach(walkBlock);
+          break;
+        case 'richText':
+          walkRichText(value);
+          break;
+      }
+    }
+  };
+  const walkBlock = (row: unknown) => {
+    if (!isRecord(row)) return;
+    const block = schema.blocks[String(row.blockType)];
+    if (block) walkFields(block.fields, row);
+  };
+  const walkRichText = (node: unknown) => {
+    if (!isRecord(node)) return;
+    if (isRecord(node.root)) return walkRichText(node.root);
+    if (node.type === 'block') walkBlock(node.fields);
+    if (Array.isArray(node.children)) node.children.forEach(walkRichText);
+  };
+
+  walkFields(schema.pages, doc);
+  return found;
+}

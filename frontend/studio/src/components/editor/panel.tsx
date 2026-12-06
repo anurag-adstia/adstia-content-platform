@@ -1,0 +1,46 @@
+'use client';
+
+import type { StudioField, StudioSchema } from '@adstia/sdk';
+import { createContext, useContext } from 'react';
+
+import type { References } from '@/lib/references';
+import { checkField } from '@/lib/validate';
+
+type Data = Record<string, unknown>;
+
+/** What every field in the panel needs from the editor. */
+export interface PanelContext {
+  schema: StudioSchema;
+  /** The whole page: what "document" show/hide rules read. */
+  doc: Data;
+  /** The page's site, for pickers of site content. */
+  siteId: number | null;
+  references: References;
+  addReferences: (references: References) => void;
+  select: (path: string) => void;
+  setValue: (path: string, value: unknown) => void;
+  touched: ReadonlySet<string>;
+  /** Payload's errors from the last refused save, by field path. */
+  serverErrors: ReadonlyMap<string, string>;
+}
+
+export const Panel = createContext<PanelContext | null>(null);
+
+export function usePanel() {
+  const context = useContext(Panel);
+  if (!context) throw new Error('A field outside the fields panel');
+  return context;
+}
+
+/** The message to show under a field: Payload's from the last save, else the studio's check. */
+export function useFieldError(field: StudioField, path: string, value: unknown): string | null {
+  const { serverErrors, touched } = usePanel();
+  return serverErrors.get(path) ?? checkField(field, value, touched.has(path));
+}
+
+/** A stable element id for a field path ("a.0.b#x" → "field-a__0__b--x"). */
+export const fieldId = (path: string) =>
+  `field-${path
+    .replace(/\./g, '__')
+    .replace(/#/g, '--')
+    .replace(/[^a-zA-Z0-9_-]/g, '-')}`;

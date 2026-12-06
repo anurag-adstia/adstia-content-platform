@@ -1,0 +1,88 @@
+'use client';
+
+import type { FieldError } from '@adstia/sdk';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { saveDraft } from '@/app/actions';
+import { Autosave, type AutosaveStatus } from '@/lib/autosave';
+import { setIn, topKeyOf } from '@/lib/values';
+
+type Data = Record<string, unknown>;
+
+/** What the server worked out on the last save (the editor's own values are never replaced). */
+export interface PageMeta {
+  path: unknown;
+  _status: unknown;
+  updatedAt: unknown;
+}
+
+/**
+ * The page being edited: its values, what the editor has touched, and autosave
+ * (studio.md §8, milestone 3). `onSaved` runs after every successful save (the preview refresh).
+ */
+export function useDraft(pageId: number, initial: Data, onSaved: () => void) {
+  const [values, setValues] = useState(initial);
+  const valuesRef = useRef(initial);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const [status, setStatus] = useState<AutosaveStatus>({ status: 'idle' });
+  const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
+  const [meta, setMeta] = useState<PageMeta>({
+    path: initial.path,
+    _status: initial._status,
+    updatedAt: initial.updatedAt,
+  });
+  const onSavedRef = useRef(onSaved);
+  useEffect(() => {
+    onSavedRef.current = onSaved;
+  }, [onSaved]);
+
+  const autosave = useRef<Autosave | null>(null);
+  useEffect(() => {
+    const instance = new Autosave({
+      read: () => valuesRef.current,
+      save: (data) => saveDraft(pageId, data),
+      onStatus: (next) => {
+        setStatus(next);
+        if (next.status === 'refused') setServerErrors(next.fieldErrors);
+        if (next.status === 'saved') setServerErrors([]);
+      },
+      onSaved: (doc) => {
+        setMeta({ path: doc.path, _status: doc._status, updatedAt: doc.updatedAt });
+        onSavedRef.current();
+      },
+    });
+    autosave.current = instance;
+    return () => instance.dispose();
+  }, [pageId]);
+
+  const setValue = useCallback((path: string, value: unknown) => {
+    valuesRef.current = setIn(valuesRef.current, path, value);
+    setValues(valuesRef.current);
+    setTouched((current) => (current.has(path) ? current : new Set(current).add(path)));
+    // The field changed: Payload's old complaint about it no longer applies.
+    setServerErrors((current) =>
+      current.some((error) => error.path === path)
+        ? current.filter((error) => error.path !== path)
+        : current,
+    );
+    autosave.current?.change(topKeyOf(path));
+  }, []);
+
+  const retry = useCallback(() => autosave.current?.retry(), []);
+
+  // Closing the tab with a change not saved yet: the browser asks first.
+  useEffect(() => {
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (autosave.current?.unsaved) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  const serverErrorMap = useMemo(
+    () => new Map(serverErrors.map((error) => [error.path, error.message])),
+    [serverErrors],
+  );
+
+  return { values, setValue, touched, status, serverErrors, serverErrorMap, meta, retry };
+}

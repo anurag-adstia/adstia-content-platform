@@ -1,0 +1,347 @@
+'use client';
+
+import type { StudioField } from '@adstia/sdk';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
+
+import { fromInputValue, toInputValue } from '@/lib/dates';
+import { fieldLabel } from '@/lib/selection';
+
+import { fieldId, useFieldError, usePanel } from './panel';
+import { ReferenceField } from './ReferenceField';
+
+/** Shared look of inputs. */
+export const INPUT =
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50 disabled:text-slate-500 aria-invalid:border-red-500';
+
+interface EditorProps {
+  field: StudioField;
+  path: string;
+  value: unknown;
+}
+
+/** One value field (not a layout, list or rich text): its label, editor and message. */
+export function ValueField({ field, path, value }: EditorProps) {
+  const error = useFieldError(field, path, value);
+  const id = fieldId(path);
+  const describedBy = [field.description && `${id}-help`, error && `${id}-error`]
+    .filter(Boolean)
+    .join(' ');
+  const props = { field, path, value, id, describedBy, invalid: Boolean(error) };
+
+  let editor: ReactNode;
+  switch (field.type) {
+    case 'text':
+      editor = field.hasMany ? <TagsEditor {...props} /> : <TextEditor {...props} />;
+      break;
+    case 'textarea':
+      editor = <TextareaEditor {...props} />;
+      break;
+    case 'number':
+      editor = <NumberEditor {...props} />;
+      break;
+    case 'checkbox':
+      editor = <CheckboxEditor {...props} />;
+      break;
+    case 'select':
+      editor = field.hasMany ? <MultiSelectEditor {...props} /> : <SelectEditor {...props} />;
+      break;
+    case 'radio':
+      editor = <RadioEditor {...props} />;
+      break;
+    case 'date':
+      editor = <DateEditor {...props} />;
+      break;
+    case 'relationship':
+    case 'upload':
+      editor = <ReferenceField {...props} />;
+      break;
+    default:
+      editor = <p className="text-sm text-slate-500">This field cannot be edited here yet.</p>;
+  }
+
+  // Checkboxes carry their own label; groups of choices are labelled as a fieldset.
+  const grouped = field.type === 'radio' || (field.type === 'select' && field.hasMany);
+  const Wrapper = grouped ? 'fieldset' : 'div';
+  return (
+    <Wrapper>
+      {field.type !== 'checkbox' &&
+        (grouped ? (
+          <legend className="mb-1">
+            <LabelText field={field} />
+          </legend>
+        ) : (
+          <label htmlFor={id} className="mb-1 block">
+            <LabelText field={field} />
+          </label>
+        ))}
+      {editor}
+      {field.description && (
+        <p id={`${id}-help`} className="mt-1 text-xs text-slate-500">
+          {field.description}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </Wrapper>
+  );
+}
+
+function LabelText({ field }: { field: StudioField }) {
+  return (
+    <span className="text-xs font-semibold text-slate-700">
+      {fieldLabel(field)}
+      {field.required && (
+        <span className="text-red-600" aria-hidden>
+          {' '}
+          *
+        </span>
+      )}
+      {field.type === 'date' && <span className="font-normal text-slate-400"> (UTC)</span>}
+    </span>
+  );
+}
+
+export interface InputProps extends EditorProps {
+  id: string;
+  describedBy: string;
+  invalid: boolean;
+}
+
+const common = ({ id, describedBy, invalid, field }: InputProps) => ({
+  id,
+  'aria-describedby': describedBy || undefined,
+  'aria-invalid': invalid || undefined,
+  'aria-required': field.required || undefined,
+  disabled: field.readOnly,
+});
+
+function TextEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  return (
+    <input
+      {...common(props)}
+      type="text"
+      className={INPUT}
+      value={typeof props.value === 'string' ? props.value : ''}
+      onChange={(event) => setValue(props.path, event.target.value)}
+    />
+  );
+}
+
+function TextareaEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const text = typeof props.value === 'string' ? props.value : '';
+  return (
+    <textarea
+      {...common(props)}
+      className={`${INPUT} min-h-20 resize-y`}
+      rows={Math.min(12, Math.max(3, Math.ceil(text.length / 48)))}
+      value={text}
+      onChange={(event) => setValue(props.path, event.target.value)}
+    />
+  );
+}
+
+/**
+ * Keeps what the editor types ("-", "1.") while it is not a number yet. Only numbers (or null,
+ * when emptied) are stored: text that is not a number is never saved over the value.
+ */
+function NumberEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const stored =
+    typeof props.value === 'number' && Number.isFinite(props.value) ? String(props.value) : '';
+  const [state, setState] = useState({ text: stored, stored });
+  if (state.stored !== stored) {
+    // The value changed elsewhere: show it, unless it is what is typed ("1." is 1).
+    const same = state.text.trim() !== '' && Number(state.text) === Number(stored);
+    setState({ text: same ? state.text : stored, stored });
+  }
+  const valid = state.text.trim() === '' || /^-?(\d+\.?\d*|\.\d+)$/.test(state.text.trim());
+  return (
+    <>
+      <input
+        {...common(props)}
+        aria-invalid={props.invalid || !valid || undefined}
+        type="text"
+        inputMode="decimal"
+        className={INPUT}
+        value={state.text}
+        onChange={(event) => {
+          const text = event.target.value;
+          const trimmed = text.trim();
+          setState((current) => ({ ...current, text }));
+          if (trimmed === '') setValue(props.path, null);
+          else if (/^-?(\d+\.?\d*|\.\d+)$/.test(trimmed)) setValue(props.path, Number(trimmed));
+        }}
+      />
+      {!valid && <p className="mt-1 text-xs text-red-600">Enter a number. This is not saved.</p>}
+    </>
+  );
+}
+
+function CheckboxEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  return (
+    <label className="flex items-center gap-2 text-sm text-slate-800">
+      <input
+        {...common(props)}
+        type="checkbox"
+        className="size-4 accent-teal-700"
+        checked={props.value === true}
+        onChange={(event) => setValue(props.path, event.target.checked)}
+      />
+      <LabelText field={props.field} />
+    </label>
+  );
+}
+
+function SelectEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const options = props.field.options ?? [];
+  const value = typeof props.value === 'string' ? props.value : '';
+  const known = options.some((option) => option.value === value);
+  return (
+    <select
+      {...common(props)}
+      className={INPUT}
+      value={value}
+      onChange={(event) => setValue(props.path, event.target.value || null)}
+    >
+      {/* Clearing is allowed unless required; a required field with no value says so. */}
+      {(!props.field.required || !value) && <option value="">— None —</option>}
+      {value && !known && <option value={value}>{value} (not an option any more)</option>}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function MultiSelectEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const selected = Array.isArray(props.value) ? (props.value as string[]) : [];
+  return (
+    <div className="grid grid-cols-2 gap-1" id={props.id} aria-describedby={props.describedBy}>
+      {(props.field.options ?? []).map((option) => (
+        <label key={option.value} className="flex items-center gap-2 text-sm text-slate-800">
+          <input
+            type="checkbox"
+            className="size-4 accent-teal-700"
+            disabled={props.field.readOnly}
+            checked={selected.includes(option.value)}
+            onChange={(event) =>
+              setValue(
+                props.path,
+                event.target.checked
+                  ? [...selected, option.value]
+                  : selected.filter((item) => item !== option.value),
+              )
+            }
+          />
+          {option.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function RadioEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  return (
+    <div
+      className="flex flex-wrap gap-x-4 gap-y-1"
+      id={props.id}
+      aria-describedby={props.describedBy}
+    >
+      {(props.field.options ?? []).map((option) => (
+        <label key={option.value} className="flex items-center gap-2 text-sm text-slate-800">
+          <input
+            type="radio"
+            name={props.id}
+            className="size-4 accent-teal-700"
+            disabled={props.field.readOnly}
+            checked={props.value === option.value}
+            onChange={() => setValue(props.path, option.value)}
+          />
+          {option.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function DateEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const dayOnly = props.field.pickerAppearance === 'dayOnly';
+  return (
+    <input
+      {...common(props)}
+      type={dayOnly ? 'date' : 'datetime-local'}
+      className={INPUT}
+      value={toInputValue(props.value, dayOnly)}
+      onChange={(event) => setValue(props.path, fromInputValue(event.target.value, dayOnly))}
+    />
+  );
+}
+
+/** hasMany text: tags. Enter or comma adds what is typed; a tag's × removes it. */
+function TagsEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const tags = Array.isArray(props.value) ? (props.value as string[]) : [];
+  const [draft, setDraft] = useState('');
+  const add = () => {
+    const tag = draft.trim();
+    if (tag && !tags.includes(tag)) setValue(props.path, [...tags, tag]);
+    setDraft('');
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' || event.key === ',') {
+      event.preventDefault();
+      add();
+    } else if (event.key === 'Backspace' && !draft && tags.length > 0) {
+      setValue(props.path, tags.slice(0, -1));
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1 rounded-md border border-slate-300 bg-white p-1.5 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20">
+      {tags.map((tag) => (
+        <span
+          key={tag}
+          className="flex items-center gap-1 rounded bg-slate-100 py-0.5 pr-1 pl-2 text-xs text-slate-800"
+        >
+          {tag}
+          {!props.field.readOnly && (
+            <button
+              type="button"
+              aria-label={`Remove ${tag}`}
+              className="rounded px-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              onClick={() =>
+                setValue(
+                  props.path,
+                  tags.filter((item) => item !== tag),
+                )
+              }
+            >
+              ×
+            </button>
+          )}
+        </span>
+      ))}
+      <input
+        {...common(props)}
+        type="text"
+        className="min-w-24 flex-1 px-1 py-0.5 text-sm outline-none"
+        placeholder={tags.length ? '' : 'Type and press Enter'}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={onKeyDown}
+        onBlur={add}
+      />
+    </div>
+  );
+}

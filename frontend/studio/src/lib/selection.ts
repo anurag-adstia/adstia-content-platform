@@ -50,6 +50,19 @@ export const blockLabel = (schema: StudioSchema, blockType: unknown) =>
     ? (schema.blocks[blockType]?.labels.singular ?? humanize(blockType))
     : 'Block';
 
+/** Fields at this data level, through layout fields (row, collapsible, unnamed tabs). */
+export function dataFields(fields: StudioField[]): StudioField[] {
+  return fields.flatMap((field) => {
+    if (field.name) return [field];
+    if (field.fields) return dataFields(field.fields);
+    return (field.tabs ?? []).flatMap((tab) =>
+      tab.name
+        ? [{ type: 'group' as const, name: tab.name, label: tab.label, fields: tab.fields }]
+        : dataFields(tab.fields),
+    );
+  });
+}
+
 /**
  * The field called `name` at this data level, looking through layout fields. A named tab acts
  * as a group of its fields.
