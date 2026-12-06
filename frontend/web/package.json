@@ -1,0 +1,32 @@
+{
+  "name": "@adstia/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@adstia/config": "workspace:*",
+    "@adstia/sdk": "workspace:*",
+    "@adstia/types": "workspace:*",
+    "@adstia/ui": "workspace:*",
+    "next": "16.5.0",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
