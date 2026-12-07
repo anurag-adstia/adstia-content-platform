@@ -7,6 +7,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./head-code": {
+      "types": "./dist/headCode.d.ts",
+      "default": "./dist/headCode.js"
     }
   },
   "files": [
@@ -21,7 +25,8 @@
   },
   "dependencies": {
     "@adstia/blocks": "workspace:*",
-    "@adstia/types": "workspace:*"
+    "@adstia/types": "workspace:*",
+    "node-html-parser": "^7.1.0"
   },
   "peerDependencies": {},
   "devDependencies": {
