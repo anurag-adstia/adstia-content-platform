@@ -8,6 +8,7 @@ import { buildConfig } from 'payload';
 import sharp from 'sharp';
 
 import { isSuperAdminUser, SITE_ROLE_OPTIONS, superAdminField } from './access/roles';
+import { withStatusBadges } from './admin/withStatusBadges';
 import { blocks } from './blocks';
 import { Activity } from './collections/Activity';
 import { Authors } from './collections/Authors';
@@ -24,7 +25,7 @@ import { migrations } from './migrations';
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export default buildConfig({
+export default withStatusBadges(buildConfig({
   serverURL: env.CMS_PUBLIC_URL,
   secret: env.PAYLOAD_SECRET,
   cors: env.CORS_ORIGINS,
@@ -188,4 +189,4 @@ export default buildConfig({
     declare: false,
   },
   telemetry: false,
-});
+}));
