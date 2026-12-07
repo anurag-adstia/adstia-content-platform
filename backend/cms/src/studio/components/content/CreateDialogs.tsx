@@ -36,19 +36,22 @@ const fieldsOf = (failure: Failure | null) =>
 export function CreatePageDialog({
   site,
   templates,
+  initialTemplate,
   folders,
   folder: initialFolder,
   onClose,
 }: {
   site: { id: number; slug: string };
   templates: { value: string; label: string }[];
+  /** The content type selected at first (Insurance guide; see newPageTemplates). */
+  initialTemplate: string;
   folders: FolderOption[];
   folder: number | null;
   onClose: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState('');
-  const [template, setTemplate] = useState(templates[0]?.value ?? '');
+  const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);

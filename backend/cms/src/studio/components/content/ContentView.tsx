@@ -48,6 +48,7 @@ export function ContentView({
   params,
   filters,
   templates,
+  newPage,
   folders,
   favorites: initialFavorites,
   canDelete,
@@ -60,6 +61,8 @@ export function ContentView({
   params: ContentParams;
   filters: ContentFilters;
   templates: { value: string; label: string }[];
+  /** New page's content types (Home left out once the site has one) and its first choice. */
+  newPage: { templates: { value: string; label: string }[]; initial: string };
   folders: FolderOption[];
   favorites: number[];
   canDelete: boolean;
@@ -588,7 +591,8 @@ export function ContentView({
       {creating === 'page' && (
         <CreatePageDialog
           site={site}
-          templates={templates}
+          templates={newPage.templates}
+          initialTemplate={newPage.initial}
           folders={folders}
           folder={currentFolder?.id ?? null}
           onClose={() => setCreating(null)}

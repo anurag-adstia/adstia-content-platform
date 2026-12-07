@@ -181,3 +181,29 @@ export function folderCrumbs(
     return { name: names.get(path) ?? part, path };
   });
 }
+
+/** The content type New page starts on: the most common one, not Home. */
+export const DEFAULT_NEW_PAGE_TEMPLATE = 'insurance';
+
+/** A site has one home page: once it has one, New page does not offer Home again. */
+export const SINGLE_PAGE_TEMPLATES = ['home'] as const;
+
+/**
+ * The content types New page offers, and the one it starts on: one-per-site types the site
+ * already has are left out.
+ */
+export function newPageTemplates<T extends { value: string }>(
+  options: T[],
+  existing: readonly string[],
+): { templates: T[]; initial: string } {
+  const templates = options.filter(
+    (option) =>
+      !(SINGLE_PAGE_TEMPLATES as readonly string[]).includes(option.value) ||
+      !existing.includes(option.value),
+  );
+  const initial =
+    templates.find((option) => option.value === DEFAULT_NEW_PAGE_TEMPLATE)?.value ??
+    templates[0]?.value ??
+    '';
+  return { templates, initial };
+}

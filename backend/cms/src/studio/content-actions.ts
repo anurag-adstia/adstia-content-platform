@@ -9,6 +9,7 @@ import type {
 } from '@adstia/sdk';
 
 import { actionEditor } from '@/studio/lib/cms';
+import { SINGLE_PAGE_TEMPLATES } from '@/studio/lib/content';
 
 /**
  * Server actions of the content list (studio-admin.md §5, §12). Each one runs with the editor's
@@ -73,15 +74,28 @@ export async function createPage(input: {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
   if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  const template = String(input.template ?? '');
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   try {
+    // A site has one home page (New page no longer offers Home once it exists).
+    if ((SINGLE_PAGE_TEMPLATES as readonly string[]).includes(template)) {
+      const existing = await cms.findDocuments('pages', {
+        where: { and: [{ site: { equals: input.siteId } }, { template: { equals: template } }] },
+        select: ['id'],
+        limit: 1,
+      });
+      if (existing.length) {
+        const message = 'This site already has a home page. Pick another content type.';
+        return { ok: false, message, fieldErrors: [{ path: 'template', message }] };
+      }
+    }
     const result = await cms.create<{ id: number }>(
       'pages',
       {
         site: input.siteId,
         name,
-        template: String(input.template ?? ''),
+        template,
         folder: positive(input.folder) ? input.folder : null,
       },
       { draft: true },
