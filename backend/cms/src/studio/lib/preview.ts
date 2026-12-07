@@ -34,4 +34,4 @@ export const RENEW_BEFORE_SECONDS = 5 * 60;
 
 export type PreviewResult =
   | { ok: true; url: string; origin: string; exp: number }
-  | { ok: false; reason: 'signed-out' | 'not-found' | 'no-site' };
+  | { ok: false; reason: 'signed-out' | 'not-found' | 'no-site' | 'not-configured' };
