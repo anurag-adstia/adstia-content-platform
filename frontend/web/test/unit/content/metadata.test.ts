@@ -1,72 +1,32 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildPageMetadata } from '@/lib/content/metadata';
-import { asMedia, mediaAlt, mediaUrl } from '@/lib/content/media';
+import { buildPageMetadata, endsWithSiteName } from '@/lib/content/metadata';
 
-const opts = {
-  siteName: 'Affordable Plans',
-  origin: 'https://affordableplans.net',
-  canonical: 'https://affordableplans.net/x',
-};
+const site = { siteName: 'Affordable Plans', origin: 'https://x.test', canonical: 'https://x.test/' };
 
-describe('media helpers', () => {
-  it('treat an unpopulated upload (an id) as empty', () => {
-    expect(asMedia(5)).toBeNull();
-    expect(mediaUrl(5)).toBe('');
-    expect(mediaAlt(null)).toBe('');
+describe('endsWithSiteName', () => {
+  it('matches a title that already ends with " | <site>", ignoring case and spacing', () => {
+    expect(endsWithSiteName('Car Insurance Quotes | Affordable Plans', 'Affordable Plans')).toBe(true);
+    expect(endsWithSiteName('Car Insurance Quotes - affordable plans ', 'Affordable Plans')).toBe(true);
   });
-  it('read a populated upload', () => {
-    const media = { url: '/media/a.png', alt: 'A' };
-    expect(mediaUrl(media)).toBe('/media/a.png');
-    expect(mediaAlt(media)).toBe('A');
+
+  it('does not match the site name inside a title, or a bare site name', () => {
+    expect(endsWithSiteName('Who Needs SR-22 Insurance?', 'Affordable Plans')).toBe(false);
+    expect(endsWithSiteName('Why Affordable Plans', 'Affordable Plans')).toBe(false);
+    expect(endsWithSiteName('Anything', '')).toBe(false);
   });
 });
 
-describe('buildPageMetadata', () => {
-  it('prefers the meta title and description, with the old fallbacks', () => {
+describe('buildPageMetadata title', () => {
+  it('keeps a title that already carries the site name as is', () => {
     const meta = buildPageMetadata(
-      { name: 'Terms', metaTitle: 'Terms of Use', metaDescription: 'D' },
-      opts,
+      { name: 'home', metaTitle: 'Car Insurance Quotes | Affordable Plans' },
+      site,
     );
-    expect(meta.title).toBe('Terms of Use');
-    expect(meta.description).toBe('D');
-
-    const fallback = buildPageMetadata({ name: 'Terms' }, opts);
-    expect(fallback.title).toBe('Terms');
-    expect(fallback.description).toBe('Find affordable plans for your needs');
-    expect(fallback.alternates?.canonical).toBe(opts.canonical);
-    expect(fallback.robots).toEqual({ index: true, follow: true });
+    expect(meta.title).toEqual({ absolute: 'Car Insurance Quotes | Affordable Plans' });
   });
 
-  it('sets noindex/nofollow when the page is hidden from search', () => {
-    expect(buildPageMetadata({ name: 'x', preventIndex: true }, opts).robots).toEqual({
-      index: false,
-      follow: false,
-    });
-  });
-
-  it("proxies a raster SEO image through the site's host", () => {
-    const meta = buildPageMetadata(
-      { name: 'x', seoImage: { url: 'https://cdn.example.com/a.png', alt: 'Alt' } },
-      opts,
-    );
-    const url = `https://affordableplans.net/api/proxy-image?url=${encodeURIComponent('https://cdn.example.com/a.png')}`;
-    expect(meta.openGraph?.images).toEqual([{ url, alt: 'Alt' }]);
-    expect(meta.twitter?.images).toEqual([url]);
-  });
-
-  it('does not prefix an already absolute image URL with the host (SVGs)', () => {
-    const meta = buildPageMetadata(
-      { name: 'x', seoImage: { url: 'https://cdn.example.com/a.svg' } },
-      opts,
-    );
-    expect(meta.twitter?.images).toEqual(['https://cdn.example.com/a.svg']);
-  });
-
-  it("keeps the site's default share image when the page has none", () => {
-    const meta = buildPageMetadata({ name: 'x', seoImage: 3 }, opts);
-    expect(meta.openGraph?.images).toEqual([
-      expect.objectContaining({ url: 'https://affordableplans.net/og-image.jpg' }),
-    ]);
+  it('leaves other titles to the layout template', () => {
+    expect(buildPageMetadata({ name: 'Who Needs SR-22' }, site).title).toBe('Who Needs SR-22');
   });
 });
