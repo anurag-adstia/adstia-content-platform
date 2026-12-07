@@ -5,6 +5,7 @@ import * as migration_20261206_070800_scheduled_publish from './20261206_070800_
 import * as migration_20261206_075817_seo_settings from './20261206_075817_seo_settings';
 import * as migration_20261206_141417_studio_favorites from './20261206_141417_studio_favorites';
 import * as migration_20261206_142517_activity_log from './20261206_142517_activity_log';
+import * as migration_20261207_175004_content_size from './20261207_175004_content_size';
 
 export const migrations = [
   {
@@ -40,6 +41,11 @@ export const migrations = [
   {
     up: migration_20261206_142517_activity_log.up,
     down: migration_20261206_142517_activity_log.down,
-    name: '20261206_142517_activity_log'
+    name: '20261206_142517_activity_log',
+  },
+  {
+    up: migration_20261207_175004_content_size.up,
+    down: migration_20261207_175004_content_size.down,
+    name: '20261207_175004_content_size'
   },
 ];

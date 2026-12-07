@@ -530,6 +530,10 @@ export interface Page {
   firstPublishedAt?: string | null;
   publishedAt?: string | null;
   legacyId?: string | null;
+  /**
+   * Size of the page content in bytes, calculated on every save.
+   */
+  contentSize?: number | null;
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -586,6 +590,7 @@ export interface Folder {
    */
   path?: string | null;
   legacyId?: string | null;
+  contentSize?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2259,6 +2264,7 @@ export interface PagesSelect<T extends boolean = true> {
   firstPublishedAt?: T;
   publishedAt?: T;
   legacyId?: T;
+  contentSize?: T;
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
@@ -2274,6 +2280,7 @@ export interface FoldersSelect<T extends boolean = true> {
   parent?: T;
   path?: T;
   legacyId?: T;
+  contentSize?: T;
   updatedAt?: T;
   createdAt?: T;
 }

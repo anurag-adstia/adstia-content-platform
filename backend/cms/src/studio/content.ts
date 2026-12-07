@@ -13,6 +13,7 @@ import type {
 import type { Payload, PayloadRequest } from 'payload';
 
 import { isSuperAdminUser, sitesWithRole } from '../access/roles';
+import { folderContentSizes } from '../lib/folderSizes';
 import { AUTHORS_BASE_PATH } from '../lib/paths';
 
 /**
@@ -332,12 +333,15 @@ async function listFolders(
      where ${and(where)}
      order by ${FOLDER_ORDER[query.sort]}
      limit 500`);
+  const ids = result.rows.map((row) => Number(row.id));
+  const sizes = await folderContentSizes(db(payload), query.site, ids);
   return result.rows.map((row) => ({
     id: Number(row.id),
     name: row.name,
     slug: row.slug,
     path: row.path,
     updatedAt: iso(row.updated_at),
+    size: sizes.get(Number(row.id)) ?? 0,
     lastEditor: editorOf(row),
   }));
 }
@@ -402,11 +406,12 @@ async function listPages(
     live: string | null;
     latest: string | null;
     updated_at: unknown;
+    size: unknown;
     editor_id: unknown;
     editor_name: unknown;
     total: unknown;
   }>(sql`
-    select x.id, x.name, x.slug, x.path, x.template, x.live, x.latest, x.updated_at,
+    select x.id, x.name, x.slug, x.path, x.template, x.live, x.latest, x.updated_at, x.size,
            a.user_id as editor_id, a.user_name as editor_name, count(*) over () as total
       from (
         select p.id, p._status::text as live,
@@ -416,12 +421,13 @@ async function listPages(
                case when v.id is null then p.template::text else v.version_template::text end as template,
                case when v.id is null then p._status::text else v.version__status::text end as latest,
                case when v.id is null then p.folder_id else v.version_folder_id end as folder_id,
+               case when v.id is null then p.content_size else v.version_content_size end as size,
                greatest(p.updated_at, v.updated_at) as updated_at,
                v.id as version_id
           from "payload"."pages" p
           left join lateral (
             select id, version_name, version_slug, version_path, version_template,
-                   version__status, version_folder_id, updated_at
+                   version__status, version_folder_id, version_content_size, updated_at
               from "payload"."_pages_v"
              where parent_id = p.id and latest = true
              order by updated_at desc limit 1
@@ -449,6 +455,7 @@ async function listPages(
       status:
         row.live !== 'published' ? 'draft' : row.latest === 'published' ? 'published' : 'changed',
       updatedAt: iso(row.updated_at),
+      size: row.size === null || row.size === undefined ? null : Number(row.size),
       lastEditor: editorOf(row),
     })),
   };
