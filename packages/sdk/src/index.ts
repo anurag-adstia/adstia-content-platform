@@ -18,9 +18,11 @@ export {
 export {
   PREVIEW_PARAM,
   PREVIEW_TOKEN_SECONDS,
+  previewCollectionOf,
   signPreviewToken,
   verifyPreviewToken,
   type PreviewClaims,
+  type PreviewCollection,
   type PreviewVerifyResult,
 } from './preview.js';
 export {

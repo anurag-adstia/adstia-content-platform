@@ -16,7 +16,9 @@ import {
   PREVIEW_TOKEN_SECONDS,
   signPreviewToken,
   verifyPreviewToken,
+  previewCollectionOf,
   type PreviewClaims,
+  type PreviewCollection,
   type SiteSummary,
   type StudioSchema,
 } from '@adstia/sdk';
@@ -38,20 +40,22 @@ export type PreviewTokenResult =
   | { ok: true; token: string; exp: number; pageId: number; siteId: number; path: string | null }
   | { ok: false; status: 400 | 404 };
 
-/** A preview token for a page, if `user` may read its draft. */
+/** A preview token for a page (or an author's page), if `user` may read its draft. */
 export async function issuePreviewToken(
   payload: Payload,
   user: NonNullable<PayloadRequest['user']>,
   pageId: unknown,
   secret: string,
   now = Date.now(),
+  collection: PreviewCollection = 'pages',
 ): Promise<PreviewTokenResult> {
   if (typeof pageId !== 'number' || !Number.isSafeInteger(pageId) || pageId <= 0) {
     return { ok: false, status: 400 };
   }
+  if (collection !== 'pages' && collection !== 'authors') return { ok: false, status: 400 };
   const page = await payload
     .findByID({
-      collection: 'pages',
+      collection,
       id: pageId,
       draft: true,
       depth: 0,
@@ -63,6 +67,7 @@ export async function issuePreviewToken(
   if (!page || siteId === null) return { ok: false, status: 404 };
   const claims: PreviewClaims = {
     pageId,
+    ...(collection === 'authors' ? { collection } : {}),
     siteId,
     userId: user.id as number,
     exp: Math.floor(now / 1000) + PREVIEW_TOKEN_SECONDS,
@@ -87,13 +92,14 @@ export async function readPreviewPage(
   const verified = await verifyPreviewToken(secret, token, now);
   if (!verified.ok) return null;
   const { pageId, siteId, userId } = verified.claims;
+  const collection = previewCollectionOf(verified.claims);
   const user = await payload
     .findByID({ collection: 'users', id: userId, depth: 0, overrideAccess: true })
     .catch(() => null);
   if (!user) return null;
   const page = await payload
     .findByID({
-      collection: 'pages',
+      collection,
       id: pageId,
       draft: true,
       depth: 2,

@@ -1,13 +1,14 @@
 import 'server-only';
 
+import type { DocTarget } from '@/studio/lib/docRef';
 import type { StudioCms } from '@/studio/lib/local';
 
 import { env } from '@/env';
 import { previewUrl, type PreviewResult } from '@/studio/lib/preview';
 
-/** A preview address for a page, as the editor `cms` acts for. */
-export async function openPreview(cms: StudioCms, pageId: number): Promise<PreviewResult> {
-  const issued = await cms.previewToken(pageId);
+/** A preview address for a page or an author, as the editor `cms` acts for. */
+export async function openPreview(cms: StudioCms, target: DocTarget): Promise<PreviewResult> {
+  const issued = await cms.previewToken(target);
   if (!issued) return { ok: false, reason: 'not-found' };
   const site = await cms.site(issued.siteId);
   const url = previewUrl({

@@ -13,8 +13,13 @@ export const PREVIEW_PARAM = 'studio-preview';
 /** How long a token lives, in seconds. The studio asks for a new one before it runs out. */
 export const PREVIEW_TOKEN_SECONDS = 30 * 60;
 
+/** What a preview shows: a page, or an author's page (left out of the token for pages). */
+export type PreviewCollection = 'pages' | 'authors';
+
 export interface PreviewClaims {
+  /** The document's id: a page's, or an author's when `collection` says so. */
   pageId: number;
+  collection?: 'authors';
   siteId: number;
   userId: number;
   /** Expiry, unix seconds. */
@@ -85,10 +90,15 @@ export async function verifyPreviewToken(
     !isId(claims.pageId) ||
     !isId(claims.siteId) ||
     !isId(claims.userId) ||
-    !Number.isFinite(claims.exp)
+    !Number.isFinite(claims.exp) ||
+    (claims.collection !== undefined && claims.collection !== 'authors')
   ) {
     return { ok: false, reason: 'malformed token' };
   }
   if (Number(claims.exp) <= now / 1000) return { ok: false, reason: 'token expired' };
   return { ok: true, claims: claims as PreviewClaims };
 }
+
+/** The collection a token's document is in. */
+export const previewCollectionOf = (claims: PreviewClaims): PreviewCollection =>
+  claims.collection ?? 'pages';

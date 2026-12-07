@@ -1,6 +1,11 @@
 import 'server-only';
 
-import { PREVIEW_PARAM, verifyPreviewToken, type PreviewClaims } from '@adstia/sdk';
+import {
+  PREVIEW_PARAM,
+  verifyPreviewToken,
+  type PreviewClaims,
+  type PreviewCollection,
+} from '@adstia/sdk';
 import { cache } from 'react';
 
 import { getCms } from '@/cms/client';
@@ -34,7 +39,11 @@ const verifiedPreview = cache(async (token: string | undefined): Promise<Preview
   return verified.claims.siteId === site.id ? { token, claims: verified.claims } : null;
 });
 
-/** The draft a preview shows (never cached), or null when the CMS refuses it. */
-export const getPreviewPage = cache(async (token: string): Promise<PageMatch | null> =>
-  getCms().content.previewPage(token),
+/**
+ * The draft a preview shows (never cached), or null when the CMS refuses it: the token's page,
+ * or its author's page (the claims, verified above, say which).
+ */
+export const getPreviewPage = cache(
+  async (token: string, collection: PreviewCollection = 'pages'): Promise<PageMatch | null> =>
+    getCms().content.previewPage(token, collection),
 );
