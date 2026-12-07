@@ -8,6 +8,8 @@ import { previewUrl, type PreviewResult } from '@/studio/lib/preview';
 
 /** A preview address for a page or an author, as the editor `cms` acts for. */
 export async function openPreview(cms: StudioCms, target: DocTarget): Promise<PreviewResult> {
+  // Without the secret the editor still opens, with a note in place of the preview.
+  if (!env.PREVIEW_SECRET) return { ok: false, reason: 'not-configured' };
   const issued = await cms.previewToken(target);
   if (!issued) return { ok: false, reason: 'not-found' };
   const site = await cms.site(issued.siteId);

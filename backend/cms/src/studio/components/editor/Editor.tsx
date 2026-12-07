@@ -67,6 +67,8 @@ const PREVIEW_PROBLEMS: Record<Exclude<PreviewResult, { ok: true }>['reason'], s
   'not-found':
     'This page can no longer be opened. It may have been deleted or moved to a site you cannot edit.',
   'no-site': 'The page’s site has no domain, so it cannot be previewed.',
+  'not-configured':
+    'Preview is off on this server: set PREVIEW_SECRET in the CMS .env (the web app needs the same value). Editing and saving still work.',
 };
 
 /**
