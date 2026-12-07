@@ -1812,6 +1812,10 @@ export interface SiteSetting {
      * HTML verification files Google asks for, e.g. google1234abcd.html. The site serves each at its root.
      */
     googleVerificationFiles?: string[] | null;
+    /**
+     * The site’s /robots.txt. Leave empty for the default rules (every crawler may crawl the whole site). A Sitemap line is added when the text has none.
+     */
+    robotsTxt?: string | null;
   };
   updatedAt: string;
   createdAt: string;
@@ -2512,6 +2516,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         twitterHandle?: T;
         googleSiteVerification?: T;
         googleVerificationFiles?: T;
+        robotsTxt?: T;
       };
   updatedAt?: T;
   createdAt?: T;

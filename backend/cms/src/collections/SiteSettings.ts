@@ -4,6 +4,7 @@ import { siteAdminAccess } from '../access/roles';
 import { linkField } from '../fields/link';
 import { richText } from '../fields/richText';
 import { listItemsField } from '../fields/shared';
+import { validateRobotsTxt } from '../lib/robotsTxt';
 import { ADMIN_GROUPS } from './groups';
 import { siteSettingsChangeEvent, snapshotLiveRow } from '../hooks/outbox';
 
@@ -231,6 +232,18 @@ export const SiteSettings: CollectionConfig = {
               admin: {
                 description:
                   'HTML verification files Google asks for, e.g. google1234abcd.html. The site serves each at its root.',
+              },
+            },
+            {
+              name: 'robotsTxt',
+              label: 'robots.txt',
+              type: 'textarea',
+              validate: validateRobotsTxt,
+              admin: {
+                rows: 12,
+                placeholder: 'User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /',
+                description:
+                  'The site’s /robots.txt. Leave empty for the default rules (every crawler may crawl the whole site). A Sitemap line is added when the text has none.',
               },
             },
           ],
