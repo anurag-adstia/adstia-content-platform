@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload';
 
-import { contentAccess, siteMember } from '../access/roles';
+import { contentAccess, studioOnly, siteMember } from '../access/roles';
 import { legacyIdField } from '../fields/page';
 import { validateSlug } from '../lib/paths';
 import {
@@ -24,6 +24,7 @@ export const Folders: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: ADMIN_GROUPS.content,
+    hidden: studioOnly,
     description: 'Folders decide URLs: a page in /car-insurance gets /car-insurance/<slug>.',
     defaultColumns: ['name', 'path', 'parent', 'updatedAt'],
     listSearchableFields: ['name', 'path'],

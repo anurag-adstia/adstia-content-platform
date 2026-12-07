@@ -50,6 +50,7 @@ export async function SettingsPage(props: AdminViewServerProps) {
           key={`site-settings:${id}`}
           pageId={id}
           collection="site-settings"
+          superAdmin={superAdmin}
           site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}
           doc={values}
           live={{ status: String(live?._status ?? 'draft'), path: null }}

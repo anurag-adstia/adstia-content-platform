@@ -51,6 +51,13 @@ export const idOf = (value: unknown): Id | null => {
 
 export const isSuperAdminUser = (user: MaybeUser): boolean => asUser(user)?.role === 'super-admin';
 
+/**
+ * Content collections are edited in the studio, as in Storyblok: Payload's own screens for them
+ * are hidden from everyone but super-admins, who keep them for repairs.
+ */
+export const studioOnly = ({ user }: { user: unknown }): boolean =>
+  (user as { role?: unknown } | null)?.role !== 'super-admin';
+
 /** IDs of the sites where the user has one of the given roles. */
 export const sitesWithRole = (user: MaybeUser, roles: readonly SiteRole[] = SITE_ROLES): Id[] => {
   const sites = asUser(user)?.sites ?? [];
