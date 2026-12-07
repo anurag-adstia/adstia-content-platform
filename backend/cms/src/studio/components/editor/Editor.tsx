@@ -87,6 +87,7 @@ export function Editor({
   folders,
   collection = 'pages',
   place,
+  superAdmin = false,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -99,8 +100,8 @@ export function Editor({
   /** The site's folders, for the breadcrumb's names. */
   folders: { name: string; path: string }[];
   /**
-   * What is edited: a page, or an author (studio-editor-in-content.md §7). An author has no
-   * preview in the studio yet, so it opens in the form view; `schema` has its fields as root.
+   * What is edited: a page, an author (studio-editor-in-content.md §7) or the site settings
+   * (§8); `schema` has its fields as root.
    */
   collection?: EditedCollection;
   /**
@@ -108,6 +109,8 @@ export function Editor({
    * breadcrumb before its name, and where Close goes. The address stays as it is.
    */
   place?: { crumbs: { name: string; href: string }[]; title: string; closeHref: string };
+  /** Payload's screens for pages, authors and folders are for super-admins only (roles.ts studioOnly). */
+  superAdmin?: boolean;
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -545,17 +548,19 @@ export function Editor({
         >
           <Icon name="save" width={16} height={16} /> Save now
         </button>
-        <a
-          href={payloadFormHref(docRef)}
-          onClick={(event) => {
-            event.preventDefault();
-            void leave(payloadFormHref(docRef));
-          }}
-          title="Open this in Payload's form (saves first)"
-          className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
-        >
-          <Icon name="form" width={14} height={14} /> Edit as form
-        </a>
+        {(superAdmin || collection === 'site-settings') && (
+          <a
+            href={payloadFormHref(docRef)}
+            onClick={(event) => {
+              event.preventDefault();
+              void leave(payloadFormHref(docRef));
+            }}
+            title="Open this in Payload's form (saves first)"
+            className="flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-slate-600 hover:bg-slate-100"
+          >
+            <Icon name="form" width={14} height={14} /> Edit as form
+          </a>
+        )}
         {preview.ok && (
           <a
             href={preview.url}

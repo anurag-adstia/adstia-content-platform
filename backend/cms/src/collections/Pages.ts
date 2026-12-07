@@ -1,7 +1,7 @@
 import { CONTENT_SECTION_BLOCK_SLUGS, HOME_SECTION_BLOCK_SLUGS } from '@adstia/blocks';
 import type { CollectionConfig, Condition, Field, RelationshipField } from 'payload';
 
-import { contentAccess, publishedOrMember } from '../access/roles';
+import { contentAccess, studioOnly, publishedOrMember } from '../access/roles';
 import {
   aboutSectionLayoutOptions,
   colTypeOptions,
@@ -189,6 +189,7 @@ export const Pages: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: ADMIN_GROUPS.content,
+    hidden: studioOnly,
     description: 'Every page on the site. The template decides the layout and which fields show.',
     defaultColumns: ['name', 'path', 'template', '_status', 'updatedAt'],
     listSearchableFields: ['name', 'path'],

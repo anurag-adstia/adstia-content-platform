@@ -83,6 +83,7 @@ export async function EditorInContent({
       />
       <Editor
         key={`${collection}:${pageId}`}
+        superAdmin={site.role === 'super-admin'}
         pageId={pageId}
         collection={collection}
         site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}

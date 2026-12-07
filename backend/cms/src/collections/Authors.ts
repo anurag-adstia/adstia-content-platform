@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload';
 
-import { contentAccess, publishedOrMember } from '../access/roles';
+import { contentAccess, studioOnly, publishedOrMember } from '../access/roles';
 import { linkField } from '../fields/link';
 import { relatedCardLayoutOptions } from '../fields/options';
 import {
@@ -27,6 +27,7 @@ export const Authors: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: ADMIN_GROUPS.content,
+    hidden: studioOnly,
     description: 'Writers, editors and reviewers. Each one has a public profile page.',
     defaultColumns: ['name', 'jobTitle', 'path', '_status', 'updatedAt'],
     listSearchableFields: ['name', 'path'],
