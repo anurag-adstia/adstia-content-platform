@@ -589,6 +589,9 @@ importers:
       '@adstia/types':
         specifier: workspace:*
         version: link:../types
+      node-html-parser:
+        specifier: ^7.1.0
+        version: 7.1.0
     devDependencies:
       '@adstia/config':
         specifier: workspace:*

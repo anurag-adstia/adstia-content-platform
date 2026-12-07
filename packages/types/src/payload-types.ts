@@ -1817,6 +1817,23 @@ export interface SiteSetting {
      */
     robotsTxt?: string | null;
   };
+  head?: {
+    /**
+     * e.g. name "facebook-domain-verification" with the code Facebook gives, or property "fb:app_id".
+     */
+    metaTags?:
+      | {
+          attribute: 'name' | 'property' | 'http-equiv';
+          key: string;
+          content: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * HTML a service asks you to add to the <head>, e.g. a widget’s <script>. Only <script>, <meta>, <link>, <style> and <noscript> are allowed. It runs on every page of the live site, so add only code you trust. Not run in the studio preview.
+     */
+    customCode?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2517,6 +2534,19 @@ export interface SiteSettingsSelect<T extends boolean = true> {
         googleSiteVerification?: T;
         googleVerificationFiles?: T;
         robotsTxt?: T;
+      };
+  head?:
+    | T
+    | {
+        metaTags?:
+          | T
+          | {
+              attribute?: T;
+              key?: T;
+              content?: T;
+              id?: T;
+            };
+        customCode?: T;
       };
   updatedAt?: T;
   createdAt?: T;

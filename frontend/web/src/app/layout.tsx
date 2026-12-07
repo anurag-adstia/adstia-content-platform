@@ -18,6 +18,7 @@ import {
 import ClarityTracker from '@/components/ClarityTracker';
 import InitScript from '@/components/InitScript';
 import Footer from '@/components/layout/Footer';
+import { HeadCode } from '@/components/HeadCode';
 import Header from '@/components/layout/Header';
 import { TrackingBody, TrackingHead } from '@/components/Tracking';
 import JsonLd from '@/components/ui/JsonLd';
@@ -83,6 +84,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <JsonLd key={`page-schema-${index}`} data={schema} />
         ))}
         <TrackingHead tracking={tracking} enabled={trackingEnabled} />
+        <HeadCode
+          metaTags={settings?.head?.metaTags}
+          customCode={settings?.head?.customCode}
+          includeCode={!preview}
+        />
       </head>
       <body id="root" className={`${inter.variable} ${roboto.variable}`}>
         <TrackingBody tracking={tracking} enabled={trackingEnabled} />

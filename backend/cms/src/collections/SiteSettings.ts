@@ -1,3 +1,4 @@
+import { validateHeadCode } from '@adstia/sdk/head-code';
 import type { ArrayField, CollectionConfig } from 'payload';
 
 import { siteAdminAccess } from '../access/roles';
@@ -244,6 +245,68 @@ export const SiteSettings: CollectionConfig = {
                 placeholder: 'User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /',
                 description:
                   'The site’s /robots.txt. Leave empty for the default rules (every crawler may crawl the whole site). A Sitemap line is added when the text has none.',
+              },
+            },
+          ],
+        },
+        {
+          name: 'head',
+          label: 'Head',
+          description:
+            'Added to the <head> of every page on the site’s domains. For GTM, Clarity, Jitsu and Ahrefs use the Tracking tab instead.',
+          fields: [
+            {
+              name: 'metaTags',
+              label: 'Meta tags',
+              type: 'array',
+              dbName: 'head_meta',
+              labels: { singular: 'Meta tag', plural: 'Meta tags' },
+              admin: {
+                description:
+                  'e.g. name "facebook-domain-verification" with the code Facebook gives, or property "fb:app_id".',
+              },
+              fields: [
+                {
+                  type: 'row',
+                  fields: [
+                    {
+                      name: 'attribute',
+                      type: 'select',
+                      required: true,
+                      defaultValue: 'name',
+                      options: [
+                        { label: 'name', value: 'name' },
+                        { label: 'property', value: 'property' },
+                        { label: 'http-equiv', value: 'http-equiv' },
+                      ],
+                      admin: { width: '20%' },
+                    },
+                    {
+                      name: 'key',
+                      type: 'text',
+                      required: true,
+                      admin: { width: '35%', placeholder: 'facebook-domain-verification' },
+                    },
+                    {
+                      name: 'content',
+                      type: 'text',
+                      required: true,
+                      admin: { width: '45%' },
+                    },
+                  ],
+                },
+              ],
+            },
+            {
+              name: 'customCode',
+              label: 'Custom head code',
+              type: 'textarea',
+              validate: validateHeadCode,
+              admin: {
+                rows: 10,
+                placeholder: '<script async src="https://widget.example.com/loader.js"></script>',
+                description:
+                  'HTML a service asks you to add to the <head>, e.g. a widget’s <script>. Only <script>, <meta>, <link>, <style> and <noscript> are allowed. It runs on every page of the live site, so add only code you trust. Not run in the studio preview.',
               },
             },
           ],
