@@ -13,6 +13,14 @@ export const richTextHeading = (value: unknown): string | null => {
   return heading ? textOf(heading) : null;
 };
 
+/** All the text of a rich-text value, its top-level blocks joined by spaces ("" when empty). */
+export const richTextPlain = (value: unknown): string =>
+  ((value as { root?: { children?: Node[] } } | null | undefined)?.root?.children ?? [])
+    .map(textOf)
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** True when a rich-text value has any content (Payload stores an empty editor as null). */
 export const hasRichText = (value: unknown): boolean =>
   Boolean(

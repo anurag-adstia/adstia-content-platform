@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const site = await getSite();
   if (!site) {
     return (
-      <html lang="en">
+      <html lang="en-US">
         <body>{children}</body>
       </html>
     );
@@ -77,7 +77,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const trackingEnabled = !preview && !isLocalHost(hostnameOf(host));
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en-US" suppressHydrationWarning>
       <head>
         <SchemaJson organization={settings?.organization} origin={origin} />
         {pageSchemas.map((schema, index) => (

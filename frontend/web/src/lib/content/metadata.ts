@@ -4,15 +4,40 @@ import { siteMetadata, type SiteSeo } from '@/lib/seo.config';
 import { proxyImage } from '@/utils/proxyImage';
 
 import { asMedia } from './media';
+import { richTextPlain } from './richText';
 
-/** SEO fields every routable document has (the SEO tab). */
+/** SEO fields every routable document has (the SEO tab), and the text a description falls back on. */
 type SeoFields = {
   name: string;
   metaTitle?: string | null;
   metaDescription?: string | null;
   seoImage?: unknown;
   preventIndex?: boolean | null;
+  /** Pages: the hero's subheading. */
+  heroSection?: { subheading?: string | null } | null;
+  /** Authors: the short bio (rich text). */
+  shortBio?: unknown;
 };
+
+/** Search results show about this many characters of a title and of a description. */
+export const TITLE_MAX = 60;
+export const DESCRIPTION_MAX = 160;
+
+/** Text cut to `max` characters at a word, with "…" when cut. */
+export const snippet = (text: string | null | undefined, max = DESCRIPTION_MAX): string => {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,;:.–—-]+$/, '')}…`;
+};
+
+/**
+ * The description of a document without its own: the page's hero subheading or the author's
+ * short bio, so pages do not all share the site's default description.
+ */
+export const fallbackDescription = (doc: SeoFields): string =>
+  snippet(doc.heroSection?.subheading) || snippet(richTextPlain(doc.shortBio));
 
 /** "Car Insurance Quotes | Affordable Plans" ends with the site name (case and spacing ignored). */
 export const endsWithSiteName = (title: string, siteName: string): boolean => {
@@ -32,7 +57,12 @@ export const buildPageMetadata = (
 ): Metadata => {
   const defaults = siteMetadata({ name: siteName, origin, seo });
   const title = doc.metaTitle || doc.name;
-  const description = doc.metaDescription || defaults.description || undefined;
+  const description =
+    doc.metaDescription || fallbackDescription(doc) || defaults.description || undefined;
+  // " | <site name>" is added by the layout's template only when the whole title still fits in
+  // search results; a title already ending with the site name is kept as is.
+  const branded =
+    !endsWithSiteName(title, siteName) && `${title} | ${siteName}`.length <= TITLE_MAX;
   const media = asMedia(doc.seoImage);
   const image = proxyImage(media?.url);
   const imageUrl = image ? (/^https?:\/\//.test(image) ? image : `${origin}${image}`) : null;
@@ -40,8 +70,7 @@ export const buildPageMetadata = (
 
   return {
     ...defaults,
-    // The layout's template appends " | <site name>"; a title that already ends with it is kept as is.
-    title: endsWithSiteName(title, siteName) ? { absolute: title } : title,
+    title: branded ? title : { absolute: title },
     description,
     openGraph: {
       ...defaults.openGraph,
