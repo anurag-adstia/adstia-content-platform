@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import type { ActivityEntry, LivePage } from '@adstia/sdk';
 import { useEffect, useState } from 'react';
 
@@ -11,14 +12,14 @@ const when = (value: unknown) => (typeof value === 'string' && value ? utcDateTi
 /** Info (studio-admin.md §13): facts about the page, read again whenever it changes. */
 export function InfoPanel({
   siteId,
-  pageId,
+  doc,
   template,
   status,
   draftPath,
   updatedAt,
 }: {
   siteId: number;
-  pageId: number;
+  doc: DocRef;
   template: string;
   status: string;
   draftPath: string | null;
@@ -30,7 +31,7 @@ export function InfoPanel({
   >('loading');
   useEffect(() => {
     let current = true;
-    pageInfo(siteId, pageId)
+    pageInfo(siteId, doc)
       .catch(() => ({ ok: false as const }))
       .then((result) => {
         if (current) setInfo(result.ok ? { live: result.live, last: result.last } : 'failed');
@@ -38,7 +39,7 @@ export function InfoPanel({
     return () => {
       current = false;
     };
-  }, [siteId, pageId, updatedAt]);
+  }, [siteId, doc, updatedAt]);
 
   if (info === 'loading') return <p className="text-sm text-slate-400">Loading…</p>;
   if (info === 'failed') {
@@ -47,7 +48,7 @@ export function InfoPanel({
   const live = info.live;
   const liveAddress = live?._status === 'published' ? live.path : null;
   const rows: [string, string][] = [
-    ['ID', String(pageId)],
+    ['ID', String(doc.id)],
     ['Address', liveAddress ?? 'Not on the site'],
     ...(draftPath && draftPath !== liveAddress
       ? ([['Address when published', draftPath]] as [string, string][])

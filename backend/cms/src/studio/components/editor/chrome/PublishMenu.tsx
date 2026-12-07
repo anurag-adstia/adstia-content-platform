@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
@@ -12,19 +13,25 @@ import { ScheduleDialog } from './ScheduleDialog';
  * when the page is live.
  */
 export function PublishMenu({
-  pageId,
+  doc,
   live,
   changed,
   busy,
   onPublish,
   onUnpublish,
+  canSchedule = true,
+  canUnpublish = true,
 }: {
-  pageId: number;
+  doc: DocRef;
   live: boolean;
   changed: boolean;
   busy: boolean;
   onPublish: () => void;
   onUnpublish: () => Promise<void>;
+  /** Schedule… in the menu (not for site settings). */
+  canSchedule?: boolean;
+  /** Unpublish in the menu (not for site settings). */
+  canUnpublish?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -89,18 +96,20 @@ export function PublishMenu({
           >
             Publish
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setScheduling(true);
-            }}
-            className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-          >
-            Schedule…
-          </button>
-          {live ? (
+          {canSchedule && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setScheduling(true);
+              }}
+              className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Schedule…
+            </button>
+          )}
+          {!canUnpublish ? null : live ? (
             <button
               type="button"
               role="menuitem"
@@ -117,9 +126,7 @@ export function PublishMenu({
           )}
         </div>
       )}
-      {scheduling && (
-        <ScheduleDialog pageId={pageId} live={live} onClose={() => setScheduling(false)} />
-      )}
+      {scheduling && <ScheduleDialog doc={doc} live={live} onClose={() => setScheduling(false)} />}
       {confirming && (
         <Modal
           title="Unpublish this page?"

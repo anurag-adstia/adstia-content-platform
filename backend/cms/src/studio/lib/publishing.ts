@@ -2,6 +2,7 @@ import 'server-only';
 
 import { createLocalReq, docAccessOperation, type Payload, type Where } from 'payload';
 
+import { nounOf, type DocRef } from '@/studio/lib/docRef';
 import type { Editor } from '@/studio/lib/local';
 
 /**
@@ -18,13 +19,13 @@ import type { Editor } from '@/studio/lib/local';
 
 const LOCKS = 'payload-locked-documents';
 
-const onPage = (id: number): Where => ({
-  and: [{ 'document.relationTo': { equals: 'pages' } }, { 'document.value': { equals: id } }],
+const onDoc = ({ collection, id }: DocRef): Where => ({
+  and: [{ 'document.relationTo': { equals: collection } }, { 'document.value': { equals: id } }],
 });
 
 /** How long a lock lasts after its last touch (Payload's `lockDocuments.duration`, 300 s). */
-export function lockSeconds(payload: Payload): number {
-  const setting = payload.collections.pages?.config.lockDocuments;
+export function lockSeconds(payload: Payload, collection: DocRef['collection'] = 'pages'): number {
+  const setting = payload.collections[collection]?.config.lockDocuments;
   return typeof setting === 'object' && setting ? setting.duration : 300;
 }
 
@@ -39,12 +40,12 @@ export type LockResult = { ok: true } | { ok: false; by: LockHolder };
 async function otherHolder(
   payload: Payload,
   user: Editor,
-  id: number,
+  ref: DocRef,
   now = Date.now(),
 ): Promise<LockHolder | null> {
   const { docs } = await payload.find({
     collection: LOCKS,
-    where: onPage(id),
+    where: onDoc(ref),
     sort: '-updatedAt',
     limit: 1,
     depth: 1,
@@ -53,7 +54,9 @@ async function otherHolder(
   const lock = docs[0] as
     { updatedAt: string; createdAt: string; user?: { value?: unknown } | null } | undefined;
   if (!lock) return null;
-  if (now - new Date(lock.updatedAt).getTime() > lockSeconds(payload) * 1000) return null;
+  if (now - new Date(lock.updatedAt).getTime() > lockSeconds(payload, ref.collection) * 1000) {
+    return null;
+  }
   const holder = lock.user?.value;
   const holderId = typeof holder === 'object' && holder ? (holder as { id?: unknown }).id : holder;
   if (holderId === user.id) return null;
@@ -69,12 +72,12 @@ async function otherHolder(
 }
 
 /** Makes `user` the page's lock holder, replacing any lock (Take over does exactly this). */
-export async function takeLock(payload: Payload, user: Editor, id: number) {
-  await payload.delete({ collection: LOCKS, where: onPage(id), overrideAccess: true });
+export async function takeLock(payload: Payload, user: Editor, ref: DocRef) {
+  await payload.delete({ collection: LOCKS, where: onDoc(ref), overrideAccess: true });
   await payload.create({
     collection: LOCKS,
     data: {
-      document: { relationTo: 'pages', value: id },
+      document: { relationTo: ref.collection, value: ref.id },
       globalSlug: null,
       user: { relationTo: 'users', value: user.id as number },
     } as never,
@@ -83,24 +86,24 @@ export async function takeLock(payload: Payload, user: Editor, id: number) {
 }
 
 /** Opening the page: the lock, unless someone else holds it (then nothing changes). */
-export async function openLock(payload: Payload, user: Editor, id: number): Promise<LockResult> {
-  const by = await otherHolder(payload, user, id);
+export async function openLock(payload: Payload, user: Editor, ref: DocRef): Promise<LockResult> {
+  const by = await otherHolder(payload, user, ref);
   if (by) return { ok: false, by };
-  await takeLock(payload, user, id);
+  await takeLock(payload, user, ref);
   return { ok: true };
 }
 
 /** Whether someone else holds the page's lock now (nothing is written). */
-export async function checkLock(payload: Payload, user: Editor, id: number): Promise<LockResult> {
-  const by = await otherHolder(payload, user, id);
+export async function checkLock(payload: Payload, user: Editor, ref: DocRef): Promise<LockResult> {
+  const by = await otherHolder(payload, user, ref);
   return by ? { ok: false, by } : { ok: true };
 }
 
 /** Leaving the page: the editor's own lock goes (another's stays). */
-export async function releaseLock(payload: Payload, user: Editor, id: number) {
+export async function releaseLock(payload: Payload, user: Editor, ref: DocRef) {
   await payload.delete({
     collection: LOCKS,
-    where: { and: [onPage(id), { 'user.value': { equals: user.id } }] },
+    where: { and: [onDoc(ref), { 'user.value': { equals: user.id } }] },
     overrideAccess: true,
   });
 }
@@ -121,12 +124,12 @@ export interface VersionRow {
 export async function listVersions(
   payload: Payload,
   user: Editor,
-  pageId: number,
+  ref: DocRef,
   limit = 50,
 ): Promise<VersionRow[]> {
   const { docs } = await payload.findVersions({
-    collection: 'pages',
-    where: { parent: { equals: pageId } },
+    collection: ref.collection,
+    where: { parent: { equals: ref.id } },
     sort: '-updatedAt',
     limit,
     depth: 0,
@@ -156,20 +159,20 @@ export async function listVersions(
 export async function versionData(
   payload: Payload,
   user: Editor,
-  pageId: number,
+  ref: DocRef,
   versionId: number,
   keys: Iterable<string>,
 ): Promise<Record<string, unknown> | null> {
   const found = await payload
     .findVersionByID({
-      collection: 'pages',
+      collection: ref.collection,
       id: String(versionId),
       depth: 0,
       user,
       overrideAccess: false,
     })
     .catch(() => null);
-  if (!found || Number(found.parent) !== pageId) return null;
+  if (!found || Number(found.parent) !== ref.id) return null;
   const version = found.version as unknown as Record<string, unknown>;
   const data: Record<string, unknown> = {};
   for (const key of keys) if (key in version) data[key] = version[key];
@@ -190,31 +193,31 @@ export interface Scheduled {
 /** Furthest ahead a change can be scheduled. */
 export const MAX_SCHEDULE_DAYS = 366;
 
-async function canPublish(payload: Payload, user: Editor, id: number) {
+async function canPublish(payload: Payload, user: Editor, { collection, id }: DocRef) {
   const req = await createLocalReq({ user }, payload);
   const access = await docAccessOperation({
     id,
-    collection: payload.collections.pages!,
+    collection: payload.collections[collection]!,
     data: { _status: 'published' },
     req,
   }).catch(() => null);
   return Boolean(access?.update);
 }
 
-const upcomingWhere = (id: number): Where => ({
+const upcomingWhere = ({ collection, id }: DocRef): Where => ({
   and: [
     { taskSlug: { equals: 'schedulePublish' } },
     { waitUntil: { greater_than: new Date().toISOString() } },
-    { 'input.doc.relationTo': { equals: 'pages' } },
+    { 'input.doc.relationTo': { equals: collection } },
     { 'input.doc.value': { equals: String(id) } },
   ],
 });
 
-export async function upcoming(payload: Payload, user: Editor, id: number): Promise<Scheduled[]> {
-  if (!(await canPublish(payload, user, id))) return [];
+export async function upcoming(payload: Payload, user: Editor, ref: DocRef): Promise<Scheduled[]> {
+  if (!(await canPublish(payload, user, ref))) return [];
   const { docs } = await payload.find({
     collection: 'payload-jobs',
-    where: upcomingWhere(id),
+    where: upcomingWhere(ref),
     sort: 'waitUntil',
     limit: 20,
     depth: 0,
@@ -242,20 +245,20 @@ export function scheduleProblem(at: Date, now = Date.now()): string | null {
 export async function schedule(
   payload: Payload,
   user: Editor,
-  id: number,
+  ref: DocRef,
   type: 'publish' | 'unpublish',
   at: Date,
 ): Promise<ScheduleResult> {
   const problem = scheduleProblem(at);
   if (problem) return { ok: false, message: problem };
-  if (!(await canPublish(payload, user, id))) {
-    return { ok: false, message: 'You may not publish this page.' };
+  if (!(await canPublish(payload, user, ref))) {
+    return { ok: false, message: `You may not publish this ${nounOf(ref)}.` };
   }
   await payload.jobs.queue({
     task: 'schedulePublish',
     input: {
       type,
-      doc: { relationTo: 'pages', value: String(id) },
+      doc: { relationTo: ref.collection, value: String(ref.id) },
       user: { relationTo: 'users', value: user.id },
     },
     waitUntil: at,
@@ -266,13 +269,13 @@ export async function schedule(
 export async function cancelSchedule(
   payload: Payload,
   user: Editor,
-  id: number,
+  ref: DocRef,
   jobId: number,
 ): Promise<boolean> {
-  if (!(await canPublish(payload, user, id))) return false;
+  if (!(await canPublish(payload, user, ref))) return false;
   const { docs } = await payload.find({
     collection: 'payload-jobs',
-    where: { and: [{ id: { equals: jobId } }, upcomingWhere(id)] },
+    where: { and: [{ id: { equals: jobId } }, upcomingWhere(ref)] },
     limit: 1,
     depth: 0,
     overrideAccess: true,

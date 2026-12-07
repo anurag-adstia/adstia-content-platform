@@ -3,7 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { createFolder, createPage, type CreateResult } from '@/studio/content-actions';
+import {
+  createAuthor,
+  createFolder,
+  createPage,
+  type CreateResult,
+} from '@/studio/content-actions';
 import { editorHref } from '@/studio/lib/content';
 import {
   FORM_INPUT,
@@ -99,6 +104,61 @@ export function CreatePageDialog({
       </FormField>
       <FormField label="Folder" error={fields.folder ?? fields.slug ?? fields.path}>
         <FolderSelect folders={folders} value={folder} onChange={setFolder} />
+      </FormField>
+      {Object.keys(fields).length === 0 && <FormError message={failure?.message ?? null} />}
+    </Modal>
+  );
+}
+
+/** Create new, in the Authors folder → Author: a name; then the editor opens. */
+export function CreateAuthorDialog({
+  site,
+  onClose,
+}: {
+  site: { id: number; slug: string };
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [name, setName] = useState('');
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<Failure | null>(null);
+  const fields = fieldsOf(failure);
+
+  const submit = async () => {
+    setPending(true);
+    setFailure(null);
+    const result = await createAuthor({ siteId: site.id, name }).catch(() => UNREACHABLE);
+    if (result.ok) {
+      router.push(editorHref(site.slug, result.id, null, 'authors'));
+      return;
+    }
+    setPending(false);
+    setFailure(result);
+  };
+
+  return (
+    <Modal
+      title="New author"
+      onClose={onClose}
+      onSubmit={submit}
+      actions={
+        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+          {pending ? 'Creating…' : 'Create and edit'}
+        </button>
+      }
+    >
+      <FormField
+        label="Name"
+        error={fields.name ?? fields.slug ?? fields.path}
+        help="Their page's address is made from the name: /authors/<name>."
+      >
+        <input
+          required
+          autoFocus
+          className={FORM_INPUT}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
       </FormField>
       {Object.keys(fields).length === 0 && <FormError message={failure?.message ?? null} />}
     </Modal>

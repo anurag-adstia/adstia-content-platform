@@ -12,6 +12,7 @@ import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPl
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { createContext, useContext, useEffect, useRef } from 'react';
 
+import { stable } from '@/studio/lib/backup';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 
 import { BlockCard, UploadCard } from './cards';
@@ -133,6 +134,22 @@ const isRichText = (value: unknown): value is Data =>
   typeof (value as Data).root === 'object' &&
   (value as Data).root !== null;
 
+/** An empty document: no text, nothing in it (what an empty field opens as). */
+const isEmptyDoc = (json: Data) => {
+  const children = ((json.root as Data | undefined)?.children ?? []) as Data[];
+  if (children.length === 0) return true;
+  const [only] = children;
+  return (
+    children.length === 1 &&
+    only!.type === 'paragraph' &&
+    ((only!.children as unknown[] | undefined) ?? []).length === 0
+  );
+};
+
+/** The editor's content is what the field already holds (a missing value is an empty one). */
+const sameContent = (json: Data, held: unknown) =>
+  isRichText(held) ? stable(json) === stable(held) : isEmptyDoc(json);
+
 /** Edits out to the form; values from elsewhere in. */
 function Sync({ value, onChange }: { value: unknown; onChange: (value: Data) => void }) {
   const [editor] = useLexicalComposerContext();
@@ -148,6 +165,9 @@ function Sync({ value, onChange }: { value: unknown; onChange: (value: Data) => 
         // Selection moves change nothing; the studio's own replacements are not edits.
         if (tags.has(EXTERNAL) || (dirtyElements.size === 0 && dirtyLeaves.size === 0)) return;
         const json = editorState.toJSON() as unknown as Data;
+        // Lexical marks nodes dirty while it sets up (plugins register): the same content is not
+        // an edit, or opening a page would save it.
+        if (sameContent(json, written.current)) return;
         written.current = json;
         onChangeRef.current(json);
       }),

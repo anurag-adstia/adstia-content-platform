@@ -1,5 +1,6 @@
 'use client';
 
+import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useId, useState } from 'react';
 
 import { FORM_INPUT, PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
@@ -21,11 +22,11 @@ const localTime = (iso: string) =>
  * Payload's scheduled publishing. What is published is the latest saved draft at that time.
  */
 export function ScheduleDialog({
-  pageId,
+  doc,
   live,
   onClose,
 }: {
-  pageId: number;
+  doc: DocRef;
   live: boolean;
   onClose: () => void;
 }) {
@@ -40,14 +41,14 @@ export function ScheduleDialog({
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   const load = () =>
-    pageSchedule(pageId)
+    pageSchedule(doc)
       .catch(() => ({ ok: false as const }))
       .then((result) => setScheduled(result.ok ? result.scheduled : 'failed'));
   useEffect(() => {
     void load();
     // Loaded once when opened, then after each change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pageId]);
+  }, [doc]);
 
   const submit = async () => {
     const at = new Date(when);
@@ -55,7 +56,7 @@ export function ScheduleDialog({
       return setState({ busy: false, error: 'Choose a date and time.' });
     }
     setState({ busy: true, error: null });
-    const result = await schedulePage(pageId, type, at.toISOString()).catch(() => ({
+    const result = await schedulePage(doc, type, at.toISOString()).catch(() => ({
       ok: false as const,
       message: 'The CMS cannot be reached. Try again.',
     }));
@@ -67,7 +68,7 @@ export function ScheduleDialog({
 
   const cancel = async (jobId: number) => {
     setState({ busy: true, error: null });
-    const result = await cancelPageSchedule(pageId, jobId).catch(() => ({ ok: false }));
+    const result = await cancelPageSchedule(doc, jobId).catch(() => ({ ok: false }));
     setState({ busy: false, error: result.ok ? null : 'It could not be cancelled. Try again.' });
     await load();
   };

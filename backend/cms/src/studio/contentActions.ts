@@ -41,12 +41,12 @@ export function parseActionRequest(body: unknown): ActionRequest | { error: stri
   for (const item of items) {
     const { collection, id } = (item ?? {}) as Record<string, unknown>;
     if (
-      (collection !== 'pages' && collection !== 'folders') ||
+      (collection !== 'pages' && collection !== 'folders' && collection !== 'authors') ||
       typeof id !== 'number' ||
       !Number.isSafeInteger(id) ||
       id <= 0
     ) {
-      return { error: 'Each item needs a collection (pages or folders) and an id.' };
+      return { error: 'Each item needs a collection (pages, folders or authors) and an id.' };
     }
     const key = `${collection}:${id}`;
     if (!seen.has(key)) parsed.push({ collection, id });
@@ -151,11 +151,15 @@ async function runOne(
     return null;
   }
 
-  // Pages: the live row, and the latest version (a newer draft, if any).
-  const live = await payload.findByID({ collection: 'pages', id: item.id, ...access });
+  // Pages and authors: the live row, and the latest version (a newer draft, if any).
+  const { collection } = item;
+  if (collection === 'authors' && action === 'move') {
+    throw new Refused('Authors stay in the Authors folder.');
+  }
+  const live = await payload.findByID({ collection, id: item.id, ...access });
   if (Number(idOf(live.site)) !== site) throw new Refused('Not found: it may have been deleted.');
   const latest = await payload.findByID({
-    collection: 'pages',
+    collection,
     id: item.id,
     draft: true,
     ...access,
@@ -168,7 +172,7 @@ async function runOne(
       if (isLive && !changed) return 'Already published.';
       // Payload builds the update on the latest version: this publishes the draft.
       await payload.update({
-        collection: 'pages',
+        collection,
         id: item.id,
         data: { _status: 'published' },
         ...access,
@@ -177,17 +181,18 @@ async function runOne(
     case 'unpublish':
       if (!isLive) return 'Was not published.';
       await payload.update({
-        collection: 'pages',
+        collection,
         id: item.id,
         data: { _status: 'draft' },
         ...access,
       });
       return null;
     case 'delete':
-      await payload.delete({ collection: 'pages', id: item.id, ...access });
+      await payload.delete({ collection, id: item.id, ...access });
       return null;
     case 'move': {
-      if ((idOf(latest.folder) ?? null) === folder) return 'Already there.';
+      const folderOf = (latest as { folder?: unknown }).folder;
+      if ((idOf(folderOf) ?? null) === folder) return 'Already there.';
       if (isLive && !changed) {
         // No newer draft: the live page moves (a redirect is added from its old address).
         await payload.update({ collection: 'pages', id: item.id, data: { folder }, ...access });

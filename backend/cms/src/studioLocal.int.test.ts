@@ -226,6 +226,100 @@ describe('milestone 6: locks, history, schedule', () => {
   });
 });
 
+describe('authors (studio-editor-in-content.md §7)', () => {
+  it('save, lock, publish and keep the history of an author like a page', async () => {
+    const author = await payload.create({
+      collection: 'authors',
+      data: { site: siteA, name: 'Local Author', _status: 'published' },
+      ...asSuper,
+    });
+    const ref = { collection: 'authors' as const, id: author.id };
+    const a = studioAs(payload, editorA);
+    const b = studioAs(payload, editorB);
+    expect(await a.openLock(ref)).toEqual({ ok: true });
+    expect(await a.saveDraft(ref, { jobTitle: 'Editor' })).toMatchObject({
+      ok: true,
+      doc: { id: author.id, jobTitle: 'Editor', _status: 'draft' },
+    });
+    expect(await a.page(ref)).toMatchObject({ name: 'Local Author', jobTitle: 'Editor' });
+    expect(await a.livePage(ref)).toMatchObject({
+      _status: 'published',
+      path: '/authors/local-author',
+    });
+    expect(await a.setPageStatus(ref, 'published')).toMatchObject({ ok: true });
+    expect((await a.versions(ref)).length).toBeGreaterThan(1);
+    // A page with the same id is not the author: the lock is the author's only.
+    expect(await a.checkLock({ collection: 'pages', id: author.id })).toEqual({ ok: true });
+    // Another site's editor cannot read or change it.
+    expect(await b.page(ref)).toBeNull();
+    expect((await b.saveDraft(ref, { jobTitle: 'Nope' })).ok).toBe(false);
+    await a.releaseLock(ref);
+  });
+});
+
+describe('settings (studio-editor-in-content.md §8)', () => {
+  let admin: NonNullable<PayloadRequest['user']>;
+
+  beforeAll(async () => {
+    admin = (await makeUser(payload, 'local-admin@test.dev', 'member', [
+      { site: siteA, role: 'site-admin' },
+    ]))!;
+  });
+
+  it('let site admins rename their site, but not change its slug', async () => {
+    const cms = studioAs(payload, admin);
+    expect(await cms.updateSite(siteA, { name: 'Local A renamed' })).toMatchObject({ ok: true });
+    await cms.updateSite(siteA, { slug: 'taken-over' });
+    expect(await cms.siteRecord(siteA)).toMatchObject({ name: 'Local A renamed', slug: 'local-a' });
+    // Editors may not change the site at all.
+    const edit = await studioAs(payload, editorA).updateSite(siteA, { name: 'Nope' });
+    expect(edit.ok).toBe(false);
+  });
+
+  it('list the members for site admins only', async () => {
+    const members = await studioAs(payload, admin).members(siteA);
+    expect(members?.map((member) => [member.email, member.role])).toEqual(
+      expect.arrayContaining([
+        ['local-a@test.dev', 'editor'],
+        ['local-admin@test.dev', 'site-admin'],
+      ]),
+    );
+    expect(members?.some((member) => member.email === 'local-b@test.dev')).toBe(false);
+    expect(await studioAs(payload, editorA).members(siteA)).toBeNull();
+  });
+
+  it('list the site’s redirects', async () => {
+    await payload.create({
+      collection: 'redirects',
+      data: { site: siteA, from: '/old-local', to: '/new-local', type: '301' },
+      ...asSuper,
+    });
+    const rows = await studioAs(payload, admin).redirects(siteA);
+    expect(rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ from: '/old-local', to: '/new-local' })]),
+    );
+    expect(await studioAs(payload, admin).redirects(siteB)).toEqual([]);
+  });
+
+  it('open the site settings document, made the first time, and save and publish it', async () => {
+    const cms = studioAs(payload, admin);
+    const id = await cms.siteSettingsId(siteA);
+    expect(id).toEqual(expect.any(Number));
+    expect(await cms.siteSettingsId(siteA)).toBe(id);
+    const ref = { collection: 'site-settings' as const, id: id! };
+    expect(await cms.openLock(ref)).toEqual({ ok: true });
+    expect(await cms.saveDraft(ref, { organization: { name: 'Local Org' } })).toMatchObject({
+      ok: true,
+    });
+    expect(await cms.setPageStatus(ref, 'published')).toMatchObject({ ok: true });
+    expect(await cms.livePage(ref)).toMatchObject({ _status: 'published' });
+    expect((await cms.versions(ref)).length).toBeGreaterThan(0);
+    // Editors may read it but not change it (site admins only).
+    expect((await studioAs(payload, editorA).saveDraft(ref, { organization: {} })).ok).toBe(false);
+    await cms.releaseLock(ref);
+  });
+});
+
 describe('assets', () => {
   let mediaId: number;
   beforeAll(async () => {

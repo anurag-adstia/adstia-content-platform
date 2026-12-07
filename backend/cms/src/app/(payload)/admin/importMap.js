@@ -35,6 +35,7 @@ import { DashboardPage as DashboardPage_bcedb532551b9d9697ec3a966c6c551f } from 
 import { ContentPage as ContentPage_541d36fb5e54d40d5431402dbc94061f } from '../../../studio/views/ContentPage'
 import { BlockLibraryPage as BlockLibraryPage_6fbfa8e5c1fba0cedfca7cdff8bbe276 } from '../../../studio/views/BlockLibraryPage'
 import { AssetsPage as AssetsPage_41791a4c8a0cd4a8ff16d33b0a19dc27 } from '../../../studio/views/AssetsPage'
+import { SettingsPage as SettingsPage_0b921178adfe79ea8ebe2ae3d2d8d616 } from '../../../studio/views/SettingsPage'
 import { EditorPage as EditorPage_512cffeb7450cc25d8a7372ff081b345 } from '../../../studio/views/EditorPage'
 import { PageAddress as PageAddress_3e8c21664eaf35db7e2c870187919891 } from '../../../studio/views/PageAddress'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -79,6 +80,7 @@ export const importMap = {
   "/studio/views/ContentPage#ContentPage": ContentPage_541d36fb5e54d40d5431402dbc94061f,
   "/studio/views/BlockLibraryPage#BlockLibraryPage": BlockLibraryPage_6fbfa8e5c1fba0cedfca7cdff8bbe276,
   "/studio/views/AssetsPage#AssetsPage": AssetsPage_41791a4c8a0cd4a8ff16d33b0a19dc27,
+  "/studio/views/SettingsPage#SettingsPage": SettingsPage_0b921178adfe79ea8ebe2ae3d2d8d616,
   "/studio/views/EditorPage#EditorPage": EditorPage_512cffeb7450cc25d8a7372ff081b345,
   "/studio/views/PageAddress#PageAddress": PageAddress_3e8c21664eaf35db7e2c870187919891,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,

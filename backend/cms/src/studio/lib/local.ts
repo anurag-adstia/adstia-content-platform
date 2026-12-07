@@ -19,6 +19,8 @@ import { APIError, type Payload, type PayloadRequest, type Where } from 'payload
 import { env } from '@/env';
 import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio';
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
+import { refOf, type DocRef, type DocTarget } from '@/studio/lib/docRef';
+import type { Member, RedirectRow, SiteRecord } from '@/studio/lib/settings';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
 import {
   ASSET_FIELDS,
@@ -114,20 +116,38 @@ export function studioAs(payload: Payload, user: Editor) {
     return slug as 'pages';
   };
 
-  /** Whether the editor may read the page's draft (locks are only taken on pages they can). */
-  const canRead = async (id: number) =>
+  /** Whether the editor may read the document's draft (locks are only taken on ones they can). */
+  const canRead = async ({ collection, id }: DocRef) =>
     Boolean(
       await payload
-        .findByID({ collection: 'pages', id, draft: true, depth: 0, select: {}, ...as })
+        .findByID({ collection, id, draft: true, depth: 0, select: {}, ...as })
         .catch(() => null),
     );
 
-  /** A save that went through dropped the page's locks: the editor's is taken again. */
-  const locked = async <T extends { ok: boolean }>(id: number, write: () => Promise<T>) => {
+  /** A save that went through dropped the document's locks: the editor's is taken again. */
+  const locked = async <T extends { ok: boolean }>(ref: DocRef, write: () => Promise<T>) => {
     const result = await write();
-    if (result.ok) await takeLock(payload, user, id);
+    if (result.ok) await takeLock(payload, user, ref);
     return result;
   };
+
+  /** Writes the document (as the editor, refused while someone else holds its lock). */
+  const update = (ref: DocRef, data: Record<string, unknown>, draft: boolean, autosave = false) =>
+    locked(ref, () =>
+      refusable(
+        async () =>
+          (await payload.update({
+            collection: ref.collection,
+            id: ref.id,
+            data,
+            draft,
+            autosave,
+            depth: 0,
+            overrideLock: false,
+            ...as,
+          })) as unknown as Page,
+      ),
+    );
 
   return {
     /** The signed-in editor. */
@@ -136,107 +156,81 @@ export function studioAs(payload: Payload, user: Editor) {
     /** The form schema: page fields and every block. */
     schema: async (): Promise<StudioSchema> => studioSchema(payload),
 
-    /** A page's latest draft at `depth` (0: relationships are ids), or null if unreadable. */
-    page: (id: number, depth = 0) =>
-      nullOn(
+    /**
+     * A page's (or an author's: `DocRef`) latest draft at `depth` (0: relationships are ids), or
+     * null if unreadable.
+     */
+    page: (target: DocTarget, depth = 0) => {
+      const { collection, id } = refOf(target);
+      return nullOn(
         [403, 404],
         async () =>
-          (await payload.findByID({ collection: 'pages', id, draft: true, depth, ...as })) as Page,
-      ),
-
-    /**
-     * Saves changed top-level fields into the page's draft, as an autosave. Refused (423) while
-     * another user holds the page's lock; Payload drops the lock on save, so it is taken again.
-     */
-    saveDraft: (
-      id: number,
-      data: Record<string, unknown>,
-      { autosave = true }: { autosave?: boolean } = {},
-    ): Promise<SaveResult> =>
-      locked(id, () =>
-        refusable(
-          async () =>
-            (await payload.update({
-              collection: 'pages',
-              id,
-              data,
-              draft: true,
-              autosave,
-              depth: 0,
-              overrideLock: false,
-              ...as,
-            })) as Page,
-        ),
-      ),
-
-    /** Publishes the page's latest saved draft, or takes the page off the site. */
-    setPageStatus: (id: number, status: 'published' | 'draft'): Promise<SaveResult> =>
-      locked(id, () =>
-        refusable(
-          async () =>
-            (await payload.update({
-              collection: 'pages',
-              id,
-              data: { _status: status },
-              depth: 0,
-              overrideLock: false,
-              ...as,
-            })) as Page,
-        ),
-      ),
-
-    /**
-     * Makes a version the page's current draft (a saved draft, not an autosave): the live page
-     * stays as it is until someone publishes. Only fields an editor may change are copied.
-     */
-    async restoreVersion(
-      id: number,
-      versionId: number,
-      keys: Iterable<string>,
-    ): Promise<SaveResult | null> {
-      const data = await versionData(payload, user, id, versionId, keys);
-      if (!data) return null;
-      return locked(id, () =>
-        refusable(
-          async () =>
-            (await payload.update({
-              collection: 'pages',
-              id,
-              data,
-              draft: true,
-              depth: 0,
-              overrideLock: false,
-              ...as,
-            })) as Page,
-        ),
+          (await payload.findByID({
+            collection,
+            id,
+            draft: true,
+            depth,
+            ...as,
+          })) as unknown as Page,
       );
     },
 
-    /** The page's versions, newest first. */
-    versions: (id: number) => listVersions(payload, user, id),
+    /**
+     * Saves changed top-level fields into the document's draft, as an autosave. Refused (423)
+     * while another user holds its lock; Payload drops the lock on save, so it is taken again.
+     */
+    saveDraft: (
+      target: DocTarget,
+      data: Record<string, unknown>,
+      { autosave = true }: { autosave?: boolean } = {},
+    ): Promise<SaveResult> => update(refOf(target), data, true, autosave),
 
-    /** Opening the page: the lock, unless another editor holds it. */
-    openLock: async (id: number): Promise<LockResult | null> =>
-      (await canRead(id)) ? openLock(payload, user, id) : null,
+    /** Publishes the document's latest saved draft, or takes it off the site. */
+    setPageStatus: (target: DocTarget, status: 'published' | 'draft'): Promise<SaveResult> =>
+      update(refOf(target), { _status: status }, false),
+
+    /**
+     * Makes a version the document's current draft (a saved draft, not an autosave): the live
+     * one stays as it is until someone publishes. Only fields an editor may change are copied.
+     */
+    async restoreVersion(
+      target: DocTarget,
+      versionId: number,
+      keys: Iterable<string>,
+    ): Promise<SaveResult | null> {
+      const ref = refOf(target);
+      const data = await versionData(payload, user, ref, versionId, keys);
+      if (!data) return null;
+      return update(ref, data, true);
+    },
+
+    /** The document's versions, newest first. */
+    versions: (target: DocTarget) => listVersions(payload, user, refOf(target)),
+
+    /** Opening the document: the lock, unless another editor holds it. */
+    openLock: async (target: DocTarget): Promise<LockResult | null> =>
+      (await canRead(refOf(target))) ? openLock(payload, user, refOf(target)) : null,
     /** Take over: the lock, from whoever holds it. */
-    takeLock: async (id: number): Promise<boolean> => {
-      if (!(await canRead(id))) return false;
-      await takeLock(payload, user, id);
+    takeLock: async (target: DocTarget): Promise<boolean> => {
+      if (!(await canRead(refOf(target)))) return false;
+      await takeLock(payload, user, refOf(target));
       return true;
     },
-    checkLock: (id: number) => checkLock(payload, user, id),
-    releaseLock: (id: number) => releaseLock(payload, user, id),
+    checkLock: (target: DocTarget) => checkLock(payload, user, refOf(target)),
+    releaseLock: (target: DocTarget) => releaseLock(payload, user, refOf(target)),
 
-    upcoming: (id: number) => upcoming(payload, user, id),
-    schedule: (id: number, type: 'publish' | 'unpublish', at: Date) =>
-      schedule(payload, user, id, type, at),
-    cancelSchedule: (id: number, jobId: number) => cancelSchedule(payload, user, id, jobId),
+    upcoming: (target: DocTarget) => upcoming(payload, user, refOf(target)),
+    schedule: (target: DocTarget, type: 'publish' | 'unpublish', at: Date) =>
+      schedule(payload, user, refOf(target), type, at),
+    cancelSchedule: (target: DocTarget, jobId: number) =>
+      cancelSchedule(payload, user, refOf(target), jobId),
 
-    /** The live page (not its draft): status, address and publishing dates; null if unreadable. */
-    livePage: (id: number) =>
+    /** The live document (not its draft): status, address and publishing dates; null if unreadable. */
+    livePage: (target: DocTarget) =>
       nullOn([403, 404], async () => {
+        const { collection, id } = refOf(target);
         const page = await payload.findByID({
-          collection: 'pages',
+          collection,
           id,
           depth: 0,
           select: {
@@ -274,6 +268,123 @@ export function studioAs(payload: Payload, user: Editor) {
         ...as,
       });
       return docs as unknown as Record<string, unknown>[];
+    },
+
+    /** Settings (§8): the site record, as the editor's access reads it. */
+    async siteRecord(siteId: number): Promise<SiteRecord | null> {
+      const site = await nullOn([403, 404], () =>
+        payload.findByID({ collection: 'sites', id: siteId, depth: 0, ...as }),
+      );
+      if (!site) return null;
+      return {
+        id: Number(site.id),
+        name: String(site.name),
+        slug: String(site.slug),
+        status: site.status === 'inactive' ? 'inactive' : 'active',
+        domains: (site.domains ?? []).map((row) => String(row.domain)),
+      };
+    },
+
+    /** Settings → General: Payload's field access decides what may change (name, or all). */
+    updateSite: (
+      siteId: number,
+      data: Partial<Omit<SiteRecord, 'id' | 'domains'>> & {
+        domains?: string[];
+      },
+    ) =>
+      refusable(async () => {
+        const { domains, ...rest } = data;
+        return (await payload.update({
+          collection: 'sites',
+          id: siteId,
+          data: {
+            ...rest,
+            ...(domains ? { domains: domains.map((domain) => ({ domain })) } : {}),
+          } as never,
+          depth: 0,
+          ...as,
+        })) as unknown as Site;
+      }),
+
+    /**
+     * Settings → Members: users with a role on the site. Editors may not list users (Users
+     * access), so the server reads them, for the site's admins and super-admins only.
+     */
+    async members(siteId: number): Promise<Member[] | null> {
+      const record = user as unknown as Pick<User, 'role' | 'sites'>;
+      const isAdmin =
+        record.role === 'super-admin' ||
+        (record.sites ?? []).some(
+          (entry) =>
+            entry.role === 'site-admin' &&
+            Number(typeof entry.site === 'object' ? entry.site?.id : entry.site) === siteId,
+        );
+      if (!isAdmin) return null;
+      const { docs } = await payload.find({
+        collection: 'users',
+        where: { 'sites.site': { equals: siteId } },
+        depth: 0,
+        limit: 500,
+        sort: 'email',
+        overrideAccess: true,
+      });
+      return docs.map((member) => {
+        const entry = (member.sites ?? []).find(
+          (row) => Number(typeof row.site === 'object' ? row.site?.id : row.site) === siteId,
+        );
+        return {
+          id: Number(member.id),
+          name: member.name ?? null,
+          email: String(member.email),
+          role: (entry?.role ?? 'editor') as Member['role'],
+        };
+      });
+    },
+
+    /** Settings → Redirects: the site's redirects, newest first. */
+    async redirects(siteId: number): Promise<RedirectRow[]> {
+      const { docs } = await payload.find({
+        collection: 'redirects',
+        where: { site: { equals: siteId } },
+        depth: 0,
+        limit: 2000,
+        sort: '-updatedAt',
+        ...as,
+      });
+      return docs.map((row) => ({
+        id: Number(row.id),
+        from: String(row.from),
+        to: String(row.to),
+        type: String(row.type ?? '301'),
+        source: row.source ?? null,
+      }));
+    },
+
+    /**
+     * Settings → Navigation & tracking: the site's settings document (one per site), made as a
+     * draft the first time; null if the editor may not read or make it.
+     */
+    async siteSettingsId(siteId: number): Promise<number | null> {
+      const { docs } = await payload.find({
+        collection: 'site-settings',
+        where: { site: { equals: siteId } },
+        depth: 0,
+        limit: 1,
+        draft: true,
+        select: {},
+        ...as,
+      });
+      if (docs[0]) return Number(docs[0].id);
+      const made = await nullOn([400, 403], () =>
+        payload.create({
+          collection: 'site-settings',
+          data: { site: siteId } as never,
+          draft: true,
+          depth: 0,
+          ...as,
+        }),
+      );
+      return made ? Number(made.id) : null;
     },
 
     /** Every site the editor's account can read. */
@@ -349,13 +460,14 @@ export function studioAs(payload: Payload, user: Editor) {
     /** A site's latest activity, newest first; only one user's, or one page's, if given. */
     async activity(
       siteId: number,
-      { userId, page, limit = 20 }: { userId?: number; page?: number; limit?: number } = {},
+      { userId, page, limit = 20 }: { userId?: number; page?: DocTarget; limit?: number } = {},
     ): Promise<ActivityEntry[]> {
       const where: Where = { site: { equals: siteId } };
       if (userId !== undefined) where.user = { equals: userId };
       if (page !== undefined) {
-        where.docCollection = { equals: 'pages' };
-        where.docId = { equals: page };
+        const ref = refOf(page);
+        where.docCollection = { equals: ref.collection };
+        where.docId = { equals: ref.id };
       }
       const { docs } = await payload.find({
         collection: 'activity',

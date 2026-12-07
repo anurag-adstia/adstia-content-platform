@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 
 import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor, adminRoute } from '@/studio/lib/cms';
+import { docRefOf, type DocRef } from '@/studio/lib/docRef';
 import type { PreviewResult } from '@/studio/lib/preview';
 import { openPreview } from '@/studio/lib/preview-server';
 import { infoOf, selectFor, type ReferenceInfo, type References } from '@/studio/lib/references';
@@ -37,17 +38,18 @@ export async function renewPreview(pageId: number): Promise<PreviewResult> {
  * session then keeps its own entry in History (milestone 6).
  */
 export async function saveDraft(
-  pageId: number,
+  doc: DocRef,
   data: Record<string, unknown>,
   startsSession = false,
 ): Promise<SaveOutcome> {
-  if (!Number.isSafeInteger(pageId) || pageId <= 0 || !isPlainObject(data)) {
+  const ref = docRefOf(doc);
+  if (!ref || !isPlainObject(data)) {
     return { kind: 'refused', message: 'Nothing to save.', fieldErrors: [] };
   }
   const cms = await actionEditor();
   if (!cms) return { kind: 'signed-out' };
   try {
-    const editable = editableTopLevel(await getSchema(cms));
+    const editable = editableTopLevel(await getSchema(cms), ref.collection);
     const refused = Object.keys(data).filter((key) => !editable.has(key));
     if (refused.length > 0) {
       return {
@@ -56,7 +58,7 @@ export async function saveDraft(
         fieldErrors: [],
       };
     }
-    const result = await cms.saveDraft(pageId, data, { autosave: startsSession !== true });
+    const result = await cms.saveDraft(ref, data, { autosave: startsSession !== true });
     if (result.ok) {
       // Only what the server works out itself goes back: the editor's values stay theirs.
       const { path, slug, _status, updatedAt } = result.doc;

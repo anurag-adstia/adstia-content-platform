@@ -1,0 +1,95 @@
+import type { AdminViewServerProps } from 'payload';
+import { notFound } from 'next/navigation';
+
+import { DocumentTitle } from '@/studio/components/DocumentTitle';
+import { Editor } from '@/studio/components/editor/Editor';
+import {
+  GeneralSettings,
+  MembersSettings,
+  RedirectsSettings,
+  SettingsView,
+} from '@/studio/components/settings/SettingsView';
+import { SiteFrame } from '@/studio/components/shell/SiteFrame';
+import { schemaFor } from '@/studio/lib/docRef';
+import type { PreviewResult } from '@/studio/lib/preview';
+import { collectReferences } from '@/studio/lib/references';
+import { lookupReferences } from '@/studio/lib/references-server';
+import { studioSegments } from '@/studio/lib/route';
+import { getSchema } from '@/studio/lib/schema-server';
+import { mayOpenSettings, SECTION_LABELS, sectionOf, settingsHref } from '@/studio/lib/settings';
+import { requireSite } from '@/studio/lib/site-server';
+
+const NO_PREVIEW: PreviewResult = { ok: false, reason: 'not-found' };
+
+/** A site's Settings (studio-editor-in-content.md §8): site admins and super-admins only. */
+export async function SettingsPage(props: AdminViewServerProps) {
+  const [, slug, , ...rest] = studioSegments(props);
+  const section = slug ? sectionOf(rest) : null;
+  if (!slug || !section) notFound();
+  const { cms, site, user } = await requireSite(slug, settingsHref(slug, section));
+  if (!mayOpenSettings(site.role)) notFound();
+  const superAdmin = site.role === 'super-admin';
+  const title = `${site.name} · ${SECTION_LABELS[section]}`;
+
+  if (section === 'site') {
+    // The site's settings document, in the studio's editor (form view, like an author).
+    const id = await cms.siteSettingsId(site.id);
+    const ref = { collection: 'site-settings' as const, id: id ?? 0 };
+    const [doc, fullSchema] = await Promise.all([id ? cms.page(ref) : null, getSchema(cms)]);
+    if (!id || !doc) notFound();
+    const schema = schemaFor(fullSchema, 'site-settings');
+    const values = doc as unknown as Record<string, unknown>;
+    const [references, live] = await Promise.all([
+      lookupReferences(cms, schema, collectReferences(schema, values)),
+      cms.livePage(ref),
+    ]);
+    return (
+      <SiteFrame site={site} user={user} compact>
+        <DocumentTitle title={title} />
+        <Editor
+          key={`site-settings:${id}`}
+          pageId={id}
+          collection="site-settings"
+          site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}
+          doc={values}
+          live={{ status: String(live?._status ?? 'draft'), path: null }}
+          schema={schema}
+          preview={NO_PREVIEW}
+          references={references}
+          folders={[]}
+          place={{
+            crumbs: [{ name: 'Settings', href: settingsHref(site.slug) }],
+            title: SECTION_LABELS.site,
+            closeHref: settingsHref(site.slug),
+          }}
+        />
+      </SiteFrame>
+    );
+  }
+
+  const content =
+    section === 'general' ? (
+      await (async () => {
+        const record = await cms.siteRecord(site.id);
+        if (!record) notFound();
+        return <GeneralSettings key={record.slug} site={record} superAdmin={superAdmin} />;
+      })()
+    ) : section === 'members' ? (
+      await (async () => {
+        const members = await cms.members(site.id);
+        if (!members) notFound();
+        return <MembersSettings members={members} superAdmin={superAdmin} />;
+      })()
+    ) : (
+      <RedirectsSettings redirects={await cms.redirects(site.id)} />
+    );
+
+  return (
+    <SiteFrame site={site} user={user}>
+      <DocumentTitle title={title} />
+      <SettingsView siteSlug={site.slug} section={section}>
+        {content}
+      </SettingsView>
+    </SiteFrame>
+  );
+}

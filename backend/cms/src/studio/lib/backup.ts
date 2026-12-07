@@ -1,3 +1,5 @@
+import type { DocRef } from '@/studio/lib/docRef';
+
 /**
  * Changes not saved yet, kept in this browser's storage until they are (studio.md §5,
  * milestone 6), so a crash, a closed laptop or a lost lock does not lose them.
@@ -11,10 +13,14 @@ export interface Backup {
   data: Data;
 }
 
-export const backupKeyOf = (pageId: number) => `adstia-studio:unsaved:${pageId}`;
+/** Pages keep their first key (`…:unsaved:<id>`); other documents say their collection. */
+export const backupKeyOf = (doc: DocRef | number) =>
+  typeof doc === 'number' || doc.collection === 'pages'
+    ? `adstia-studio:unsaved:${typeof doc === 'number' ? doc : doc.id}`
+    : `adstia-studio:unsaved:${doc.collection}:${doc.id}`;
 
 /** JSON with object keys sorted, so equal values compare equal whatever their key order. */
-const stable = (value: unknown): string =>
+export const stable = (value: unknown): string =>
   JSON.stringify(value, (_key, item: unknown) =>
     item && typeof item === 'object' && !Array.isArray(item)
       ? Object.fromEntries(

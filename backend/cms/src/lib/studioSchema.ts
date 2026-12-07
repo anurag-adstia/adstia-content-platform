@@ -257,6 +257,14 @@ export function buildStudioSchema(config: SanitizedConfig): StudioSchema {
       .map((collection) => collection.slug),
   );
   const pageFields = serializeFields(pages.fields, '', collect, siteScoped);
+  // Authors are edited in the studio too (studio-editor-in-content.md §7).
+  const authors = config.collections.find((collection) => collection.slug === 'authors');
+  if (!authors) throw new Error('No authors collection');
+  const authorFields = serializeFields(authors.fields, '', collect, siteScoped);
+  // And the site's settings (Settings, §8).
+  const settings = config.collections.find((collection) => collection.slug === 'site-settings');
+  if (!settings) throw new Error('No site-settings collection');
+  const settingsFields = serializeFields(settings.fields, '', collect, siteScoped);
   const blocks: Record<string, StudioBlock> = {};
   // Serializing a block can find more inline blocks: keep going until none are new.
   for (let done = 0; done < blockConfigs.size;) {
@@ -276,7 +284,7 @@ export function buildStudioSchema(config: SanitizedConfig): StudioSchema {
 
   // The collections fields point to, so the studio's pickers need no per-collection code.
   const targets = new Set<string>();
-  JSON.stringify({ pageFields, blocks }, (key, value: unknown) => {
+  JSON.stringify({ pageFields, authorFields, settingsFields, blocks }, (key, value: unknown) => {
     if (key === 'relationTo') [value].flat().forEach((slug) => targets.add(String(slug)));
     return value;
   });
@@ -296,7 +304,13 @@ export function buildStudioSchema(config: SanitizedConfig): StudioSchema {
     };
   }
 
-  const body = { pages: pageFields, blocks, collections };
+  const body = {
+    pages: pageFields,
+    authors: authorFields,
+    siteSettings: settingsFields,
+    blocks,
+    collections,
+  };
   const version = createHash('sha256').update(JSON.stringify(body)).digest('hex').slice(0, 16);
   return { version, ...body };
 }

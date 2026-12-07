@@ -102,20 +102,12 @@ describe('paths', () => {
     expect(other.path).toBe('/about');
   });
 
-  it('rejects a page path that clashes with an author path', async () => {
-    const folder = await payload.create({
-      collection: 'folders',
-      data: { site: siteA, name: 'Authors' },
-      ...asSuper,
-    });
+  it('keeps /authors for author pages: no folder may take it', async () => {
+    // So no page can clash with an author's path (/authors/<slug>).
     await expectValidationError(
-      payload.create({
-        collection: 'pages',
-        data: { site: siteA, name: 'Jane Doe', template: 'insurance', folder: folder.id },
-        ...asSuper,
-      }),
+      payload.create({ collection: 'folders', data: { site: siteA, name: 'Authors' }, ...asSuper }),
       'slug',
-      /already used on this site/,
+      /where author pages live/,
     );
   });
 

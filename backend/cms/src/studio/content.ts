@@ -13,6 +13,7 @@ import type {
 import type { Payload, PayloadRequest } from 'payload';
 
 import { isSuperAdminUser, sitesWithRole } from '../access/roles';
+import { AUTHORS_BASE_PATH } from '../lib/paths';
 
 /**
  * The studio's content list (studio-admin.md §5, §12): one site's folders and pages, with each
@@ -154,11 +155,22 @@ async function folderChain(payload: Payload, site: number, path: string) {
   return { folder: chain.at(-1)!, crumbs: chain.slice(0, -1) };
 }
 
+/** The Authors folder (studio-editor-in-content.md §7): the site's authors, not a folder record. */
+export const AUTHORS_FOLDER: Crumb = { id: 0, name: 'Authors', path: AUTHORS_BASE_PATH };
+
+/** Inside the Authors folder: search, status and sort stay in it. */
+const inAuthors = (query: ContentQuery) =>
+  query.folderPath === AUTHORS_BASE_PATH && !query.all && !query.ids;
+
 /** The list for one screen (pages from `offset`, 50 at a time). Null if the folder is unknown. */
 export async function listContent(
   payload: Payload,
   query: ContentQuery,
 ): Promise<ContentList | null> {
+  if (inAuthors(query)) {
+    const authors = await listAuthors(payload, query);
+    return { folder: AUTHORS_FOLDER, crumbs: [], siteWide: false, folders: [], ...authors };
+  }
   const siteWide = isSiteWide(query);
   let folder: Crumb | null = null;
   let crumbs: Crumb[] = [];
@@ -168,11 +180,111 @@ export async function listContent(
     ({ folder, crumbs } = chain);
   }
 
-  const [folders, pages] = await Promise.all([
+  const [folders, pages, authors] = await Promise.all([
     listFolders(payload, query, siteWide, folder),
     listPages(payload, query, siteWide, folder),
+    // The top level starts with the Authors folder.
+    !siteWide && !folder ? authorsFolder(payload, query.site) : null,
   ]);
-  return { folder, crumbs, siteWide, folders, ...pages };
+  return { folder, crumbs, siteWide, folders: authors ? [authors, ...folders] : folders, ...pages };
+}
+
+/** The Authors folder's row: last changed when its latest author was. */
+async function authorsFolder(payload: Payload, site: number): Promise<FolderRow> {
+  const result = await db(payload).execute<{
+    updated_at: unknown;
+    editor_id: unknown;
+    editor_name: unknown;
+  }>(sql`
+    select x.updated_at, a.user_id as editor_id, a.user_name as editor_name
+      from (select id, updated_at from "payload"."authors" where site_id = ${site}
+             order by updated_at desc limit 1) x
+      left join lateral (
+        select user_id, user_name from "payload"."activity" a
+         where a.doc_collection = 'authors' and a.doc_id = x.id
+         order by a.updated_at desc, a.id desc limit 1
+      ) a on true`);
+  const row = result.rows[0];
+  return {
+    ...AUTHORS_FOLDER,
+    slug: AUTHORS_BASE_PATH.slice(1),
+    updatedAt: row ? iso(row.updated_at) : new Date(0).toISOString(),
+    lastEditor: row ? editorOf(row) : null,
+    virtual: true,
+  };
+}
+
+/** The site's authors as list rows, each as its latest version shows it. */
+async function listAuthors(
+  payload: Payload,
+  query: ContentQuery,
+): Promise<{ pages: PageRow[]; totalPages: number }> {
+  const where: SQL[] = [];
+  if (query.search) {
+    const like = likePattern(query.search);
+    where.push(sql`(x.name ilike ${like} or x.slug ilike ${like} or x.path ilike ${like})`);
+  }
+  if (query.status === 'published')
+    where.push(sql`x.live = 'published' and x.latest = 'published'`);
+  if (query.status === 'changed') where.push(sql`x.live = 'published' and x.latest <> 'published'`);
+  if (query.status === 'draft') where.push(sql`x.live is distinct from 'published'`);
+  if (query.editor) where.push(sql`a.user_id = ${query.editor}`);
+
+  const result = await db(payload).execute<{
+    id: number;
+    name: string | null;
+    slug: string | null;
+    path: string | null;
+    live: string | null;
+    latest: string | null;
+    updated_at: unknown;
+    editor_id: unknown;
+    editor_name: unknown;
+    total: unknown;
+  }>(sql`
+    select x.id, x.name, x.slug, x.path, x.live, x.latest, x.updated_at,
+           a.user_id as editor_id, a.user_name as editor_name, count(*) over () as total
+      from (
+        select p.id, p._status::text as live,
+               case when v.id is null then p.name else v.version_name end as name,
+               case when v.id is null then p.slug else v.version_slug end as slug,
+               case when v.id is null then p.path else v.version_path end as path,
+               case when v.id is null then p._status::text else v.version__status::text end as latest,
+               greatest(p.updated_at, v.updated_at) as updated_at
+          from "payload"."authors" p
+          left join lateral (
+            select id, version_name, version_slug, version_path, version__status, updated_at
+              from "payload"."_authors_v"
+             where parent_id = p.id and latest = true
+             order by updated_at desc limit 1
+          ) v on true
+         where p.site_id = ${query.site}
+      ) x
+      left join lateral (
+        select user_id, user_name from "payload"."activity" a
+         where a.doc_collection = 'authors' and a.doc_id = x.id
+         order by a.updated_at desc, a.id desc limit 1
+      ) a on true
+     ${where.length ? sql`where ${and(where)}` : sql``}
+     order by ${PAGE_ORDER[query.sort]}
+     limit ${PAGE_SIZE} offset ${query.offset}`);
+
+  const total = result.rows[0] ? Number(result.rows[0].total) : 0;
+  return {
+    totalPages: total,
+    pages: result.rows.map((row) => ({
+      id: Number(row.id),
+      name: row.name ?? `Author ${row.id}`,
+      slug: row.slug,
+      path: row.path,
+      template: 'author',
+      status:
+        row.live !== 'published' ? 'draft' : row.latest === 'published' ? 'published' : 'changed',
+      updatedAt: iso(row.updated_at),
+      lastEditor: editorOf(row),
+      collection: 'authors' as const,
+    })),
+  };
 }
 
 const FOLDER_ORDER: Record<ContentSort, SQL> = {

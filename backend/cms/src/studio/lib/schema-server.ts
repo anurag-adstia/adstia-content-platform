@@ -3,6 +3,7 @@ import 'server-only';
 import type { StudioSchema } from '@adstia/sdk';
 
 import type { StudioCms } from '@/studio/lib/local';
+import { rootFieldsOf, type EditedCollection } from '@/studio/lib/docRef';
 import { dataFields } from '@/studio/lib/selection';
 
 /**
@@ -11,10 +12,13 @@ import { dataFields } from '@/studio/lib/selection';
  */
 export const getSchema = (cms: StudioCms): Promise<StudioSchema> => cms.schema();
 
-/** Top-level page fields an editor may change: named, not system, hidden or read-only. */
-export function editableTopLevel(schema: StudioSchema): Set<string> {
+/** Top-level fields an editor may change: named, not system, hidden or read-only. */
+export function editableTopLevel(
+  schema: StudioSchema,
+  collection: EditedCollection = 'pages',
+): Set<string> {
   return new Set(
-    dataFields(schema.pages)
+    dataFields(rootFieldsOf(schema, collection))
       .filter((field) => field.name && !field.system && !field.hidden && !field.readOnly)
       .map((field) => field.name!),
   );

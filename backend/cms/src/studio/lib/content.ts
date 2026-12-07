@@ -144,9 +144,19 @@ export function summarize(
  * `/admin/studio/sites/<site>/content/<folder path>/~/<id>`. The folder comes from the page's
  * path; when it is unknown or out of date the editor redirects to the right one.
  */
-export function editorHref(siteSlug: string, id: number | string, path?: string | null): string {
-  return `/admin/studio/sites/${siteSlug}/content${folderOfPath(path) ?? ''}/~/${id}`;
+export function editorHref(
+  siteSlug: string,
+  id: number | string,
+  path?: string | null,
+  collection: 'pages' | 'authors' = 'pages',
+): string {
+  // Authors are always in the Authors folder (§7), whatever their path is yet.
+  const folder = collection === 'authors' ? AUTHORS_FOLDER_PATH : folderOfPath(path);
+  return `/admin/studio/sites/${siteSlug}/content${folder ?? ''}/~/${id}`;
 }
+
+/** The Authors folder of Content (the address of author pages on the site). */
+export const AUTHORS_FOLDER_PATH = '/authors';
 
 /** Where the browser tab keeps the site's last content list, for the editor's Close. */
 export const listKeyOf = (siteSlug: string) => `studio:content-list:${siteSlug}`;
