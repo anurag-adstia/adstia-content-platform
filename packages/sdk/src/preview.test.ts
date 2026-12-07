@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { signPreviewToken, verifyPreviewToken } from './preview.js';
+import { previewCollectionOf, signPreviewToken, verifyPreviewToken } from './preview.js';
 
 const SECRET = 'x'.repeat(32);
 const NOW = Date.UTC(2026, 11, 6, 12);
@@ -45,5 +45,16 @@ describe('preview tokens', () => {
       ok: false,
       reason: 'malformed token',
     });
+  });
+
+  it('names an author, and refuses any other collection', async () => {
+    const author = { ...claims, collection: 'authors' as const };
+    const token = await signPreviewToken(SECRET, author);
+    const verified = await verifyPreviewToken(SECRET, token, NOW);
+    expect(verified).toEqual({ ok: true, claims: author });
+    expect(previewCollectionOf(author)).toBe('authors');
+    expect(previewCollectionOf(claims)).toBe('pages');
+    const other = await signPreviewToken(SECRET, { ...claims, collection: 'users' } as never);
+    await expect(verifyPreviewToken(SECRET, other, NOW)).resolves.toMatchObject({ ok: false });
   });
 });

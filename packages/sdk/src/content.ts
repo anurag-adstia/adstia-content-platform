@@ -1,6 +1,7 @@
 import type { Author, Page, Redirect, Site, SiteSetting } from '@adstia/types';
 
 import { HttpError, type RequestInit_ } from './http.js';
+import type { PreviewCollection } from './preview.js';
 import { toQueryString } from './query.js';
 
 type Request = <T>(path: string, init?: RequestInit_) => Promise<T>;
@@ -112,12 +113,16 @@ export function createContentApi(request: Request) {
      * The latest draft of the page a preview token names (studio preview), or null when the
      * token is not valid or the editor can no longer read the page. Never cached.
      */
-    async previewPage(token: string): Promise<PageMatch | null> {
+    async previewPage(
+      token: string,
+      collection: PreviewCollection = 'pages',
+    ): Promise<PageMatch | null> {
       try {
-        const doc = await request<Page>(`/api/studio/preview-page?${toQueryString({ token })}`, {
+        const doc = await request<Page | Author>(`/api/studio/preview-page?${toQueryString({ token })}`, {
           cache: 'no-store',
         });
-        return { collection: 'pages', doc };
+        // The CMS reads the token's own document; the caller has verified which collection.
+        return { collection, doc } as PageMatch;
       } catch (error) {
         if (error instanceof HttpError && [401, 403, 404].includes(error.status)) return null;
         throw error;

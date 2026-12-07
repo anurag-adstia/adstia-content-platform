@@ -21,12 +21,13 @@ export async function logout() {
   redirect(`${await adminRoute()}/logout`);
 }
 
-/** A fresh preview address for a page (tokens last 30 minutes). */
-export async function renewPreview(pageId: number): Promise<PreviewResult> {
-  if (!Number.isSafeInteger(pageId) || pageId <= 0) return { ok: false, reason: 'not-found' };
+/** A fresh preview address for a page or an author (tokens last 30 minutes). */
+export async function renewPreview(doc: DocRef): Promise<PreviewResult> {
+  const ref = docRefOf(doc);
+  if (!ref) return { ok: false, reason: 'not-found' };
   const cms = await actionEditor();
   if (!cms) return { ok: false, reason: 'signed-out' };
-  return openPreview(cms, pageId);
+  return openPreview(cms, ref);
 }
 
 /**

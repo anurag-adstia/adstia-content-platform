@@ -8,7 +8,6 @@ import { Editor } from '@/studio/components/editor/Editor';
 import { SiteFrame } from '@/studio/components/shell/SiteFrame';
 import { AUTHORS_FOLDER_PATH, editorHref, folderOfPath, folderPathOf } from '@/studio/lib/content';
 import { schemaFor, type EditedCollection } from '@/studio/lib/docRef';
-import type { PreviewResult } from '@/studio/lib/preview';
 import { openPreview } from '@/studio/lib/preview-server';
 import { collectReferences } from '@/studio/lib/references';
 import { lookupReferences } from '@/studio/lib/references-server';
@@ -23,9 +22,6 @@ export const pageIdOf = (raw: string | undefined) =>
 const draftOf = cache((cms: StudioCms, collection: EditedCollection, id: number) =>
   cms.page({ collection, id }),
 );
-
-/** Authors have no preview in the studio yet: they open in the form view (§7). */
-const NO_PREVIEW: PreviewResult = { ok: false, reason: 'not-found' };
 
 /**
  * The editor, inside Content (studio-editor-in-content.md §3):
@@ -64,7 +60,7 @@ export async function EditorInContent({
 
   const values = doc as unknown as Record<string, unknown>;
   const [preview, references, live, folders] = await Promise.all([
-    collection === 'pages' ? openPreview(cms, pageId) : NO_PREVIEW,
+    openPreview(cms, ref),
     lookupReferences(cms, schema, collectReferences(schema, values)),
     // The live row: the draft above may be ahead of it (studio-admin.md §13).
     cms.livePage(ref),

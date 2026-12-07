@@ -195,3 +195,36 @@ describe('the studio inside Payload’s admin (studio-in-admin.md §2)', () => {
     }
   });
 });
+
+describe('author preview (studio-editor-in-content.md §7)', () => {
+  it("issues a token for an author's page and reads the author's latest draft", async () => {
+    const author = await payload.create({
+      collection: 'authors',
+      data: { site: siteA, name: 'Preview Author', _status: 'published' },
+      overrideAccess: true,
+    });
+    await payload.update({
+      collection: 'authors',
+      id: author.id,
+      data: { jobTitle: 'Draft title' },
+      draft: true,
+      overrideAccess: true,
+    });
+    const issued = await issuePreviewToken(
+      payload,
+      editorA,
+      author.id,
+      SECRET,
+      Date.now(),
+      'authors',
+    );
+    expect(issued).toMatchObject({ ok: true, path: '/authors/preview-author', siteId: siteA });
+    if (!issued.ok) throw new Error('no token');
+    const doc = await readPreviewPage(payload, issued.token, SECRET);
+    expect(doc).toMatchObject({ id: author.id, name: 'Preview Author', jobTitle: 'Draft title' });
+    // Another site's editor gets none.
+    await expect(
+      issuePreviewToken(payload, editorB, author.id, SECRET, Date.now(), 'authors'),
+    ).resolves.toEqual({ ok: false, status: 404 });
+  });
+});

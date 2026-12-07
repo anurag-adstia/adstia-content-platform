@@ -114,7 +114,8 @@ export function Editor({
     initialLive.status === 'published' && initialDoc._status !== 'published',
   );
   const docRef = useMemo(() => ({ collection, id: pageId }), [collection, pageId]);
-  const formOnly = collection !== 'pages';
+  // The site settings have no page on the site: fields only. Pages and authors have a preview.
+  const formOnly = collection === 'site-settings';
   const [view, setView] = useState<'preview' | 'form'>(formOnly ? 'form' : 'preview');
   const [fullScreen, setFullScreen] = useState(false);
   const [drawer, setDrawer] = useState<'layers' | 'content' | null>(null);
@@ -285,14 +286,14 @@ export function Editor({
     if (!preview.ok) return;
     const wait = Math.max(0, (preview.exp - RENEW_BEFORE_SECONDS) * 1000 - Date.now());
     const timer = setTimeout(async () => {
-      const next = await renewPreview(pageId).catch(
+      const next = await renewPreview(docRef).catch(
         () => ({ ok: false, reason: 'not-found' }) as const,
       );
       // Signed out: the preview says so and offers to sign in (in a new tab, so edits stay).
       setPreview(next);
     }, wait);
     return () => clearTimeout(timer);
-  }, [preview, pageId]);
+  }, [preview, docRef]);
 
   // Escape selects the parent (as in Storyblok's breadcrumb).
   useEffect(() => {
@@ -376,7 +377,7 @@ export function Editor({
         text:
           status === 'published'
             ? `Published at ${String(path)}.`
-            : `Unpublished: the ${formOnly ? 'author page' : 'page'} is off the site.`,
+            : `Unpublished: the ${collection === 'authors' ? 'author page' : 'page'} is off the site.`,
       });
     } else if (outcome.kind === 'refused') {
       draft.showErrors(outcome.fieldErrors);
@@ -392,11 +393,12 @@ export function Editor({
   };
 
   const target = selection.target;
-  const templateLabel = formOnly
-    ? collection === 'authors'
+  const templateLabel =
+    collection === 'authors'
       ? 'Author'
-      : 'Site settings'
-    : (findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page'));
+      : collection === 'site-settings'
+        ? 'Site settings'
+        : (findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page'));
   const title =
     target.kind === 'page'
       ? templateLabel
@@ -899,7 +901,7 @@ export function Editor({
                   <p className="mt-1 text-xs text-slate-500">
                     {collection === 'site-settings'
                       ? 'Publishing: always the site settings’ own.'
-                      : formOnly
+                      : collection === 'authors'
                         ? 'Address and publishing: always the author’s own.'
                         : 'Template, address and publishing: always the page’s own.'}
                   </p>

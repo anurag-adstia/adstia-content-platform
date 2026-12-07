@@ -582,9 +582,19 @@ export function studioAs(payload: Payload, user: Editor) {
     },
 
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
-    async previewToken(pageId: number) {
+    async previewToken(target: DocTarget) {
       if (!env.PREVIEW_SECRET) throw new Error('Studio preview is not configured (PREVIEW_SECRET)');
-      const issued = await issuePreviewToken(payload, user, pageId, env.PREVIEW_SECRET);
+      const { collection, id } = refOf(target);
+      // Pages and authors have pages on the site; the site settings do not.
+      if (collection !== 'pages' && collection !== 'authors') return null;
+      const issued = await issuePreviewToken(
+        payload,
+        user,
+        id,
+        env.PREVIEW_SECRET,
+        Date.now(),
+        collection,
+      );
       if (!issued.ok) return null;
       const { ok: _ok, ...token } = issued;
       return token;

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { previewCollectionOf } from '@adstia/sdk';
+
 import { getPageByPath, getSiteOrigin, getSiteSettings, requireSite } from '@/cms';
 import { StudioBridge } from '@/components/studio/StudioBridge';
 import { renderTemplate, type SearchParams } from '@/components/templates';
@@ -22,12 +24,17 @@ const pathOf = (slug: string[] | undefined) =>
 
 /**
  * The document to render: with a valid studio preview token, the latest draft of the token's
- * page (whatever the URL path, so renaming the page does not break the preview); otherwise the
+ * page or author (whatever the URL path, so renaming does not break the preview); otherwise the
  * published page at the path.
  */
 async function load(path: string, query: SearchParams) {
   const preview = await getPreview(query);
-  if (preview) return { preview, match: await getPreviewPage(preview.token) };
+  if (preview) {
+    return {
+      preview,
+      match: await getPreviewPage(preview.token, previewCollectionOf(preview.claims)),
+    };
+  }
   return { preview: null, match: await getPageByPath(path) };
 }
 
