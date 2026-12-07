@@ -4,6 +4,7 @@ import { AppFrame } from '@/studio/components/shell/AppFrame';
 import { initialsOf } from '@/studio/components/shell/icons';
 import { StudioRoot } from '@/studio/components/StudioRoot';
 import { STUDIO } from '@/studio/lib/route';
+import { mayOpenSettings, settingsHref } from '@/studio/lib/settings';
 import type { SiteCard } from '@/studio/lib/sites';
 import type { User } from '@adstia/types';
 
@@ -35,6 +36,17 @@ export function SiteFrame({
           },
           { href: `${STUDIO}/sites/${site.slug}/blocks`, label: 'Block library', icon: 'blocks' },
           { href: `${STUDIO}/sites/${site.slug}/assets`, label: 'Assets', icon: 'assets' },
+          // Settings: site admins and super-admins (studio-editor-in-content.md §8).
+          ...(mayOpenSettings(site.role)
+            ? [
+                {
+                  href: settingsHref(site.slug),
+                  label: 'Settings',
+                  icon: 'settings' as const,
+                  prefix: true,
+                },
+              ]
+            : []),
         ]}
         user={{ initials: initialsOf(user.name, user.email), label: user.name || user.email }}
       >

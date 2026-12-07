@@ -20,6 +20,7 @@ import { env } from '@/env';
 import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio';
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { refOf, type DocRef, type DocTarget } from '@/studio/lib/docRef';
+import type { Member, RedirectRow, SiteRecord } from '@/studio/lib/settings';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
 import {
   ASSET_FIELDS,
@@ -267,6 +268,123 @@ export function studioAs(payload: Payload, user: Editor) {
         ...as,
       });
       return docs as unknown as Record<string, unknown>[];
+    },
+
+    /** Settings (§8): the site record, as the editor's access reads it. */
+    async siteRecord(siteId: number): Promise<SiteRecord | null> {
+      const site = await nullOn([403, 404], () =>
+        payload.findByID({ collection: 'sites', id: siteId, depth: 0, ...as }),
+      );
+      if (!site) return null;
+      return {
+        id: Number(site.id),
+        name: String(site.name),
+        slug: String(site.slug),
+        status: site.status === 'inactive' ? 'inactive' : 'active',
+        domains: (site.domains ?? []).map((row) => String(row.domain)),
+      };
+    },
+
+    /** Settings → General: Payload's field access decides what may change (name, or all). */
+    updateSite: (
+      siteId: number,
+      data: Partial<Omit<SiteRecord, 'id' | 'domains'>> & {
+        domains?: string[];
+      },
+    ) =>
+      refusable(async () => {
+        const { domains, ...rest } = data;
+        return (await payload.update({
+          collection: 'sites',
+          id: siteId,
+          data: {
+            ...rest,
+            ...(domains ? { domains: domains.map((domain) => ({ domain })) } : {}),
+          } as never,
+          depth: 0,
+          ...as,
+        })) as unknown as Site;
+      }),
+
+    /**
+     * Settings → Members: users with a role on the site. Editors may not list users (Users
+     * access), so the server reads them, for the site's admins and super-admins only.
+     */
+    async members(siteId: number): Promise<Member[] | null> {
+      const record = user as unknown as Pick<User, 'role' | 'sites'>;
+      const isAdmin =
+        record.role === 'super-admin' ||
+        (record.sites ?? []).some(
+          (entry) =>
+            entry.role === 'site-admin' &&
+            Number(typeof entry.site === 'object' ? entry.site?.id : entry.site) === siteId,
+        );
+      if (!isAdmin) return null;
+      const { docs } = await payload.find({
+        collection: 'users',
+        where: { 'sites.site': { equals: siteId } },
+        depth: 0,
+        limit: 500,
+        sort: 'email',
+        overrideAccess: true,
+      });
+      return docs.map((member) => {
+        const entry = (member.sites ?? []).find(
+          (row) => Number(typeof row.site === 'object' ? row.site?.id : row.site) === siteId,
+        );
+        return {
+          id: Number(member.id),
+          name: member.name ?? null,
+          email: String(member.email),
+          role: (entry?.role ?? 'editor') as Member['role'],
+        };
+      });
+    },
+
+    /** Settings → Redirects: the site's redirects, newest first. */
+    async redirects(siteId: number): Promise<RedirectRow[]> {
+      const { docs } = await payload.find({
+        collection: 'redirects',
+        where: { site: { equals: siteId } },
+        depth: 0,
+        limit: 2000,
+        sort: '-updatedAt',
+        ...as,
+      });
+      return docs.map((row) => ({
+        id: Number(row.id),
+        from: String(row.from),
+        to: String(row.to),
+        type: String(row.type ?? '301'),
+        source: row.source ?? null,
+      }));
+    },
+
+    /**
+     * Settings → Navigation & tracking: the site's settings document (one per site), made as a
+     * draft the first time; null if the editor may not read or make it.
+     */
+    async siteSettingsId(siteId: number): Promise<number | null> {
+      const { docs } = await payload.find({
+        collection: 'site-settings',
+        where: { site: { equals: siteId } },
+        depth: 0,
+        limit: 1,
+        draft: true,
+        select: {},
+        ...as,
+      });
+      if (docs[0]) return Number(docs[0].id);
+      const made = await nullOn([400, 403], () =>
+        payload.create({
+          collection: 'site-settings',
+          data: { site: siteId } as never,
+          draft: true,
+          depth: 0,
+          ...as,
+        }),
+      );
+      return made ? Number(made.id) : null;
     },
 
     /** Every site the editor's account can read. */

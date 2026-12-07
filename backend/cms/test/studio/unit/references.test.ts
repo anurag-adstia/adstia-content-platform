@@ -5,6 +5,7 @@ import { collectReferences, referenceOf } from '@/studio/lib/references';
 
 const schema: StudioSchema = {
   version: 't',
+  siteSettings: [],
   authors: [],
   collections: {},
   pages: [

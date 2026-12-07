@@ -20,7 +20,7 @@ export const backupKeyOf = (doc: DocRef | number) =>
     : `adstia-studio:unsaved:${doc.collection}:${doc.id}`;
 
 /** JSON with object keys sorted, so equal values compare equal whatever their key order. */
-const stable = (value: unknown): string =>
+export const stable = (value: unknown): string =>
   JSON.stringify(value, (_key, item: unknown) =>
     item && typeof item === 'object' && !Array.isArray(item)
       ? Object.fromEntries(

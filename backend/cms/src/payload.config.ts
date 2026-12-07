@@ -70,6 +70,13 @@ export default buildConfig({
           exact: true,
           meta: { title: 'Studio' },
         },
+        studioSettings: {
+          Component: '/studio/views/SettingsPage#SettingsPage',
+          // Settings, and its sections: …/settings/members.
+          path: '/studio/sites/:slug/settings/:section*',
+          exact: true,
+          meta: { title: 'Studio' },
+        },
         studioEditor: {
           Component: '/studio/views/EditorPage#EditorPage',
           path: '/studio/sites/:slug/pages/:id',

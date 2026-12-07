@@ -84,6 +84,7 @@ export function Editor({
   references: initialReferences,
   folders,
   collection = 'pages',
+  place,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -100,6 +101,11 @@ export function Editor({
    * preview in the studio yet, so it opens in the form view; `schema` has its fields as root.
    */
   collection?: EditedCollection;
+  /**
+   * Where the document is, when not in Content (the site settings, in Settings §8): the
+   * breadcrumb before its name, and where Close goes. The address stays as it is.
+   */
+  place?: { crumbs: { name: string; href: string }[]; title: string; closeHref: string };
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -387,7 +393,9 @@ export function Editor({
 
   const target = selection.target;
   const templateLabel = formOnly
-    ? 'Author'
+    ? collection === 'authors'
+      ? 'Author'
+      : 'Site settings'
     : (findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page'));
   const title =
     target.kind === 'page'
@@ -406,14 +414,23 @@ export function Editor({
   const backHref = contentHref(site.slug, folderPath);
   /** Close: the list the page was opened from (this tab), or the page's folder (§3.2). */
   const close = () => {
+    if (place) return void leave(place.closeHref);
     const list = window.sessionStorage.getItem(listKeyOf(site.slug));
     void leave(list?.startsWith(contentHref(site.slug, null)) ? list : backHref);
   };
-  const crumbs = folderCrumbs(folderPath, folders);
+  const trail = place
+    ? place.crumbs
+    : [{ name: 'Content', path: null }, ...folderCrumbs(folderPath, folders)].map((crumb) => ({
+        name: crumb.name,
+        href: contentHref(site.slug, crumb.path),
+      }));
   // The page moved folder while open: the address follows, without a reload.
-  const address = editorHref(site.slug, pageId, draftPath, collection);
+  const address =
+    place || collection === 'site-settings'
+      ? null
+      : editorHref(site.slug, pageId, draftPath, collection);
   useEffect(() => {
-    if (window.location.pathname !== address) {
+    if (address && window.location.pathname !== address) {
       window.history.replaceState(null, '', address + window.location.search);
     }
   }, [address]);
@@ -479,10 +496,10 @@ export function Editor({
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
         <div className="min-w-0 flex-1">
           <nav aria-label="Where the page is" className="flex min-w-0 items-center gap-1 text-sm">
-            {[{ name: 'Content', path: null as string | null }, ...crumbs].map((crumb) => {
-              const href = contentHref(site.slug, crumb.path);
+            {trail.map((crumb) => {
+              const { href } = crumb;
               return (
-                <span key={crumb.path ?? ''} className="flex min-w-0 shrink items-center gap-1">
+                <span key={href} className="flex min-w-0 shrink items-center gap-1">
                   <a
                     href={href}
                     onClick={(event) => {
@@ -499,7 +516,9 @@ export function Editor({
                 </span>
               );
             })}
-            <h1 className="truncate px-1 font-semibold">{String(doc.name ?? 'Untitled')}</h1>
+            <h1 className="truncate px-1 font-semibold">
+              {place?.title ?? String(doc.name ?? 'Untitled')}
+            </h1>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_CHIP[state].tone}`}
             >
@@ -557,6 +576,9 @@ export function Editor({
         )}
         <PublishMenu
           doc={docRef}
+          // Payload schedules pages and authors only; site settings stay published.
+          canSchedule={collection !== 'site-settings'}
+          canUnpublish={collection !== 'site-settings'}
           live={live.status === 'published'}
           changed={changed}
           busy={busy}
@@ -816,7 +838,7 @@ export function Editor({
                       {' '}
                       <a
                         className="text-teal-700 underline"
-                        href={`/admin/login?redirect=${encodeURIComponent(editorHref(site.slug, pageId, draftPath, collection))}`}
+                        href={`/admin/login?redirect=${encodeURIComponent(address ?? '')}`}
                         target="_blank"
                         rel="noopener"
                       >
@@ -839,7 +861,19 @@ export function Editor({
           >
             <div className={view === 'form' ? 'mx-auto w-full max-w-3xl' : ''}>
               <div className="border-b border-slate-200 px-4 py-3">
-                {tab === 'edit' && <Breadcrumb crumbs={selection.crumbs} select={select} />}
+                {tab === 'edit' && (
+                  <Breadcrumb
+                    // A document without a name (the site settings) starts with its title.
+                    crumbs={
+                      place
+                        ? selection.crumbs.map((crumb, index) =>
+                            index === 0 ? { ...crumb, label: place.title } : crumb,
+                          )
+                        : selection.crumbs
+                    }
+                    select={select}
+                  />
+                )}
                 <div className={`flex items-center gap-2 ${tab === 'edit' ? 'mt-2' : ''}`}>
                   <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{panelTitle}</h2>
                   {tab === 'edit' && selectedRow && (
@@ -863,9 +897,11 @@ export function Editor({
                 )}
                 {tab === 'config' && (
                   <p className="mt-1 text-xs text-slate-500">
-                    {formOnly
-                      ? 'Address and publishing: always the author’s own.'
-                      : 'Template, address and publishing: always the page’s own.'}
+                    {collection === 'site-settings'
+                      ? 'Publishing: always the site settings’ own.'
+                      : formOnly
+                        ? 'Address and publishing: always the author’s own.'
+                        : 'Template, address and publishing: always the page’s own.'}
                   </p>
                 )}
               </div>

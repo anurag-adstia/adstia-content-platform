@@ -19,6 +19,8 @@ export function PublishMenu({
   busy,
   onPublish,
   onUnpublish,
+  canSchedule = true,
+  canUnpublish = true,
 }: {
   doc: DocRef;
   live: boolean;
@@ -26,6 +28,10 @@ export function PublishMenu({
   busy: boolean;
   onPublish: () => void;
   onUnpublish: () => Promise<void>;
+  /** Schedule… in the menu (not for site settings). */
+  canSchedule?: boolean;
+  /** Unpublish in the menu (not for site settings). */
+  canUnpublish?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -90,18 +96,20 @@ export function PublishMenu({
           >
             Publish
           </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setScheduling(true);
-            }}
-            className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-          >
-            Schedule…
-          </button>
-          {live ? (
+          {canSchedule && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setScheduling(true);
+              }}
+              className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Schedule…
+            </button>
+          )}
+          {!canUnpublish ? null : live ? (
             <button
               type="button"
               role="menuitem"

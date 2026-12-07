@@ -50,7 +50,10 @@ function fromPayloadPageScreen(url: URL, referer: string) {
 export const pageFormHref = (id: number | string) => `/admin/collections/pages/${id}?form`;
 
 /** Payload's own form for what the editor has open (authors are not sent to the studio). */
-export const payloadFormHref = (doc: { collection: 'pages' | 'authors'; id: number }) =>
+export const payloadFormHref = (doc: {
+  collection: 'pages' | 'authors' | 'site-settings';
+  id: number;
+}) =>
   doc.collection === 'pages'
     ? pageFormHref(doc.id)
     : `/admin/collections/${doc.collection}/${doc.id}`;

@@ -1,8 +1,8 @@
 /**
- * The documents the studio's editor opens (studio-editor-in-content.md §7): pages, and authors
- * (shown in Content as the Authors folder). Client-safe.
+ * The documents the studio's editor opens: pages, authors (shown in Content as the Authors
+ * folder, studio-editor-in-content.md §7) and the site's settings (Settings, §8). Client-safe.
  */
-export const EDITED_COLLECTIONS = ['pages', 'authors'] as const;
+export const EDITED_COLLECTIONS = ['pages', 'authors', 'site-settings'] as const;
 export type EditedCollection = (typeof EDITED_COLLECTIONS)[number];
 
 export interface DocRef {
@@ -26,17 +26,31 @@ export function docRefOf(value: unknown): DocRef | null {
   return { collection: collection as EditedCollection, id };
 }
 
-/** "page" or "author", for messages. */
+/** "page", "author" or "site settings", for messages. */
 export const nounOf = (ref: Pick<DocRef, 'collection'>) =>
-  ref.collection === 'authors' ? 'author' : 'page';
+  ref.collection === 'authors'
+    ? 'author'
+    : ref.collection === 'site-settings'
+      ? 'site settings'
+      : 'page';
 
 /**
  * The schema the editor works with: its `pages` are the root fields of the edited document
  * (the page's, or the author's). The rest of the editor reads the root from there. Pure.
  */
-export function schemaFor<T extends { pages: unknown; authors: unknown }>(
+export function schemaFor<T extends { pages: unknown; authors: unknown; siteSettings: unknown }>(
   schema: T,
   collection: EditedCollection,
 ): T {
-  return collection === 'pages' ? schema : { ...schema, pages: schema.authors };
+  return { ...schema, pages: rootFieldsOf(schema, collection) };
+}
+
+/** The top-level fields of a collection the editor opens. Pure. */
+export function rootFieldsOf<T extends { pages: unknown; authors: unknown; siteSettings: unknown }>(
+  schema: T,
+  collection: EditedCollection,
+): T['pages'] {
+  if (collection === 'authors') return schema.authors as T['pages'];
+  if (collection === 'site-settings') return schema.siteSettings as T['pages'];
+  return schema.pages;
 }

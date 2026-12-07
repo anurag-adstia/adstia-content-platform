@@ -1,6 +1,6 @@
 # Studio: editing a page inside Content
 
-Status: **agreed** (2026-12-07; decisions in §6). Steps 1–3 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
+Status: **agreed** (2026-12-07; decisions in §6). Steps 1–4 built 2026-12-07. It revises the editor's place in the flow from [studio-admin.md](studio-admin.md) §1 and §6. What the editor does inside the page ([studio.md](studio.md)) does not change.
 
 ## 1. The problem
 
@@ -100,3 +100,14 @@ Authors stay their own collection (pages link to them; their pages are served at
 - **Opening an author:** `…/content/authors/~/<id>`, the same editor: breadcrumb "Content / Authors / name", autosave, Save now, Publish ▾ (with Schedule), History, Info, the lock. It opens in the form view: the site renders author pages, but the studio's preview does not cover them yet. Its fields are the author's (profile, links, SEO); the Layers and Blocks rails work on the rich text that allows blocks.
 - **The dashboard:** activity lines about authors open the author.
 - **Outside the folder:** site-wide search and filters list pages and folders, as now. Payload's own author form keeps working; it is not redirected to the studio.
+
+## 8. Step 4: Settings (2026-12-07)
+
+Settings is the last item of the site's sidebar (gear icon), at `…/sites/<site>/settings`. It is shown to site admins and super-admins only (studio-admin.md §2); others get a 404. Payload checks every change again with the user's own access. It has four sections, listed on the left as in Storyblok:
+
+- **General:** the site record. Site admins change the name; the slug, status and domains are shown, and only super-admins may change them (Payload's field access already says so). Saved with a Save button, not autosave.
+- **Navigation & tracking:** the site's settings document (menus, footer, organization schema, tracking). It opens in the studio's editor, in the form view, like an author: Save now, Publish, History and the lock. The breadcrumb is "Settings / Navigation & tracking"; Close goes back to Settings. It has no schedule (Payload does not schedule this collection). Site settings keep no autosave version, so each save makes a draft version (Payload keeps the last 50).
+- **Members:** who has a role on the site (name, email, role). Read-only: only super-admins may create users or change roles (Users access), and they do it in Payload's Users; a link takes them there.
+- **Redirects:** the site's redirects (from, to, type), searchable, read-only for now, with a link to Payload's Redirects for changes. Moving a page already adds its redirect.
+
+Not in this step: inviting members or changing roles from the studio (it needs a change to Users access), editing redirects in the studio, and API tokens or webhooks (not part of this CMS).

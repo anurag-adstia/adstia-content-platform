@@ -3,7 +3,7 @@ import 'server-only';
 import type { StudioSchema } from '@adstia/sdk';
 
 import type { StudioCms } from '@/studio/lib/local';
-import type { EditedCollection } from '@/studio/lib/docRef';
+import { rootFieldsOf, type EditedCollection } from '@/studio/lib/docRef';
 import { dataFields } from '@/studio/lib/selection';
 
 /**
@@ -18,7 +18,7 @@ export function editableTopLevel(
   collection: EditedCollection = 'pages',
 ): Set<string> {
   return new Set(
-    dataFields(schema[collection])
+    dataFields(rootFieldsOf(schema, collection))
       .filter((field) => field.name && !field.system && !field.hidden && !field.readOnly)
       .map((field) => field.name!),
   );
