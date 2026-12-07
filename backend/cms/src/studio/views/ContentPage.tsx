@@ -4,7 +4,13 @@ import { notFound } from 'next/navigation';
 import { DocumentTitle } from '@/studio/components/DocumentTitle';
 import { SiteFrame } from '@/studio/components/shell/SiteFrame';
 import { ContentView } from '@/studio/components/content/ContentView';
-import { contentParams, folderPathOf, viewOf } from '@/studio/lib/content';
+import {
+  contentParams,
+  folderPathOf,
+  newPageTemplates,
+  SINGLE_PAGE_TEMPLATES,
+  viewOf,
+} from '@/studio/lib/content';
 import { requestTime } from '@/studio/lib/request-time';
 import { getSchema } from '@/studio/lib/schema-server';
 import { findField } from '@/studio/lib/selection';
@@ -36,7 +42,7 @@ export async function ContentPage(props: AdminViewServerProps) {
   const view = viewOf(searchParamsOf(props));
   const favorites = favoritesOf(user).pages;
   const query = contentParams(view, folderPath, favorites);
-  const [list, filters, schema, folders] = await Promise.all([
+  const [list, filters, schema, folders, singles] = await Promise.all([
     cms.content(site.id, query),
     cms.contentFilters(site.id),
     getSchema(cms),
@@ -46,6 +52,14 @@ export async function ContentPage(props: AdminViewServerProps) {
       sort: 'path',
       limit: 1000,
     }),
+    // One-per-site pages the site already has (drafts included), left out of New page.
+    cms.findDocuments('pages', {
+      where: {
+        and: [{ site: { equals: site.id } }, { template: { in: [...SINGLE_PAGE_TEMPLATES] } }],
+      },
+      select: ['template'],
+      limit: SINGLE_PAGE_TEMPLATES.length * 2,
+    }),
   ]);
   if (!list) notFound();
 
@@ -53,6 +67,10 @@ export async function ContentPage(props: AdminViewServerProps) {
     value: option.value,
     label: option.label,
   }));
+  const newPage = newPageTemplates(
+    templates,
+    singles.map((page) => String(page.template)),
+  );
 
   return (
     <SiteFrame site={site} user={user}>
@@ -66,6 +84,7 @@ export async function ContentPage(props: AdminViewServerProps) {
         params={query}
         filters={filters}
         templates={templates}
+        newPage={newPage}
         folders={folders.map((folder) => ({
           id: Number(folder.id),
           name: String(folder.name),
