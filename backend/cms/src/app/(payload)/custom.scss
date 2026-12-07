@@ -1,1 +1,308 @@
-/* Admin theme overrides go here. */
+/*
+ * Admin theme: Payload's own screens (Pages, Folders, Authors, Media, Sites, Users, …) restyled to
+ * match the studio. Tailwind itself stays scoped to `.studio` (see studio.css), so the studio's
+ * Tailwind palette is repeated here as plain values: slate for neutrals, teal-600 for the accent.
+ *
+ * Payload's styles sit in `@layer payload-default`; these rules are unlayered, so they win without
+ * !important. Class names checked against @payloadcms/ui and @payloadcms/next 3.94.
+ */
+
+$slate-50: #f8fafc;
+$slate-100: #f1f5f9;
+$slate-200: #e2e8f0;
+$slate-300: #cbd5e1;
+$slate-400: #94a3b8;
+$slate-500: #64748b;
+$slate-600: #475569;
+$slate-700: #334155;
+$slate-800: #1e293b;
+$slate-900: #0f172a;
+$teal-50: #f0fdfa;
+$teal-600: #0d9488;
+$teal-700: #0f766e;
+
+/* ---- Base: neutrals, accent, font, radius ---- */
+
+html[data-theme='light'] {
+  --theme-bg: #ffffff;
+  --theme-text: #{$slate-900};
+  --theme-elevation-0: #ffffff;
+  --theme-elevation-50: #{$slate-50};
+  --theme-elevation-100: #{$slate-100};
+  --theme-elevation-150: #{$slate-200};
+  --theme-elevation-200: #{$slate-200};
+  --theme-elevation-250: #{$slate-300};
+  --theme-elevation-300: #{$slate-300};
+  --theme-elevation-400: #{$slate-400};
+  --theme-elevation-500: #{$slate-500};
+  --theme-elevation-600: #{$slate-600};
+  --theme-elevation-700: #{$slate-700};
+  --theme-elevation-800: #{$slate-800};
+  --theme-elevation-900: #{$slate-900};
+  --theme-elevation-1000: #{$slate-900};
+}
+
+:root {
+  --font-body: var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --style-radius-s: 6px;
+  --style-radius-m: 8px;
+  --style-radius-l: 12px;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Sidebar ---- */
+
+.nav {
+  background: $slate-50;
+  border-inline: 0;
+  border-right: 1px solid $slate-200;
+}
+
+.nav-group__toggle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $slate-400;
+  margin-bottom: 4px;
+}
+
+.nav__link {
+  font-size: 14px;
+  line-height: 20px;
+  padding: 6px 10px;
+  margin-inline: -10px;
+  border-radius: var(--style-radius-s);
+  color: $slate-600;
+  transition: background-color 120ms, color 120ms;
+
+  &:hover {
+    background: $slate-100;
+    color: $slate-900;
+  }
+
+  &.active,
+  &:has(.nav__link-indicator) {
+    background: $teal-50;
+    color: $teal-700;
+    font-weight: 600;
+    padding-left: 10px;
+  }
+}
+
+.nav__link-indicator {
+  display: none;
+}
+
+/* ---- Page header ---- */
+
+.list-header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: $slate-900;
+}
+
+.collection-list__sub-header {
+  color: $slate-500;
+  font-size: 14px;
+}
+
+/* ---- Buttons ---- */
+
+.btn--style-primary {
+  --bg-color: #{$teal-600};
+  --hover-bg: #{$teal-700};
+  --color: #ffffff;
+  --hover-color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.08);
+}
+
+.btn--style-pill {
+  --bg-color: #ffffff;
+  --hover-bg: #{$slate-50};
+  --color: #{$slate-700};
+  --hover-color: #{$slate-900};
+  border: 1px solid $slate-200;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+}
+
+/* "Create New" next to the title */
+.list-header__create-new-button.btn--style-pill {
+  --bg-color: #{$teal-600};
+  --hover-bg: #{$teal-700};
+  --color: #ffffff;
+  --hover-color: #ffffff;
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* ---- Search and controls bar ---- */
+
+.search-bar {
+  --search-bg: #ffffff;
+  background: #ffffff;
+  border: 1px solid $slate-200;
+  border-radius: var(--style-radius-m);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  transition: border-color 120ms, box-shadow 120ms;
+
+  &:focus-within {
+    border-color: $teal-600;
+    box-shadow: 0 0 0 3px rgb(13 148 136 / 0.15);
+  }
+}
+
+.search-filter {
+  --search-bg: transparent;
+
+  input {
+    font-size: 14px;
+    color: $slate-900;
+
+    &::placeholder {
+      color: $slate-400;
+    }
+  }
+
+  svg {
+    color: $slate-400;
+  }
+}
+
+/* ---- Table ---- */
+
+.collection-list .table {
+  border: 1px solid $slate-200;
+  border-radius: var(--style-radius-l);
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.05);
+  overflow: hidden;
+
+  table {
+    border-collapse: collapse;
+  }
+
+  thead {
+    background: $slate-50;
+  }
+
+  thead th {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $slate-500;
+    padding-block: 12px;
+    border-bottom: 1px solid $slate-200;
+  }
+
+  tbody tr,
+  tbody tr:nth-child(odd) {
+    background: transparent;
+    border-radius: 0;
+    transition: background-color 100ms;
+  }
+
+  tbody tr + tr td {
+    border-top: 1px solid $slate-100;
+  }
+
+  tbody tr:hover {
+    background: $slate-50;
+  }
+
+  td {
+    padding-block: 14px;
+    font-size: 14px;
+    color: $slate-600;
+    vertical-align: middle;
+  }
+
+  /* First data column is the link to the document */
+  td a {
+    color: $slate-900;
+    font-weight: 500;
+    text-decoration: none;
+
+    &:hover {
+      color: $teal-700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+}
+
+.sort-column__button {
+  opacity: 0.35;
+
+  &:hover {
+    opacity: 0.8;
+  }
+}
+
+.sort-column--active .sort-column__button {
+  color: $teal-600;
+}
+
+/* ---- Checkboxes ---- */
+
+.checkbox-input__input {
+  border-radius: 4px;
+}
+
+.checkbox-input--checked .checkbox-input__input {
+  background: $teal-600;
+  border-color: $teal-600;
+}
+
+/* ---- Pagination ---- */
+
+.paginator__page {
+  border-radius: var(--style-radius-s);
+}
+
+.paginator__page--is-current {
+  background: $teal-50;
+  color: $teal-700;
+  font-weight: 600;
+}
+
+/* ---- Status badges (src/admin/StatusBadgeCell.tsx) ---- */
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.status-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.status-badge--published {
+  background: #ecfdf5; /* emerald-50 */
+  border-color: #a7f3d0; /* emerald-200 */
+  color: #047857; /* emerald-700 */
+}
+
+.status-badge--draft {
+  background: #fffbeb; /* amber-50 */
+  border-color: #fde68a; /* amber-200 */
+  color: #b45309; /* amber-700 */
+}
