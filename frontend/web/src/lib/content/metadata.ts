@@ -14,6 +14,12 @@ type SeoFields = {
   preventIndex?: boolean | null;
 };
 
+/** "Car Insurance Quotes | Affordable Plans" ends with the site name (case and spacing ignored). */
+export const endsWithSiteName = (title: string, siteName: string): boolean => {
+  const name = siteName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return name !== '' && new RegExp(`[|\\-–—:]\\s*${name}\\s*$`, 'i').test(title);
+};
+
 /** Page metadata for a CMS document, on top of the site's defaults. */
 export const buildPageMetadata = (
   doc: SeoFields,
@@ -34,7 +40,8 @@ export const buildPageMetadata = (
 
   return {
     ...defaults,
-    title,
+    // The layout's template appends " | <site name>"; a title that already ends with it is kept as is.
+    title: endsWithSiteName(title, siteName) ? { absolute: title } : title,
     description,
     openGraph: {
       ...defaults.openGraph,
