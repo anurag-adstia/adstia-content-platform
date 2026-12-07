@@ -139,9 +139,35 @@ export function summarize(
   };
 }
 
+/**
+ * A page in the editor, inside Content (studio-editor-in-content.md §3.1):
+ * `/admin/studio/sites/<site>/content/<folder path>/~/<id>`. The folder comes from the page's
+ * path; when it is unknown or out of date the editor redirects to the right one.
+ */
+export function editorHref(siteSlug: string, id: number | string, path?: string | null): string {
+  return `/admin/studio/sites/${siteSlug}/content${folderOfPath(path) ?? ''}/~/${id}`;
+}
+
+/** Where the browser tab keeps the site's last content list, for the editor's Close. */
+export const listKeyOf = (siteSlug: string) => `studio:content-list:${siteSlug}`;
+
 /** "/car-insurance/geico" → "/car-insurance"; top-level pages and the home page → null. */
 export function folderOfPath(path: string | null | undefined): string | null {
   if (!path) return null;
   const parent = path.split('/').slice(0, -1).join('/');
   return parent || null;
+}
+
+/** The folders above the page, outermost first, named from the site's folders. Pure. */
+export function folderCrumbs(
+  folderPath: string | null,
+  folders: { name: string; path: string }[],
+): { name: string; path: string }[] {
+  if (!folderPath) return [];
+  const names = new Map(folders.map((folder) => [folder.path, folder.name]));
+  const parts = folderPath.split('/').filter(Boolean);
+  return parts.map((part, index) => {
+    const path = `/${parts.slice(0, index + 1).join('/')}`;
+    return { name: names.get(path) ?? part, path };
+  });
 }

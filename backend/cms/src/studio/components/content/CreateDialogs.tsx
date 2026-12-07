@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { createFolder, createPage, type CreateResult } from '@/studio/content-actions';
+import { editorHref } from '@/studio/lib/content';
 import {
   FORM_INPUT,
   FormError,
@@ -55,7 +56,8 @@ export function CreatePageDialog({
       () => UNREACHABLE,
     );
     if (result.ok) {
-      router.push(`/admin/studio/sites/${site.slug}/pages/${result.id}`);
+      // The folder is put right by the editor's address (it redirects to the page's folder).
+      router.push(editorHref(site.slug, result.id));
       return;
     }
     setPending(false);
@@ -82,7 +84,7 @@ export function CreatePageDialog({
           onChange={(event) => setName(event.target.value)}
         />
       </FormField>
-      <FormField label="Template" error={fields.template}>
+      <FormField label="Content type" error={fields.template}>
         <select
           className={FORM_INPUT}
           value={template}

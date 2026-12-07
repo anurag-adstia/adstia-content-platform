@@ -18,7 +18,9 @@ import { loadMorePages, runContentAction } from '@/studio/content-actions';
 import { Avatar, Icon, initialsOf } from '@/studio/components/shell/icons';
 import {
   contentHref,
+  editorHref,
   filterCount,
+  listKeyOf,
   SORT_LABELS,
   STATUS_LABELS,
   summarize,
@@ -62,6 +64,13 @@ export function ContentView({
   now: number;
 }) {
   const router = useRouter();
+  // The editor's Close returns here, with this view's search, filter and sort (§3.2).
+  useEffect(() => {
+    window.sessionStorage.setItem(
+      listKeyOf(site.slug),
+      window.location.pathname + window.location.search,
+    );
+  });
   const go = (next: Partial<View>) =>
     router.push(contentHref(site.slug, folderPath, { ...view, ...next }));
 
@@ -278,7 +287,7 @@ export function ContentView({
           className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
         >
           <FilterSelect
-            label="Template"
+            label="Content type"
             value={view.template}
             options={templates}
             onChange={(template) => go({ template })}
@@ -457,7 +466,7 @@ export function ContentView({
                 <span className="sr-only">Status</span>
               </th>
               <th className="py-3">Name</th>
-              <th className="py-3">Template</th>
+              <th className="py-3">Content type</th>
               <th className="py-3">Last update</th>
               <th className="py-3">Last editor</th>
               <th className="w-12 py-3 pr-4">
@@ -654,7 +663,7 @@ function PageLine({
       </td>
       <td className="py-3">
         <Link
-          href={`/admin/studio/sites/${siteSlug}/pages/${page.id}`}
+          href={editorHref(siteSlug, page.id, page.path)}
           className="font-medium text-[#1b2440] hover:text-teal-700"
         >
           {page.name}

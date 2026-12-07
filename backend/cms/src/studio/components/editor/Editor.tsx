@@ -9,11 +9,18 @@ import {
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { logout, renewPreview } from '@/studio/actions';
+import { renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
 import { restorePageVersion } from '@/studio/publishing-actions';
-import { Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
-import { contentHref, folderOfPath } from '@/studio/lib/content';
+import { Icon, type IconName } from '@/studio/components/shell/icons';
+import { useLeaveGuard } from '@/studio/components/shell/leaveGuard';
+import {
+  contentHref,
+  editorHref,
+  folderCrumbs,
+  folderOfPath,
+  listKeyOf,
+} from '@/studio/lib/content';
 import { pageFormHref } from '@/studio/lib/entry';
 import { rowOf } from '@/studio/lib/lists';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
@@ -73,7 +80,7 @@ export function Editor({
   schema,
   preview: initialPreview,
   references: initialReferences,
-  user,
+  folders,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -83,7 +90,8 @@ export function Editor({
   schema: StudioSchema;
   preview: PreviewResult;
   references: References;
-  user: { email: string; name?: string | null };
+  /** The site's folders, for the breadcrumb's names. */
+  folders: { name: string; path: string }[];
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -321,6 +329,8 @@ export function Editor({
     }
     router.push(href);
   };
+  // The site's sidebar saves first too (studio-editor-in-content.md §3.2).
+  useLeaveGuard((href) => void leave(href));
 
   const changeStatus = async (status: 'published' | 'draft') => {
     setBusy(true);
@@ -379,7 +389,21 @@ export function Editor({
     live.status === 'published' && site.domain && live.path !== null
       ? `https://${site.domain}${live.path}`
       : null;
-  const backHref = contentHref(site.slug, folderOfPath(draftPath ?? live.path));
+  const folderPath = folderOfPath(draftPath ?? live.path);
+  const backHref = contentHref(site.slug, folderPath);
+  /** Close: the list the page was opened from (this tab), or the page's folder (§3.2). */
+  const close = () => {
+    const list = window.sessionStorage.getItem(listKeyOf(site.slug));
+    void leave(list?.startsWith(contentHref(site.slug, null)) ? list : backHref);
+  };
+  const crumbs = folderCrumbs(folderPath, folders);
+  // The page moved folder while open: the address follows, without a reload.
+  const address = editorHref(site.slug, pageId, draftPath);
+  useEffect(() => {
+    if (window.location.pathname !== address) {
+      window.history.replaceState(null, '', address + window.location.search);
+    }
+  }, [address]);
   // The selected block or array row: the panel header offers its row menu.
   const selectedRow = (() => {
     const row = target.path === null ? null : rowOf(target.path);
@@ -440,26 +464,36 @@ export function Editor({
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-900">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-3">
-        <a
-          href={backHref}
-          onClick={(event) => {
-            event.preventDefault();
-            void leave(backHref);
-          }}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-        >
-          <Icon name="back" width={16} height={16} /> {site.name}
-        </a>
-        <div className="min-w-0 flex-1 border-l border-slate-200 pl-3">
-          <div className="flex items-center gap-2">
-            <h1 className="truncate text-sm font-semibold">{String(doc.name ?? 'Untitled')}</h1>
+        <div className="min-w-0 flex-1">
+          <nav aria-label="Where the page is" className="flex min-w-0 items-center gap-1 text-sm">
+            {[{ name: 'Content', path: null as string | null }, ...crumbs].map((crumb) => {
+              const href = contentHref(site.slug, crumb.path);
+              return (
+                <span key={crumb.path ?? ''} className="flex min-w-0 shrink items-center gap-1">
+                  <a
+                    href={href}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      void leave(href);
+                    }}
+                    className="truncate rounded px-1 py-0.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    {crumb.name}
+                  </a>
+                  <span aria-hidden className="text-slate-300">
+                    /
+                  </span>
+                </span>
+              );
+            })}
+            <h1 className="truncate px-1 font-semibold">{String(doc.name ?? 'Untitled')}</h1>
             <span
               className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_CHIP[state].tone}`}
             >
               {STATE_CHIP[state].label}
             </span>
-          </div>
-          <p className="truncate text-xs text-slate-500">{draftPath ?? ''}</p>
+          </nav>
+          <p className="truncate px-1 text-xs text-slate-500">{draftPath ?? ''}</p>
         </div>
         <SaveStatus
           status={draft.status}
@@ -516,11 +550,18 @@ export function Editor({
           onPublish={() => void changeStatus('published')}
           onUnpublish={() => changeStatus('draft')}
         />
+        <button
+          type="button"
+          onClick={close}
+          title="Close: back to the list"
+          aria-label="Close"
+          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+        >
+          <Icon name="close" width={18} height={18} />
+        </button>
       </header>
 
-      {lock.state === 'other' && (
-        <LockDialog lock={lock} onTakeOver={takeOver} onBack={() => router.push(backHref)} />
-      )}
+      {lock.state === 'other' && <LockDialog lock={lock} onTakeOver={takeOver} onBack={close} />}
       {draft.recovered && (
         <div
           role="alert"
@@ -656,16 +697,6 @@ export function Editor({
                   </div>
                 )}
               </div>
-              <form action={logout}>
-                <button
-                  type="submit"
-                  title={`${user.name || user.email}: sign out`}
-                  aria-label="Sign out"
-                  className="rounded-full"
-                >
-                  <Avatar initials={initialsOf(user.name, user.email)} size="sm" />
-                </button>
-              </form>
             </div>
           </nav>
         )}
@@ -674,7 +705,7 @@ export function Editor({
           <ContentDrawer
             siteId={site.id}
             pageId={pageId}
-            onOpen={(id) => void leave(`/admin/studio/sites/${site.slug}/pages/${id}`)}
+            onOpen={(id, path) => void leave(editorHref(site.slug, id, path))}
             onClose={() => setDrawer(null)}
           />
         )}
@@ -771,7 +802,7 @@ export function Editor({
                       {' '}
                       <a
                         className="text-teal-700 underline"
-                        href={`/admin/login?redirect=${encodeURIComponent(`/admin/studio/sites/${site.slug}/pages/${pageId}`)}`}
+                        href={`/admin/login?redirect=${encodeURIComponent(editorHref(site.slug, pageId, draftPath))}`}
                         target="_blank"
                         rel="noopener"
                       >

@@ -4,8 +4,9 @@ import { cache } from 'react';
 import { notFound, redirect } from 'next/navigation';
 
 import { DocumentTitle } from '@/studio/components/DocumentTitle';
-import { StudioRoot } from '@/studio/components/StudioRoot';
 import { Editor } from '@/studio/components/editor/Editor';
+import { SiteFrame } from '@/studio/components/shell/SiteFrame';
+import { editorHref, folderOfPath, folderPathOf } from '@/studio/lib/content';
 import { openPreview } from '@/studio/lib/preview-server';
 import { collectReferences } from '@/studio/lib/references';
 import { lookupReferences } from '@/studio/lib/references-server';
@@ -13,32 +14,58 @@ import { getSchema } from '@/studio/lib/schema-server';
 import { requireSite } from '@/studio/lib/site-server';
 import { STUDIO, studioSegments } from '@/studio/lib/route';
 
-const pageIdOf = (raw: string) => (/^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null);
+export const pageIdOf = (raw: string | undefined) =>
+  raw && /^[1-9]\d{0,15}$/.test(raw) ? Number(raw) : null;
 
 /** The draft as stored (depth 0), read once per request (the title needs it too). */
 const draftOf = cache((cms: StudioCms, id: number) => cms.page(id));
 
-export async function EditorPage(props: AdminViewServerProps) {
-  const [, slug = '', , id = ''] = studioSegments(props);
-  const pageId = pageIdOf(id);
-  if (!slug || pageId === null) notFound();
-  const { user, cms, site } = await requireSite(slug, `${STUDIO}/sites/${slug}/pages/${id}`);
+/**
+ * The editor, inside Content (studio-editor-in-content.md §3):
+ * `…/sites/<site>/content/<folder path>/~/<id>`. ContentPage hands over the segments around `~`.
+ * A folder that is not the page's own (the page moved, or a link without it) redirects.
+ */
+export async function EditorInContent({
+  slug,
+  folderSegments,
+  rest,
+}: {
+  slug: string;
+  folderSegments: string[];
+  rest: string[];
+}) {
+  const pageId = rest.length === 1 ? pageIdOf(rest[0]) : null;
+  const folderPath = folderPathOf(folderSegments.length ? folderSegments : undefined);
+  if (pageId === null || folderPath === undefined) notFound();
+  const here = `${STUDIO}/sites/${slug}/content${folderPath ?? ''}/~/${pageId}`;
+  const { user, cms, site } = await requireSite(slug, here);
   // The draft as stored (depth 0): what the editor changes and saves back.
   const [doc, schema] = await Promise.all([draftOf(cms, pageId), getSchema(cms)]);
   if (!doc) notFound();
   // A page of another site: its own address (the old one may still be bookmarked).
   if (doc.site !== site.id) redirect(`${STUDIO}/pages/${pageId}`);
+  const path = typeof doc.path === 'string' ? doc.path : null;
+  if (folderOfPath(path) !== folderPath) redirect(editorHref(site.slug, pageId, path));
+
   const values = doc as unknown as Record<string, unknown>;
-  const [preview, references, live] = await Promise.all([
+  const [preview, references, live, folders] = await Promise.all([
     openPreview(cms, pageId),
     lookupReferences(cms, schema, collectReferences(schema, values)),
     // The live row: the draft above may be ahead of it (studio-admin.md §13).
     cms.livePage(pageId),
+    // The breadcrumb's folder names (the page may move while it is open).
+    cms.findDocuments('folders', {
+      where: { site: { equals: site.id } },
+      select: ['name', 'path'],
+      sort: 'path',
+      limit: 1000,
+    }),
   ]);
   return (
-    <StudioRoot>
-      <DocumentTitle title={doc.name ? `${String(doc.name)} · Editor` : `Page ${id}`} />
+    <SiteFrame site={site} user={user} compact>
+      <DocumentTitle title={doc.name ? `${String(doc.name)} · Editor` : `Page ${pageId}`} />
       <Editor
+        key={pageId}
         pageId={pageId}
         site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}
         doc={values}
@@ -46,8 +73,23 @@ export async function EditorPage(props: AdminViewServerProps) {
         schema={schema}
         preview={preview}
         references={references}
-        user={{ email: user.email, name: user.name }}
+        folders={folders.map((folder) => ({
+          name: String(folder.name),
+          path: String(folder.path ?? ''),
+        }))}
       />
-    </StudioRoot>
+    </SiteFrame>
   );
+}
+
+/** The editor's old address (`…/sites/<site>/pages/<id>`): on to its place in Content. */
+export async function EditorPage(props: AdminViewServerProps) {
+  const [, slug = '', , id = ''] = studioSegments(props);
+  const pageId = pageIdOf(id);
+  if (!slug || pageId === null) notFound();
+  const { cms, site } = await requireSite(slug, `${STUDIO}/sites/${slug}/pages/${id}`);
+  const doc = await cms.page(pageId);
+  if (!doc) notFound();
+  if (doc.site !== site.id) redirect(`${STUDIO}/pages/${pageId}`);
+  redirect(editorHref(site.slug, pageId, typeof doc.path === 'string' ? doc.path : null));
 }

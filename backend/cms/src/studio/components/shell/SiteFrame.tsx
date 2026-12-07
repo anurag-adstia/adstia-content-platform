@@ -11,16 +11,20 @@ import type { User } from '@adstia/types';
 export function SiteFrame({
   site,
   user,
+  compact,
   children,
 }: {
   site: SiteCard;
   user: User;
+  /** The editor: the sidebar as icons, over the screen when opened (AppFrame). */
+  compact?: boolean;
   children: ReactNode;
 }) {
   return (
     <StudioRoot>
       <AppFrame
         back={{ href: STUDIO, label: site.name }}
+        compact={compact}
         nav={[
           { href: `${STUDIO}/sites/${site.slug}`, label: 'Dashboard', icon: 'dashboard' },
           {

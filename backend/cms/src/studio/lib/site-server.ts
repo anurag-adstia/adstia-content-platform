@@ -31,11 +31,16 @@ export const getSiteCards = cache(async (next: string) => {
   const editor = await requireEditor(next);
   const sites = await editor.cms.sites();
   const visible = siteCards(editor.user, sites, new Map());
-  const changes = await lastPageChanges(
-    editor.cms,
-    visible.map((card) => card.id),
-  );
-  return { ...editor, cards: siteCards(editor.user, sites, changes) };
+  const ids = visible.map((card) => card.id);
+  const [changes, members] = await Promise.all([
+    lastPageChanges(editor.cms, ids),
+    editor.cms.memberCounts(ids),
+  ]);
+  const cards = siteCards(editor.user, sites, changes).map((card) => ({
+    ...card,
+    members: members.get(card.id) ?? 0,
+  }));
+  return { ...editor, cards };
 });
 
 /** The site at `/admin/studio/sites/<slug>`, if the editor may open it; else a 404. */

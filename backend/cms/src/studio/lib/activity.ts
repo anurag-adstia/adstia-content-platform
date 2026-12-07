@@ -1,3 +1,4 @@
+import { editorHref } from '@/studio/lib/content';
 import type { ActivityEntry } from '@adstia/sdk';
 
 /** How the dashboard words each action: "Nikhil published Car Insurance". */
@@ -41,7 +42,7 @@ export function activityLine(entry: ActivityEntry, siteSlug: string): ActivityLi
     did: `${VERBS[entry.action]} ${KINDS[entry.docCollection]}`.trim(),
     target: entry.docName || `#${entry.docId}`,
     path: entry.docPath ?? null,
-    href: opens ? `/admin/studio/sites/${siteSlug}/pages/${entry.docId}` : null,
+    href: opens ? editorHref(siteSlug, entry.docId, entry.docPath) : null,
     at: entry.updatedAt,
   };
 }
