@@ -28,6 +28,7 @@ import {
   type ActionSummary,
   type ContentView as View,
 } from '@/studio/lib/content';
+import { formatBytes } from '@/lib/contentSize';
 import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
@@ -481,6 +482,7 @@ export function ContentView({
               </th>
               <th className="py-3">Name</th>
               <th className="py-3">Content type</th>
+              <th className="py-3 pr-6 text-right">Size</th>
               <th className="py-3">Last update</th>
               <th className="py-3">Last editor</th>
               <th className="w-12 py-3 pr-4">
@@ -518,6 +520,9 @@ export function ContentView({
                   </td>
                   <td className="py-3 text-slate-500">
                     {folder.virtual ? 'Authors folder' : 'Folder'}
+                  </td>
+                  <td className="py-3 pr-6 text-right tabular-nums text-slate-500">
+                    {formatBytes(folder.size)}
                   </td>
                   <td className="py-3 text-slate-500">{timeAgo(folder.updatedAt, now)}</td>
                   <td className="py-3">
@@ -702,6 +707,7 @@ function PageLine({
         </div>
       </td>
       <td className="py-3 text-slate-600">{template}</td>
+      <td className="py-3 pr-6 text-right tabular-nums text-slate-500">{formatBytes(page.size)}</td>
       <td className="py-3 text-slate-500">{timeAgo(page.updatedAt, now)}</td>
       <td className="py-3">
         <Editor editor={page.lastEditor} />

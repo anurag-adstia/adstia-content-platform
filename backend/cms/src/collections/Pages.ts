@@ -31,6 +31,7 @@ import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } fr
 import { showWhen } from '../lib/showWhen';
 import { ADMIN_GROUPS } from './groups';
 import { activityHooks } from '../hooks/activity';
+import { setContentSize } from '../hooks/contentSize';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
 import { studioFilter } from '../lib/studioFilter';
 
@@ -191,7 +192,7 @@ export const Pages: CollectionConfig = {
     group: ADMIN_GROUPS.content,
     hidden: studioOnly,
     description: 'Every page on the site. The template decides the layout and which fields show.',
-    defaultColumns: ['name', 'path', 'template', '_status', 'updatedAt'],
+    defaultColumns: ['name', 'path', 'template', '_status', 'contentSize', 'updatedAt'],
     listSearchableFields: ['name', 'path'],
     pagination: { defaultLimit: 50 },
   },
@@ -204,7 +205,12 @@ export const Pages: CollectionConfig = {
   indexes: [{ fields: ['site', 'path'], unique: true }],
   hooks: {
     beforeValidate: [resolvePath('pages')],
-    beforeChange: [snapshotLiveRow('pages'), requirePathOnPublish('pages'), setPublishDates],
+    beforeChange: [
+      snapshotLiveRow('pages'),
+      requirePathOnPublish('pages'),
+      setPublishDates,
+      setContentSize,
+    ],
     afterChange: [redirectOnMove, pageChangeEvents('pages'), activity.afterChange],
     beforeDelete: [pageDeleteEvent('pages')],
     afterDelete: [activity.afterDelete],
@@ -548,5 +554,16 @@ export const Pages: CollectionConfig = {
     },
     ...publishingFields,
     legacyIdField,
+    {
+      name: 'contentSize',
+      label: 'Size',
+      type: 'number',
+      admin: {
+        readOnly: true,
+        description: 'Size of the page content in bytes, calculated on every save.',
+        // A list column only: not a form field.
+        components: { Field: false, Cell: '/admin/SizeCell#SizeCell' },
+      },
+    },
   ],
 };

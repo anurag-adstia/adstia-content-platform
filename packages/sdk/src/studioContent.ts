@@ -23,6 +23,8 @@ export interface FolderRow {
   slug: string | null;
   path: string | null;
   updatedAt: string;
+  /** Bytes of content of the pages in it and its subfolders; absent for the Authors folder. */
+  size?: number;
   lastEditor: LastEditor | null;
   /** The Authors folder: the site's authors, listed as a folder (no record of its own). */
   virtual?: true;
@@ -36,6 +38,8 @@ export interface PageRow {
   template: string;
   status: ContentStatus;
   updatedAt: string;
+  /** Bytes of content of its latest version; absent for authors and pages not yet measured. */
+  size?: number | null;
   lastEditor: LastEditor | null;
   /** An author, in the Authors folder (pages leave it out). */
   collection?: 'authors';

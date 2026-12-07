@@ -10,6 +10,7 @@ import {
 } from '../hooks/paths';
 import { activityHooks } from '../hooks/activity';
 import { ADMIN_GROUPS } from './groups';
+import { folderSize } from '../hooks/contentSize';
 
 const activity = activityHooks('folders');
 
@@ -26,7 +27,7 @@ export const Folders: CollectionConfig = {
     group: ADMIN_GROUPS.content,
     hidden: studioOnly,
     description: 'Folders decide URLs: a page in /car-insurance gets /car-insurance/<slug>.',
-    defaultColumns: ['name', 'path', 'parent', 'updatedAt'],
+    defaultColumns: ['name', 'path', 'parent', 'contentSize', 'updatedAt'],
     listSearchableFields: ['name', 'path'],
     pagination: { defaultLimit: 100 },
   },
@@ -67,5 +68,17 @@ export const Folders: CollectionConfig = {
       },
     },
     legacyIdField,
+    {
+      name: 'contentSize',
+      label: 'Size',
+      type: 'number',
+      // Not stored: the total of the pages under the folder, worked out when folders are read.
+      virtual: true,
+      admin: {
+        readOnly: true,
+        components: { Field: false, Cell: '/admin/SizeCell#SizeCell' },
+      },
+      hooks: { afterRead: [folderSize] },
+    },
   ],
 };

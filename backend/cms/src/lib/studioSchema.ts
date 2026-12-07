@@ -29,6 +29,7 @@ import { showRuleOf } from './showWhen';
 const SYSTEM_FIELDS: Record<string, string> = {
   site: 'Set from the site being edited; moving a page to another site is done in the admin.',
   _status: 'Draft or published: changed by Save and Publish, not edited as a field.',
+  contentSize: 'Calculated on every save from the page content.',
 };
 
 export class StudioSchemaError extends Error {
