@@ -224,3 +224,15 @@ Goal: faster page publishing, so new pages stop starting empty. This is step A1 
 - **The new page** is Payload's duplicate of the template's latest version (unpublished changes included), saved as a draft under the typed name, in the chosen folder. Its slug is made from the name, as for a blank page. The same `beforeDuplicate` hooks as Duplicate (§16) reset the path, publish dates and so on, and `isTemplate` resets too, so neither a page made from a template nor a duplicate of one is a template.
 - **Checks:** the template must still be marked, on the same site, and of the same content type; otherwise the dialog says so on Start from. A taken address shows like any other. Everything runs with the editor's own access.
 - Code: `createFromTemplate` in `studio/lib/duplicate.ts` (tested in `studio/templates.int.test.ts`), `createPage({ from })`, the Start from field in `CreateDialogs.tsx`, and the list loaded in `views/ContentPage.tsx` (at most 500 per site). Migration `20261208_203421_page_templates`.
+
+## 18. Copy and paste blocks (built 2026-12-09)
+
+Step A2 of the editor speed plan (§17): reuse a block from any page without rebuilding it.
+
+- **Copy:** "Copy" (⌘C) in a block's ⋯ menu: in the fields panel, in Layers, and on blocks inside rich text. ⌘C also works on a focused block row. A notice confirms it.
+- **Paste:** "Paste after" (⌘V) in the same menus of blocks lists, and **Paste <block>** at the top of the Add-a-block picker (from +, Add block or the Blocks rail), so it goes exactly where + was. The pasted block is selected, and Undo is offered.
+- **The clipboard** holds one block, in the browser (localStorage, `adstia-studio:block-clipboard`). It works across pages, tabs and reloads, and the picker updates when another tab copies.
+- **The pasted block** is a full copy with fresh row ids throughout (nested lists and blocks in text), so it is independent of the original.
+- **Where it may go:** only where its type is allowed and the list is not full, and only on a page of the site it was copied from (media and links belong to a site). Otherwise Paste after is greyed out and its tooltip says why, the picker's Paste button says why, and ⌘V shows the reason.
+- **Not in this step:** pasting into rich text (the text field's picker inserts at its cursor and does not offer Paste), and ⌘C or ⌘V while focus is in the preview frame (cross-origin). Copying a block out of rich text works.
+- Code: `studio/lib/clipboard.ts` (tested in `test/studio/unit/clipboard.test.ts`), `copy`, `paste`, `pasteProblem` and `text.copy` in `useListActions`, the menu entries in `lists/rows.tsx`, and the Paste button in `BlockPicker`.
