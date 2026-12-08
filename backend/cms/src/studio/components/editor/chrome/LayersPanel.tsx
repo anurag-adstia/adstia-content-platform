@@ -269,6 +269,7 @@ function TextBlockMenu({ node, ctx }: { node: Extract<TreeNode, { kind: 'embedde
       up={{ run: () => ctx.lists.text.move(fieldPath, id, -1) }}
       down={{ run: () => ctx.lists.text.move(fieldPath, id, 1) }}
       duplicate={{ run: () => ctx.lists.text.duplicate(fieldPath, id) }}
+      copy={{ run: () => ctx.lists.text.copy(fieldPath, id) }}
       remove={{ run: () => ctx.lists.text.remove(fieldPath, id) }}
     />
   );

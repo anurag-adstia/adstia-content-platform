@@ -30,8 +30,8 @@ export interface RowPlace {
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * Keys on a focused row: Alt+↑/↓ moves it, ⌘D / Ctrl+D duplicates, Delete / Backspace deletes.
- * Focus stays on the row (at its new place).
+ * Keys on a focused row: Alt+↑/↓ moves it, ⌘D / Ctrl+D duplicates, ⌘C / ⌘V copies a block and
+ * pastes after it (§18), Delete / Backspace deletes. Focus stays on the row (at its new place).
  */
 export function onRowKeyDown(
   event: KeyboardEvent<HTMLElement>,
@@ -51,6 +51,13 @@ export function onRowKeyDown(
     if (cannotAdd(field, length)) return;
     actions.duplicate(listPath, index);
     focusRow(scope, `${listPath}.${index + 1}`);
+  } else if (mod && field.type === 'blocks' && event.key.toLowerCase() === 'c') {
+    event.preventDefault();
+    actions.copy(listPath, index);
+  } else if (mod && field.type === 'blocks' && event.key.toLowerCase() === 'v') {
+    event.preventDefault();
+    actions.paste(listPath, index + 1);
+    if (!actions.pasteProblem(listPath)) focusRow(scope, `${listPath}.${index + 1}`);
   } else if ((event.key === 'Delete' || event.key === 'Backspace') && !event.repeat) {
     event.preventDefault();
     actions.remove(listPath, index);
@@ -143,15 +150,21 @@ export function DragHandle(props: ReturnType<ReturnType<typeof useRowDrag>['hand
 /** What a menu entry does, and why it cannot now (shown as its tooltip), if so. */
 export interface MenuAction {
   run: () => void;
-  disabled?: string | false | null;
+  /** Worked out when the menu opens, when given as a function (the clipboard changes). */
+  disabled?: string | false | null | (() => string | false | null);
 }
 
-/** Move up, Move down, Duplicate, Delete: for list rows and for blocks in text. */
+/**
+ * Move up, Move down, Duplicate, Copy, Paste after, Delete: for list rows and for blocks in
+ * text. Copy and Paste after show only when given (blocks, §18).
+ */
 export function ActionMenu({
   label,
   up,
   down,
   duplicate,
+  copy,
+  paste,
   remove,
   align = 'right',
 }: {
@@ -160,6 +173,8 @@ export function ActionMenu({
   up: MenuAction;
   down: MenuAction;
   duplicate: MenuAction;
+  copy?: MenuAction;
+  paste?: MenuAction;
   remove: MenuAction;
   align?: 'left' | 'right';
 }) {
@@ -186,22 +201,25 @@ export function ActionMenu({
   }, [open]);
 
   const mod = isMac() ? '⌘' : 'Ctrl+';
-  const item = (text: string, keys: string, action: MenuAction) => (
-    <button
-      type="button"
-      role="menuitem"
-      disabled={Boolean(action.disabled)}
-      title={action.disabled || undefined}
-      onClick={() => {
-        setOpen(false);
-        action.run();
-      }}
-      className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent"
-    >
-      {text}
-      <kbd className="text-[11px] text-slate-400">{keys}</kbd>
-    </button>
-  );
+  const item = (text: string, keys: string, action: MenuAction) => {
+    const disabled = typeof action.disabled === 'function' ? action.disabled() : action.disabled;
+    return (
+      <button
+        type="button"
+        role="menuitem"
+        disabled={Boolean(disabled)}
+        title={disabled || undefined}
+        onClick={() => {
+          setOpen(false);
+          action.run();
+        }}
+        className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent"
+      >
+        {text}
+        <kbd className="text-[11px] text-slate-400">{keys}</kbd>
+      </button>
+    );
+  };
 
   return (
     <div ref={ref} className="relative">
@@ -228,6 +246,8 @@ export function ActionMenu({
           {item('Move up', '⌥↑', up)}
           {item('Move down', '⌥↓', down)}
           {item('Duplicate', `${mod}D`, duplicate)}
+          {copy && item('Copy', `${mod}C`, copy)}
+          {paste && item('Paste after', `${mod}V`, paste)}
           <div className="my-1 border-t border-slate-100" />
           {item('Delete', '⌫', remove)}
         </div>
@@ -265,6 +285,13 @@ export function RowMenu({
         run: () => actions.duplicate(listPath, index),
         disabled: cannotAdd(field, length),
       }}
+      {...(field.type === 'blocks' && {
+        copy: { run: () => actions.copy(listPath, index) },
+        paste: {
+          run: () => actions.paste(listPath, index + 1),
+          disabled: () => actions.pasteProblem(listPath),
+        },
+      })}
       remove={{ run: () => actions.remove(listPath, index) }}
     />
   );

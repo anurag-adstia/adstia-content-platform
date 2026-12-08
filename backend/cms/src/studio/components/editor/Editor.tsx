@@ -213,6 +213,8 @@ export function Editor({
     [],
   );
   const report = useCallback((text: string) => setNotice({ tone: 'error', text }), []);
+  const inform = useCallback((text: string) => setNotice({ tone: 'success', text }), []);
+  const pageName = useCallback(() => String(draft.current().name ?? 'Untitled'), [draft]);
   const lists = useListActions({
     schema,
     current: draft.current,
@@ -223,6 +225,9 @@ export function Editor({
     openPicker,
     offerUndo,
     report,
+    inform,
+    siteId: site.id,
+    pageName,
   });
 
   /** Blocks (left rail): after the selected block, or choose a list (studio.md §8, M4). */
@@ -854,6 +859,19 @@ export function Editor({
             schema={schema}
             lists={picker.lists}
             onPick={pick}
+            paste={
+              // Blocks fields only: a text field's picker inserts at its cursor (§18).
+              picker.onPick
+                ? undefined
+                : {
+                    problem: lists.pasteProblem,
+                    run: (listPath) => {
+                      const at = picker.at ?? Number.MAX_SAFE_INTEGER;
+                      setPicker(null);
+                      lists.paste(listPath, at);
+                    },
+                  }
+            }
             onClose={() => setPicker(null)}
           />
         )}
@@ -1125,6 +1143,7 @@ const SHORTCUTS: [string, string][] = [
   ['⌘ S', 'Save now'],
   ['⌥ ↑ / ⌥ ↓', 'Move the focused row'],
   ['⌘ D', 'Duplicate the focused row'],
+  ['⌘ C / ⌘ V', 'Copy the focused block / paste after it (any page of the site)'],
   ['⌘ J', 'AI for the focused text field (when AI is on)'],
   ['⌫', 'Delete the focused row'],
 ];

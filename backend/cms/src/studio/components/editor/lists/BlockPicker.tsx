@@ -5,6 +5,7 @@ import type { StudioSchema } from '@adstia/sdk';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
+import { onCopiedChange, readCopied, type CopiedBlock } from '@/studio/lib/clipboard';
 import { FORM_INPUT } from '@/studio/components/shell/Modal';
 
 export interface PickerList {
@@ -43,6 +44,7 @@ export function BlockPicker({
   lists,
   initial,
   onPick,
+  paste,
   onClose,
 }: {
   schema: StudioSchema;
@@ -50,6 +52,8 @@ export function BlockPicker({
   lists: PickerList[];
   initial?: string;
   onPick: (listPath: string, blockType: string) => void;
+  /** Paste the copied block here instead (§18); left out where pasting is not offered. */
+  paste?: { problem: (listPath: string) => string | null; run: (listPath: string) => void };
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -62,7 +66,16 @@ export function BlockPicker({
     return () => element?.close();
   }, []);
 
+  const [copied, setCopied] = useState<CopiedBlock | null>(null);
+  useEffect(() => {
+    if (!paste) return;
+    const update = () => setCopied(readCopied());
+    update();
+    return onCopiedChange(update);
+  }, [paste]);
   const list = lists.find((entry) => entry.path === listPath);
+  const copiedLabel = copied ? schema.blocks[copied.block.blockType]?.labels.singular : undefined;
+  const pasteProblem = paste && copied && list ? paste.problem(list.path) : null;
   const groups = list ? pickerGroups(schema, list.blocks, search) : [];
   const first = groups[0]?.blocks[0];
 
@@ -126,6 +139,22 @@ export function BlockPicker({
             className="w-full py-2 text-sm outline-none"
           />
         </label>
+        {paste && copied && copiedLabel && list && (
+          <button
+            type="button"
+            disabled={Boolean(pasteProblem)}
+            onClick={() => paste.run(list.path)}
+            className="mt-3 flex w-full items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-left text-sm text-teal-900 hover:bg-teal-100 disabled:border-slate-200 disabled:bg-slate-50 disabled:text-slate-500 disabled:hover:bg-slate-50"
+          >
+            <Icon name="plus" width={14} height={14} />
+            <span className="min-w-0">
+              <strong className="font-semibold">Paste {copiedLabel}</strong>
+              <span className="block truncate text-xs">
+                {pasteProblem ?? `Copied from ${copied.from}`}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {lists.length === 0 && (
