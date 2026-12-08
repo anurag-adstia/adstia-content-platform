@@ -1,0 +1,234 @@
+import type { StudioField, StudioSchema } from '@adstia/sdk';
+import { describe, expect, it } from 'vitest';
+
+import { isHeadingField } from './assist';
+import { planApply } from './apply';
+import { richTextOf, textNode } from './build';
+import {
+  checkEdit,
+  collectTexts,
+  MAX_CHANGES,
+  richHeadings,
+  sectionPlaceOf,
+  tidyEdit,
+  withHeadingText,
+} from './edit';
+import { mockEdit } from './mock-edit';
+import type { AiPageEditRequest } from './types';
+
+const heading = (...children: Record<string, unknown>[]) => ({
+  type: 'heading',
+  tag: 'h2',
+  children,
+});
+const link = { type: 'link', children: [textNode('a link')] };
+const bold = { ...textNode('Costs Compared'), format: 1 };
+
+const RICH = richTextOf([
+  heading(bold),
+  { type: 'paragraph', children: [textNode('Body')] },
+  heading(textNode('See '), link),
+]);
+
+const text = (name: string): StudioField => ({ type: 'text', name });
+
+const SCHEMA = {
+  version: '1',
+  pages: [
+    text('name'),
+    text('metaTitle'),
+    { type: 'group', name: 'heroSection', fields: [text('heading'), text('ctaUrl')] },
+    {
+      type: 'array',
+      name: 'contentSections',
+      fields: [{ type: 'blocks', name: 'contentSection', blocks: ['contentSection'] }],
+    },
+  ],
+  authors: [],
+  siteSettings: [],
+  collections: {},
+  blocks: {
+    contentSection: {
+      slug: 'contentSection',
+      labels: { singular: 'Section', plural: 'Sections' },
+      fields: [text('anchor'), { type: 'richText', name: 'content', blocks: ['faq'] }],
+    },
+  },
+} as unknown as StudioSchema;
+
+const DOC = {
+  name: 'Seniors',
+  metaTitle: '',
+  heroSection: { heading: 'Car Insurance for Seniors', ctaUrl: '/quotes' },
+  contentSections: [
+    {
+      id: 'g1',
+      contentSection: [
+        { id: 'b1', blockType: 'contentSection', anchor: 'costs', content: RICH },
+        { id: 'b2', blockType: 'contentSection', anchor: 'more', content: richTextOf([]) },
+      ],
+    },
+  ],
+};
+
+describe('headings in rich text', () => {
+  it('offers plain headings only, and keeps their formatting when reworded', () => {
+    expect(richHeadings(RICH)).toEqual([{ index: 0, text: 'Costs Compared' }]);
+    const next = withHeadingText(RICH, 0, 'Costs Compared', 'Costs')!;
+    const node = (next.root as { children: { children: Record<string, unknown>[] }[] })
+      .children[0]!;
+    expect(node.children).toEqual([{ ...bold, text: 'Costs' }]);
+    // Edited since: left alone.
+    expect(withHeadingText(RICH, 0, 'Something else', 'Costs')).toBeNull();
+    expect(withHeadingText(RICH, 2, 'See a link', 'x')).toBeNull();
+  });
+
+  it('knows heading fields by their last word', () => {
+    expect(isHeadingField('heading')).toBe(true);
+    expect(isHeadingField('customHeading')).toBe(true);
+    expect(isHeadingField('subheading')).toBe(false);
+    expect(isHeadingField('metaTitle')).toBe(false);
+  });
+});
+
+describe('texts in scope', () => {
+  it('collects the whole page: fields ✨ offers and rich headings, not data fields', () => {
+    const { texts, targets } = collectTexts(SCHEMA, DOC, null, 'pages');
+    expect(texts.map((item) => [item.id, item.label, item.text, item.heading])).toEqual([
+      ['t1', 'Name', 'Seniors', false],
+      ['t2', 'Meta title', '', false],
+      ['t3', 'Heading', 'Car Insurance for Seniors', true],
+      ['t4', 'Heading', 'Costs Compared', true],
+    ]);
+    expect(texts[3]!.place).toBe('Content sections 1 › Section 1 › Content');
+    expect(targets.get('t4')).toEqual({
+      kind: 'heading',
+      path: 'contentSections.0.contentSection.0.content',
+      index: 0,
+      before: 'Costs Compared',
+    });
+  });
+
+  it('keeps to the selected block', () => {
+    const { texts } = collectTexts(SCHEMA, DOC, 'contentSections.0.contentSection.0', 'pages');
+    expect(texts.map((item) => item.text)).toEqual(['Costs Compared']);
+  });
+});
+
+describe('where new sections go', () => {
+  it('after the selected section, else at the end of the last group', () => {
+    expect(sectionPlaceOf(DOC, 'contentSections.0.contentSection.0.content#x')).toMatchObject({
+      listPath: 'contentSections.0.contentSection',
+      at: 1,
+    });
+    expect(sectionPlaceOf(DOC, 'heroSection')).toMatchObject({ at: 2, after: null });
+    expect(sectionPlaceOf({}, null)).toEqual({ kind: 'new-group' });
+  });
+});
+
+const REQUEST: AiPageEditRequest = {
+  instruction: 'Shorten all headings',
+  scope: 'Whole page',
+  page: { name: 'Seniors', type: 'Insurance guide', heading: '', description: '' },
+  texts: collectTexts(SCHEMA, DOC, null, 'pages').texts,
+  canAddSections: true,
+};
+
+describe('the server’s checks', () => {
+  it('accepts a request and refuses a broken one', () => {
+    expect(checkEdit(REQUEST)).toMatchObject({ ok: true, value: { texts: REQUEST.texts } });
+    expect(checkEdit({ ...REQUEST, instruction: ' ' }).ok).toBe(false);
+    expect(checkEdit({ ...REQUEST, texts: [{ ...REQUEST.texts[0], id: '../x' }] }).ok).toBe(false);
+    const twice = [REQUEST.texts[0], REQUEST.texts[0]];
+    expect(checkEdit({ ...REQUEST, texts: twice }).ok).toBe(false);
+  });
+
+  it('keeps only changes to texts that were sent, new, once', () => {
+    const tidy = tidyEdit(
+      {
+        changes: [
+          { kind: 'text', id: 't3', text: 'Senior Car Insurance' },
+          { kind: 'text', id: 't3', text: 'Again' },
+          { kind: 'text', id: 't99', text: 'Unknown' },
+          { kind: 'text', id: 't1', text: 'Seniors' },
+          { kind: 'section', section: { kind: 'faq', heading: 'FAQ' }, content: {} },
+          {
+            kind: 'section',
+            section: { kind: 'video', heading: 'Tips' },
+            content: { paragraphs: ['Compare.'] },
+          },
+        ],
+        note: 'Done.',
+      },
+      REQUEST,
+    );
+    expect(tidy.changes).toEqual([
+      { kind: 'text', id: 't3', text: 'Senior Car Insurance' },
+      {
+        kind: 'section',
+        section: { kind: 'text', heading: 'Tips' },
+        content: { paragraphs: ['Compare.'] },
+      },
+    ]);
+    expect(tidy.dropped).toBe(4);
+    expect(tidy.note).toBe('Done.');
+    const many = Array.from({ length: MAX_CHANGES + 5 }, () => ({
+      kind: 'section',
+      section: { kind: 'text', heading: 'H' },
+      content: { paragraphs: ['P'] },
+    }));
+    expect(tidyEdit({ changes: many }, REQUEST).changes).toHaveLength(MAX_CHANGES);
+    expect(tidyEdit({ changes: many }, { ...REQUEST, canAddSections: false }).changes).toEqual([]);
+  });
+});
+
+describe('applying', () => {
+  it('applies chosen changes, leaves texts edited since alone, places sections', () => {
+    const { targets } = collectTexts(SCHEMA, DOC, null, 'pages');
+    const edited = { ...DOC, heroSection: { ...DOC.heroSection, heading: 'Typed meanwhile' } };
+    const plan = planApply(
+      SCHEMA,
+      edited,
+      [
+        { kind: 'text', id: 't2', text: 'Seniors: Guide' },
+        { kind: 'text', id: 't3', text: 'Senior Car Insurance' },
+        { kind: 'text', id: 't4', text: 'Costs' },
+        {
+          kind: 'section',
+          section: { kind: 'text', heading: 'Discounts' },
+          content: { paragraphs: ['Ask.'] },
+        },
+      ],
+      targets,
+      sectionPlaceOf(edited, 'contentSections.0.contentSection.0'),
+    );
+    expect(plan.applied).toBe(3);
+    expect(plan.stale).toBe(1);
+    expect(plan.firstSection).toBe('contentSections.0.contentSection.1');
+    expect(plan.topKeys.sort()).toEqual(['contentSections', 'metaTitle']);
+    const list = plan.steps.find((step) => step.kind === 'list');
+    expect(list?.kind === 'list' && list.list.map((row) => (row as { id?: string }).id)).toEqual([
+      'b1',
+      expect.any(String),
+      'b2',
+    ]);
+    expect(list?.kind === 'list' && list.map(1)).toBe(2);
+  });
+});
+
+describe('the sample AI tab', () => {
+  it('adds sections and shortens headings, and says what it understands', () => {
+    const answer = mockEdit({ ...REQUEST, instruction: 'Add an FAQ section, shorten headings' });
+    expect(answer.changes).toEqual([
+      expect.objectContaining({
+        kind: 'section',
+        section: { kind: 'faq', heading: expect.any(String) },
+      }),
+      { kind: 'text', id: 't3', text: 'Car Insurance' },
+    ]);
+    expect(mockEdit({ ...REQUEST, instruction: 'Make it sing' }).note).toMatch(/understands/);
+    expect(mockEdit({ ...REQUEST, instruction: 'Add an FAQ', canAddSections: false }).note).toMatch(
+      /cannot be added/,
+    );
+  });
+});

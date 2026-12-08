@@ -6,6 +6,7 @@ import { createContext, useContext } from 'react';
 import type { References } from '@/studio/lib/references';
 import { checkField } from '@/studio/lib/validate';
 
+import type { FieldAssist } from './AiAssist';
 import type { PickerList } from './lists/BlockPicker';
 import type { ListActions } from './lists/useListActions';
 
@@ -29,6 +30,8 @@ export interface PanelContext {
   touched: ReadonlySet<string>;
   /** Payload's errors from the last refused save, by field path. */
   serverErrors: ReadonlyMap<string, string>;
+  /** ✨ on text fields (studio-ai.md §5); null when AI is off or not for this document. */
+  ai: FieldAssist | null;
 }
 
 export const Panel = createContext<PanelContext | null>(null);

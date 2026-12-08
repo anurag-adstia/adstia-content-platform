@@ -44,6 +44,8 @@ const ICONS = {
   save: 'M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6',
   layers: 'M12 3l9 5-9 5-9-5z M3 13l9 5 9-5',
   grip: 'M9 6h.01 M15 6h.01 M9 12h.01 M15 12h.01 M9 18h.01 M15 18h.01',
+  sparkles:
+    'M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z',
 } as const;
 
 export type IconName = keyof typeof ICONS;

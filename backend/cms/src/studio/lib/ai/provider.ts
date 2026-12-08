@@ -2,7 +2,7 @@ import 'server-only';
 
 import { env } from '@/env';
 
-import { mockProvider } from './mock';
+import { mockProvider } from './mock-provider';
 import type { AiProvider } from './types';
 
 /**

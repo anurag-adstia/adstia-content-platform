@@ -90,6 +90,25 @@ page name and SEO fields also "Generate from page". 2–3 alternatives; pick one
 (autosave, backup and Undo as a manual edit). ⌘J on the focused field. Rich text is left out
 (formatting and links would be lost); it gets AI through the AI tab.
 
+Settled when building it (2026-12-08):
+
+- **Where.** Pages and authors (not site settings). Single-line `text` (not tag lists) and
+  `textarea`, not read-only. Fields that hold data rather than prose are skipped by name: URLs,
+  paths, anchors, ids, emails, phones, addresses, dates, codes, tags, symbols, languages
+  (`assistable()` in `lib/ai/assist.ts`). An author's `name` is skipped; a page's `name` is not.
+- **Button.** "✨" at the right of the field's label; ⌘J / Ctrl+J in the field opens it too.
+- **Actions.** "Write from page" (always); Rewrite, Shorten, Expand, Fix grammar and Change tone
+  (Friendly, Expert, Plain and simple, Persuasive) when the field has text.
+- **Context sent.** The action, the field (label, name, one line or many, length limit), its
+  text, where it is ("FAQ › Question"), and a small page summary (name, content type, hero
+  heading, SEO description). Never the whole page.
+- **Results.** Up to 3 alternatives under the field, each with its length; over a hard
+  `maxLength` → cannot be used; over the SEO advice (title 60, description 160) → a warning
+  only. "Use" replaces the text, then "Undo" for 10 s puts the old text back. "Try again",
+  "Other actions"; ✕ or Escape closes it. The panel opens inline under the field (the rail is narrow and scrolls: nothing to clip). Sample label as everywhere (§3).
+- **Interface.** `assistText(request) → { options }` on `AiProvider`; server action
+  `assistTextWithAi` checks the switch, the session and the request first.
+
 ## 6. AI tab in the editor (after)
 
 A right-rail tab beside Edit / Info / History / Config. Scope: whole page or the selected block.
@@ -99,6 +118,40 @@ after, new sections) with checkboxes; Apply selected / Try again / Discard. Appl
 `setValue` / `changeList`, one Undo for the whole apply. Changes naming a missing field or a
 block not allowed there are dropped with a note. This also covers "generate a section".
 
+Settled when building it (2026-12-08):
+
+- **Where.** Pages and authors, when `STUDIO_AI=on`: an "AI" tab (sparkles icon) after Config.
+- **Scope.** "Whole page", or the selected block (or row) and everything inside it, when one is
+  selected. The tab follows the selection.
+- **What AI can change.**
+  1. **Text fields** in the scope: the same fields ✨ offers (§5), empty ones included (so "Write
+     SEO title and description" can fill them).
+  2. **Headings in rich text** (an article section's H2): the heading's text only, and only when
+     it is plain text (no links); its formatting is kept.
+  3. **New article sections** (Text, FAQ, Table, Quick facts, Call to action), built exactly as
+     in §4 (one `contentSection` with H2, paragraphs and the kind's block). They go after the
+     selected section, else at the end of the last section group. Only on pages whose content
+     type has content sections.
+     Never: deleting or moving blocks, rich-text paragraphs, settings, references.
+- **Request.** The instruction, the scope's name, the page summary (§5), and the editable texts,
+  each with an opaque id ("t1", "t2"…), label, place, text and length limit. At most 200 texts
+  of 5,000 characters. The server never sees field paths, and its answer can only name those ids.
+- **Answer.** `editPage(request) → { changes, note? }`: `{ kind: 'text', id, text }` or
+  `{ kind: 'section', section: { kind, heading }, content }`. Unknown ids, unchanged text,
+  repeats and sections where none can be added are dropped, and the review says how many.
+  At most 30 changes.
+- **Review.** Each change is a card with a checkbox (all on): a text change shows its place and
+  label, the old text struck through and the new one; a new section shows its kind, heading,
+  first paragraph and what its block holds ("3 questions"). Apply selected (n) / Try again /
+  Discard.
+- **Apply.** Text through `setValue`; a heading as a new rich-text value; sections inserted with
+  `changeList`. A text that changed since the request is left alone and reported. One "Undo" (10 s)
+  puts back every top-level field the apply touched. The first new section is selected, so the
+  preview scrolls to it.
+- **Quick picks.** Add an FAQ section, Add a call to action, Write SEO title and description,
+  Shorten all headings, Fix grammar, Make it friendlier. A pick fills the instruction box and
+  asks at once; the box can be edited and asked again (⌘Enter).
+
 ## 7. Not in this work
 
 Chat history, streaming answers, usage limits and cost display (the interface leaves room);
@@ -106,9 +159,12 @@ AI for Home, About, Legal, Knowledge and Archive pages; storage and render perfo
 
 ## 8. Tests
 
-- Unit: the mock is deterministic; plan edits (move, remove, add) keep ids.
+- Unit: the mock is deterministic; plan edits (move, remove, add) keep ids; which fields get ✨,
+  length limits, request checks and answer tidying (`assist.test.ts`).
 - Integration (real Payload config): for every section kind, the builder's output is saved by
   Payload **as published** (full validation), and its rich text round-trips through Lexical
   unchanged.
+- Browser (✨): Rewrite → Use → Undo; ⌘J; tone; Escape; Cancel; Write from page on an empty SEO
+  title with its counter; switch off → no ✨.
 - Browser: switch off → no AI UI; on → brief → plan → edit plan → create → the editor opens
   the draft with the sections in the preview.

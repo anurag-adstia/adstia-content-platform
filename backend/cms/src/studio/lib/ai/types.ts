@@ -69,12 +69,96 @@ export interface AiPageContent {
   sections: AiSectionContent[];
 }
 
+/** What ✨ on a text field can do (§5). Every action but `write` needs text to work on. */
+export const AI_ASSIST_ACTIONS = [
+  'write',
+  'rewrite',
+  'shorten',
+  'expand',
+  'fixGrammar',
+  'tone',
+] as const;
+export type AiAssistAction = (typeof AI_ASSIST_ACTIONS)[number];
+
+export const AI_ASSIST_ACTION_LABELS: Record<AiAssistAction, string> = {
+  write: 'Write from page',
+  rewrite: 'Rewrite',
+  shorten: 'Shorten',
+  expand: 'Expand',
+  fixGrammar: 'Fix grammar',
+  tone: 'Change tone',
+};
+
+/** A request from ✨ on one field: the field, its text and a little about the page. */
+export interface AiAssistRequest {
+  action: AiAssistAction;
+  /** Only for `tone`. */
+  tone?: AiTone;
+  /** The field's text now (may be empty for `write`). */
+  text: string;
+  field: {
+    name: string;
+    label: string;
+    /** A textarea: answers may have several sentences. */
+    multiline: boolean;
+    /** The field's hard limit, else the SEO advice for SEO fields. */
+    maxLength?: number;
+  };
+  /** Where the field is, as the panel names it ("FAQ › Question"). */
+  place: string;
+  page: { name: string; type: string; heading: string; description: string };
+}
+
+export interface AiAssistAnswer {
+  /** Alternatives to choose from, best first (at most 3). */
+  options: string[];
+}
+
+/** A text the AI tab may change (§6). `id` is opaque ("t1"): the browser maps it to a field. */
+export interface AiEditText {
+  id: string;
+  label: string;
+  /** Where it is ("Content section 2 › Content"). */
+  place: string;
+  text: string;
+  multiline: boolean;
+  /** A heading (a heading field, or a heading in rich text). */
+  heading: boolean;
+  maxLength?: number;
+}
+
+export interface AiPageEditRequest {
+  instruction: string;
+  /** "Whole page", or the selected block's name. */
+  scope: string;
+  page: AiAssistRequest['page'];
+  texts: AiEditText[];
+  /** Whether new article sections can be added here. */
+  canAddSections: boolean;
+}
+
+export type AiPageEditChange =
+  | { kind: 'text'; id: string; text: string }
+  | {
+      kind: 'section';
+      section: { kind: AiSectionKind; heading: string };
+      content: Omit<AiSectionContent, 'id'>;
+    };
+
+export interface AiPageEdit {
+  changes: AiPageEditChange[];
+  /** Anything the AI wants the editor to know (shown above the changes). */
+  note?: string;
+}
+
 /** The AI backend, as the studio sees it. Today the mock (mock.ts); later the real one. */
 export interface AiProvider {
   /** Whether answers are samples (the mock): the UI labels them. */
   readonly sample: boolean;
   planPage(brief: AiPageBrief): Promise<AiPagePlan>;
   writePage(brief: AiPageBrief, plan: AiPagePlan): Promise<AiPageContent>;
+  assistText(request: AiAssistRequest): Promise<AiAssistAnswer>;
+  editPage(request: AiPageEditRequest): Promise<AiPageEdit>;
 }
 
 /** What an AI server action returns to the browser. */

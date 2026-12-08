@@ -1,0 +1,522 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
+import { editPageWithAi } from '@/studio/ai-actions';
+import type { ApplyPlan } from '@/studio/lib/ai/apply';
+import type { EditTarget } from '@/studio/lib/ai/edit';
+import {
+  AI_SECTION_KIND_LABELS,
+  type AiAssistRequest,
+  type AiEditText,
+  type AiPageEditChange,
+} from '@/studio/lib/ai/types';
+
+/**
+ * The AI tab (docs/architecture/studio-ai.md §6): an instruction for the whole page or the
+ * selected block, then the proposed changes to review. Nothing changes until "Apply selected";
+ * the editor applies them as edits, with one Undo.
+ */
+
+const QUICK_PICKS = [
+  'Add an FAQ section',
+  'Add a call to action',
+  'Write SEO title and description',
+  'Shorten all headings',
+  'Fix grammar',
+  'Make it friendlier',
+];
+
+/** What the tab asks with: the texts in scope, and where each one is. */
+export interface AiScopeTexts {
+  texts: AiEditText[];
+  targets: Map<string, EditTarget>;
+}
+
+interface Proposal {
+  instruction: string;
+  changes: AiPageEditChange[];
+  dropped: number;
+  note?: string;
+  sample: boolean;
+  texts: Map<string, AiEditText>;
+  targets: Map<string, EditTarget>;
+  /** Indexes of the changes ticked. */
+  chosen: Set<number>;
+}
+
+type State =
+  | { kind: 'idle'; message?: string }
+  | { kind: 'working' }
+  | { kind: 'error'; message: string }
+  | { kind: 'review'; proposal: Proposal };
+
+export function AiTab({
+  selection,
+  collectTexts,
+  page,
+  canAddSections,
+  sectionPlace,
+  onApply,
+}: {
+  /** The selected block or row, when there is one: the other scope offered. */
+  selection: { path: string; label: string } | null;
+  /** The texts in a scope (null: the whole page), read from the page as it is now. */
+  collectTexts: (scope: string | null) => AiScopeTexts;
+  page: () => AiAssistRequest['page'];
+  canAddSections: boolean;
+  /** Where new sections go, in words ("after the selected section", "at the end"). */
+  sectionPlace: string;
+  onApply: (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => ApplyPlan;
+}) {
+  const [scope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
+  const [instruction, setInstruction] = useState('');
+  const [state, setState] = useState<State>({ kind: 'idle' });
+  const request = useRef(0);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const scoped = scope === 'selection' && selection ? selection : null;
+
+  // The selection changed: the scope follows it.
+  const selectedPath = selection?.path ?? null;
+  const [scopeOf, setScopeOf] = useState(selectedPath);
+  if (scopeOf !== selectedPath) {
+    setScopeOf(selectedPath);
+    setScope(selectedPath ? 'selection' : 'page');
+  }
+  // Leaving the tab while waiting: the answer is ignored.
+  useEffect(
+    () => () => {
+      request.current += 1;
+    },
+    [],
+  );
+
+  const ask = async (text = instruction) => {
+    const asked = text.trim();
+    if (asked.length < 2) {
+      box.current?.focus();
+      return;
+    }
+    const mine = ++request.current;
+    setState({ kind: 'working' });
+    const { texts, targets } = collectTexts(scoped?.path ?? null);
+    const result = await editPageWithAi({
+      instruction: asked,
+      scope: scoped ? scoped.label : 'Whole page',
+      page: page(),
+      texts,
+      canAddSections,
+    }).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
+    if (mine !== request.current) return;
+    if (!result.ok) {
+      setState({ kind: 'error', message: result.message });
+      return;
+    }
+    const { changes, dropped, note } = result.data;
+    setState({
+      kind: 'review',
+      proposal: {
+        instruction: asked,
+        changes,
+        dropped,
+        note,
+        sample: result.sample,
+        texts: new Map(texts.map((item) => [item.id, item])),
+        targets,
+        chosen: new Set(
+          changes.flatMap((change, index) => (blockedReason(change, targets) ? [] : [index])),
+        ),
+      },
+    });
+  };
+
+  const pick = (text: string) => {
+    setInstruction(text);
+    void ask(text);
+  };
+
+  const cancel = () => {
+    request.current += 1;
+    setState({ kind: 'idle' });
+  };
+
+  const apply = (proposal: Proposal) => {
+    const chosen = proposal.changes.filter((_, index) => proposal.chosen.has(index));
+    const plan = onApply(chosen, proposal.targets);
+    const parts = [
+      plan.applied
+        ? `Applied ${plan.applied} change${plan.applied === 1 ? '' : 's'}. Undo in the notice puts ${plan.applied === 1 ? 'it' : 'them'} back (10 s).`
+        : 'Nothing was applied.',
+      plan.stale
+        ? `${plan.stale} text${plan.stale === 1 ? ' was' : 's were'} edited since you asked, so left as ${plan.stale === 1 ? 'it is' : 'they are'}.`
+        : '',
+      plan.skipped.length ? `Left out: ${plan.skipped.join('; ')}.` : '',
+    ];
+    setState({ kind: 'idle', message: parts.filter(Boolean).join(' ') });
+  };
+
+  const toggle = (proposal: Proposal, index: number) => {
+    const chosen = new Set(proposal.chosen);
+    if (chosen.has(index)) chosen.delete(index);
+    else chosen.add(index);
+    setState({ kind: 'review', proposal: { ...proposal, chosen } });
+  };
+
+  const working = state.kind === 'working';
+
+  return (
+    <div className="space-y-4 text-sm">
+      <fieldset>
+        <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
+        <div className="inline-flex rounded-md border border-slate-300 p-0.5">
+          <ScopeButton
+            active={!scoped}
+            onClick={() => setScope('page')}
+            disabled={working}
+            label="Whole page"
+          />
+          {selection && (
+            <ScopeButton
+              active={Boolean(scoped)}
+              onClick={() => setScope('selection')}
+              disabled={working}
+              label={selection.label}
+            />
+          )}
+        </div>
+      </fieldset>
+
+      <div>
+        <label htmlFor="ai-instruction" className="mb-1 block text-xs font-semibold text-slate-700">
+          What should AI do?
+        </label>
+        <textarea
+          id="ai-instruction"
+          ref={box}
+          value={instruction}
+          disabled={working}
+          onChange={(event) => setInstruction(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+              event.preventDefault();
+              void ask();
+            }
+          }}
+          rows={3}
+          maxLength={1000}
+          placeholder="e.g. Add a section about discounts for seniors"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50"
+        />
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="text-xs text-slate-400">⌘↵ to ask</span>
+          {working ? (
+            <button
+              type="button"
+              onClick={cancel}
+              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void ask()}
+              disabled={instruction.trim().length < 2}
+              className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+            >
+              <span aria-hidden>✨ </span>Ask AI
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div>
+        <p className="mb-1 text-xs font-semibold text-slate-700">Quick picks</p>
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_PICKS.map((text) => (
+            <button
+              key={text}
+              type="button"
+              disabled={working}
+              onClick={() => pick(text)}
+              className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs text-slate-700 hover:border-teal-600 hover:text-teal-800 disabled:opacity-40"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {state.kind === 'working' && (
+        <p role="status" className="flex items-center gap-2 text-xs text-slate-600">
+          <span
+            aria-hidden
+            className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-teal-700"
+          />
+          Working on {scoped ? scoped.label : 'the page'}…
+        </p>
+      )}
+
+      {state.kind === 'idle' && state.message && (
+        <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
+          {state.message}
+        </p>
+      )}
+
+      {state.kind === 'error' && (
+        <div role="alert" className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-800">
+          {state.message}{' '}
+          <button type="button" onClick={() => void ask()} className="font-semibold underline">
+            Try again
+          </button>
+        </div>
+      )}
+
+      {state.kind === 'review' && (
+        <Review
+          proposal={state.proposal}
+          sectionPlace={sectionPlace}
+          onToggle={(index) => toggle(state.proposal, index)}
+          onAll={(on) =>
+            setState({
+              kind: 'review',
+              proposal: {
+                ...state.proposal,
+                chosen: new Set(
+                  on
+                    ? state.proposal.changes.flatMap((change, index) =>
+                        blockedReason(change, state.proposal.targets) ? [] : [index],
+                      )
+                    : [],
+                ),
+              },
+            })
+          }
+          onApply={() => apply(state.proposal)}
+          onAgain={() => void ask(state.proposal.instruction)}
+          onDiscard={() => setState({ kind: 'idle' })}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Why a change cannot be applied as it is (too long for its field), or null. */
+function blockedReason(change: AiPageEditChange, targets: Map<string, EditTarget>) {
+  if (change.kind !== 'text') return null;
+  const target = targets.get(change.id);
+  return target?.kind === 'field' &&
+    target.hardMax !== undefined &&
+    change.text.length > target.hardMax
+    ? `Too long for this field (${change.text.length} / ${target.hardMax}).`
+    : null;
+}
+
+function ScopeButton({
+  active,
+  label,
+  disabled,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={`max-w-[12rem] truncate rounded px-2.5 py-1 text-xs font-medium ${
+        active ? 'bg-teal-700 text-white' : 'text-slate-600 hover:bg-slate-100'
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function Review({
+  proposal,
+  sectionPlace,
+  onToggle,
+  onAll,
+  onApply,
+  onAgain,
+  onDiscard,
+}: {
+  proposal: Proposal;
+  sectionPlace: string;
+  onToggle: (index: number) => void;
+  onAll: (on: boolean) => void;
+  onApply: () => void;
+  onAgain: () => void;
+  onDiscard: () => void;
+}) {
+  const { changes, chosen } = proposal;
+  return (
+    <section aria-label="Proposed changes" className="space-y-3">
+      {proposal.sample && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <strong>Sample — AI is not connected.</strong> These changes are placeholders that show
+          how the flow works. Check every word before publishing.
+        </p>
+      )}
+      {proposal.note && (
+        <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">{proposal.note}</p>
+      )}
+      {changes.length > 0 && (
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-semibold text-slate-700">
+            {changes.length} proposed change{changes.length === 1 ? '' : 's'}
+          </span>
+          <span className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onAll(true)}
+              className="text-teal-800 hover:underline"
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => onAll(false)}
+              className="text-slate-600 hover:underline"
+            >
+              None
+            </button>
+          </span>
+        </div>
+      )}
+      <ul className="space-y-2">
+        {changes.map((change, index) => {
+          const blocked = blockedReason(change, proposal.targets);
+          const id = `ai-change-${index}`;
+          return (
+            <li key={index}>
+              <label
+                htmlFor={id}
+                className={`flex gap-2 rounded-md border px-3 py-2 ${
+                  chosen.has(index) ? 'border-teal-600 bg-teal-50/40' : 'border-slate-200 bg-white'
+                } ${blocked ? 'opacity-70' : 'cursor-pointer'}`}
+              >
+                <input
+                  id={id}
+                  type="checkbox"
+                  className="mt-0.5 accent-teal-700"
+                  checked={chosen.has(index)}
+                  disabled={Boolean(blocked)}
+                  onChange={() => onToggle(index)}
+                />
+                <span className="min-w-0 flex-1">
+                  {change.kind === 'text' ? (
+                    <TextChange change={change} text={proposal.texts.get(change.id)} />
+                  ) : (
+                    <SectionChange change={change} place={sectionPlace} />
+                  )}
+                  {blocked && <span className="mt-1 block text-xs text-red-600">{blocked}</span>}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {proposal.dropped > 0 && (
+        <p className="text-xs text-slate-500">
+          {proposal.dropped} suggestion{proposal.dropped === 1 ? ' was' : 's were'} left out (not
+          for a text on this page, or not a change).
+        </p>
+      )}
+      <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white pt-3">
+        <button
+          type="button"
+          onClick={onApply}
+          disabled={chosen.size === 0}
+          className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          Apply selected ({chosen.size})
+        </button>
+        <button
+          type="button"
+          onClick={onAgain}
+          className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Try again
+        </button>
+        <button
+          type="button"
+          onClick={onDiscard}
+          className="px-2 py-1.5 text-xs text-slate-600 hover:underline"
+        >
+          Discard
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function TextChange({
+  change,
+  text,
+}: {
+  change: Extract<AiPageEditChange, { kind: 'text' }>;
+  text: AiEditText | undefined;
+}) {
+  const over = text?.maxLength !== undefined && change.text.length > text.maxLength;
+  return (
+    <>
+      <span className="block truncate text-[11px] text-slate-500">
+        {text ? `${text.place} › ${text.label}` : 'Text'}
+      </span>
+      {text?.text.trim() ? (
+        <span className="mt-0.5 line-clamp-3 block text-xs whitespace-pre-wrap text-slate-400 line-through">
+          {text.text}
+        </span>
+      ) : (
+        <span className="mt-0.5 block text-xs text-slate-400 italic">(empty)</span>
+      )}
+      <span className="mt-0.5 block whitespace-pre-wrap text-slate-900">{change.text}</span>
+      {text?.maxLength !== undefined && (
+        <span className={`mt-0.5 block text-[11px] ${over ? 'text-amber-700' : 'text-slate-400'}`}>
+          {change.text.length} / {text.maxLength}
+          {over ? ' · longer than advised' : ''}
+        </span>
+      )}
+    </>
+  );
+}
+
+function SectionChange({
+  change,
+  place,
+}: {
+  change: Extract<AiPageEditChange, { kind: 'section' }>;
+  place: string;
+}) {
+  const { content, section } = change;
+  const holds = content.faq
+    ? `${content.faq.length} question${content.faq.length === 1 ? '' : 's'}`
+    : content.table
+      ? `a table, ${content.table.rows.length} row${content.table.rows.length === 1 ? '' : 's'}`
+      : content.quickFacts
+        ? `${content.quickFacts.items.length} quick facts`
+        : content.cta
+          ? `a call to action: “${content.cta.heading}”`
+          : null;
+  return (
+    <>
+      <span className="block text-[11px] text-slate-500">
+        New section · {AI_SECTION_KIND_LABELS[section.kind]} · {place}
+      </span>
+      <span className="mt-0.5 block font-semibold text-slate-900">{section.heading}</span>
+      {content.paragraphs[0] && (
+        <span className="mt-0.5 line-clamp-2 block text-xs text-slate-600">
+          {content.paragraphs[0]}
+        </span>
+      )}
+      {holds && <span className="mt-0.5 block text-xs text-slate-500">With {holds}.</span>}
+    </>
+  );
+}

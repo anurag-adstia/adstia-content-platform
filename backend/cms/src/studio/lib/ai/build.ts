@@ -16,7 +16,7 @@ type Data = Record<string, unknown>;
 
 // ── Lexical nodes, as Payload stores them ────────────────────────────────────────────────────
 
-const textNode = (text: string): Data => ({
+export const textNode = (text: string): Data => ({
   mode: 'normal',
   text,
   type: 'text',
@@ -135,6 +135,62 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
   return block;
 }
 
+// ── Sections ─────────────────────────────────────────────────────────────────────────────────
+
+/** Where article sections live: the `contentSections` groups and their `contentSection` blocks. */
+export interface ArticleSections {
+  /** The array of section groups (`contentSections`). */
+  groups: StudioField;
+  /** The blocks field inside a group (`contentSection`). */
+  blocks: StudioField;
+}
+
+/** The page's article sections, or why it has none. */
+export function articleSectionsOf(
+  schema: StudioSchema,
+): { ok: true; value: ArticleSections } | { ok: false; reason: string } {
+  const groups = findField(schema.pages, 'contentSections');
+  const blocks = groups?.type === 'array' ? findField(groups.fields ?? [], 'contentSection') : null;
+  if (!groups || !blocks || blocks.type !== 'blocks') {
+    return { ok: false, reason: 'this content type has no content sections' };
+  }
+  if (!schema.blocks.contentSection || !blocks.blocks?.includes('contentSection')) {
+    return { ok: false, reason: 'content sections are not allowed here' };
+  }
+  return { ok: true, value: { groups, blocks } };
+}
+
+/**
+ * One `contentSection` block: the heading as H2, the paragraphs, then the kind's block when the
+ * section's rich text allows it (else it is named in `skipped`).
+ */
+export function buildSection(
+  schema: StudioSchema,
+  sections: ArticleSections,
+  planned: { kind: AiSectionKind; heading: string },
+  written: AiSectionContent,
+): { block: Data; skipped: string[] } {
+  const sectionBlock = schema.blocks.contentSection!;
+  const richField = findField(sectionBlock.fields, 'content');
+  const embeddable = new Set(richField?.blocks ?? []);
+  const skipped: string[] = [];
+
+  const children: Data[] = [heading(planned.heading.trim())];
+  for (const text of written.paragraphs) if (text.trim()) children.push(paragraph(text.trim()));
+
+  const extra = kindBlock(schema, written, planned.kind);
+  if (extra) {
+    if (embeddable.has(String(extra.blockType))) children.push(blockNode(extra));
+    else skipped.push(`the ${String(extra.blockType)} block in "${planned.heading}"`);
+  }
+
+  const block = newRow(schema, sections.blocks, 'contentSection');
+  if (has(sectionBlock.fields, 'anchor')) block.anchor = anchorOf(planned.heading);
+  if (has(sectionBlock.fields, 'includeTableContent')) block.includeTableContent = true;
+  block.content = richTextOf(children);
+  return { block, skipped };
+}
+
 // ── The page ─────────────────────────────────────────────────────────────────────────────────
 
 export interface BuiltPage {
@@ -171,42 +227,21 @@ export function buildArticlePage(
     if (Object.keys(heroFields).length) fields.heroSection = heroFields;
   }
 
-  const groups = findField(pages, 'contentSections');
-  const blocksField =
-    groups?.type === 'array' ? findField(groups.fields ?? [], 'contentSection') : null;
-  if (!groups || !blocksField || blocksField.type !== 'blocks') {
-    skipped.push('the page sections (this content type has no content sections)');
-    return { fields, skipped };
-  }
-  const sectionBlock = schema.blocks.contentSection;
-  if (!sectionBlock || !blocksField.blocks?.includes('contentSection')) {
-    skipped.push('the page sections (content sections are not allowed here)');
+  const sections = articleSectionsOf(schema);
+  if (!sections.ok) {
+    skipped.push(`the page sections (${sections.reason})`);
     return { fields, skipped };
   }
 
   const textById = new Map(content.sections.map((section) => [section.id, section]));
-  const richField = findField(sectionBlock.fields, 'content');
-  const embeddable = new Set(richField?.blocks ?? []);
-
   const blocks = plan.sections.map((planned) => {
     const written = textById.get(planned.id) ?? { id: planned.id, paragraphs: [] };
-    const children: Data[] = [heading(planned.heading.trim())];
-    for (const text of written.paragraphs) if (text.trim()) children.push(paragraph(text.trim()));
-
-    const extra = kindBlock(schema, written, planned.kind);
-    if (extra) {
-      if (embeddable.has(String(extra.blockType))) children.push(blockNode(extra));
-      else skipped.push(`the ${String(extra.blockType)} block in "${planned.heading}"`);
-    }
-
-    const block = newRow(schema, blocksField, 'contentSection');
-    if (has(sectionBlock.fields, 'anchor')) block.anchor = anchorOf(planned.heading);
-    if (has(sectionBlock.fields, 'includeTableContent')) block.includeTableContent = true;
-    block.content = richTextOf(children);
-    return block;
+    const built = buildSection(schema, sections.value, planned, written);
+    skipped.push(...built.skipped);
+    return built.block;
   });
 
   // One group holding every section, as the migrated articles are built.
-  fields.contentSections = [{ ...newRow(schema, groups), contentSection: blocks }];
+  fields.contentSections = [{ ...newRow(schema, sections.value.groups), contentSection: blocks }];
   return { fields, skipped };
 }

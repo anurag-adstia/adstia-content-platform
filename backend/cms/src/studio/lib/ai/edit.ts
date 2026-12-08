@@ -1,0 +1,396 @@
+import { evaluateShowRule } from '@adstia/blocks';
+import type { StudioField, StudioSchema } from '@adstia/sdk';
+
+import { embeddedBlocks } from '@/studio/lib/display';
+import { blockLabel, fieldLabel, humanize } from '@/studio/lib/selection';
+
+import { assistable, isHeadingField, lengthLimitOf } from './assist';
+import {
+  AI_SECTION_KINDS,
+  type AiEditText,
+  type AiPageEditChange,
+  type AiPageEditRequest,
+  type AiSectionKind,
+} from './types';
+
+/**
+ * The AI tab (docs/architecture/studio-ai.md §6). The browser collects the texts in scope and
+ * keeps, for each opaque id it sends, where that text is (`EditTarget`); the server checks the
+ * request and tidies the answer. No server-only imports: both sides use this file.
+ */
+
+type Data = Record<string, unknown>;
+type SectionContent = Extract<AiPageEditChange, { kind: 'section' }>['content'];
+type Checked<T> = { ok: true; value: T } | { ok: false; message: string };
+
+export const MAX_TEXTS = 200;
+export const MAX_CHANGES = 30;
+const TEXT_MAX = 5000;
+const INSTRUCTION_MAX = 1000;
+const SHORT_MAX = 200;
+const LONG_MAX = 500;
+const PARAGRAPH_MAX = 2000;
+
+const isRecord = (value: unknown): value is Data =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const str = (value: unknown, max: number) =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+
+/** Keeps line breaks (a textarea's text). */
+const prose = (value: unknown, max: number) =>
+  typeof value === 'string' ? value.trim().slice(0, max) : '';
+
+const join = (base: string, name: string) => (base ? `${base}.${name}` : name);
+
+// ── Headings in rich text ────────────────────────────────────────────────────────────────────
+
+/** The heading's text when it is plain text only (no links or other inline nodes), else null. */
+function plainHeadingText(node: unknown): string | null {
+  if (!isRecord(node) || node.type !== 'heading' || !Array.isArray(node.children)) return null;
+  if (node.children.length === 0) return null;
+  let text = '';
+  for (const child of node.children) {
+    if (!isRecord(child) || child.type !== 'text' || typeof child.text !== 'string') return null;
+    text += child.text;
+  }
+  return text.trim() ? text : null;
+}
+
+/** The headings at the top level of a rich-text value AI may reword: their index and text. */
+export function richHeadings(value: unknown): { index: number; text: string }[] {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) return [];
+  return value.root.children.flatMap((node, index) => {
+    const text = plainHeadingText(node);
+    return text === null ? [] : [{ index, text }];
+  });
+}
+
+/**
+ * The rich text with the heading at `index` saying `text`, its first text's formatting kept;
+ * null when that heading is no longer there as it was (`before`).
+ */
+export function withHeadingText(
+  value: unknown,
+  index: number,
+  before: string,
+  text: string,
+): Data | null {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) {
+    return null;
+  }
+  const node = value.root.children[index];
+  if (plainHeadingText(node) !== before) return null;
+  const heading = node as Data;
+  const first = (heading.children as Data[])[0]!;
+  const children = [...value.root.children];
+  children[index] = { ...heading, children: [{ ...first, text }] };
+  return { ...value, root: { ...value.root, children } };
+}
+
+// ── Texts in scope ───────────────────────────────────────────────────────────────────────────
+
+/** Where an id's text is, and what it said when it was sent (a later edit wins over AI). */
+export type EditTarget =
+  | { kind: 'field'; path: string; before: string; hardMax?: number }
+  | { kind: 'heading'; path: string; index: number; before: string };
+
+/**
+ * The texts AI may change: text fields ✨ offers (§5), empty ones included, and plain headings
+ * in rich text, in page order. `scope` null: the whole page; else that block or row and what
+ * is inside it. Hidden fields, and fields whose show rule is false, are left out.
+ */
+export function collectTexts(
+  schema: StudioSchema,
+  doc: Data,
+  scope: string | null,
+  collection: 'pages' | 'authors',
+): { texts: AiEditText[]; targets: Map<string, EditTarget> } {
+  const texts: AiEditText[] = [];
+  const targets = new Map<string, EditTarget>();
+  const inScope = (path: string) =>
+    scope === null ||
+    path === scope ||
+    path.startsWith(`${scope}.`) ||
+    path.startsWith(`${scope}#`);
+  const add = (text: Omit<AiEditText, 'id'>, target: EditTarget) => {
+    if (texts.length >= MAX_TEXTS) return;
+    const id = `t${texts.length + 1}`;
+    texts.push({ id, ...text });
+    targets.set(id, target);
+  };
+  const shown = (field: Pick<StudioField, 'showWhen' | 'hidden'>, data: Data) =>
+    !field.hidden && (!field.showWhen || evaluateShowRule(field.showWhen, doc, data));
+  const placeOf = (place: string[]) => place.join(' › ') || 'Page';
+
+  const walk = (fields: StudioField[], data: Data, base: string, place: string[]): void => {
+    for (const field of fields) {
+      if (!shown(field, data)) continue;
+      if (!field.name) {
+        if (field.fields) walk(field.fields, data, base, place);
+        for (const tab of field.tabs ?? []) {
+          if (tab.showWhen && !evaluateShowRule(tab.showWhen, doc, data)) continue;
+          const label = tab.label ?? (tab.name ? humanize(tab.name) : '');
+          const inner = label ? [...place, label] : place;
+          if (!tab.name) walk(tab.fields, data, base, inner);
+          else {
+            const value = data[tab.name];
+            walk(tab.fields, isRecord(value) ? value : {}, join(base, tab.name), inner);
+          }
+        }
+        continue;
+      }
+      const path = join(base, field.name);
+      const value = data[field.name];
+      switch (field.type) {
+        case 'group':
+          walk(field.fields ?? [], isRecord(value) ? value : {}, path, [
+            ...place,
+            fieldLabel(field),
+          ]);
+          break;
+        case 'array':
+        case 'blocks':
+          (Array.isArray(value) ? value : []).forEach((row, index) => {
+            if (!isRecord(row)) return;
+            const blocks = field.type === 'blocks';
+            const rowFields = blocks
+              ? (schema.blocks[String(row.blockType)]?.fields ?? [])
+              : (field.fields ?? []);
+            const label = blocks
+              ? `${blockLabel(schema, row.blockType)} ${index + 1}`
+              : `${field.labels?.singular ?? fieldLabel(field)} ${index + 1}`;
+            walk(rowFields, row, `${path}.${index}`, [...place, label]);
+          });
+          break;
+        case 'richText':
+          if (inScope(path)) {
+            for (const { index, text } of richHeadings(value)) {
+              add(
+                {
+                  label: 'Heading',
+                  place: placeOf([...place, fieldLabel(field)]),
+                  text,
+                  multiline: false,
+                  heading: true,
+                },
+                { kind: 'heading', path, index, before: text },
+              );
+            }
+          }
+          for (const block of embeddedBlocks(value)) {
+            walk(schema.blocks[block.blockType]?.fields ?? [], block.data, `${path}#${block.id}`, [
+              ...place,
+              blockLabel(schema, block.blockType),
+            ]);
+          }
+          break;
+        case 'text':
+        case 'textarea': {
+          if (!inScope(path) || !assistable(field, path, collection)) break;
+          const text = typeof value === 'string' ? value : '';
+          const limit = lengthLimitOf(field);
+          add(
+            {
+              label: fieldLabel(field),
+              place: placeOf(place),
+              text,
+              multiline: field.type === 'textarea',
+              heading: isHeadingField(field.name),
+              ...(limit ? { maxLength: limit.max } : {}),
+            },
+            {
+              kind: 'field',
+              path,
+              before: text,
+              ...(limit?.hard ? { hardMax: limit.max } : {}),
+            },
+          );
+          break;
+        }
+      }
+    }
+  };
+
+  walk(schema.pages, doc, '', []);
+  return { texts, targets };
+}
+
+// ── New sections ─────────────────────────────────────────────────────────────────────────────
+
+/** Where new sections go: after the selected section, else at the end of the last group. */
+export type SectionPlace =
+  { kind: 'list'; listPath: string; at: number; after: string | null } | { kind: 'new-group' };
+
+const SECTION_PATH = /^contentSections\.(\d+)\.contentSection\.(\d+)(?:$|[.#])/;
+
+export function sectionPlaceOf(doc: Data, selected: string | null): SectionPlace {
+  const groups = Array.isArray(doc.contentSections) ? doc.contentSections : [];
+  const match = selected ? SECTION_PATH.exec(selected) : null;
+  if (match && isRecord(groups[Number(match[1])])) {
+    const listPath = `contentSections.${match[1]}.contentSection`;
+    return { kind: 'list', listPath, at: Number(match[2]) + 1, after: 'the selected section' };
+  }
+  const last = groups.length - 1;
+  if (last < 0 || !isRecord(groups[last])) return { kind: 'new-group' };
+  const rows = (groups[last] as Data).contentSection;
+  return {
+    kind: 'list',
+    listPath: `contentSections.${last}.contentSection`,
+    at: Array.isArray(rows) ? rows.length : 0,
+    after: null,
+  };
+}
+
+// ── The server's side ────────────────────────────────────────────────────────────────────────
+
+/** The request as the browser sent it, checked before any provider sees it. */
+export function checkEdit(input: unknown): Checked<AiPageEditRequest> {
+  if (!isRecord(input) || !isRecord(input.page) || !Array.isArray(input.texts)) {
+    return { ok: false, message: 'Bad request.' };
+  }
+  const instruction = prose(input.instruction, INSTRUCTION_MAX);
+  if (instruction.length < 2) return { ok: false, message: 'Say what AI should do.' };
+  if (input.texts.length > MAX_TEXTS) return { ok: false, message: 'Bad request.' };
+  const texts: AiEditText[] = [];
+  const ids = new Set<string>();
+  for (const raw of input.texts) {
+    if (!isRecord(raw)) return { ok: false, message: 'Bad request.' };
+    const id = typeof raw.id === 'string' && /^t\d{1,4}$/.test(raw.id) ? raw.id : '';
+    if (!id || ids.has(id)) return { ok: false, message: 'Bad request.' };
+    ids.add(id);
+    const multiline = raw.multiline === true;
+    const maxLength =
+      typeof raw.maxLength === 'number' && Number.isSafeInteger(raw.maxLength) && raw.maxLength > 0
+        ? raw.maxLength
+        : undefined;
+    texts.push({
+      id,
+      label: str(raw.label, SHORT_MAX),
+      place: str(raw.place, SHORT_MAX),
+      text: multiline ? prose(raw.text, TEXT_MAX) : str(raw.text, TEXT_MAX),
+      multiline,
+      heading: raw.heading === true,
+      ...(maxLength ? { maxLength } : {}),
+    });
+  }
+  return {
+    ok: true,
+    value: {
+      instruction,
+      scope: str(input.scope, SHORT_MAX) || 'Whole page',
+      page: {
+        name: str(input.page.name, SHORT_MAX),
+        type: str(input.page.type, SHORT_MAX),
+        heading: str(input.page.heading, SHORT_MAX),
+        description: str(input.page.description, LONG_MAX),
+      },
+      texts,
+      canAddSections: input.canAddSections === true,
+    },
+  };
+}
+
+const strings = (value: unknown, count: number, max: number) =>
+  Array.isArray(value)
+    ? value
+        .map((item) => str(item, max))
+        .filter(Boolean)
+        .slice(0, count)
+    : [];
+
+/** A section's written content, cut to sizes a page can hold; null when it says nothing. */
+function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionContent | null {
+  if (!isRecord(raw)) return null;
+  const content: SectionContent = {
+    paragraphs: strings(raw.paragraphs, 10, PARAGRAPH_MAX),
+  };
+  if (kind === 'faq' && Array.isArray(raw.faq)) {
+    content.faq = raw.faq
+      .filter(isRecord)
+      .map((item) => ({
+        question: str(item.question, SHORT_MAX),
+        answer: str(item.answer, PARAGRAPH_MAX),
+      }))
+      .filter((item) => item.question && item.answer)
+      .slice(0, 20);
+  }
+  if (kind === 'table' && isRecord(raw.table)) {
+    const header = strings(raw.table.header, 10, SHORT_MAX);
+    const rows = Array.isArray(raw.table.rows)
+      ? raw.table.rows
+          .filter(Array.isArray)
+          .map((row) => header.map((_, index) => str((row as unknown[])[index], SHORT_MAX)))
+          .slice(0, 50)
+      : [];
+    if (header.length && rows.length) {
+      content.table = { title: str(raw.table.title, SHORT_MAX), header, rows };
+    }
+  }
+  if (kind === 'quickFacts' && isRecord(raw.quickFacts)) {
+    const items = strings(raw.quickFacts.items, 20, LONG_MAX);
+    if (items.length) content.quickFacts = { title: str(raw.quickFacts.title, SHORT_MAX), items };
+  }
+  if (kind === 'cta' && isRecord(raw.cta)) {
+    const heading = str(raw.cta.heading, SHORT_MAX);
+    if (heading) content.cta = { heading, subheading: str(raw.cta.subheading, LONG_MAX) };
+  }
+  const said =
+    content.paragraphs.length ||
+    content.faq?.length ||
+    content.table ||
+    content.quickFacts ||
+    content.cta;
+  return said ? content : null;
+}
+
+/**
+ * The provider's answer, kept to what was asked: text changes only for ids that were sent, new
+ * and different text, each id once; sections only where they can be added; at most 30.
+ */
+export function tidyEdit(
+  answer: unknown,
+  request: AiPageEditRequest,
+): { changes: AiPageEditChange[]; dropped: number; note?: string } {
+  const sent = new Map(request.texts.map((text) => [text.id, text]));
+  const changes: AiPageEditChange[] = [];
+  const seen = new Set<string>();
+  let dropped = 0;
+  const raw = isRecord(answer) && Array.isArray(answer.changes) ? answer.changes : [];
+  for (const change of raw) {
+    if (changes.length === MAX_CHANGES) {
+      dropped += 1;
+      continue;
+    }
+    if (isRecord(change) && change.kind === 'text') {
+      const target = typeof change.id === 'string' ? sent.get(change.id) : undefined;
+      const text = target
+        ? target.multiline
+          ? prose(change.text, TEXT_MAX)
+          : str(change.text, TEXT_MAX)
+        : '';
+      if (!target || !text || text === target.text.trim() || seen.has(target.id)) {
+        dropped += 1;
+        continue;
+      }
+      seen.add(target.id);
+      changes.push({ kind: 'text', id: target.id, text });
+      continue;
+    }
+    if (isRecord(change) && change.kind === 'section' && request.canAddSections) {
+      const section = isRecord(change.section) ? change.section : {};
+      const kind = (AI_SECTION_KINDS as readonly string[]).includes(String(section.kind))
+        ? (section.kind as AiSectionKind)
+        : 'text';
+      const heading = str(section.heading, SHORT_MAX);
+      const content = sectionContentOf(kind, change.content);
+      if (heading && content) {
+        changes.push({ kind: 'section', section: { kind, heading }, content });
+        continue;
+      }
+    }
+    dropped += 1;
+  }
+  const note = isRecord(answer) ? str(answer.note, LONG_MAX) : '';
+  return { changes, dropped, ...(note ? { note } : {}) };
+}
