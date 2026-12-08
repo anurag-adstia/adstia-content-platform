@@ -11,6 +11,7 @@ import {
   SINGLE_PAGE_TEMPLATES,
   viewOf,
 } from '@/studio/lib/content';
+import { aiEnabled } from '@/studio/lib/ai/provider';
 import { requestTime } from '@/studio/lib/request-time';
 import { getSchema } from '@/studio/lib/schema-server';
 import { findField } from '@/studio/lib/selection';
@@ -93,6 +94,7 @@ export async function ContentPage(props: AdminViewServerProps) {
         favorites={favorites}
         canDelete={site.role === 'super-admin' || site.role === 'site-admin'}
         now={requestTime()}
+        ai={aiEnabled()}
       />
     </SiteFrame>
   );

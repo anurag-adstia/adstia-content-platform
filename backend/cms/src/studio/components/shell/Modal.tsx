@@ -20,6 +20,7 @@ export function Modal({
   children,
   actions,
   cancelLabel = 'Cancel',
+  size = 'md',
 }: {
   title: string;
   onClose: () => void;
@@ -28,6 +29,8 @@ export function Modal({
   /** The submit button(s); Cancel is added. */
   actions: ReactNode;
   cancelLabel?: string;
+  /** md: a short form; lg: a form with a list to review (New page with AI's plan). */
+  size?: 'md' | 'lg';
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -45,7 +48,7 @@ export function Modal({
         if (!event.currentTarget.open) onClose();
       }}
       aria-labelledby={titleId}
-      className="m-auto w-full max-w-md rounded-xl p-0 backdrop:bg-slate-900/40"
+      className={`m-auto w-full rounded-xl p-0 backdrop:bg-slate-900/40 ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'}`}
     >
       <form
         onSubmit={(event) => {

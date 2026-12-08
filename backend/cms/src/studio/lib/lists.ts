@@ -57,6 +57,16 @@ export function newRow(schema: StudioSchema, list: StudioField, blockType?: stri
   return { ...defaultsOf(list.fields ?? []), id: newId() };
 }
 
+/**
+ * A fresh block of `blockType` from its defaults, wherever it goes (a blocks field, or a
+ * rich-text field's embedded blocks): the caller checks the place accepts it. Undefined for a
+ * block the schema does not have.
+ */
+export function newBlock(schema: StudioSchema, blockType: string): Data | undefined {
+  const block = schema.blocks[blockType];
+  return block ? { ...defaultsOf(block.fields), id: newId(), blockType: block.slug } : undefined;
+}
+
 /** Lexical nodes that carry a block: their `fields` is the block's data. */
 const isBlockNode = (node: Data) =>
   (node.type === 'block' || node.type === 'inlineBlock') && isRecord(node.fields);

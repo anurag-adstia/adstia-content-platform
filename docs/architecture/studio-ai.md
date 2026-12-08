@@ -1,0 +1,114 @@
+# AI in the studio (UI first, mock responses)
+
+Status: agreed 2026-12-08. Step 3 (New page with AI) is built first, on its own branch.
+
+## 1. Goal
+
+Cut the time it takes to **create** a page and to **edit** one. The backend (models, prompts,
+keys, limits) comes later; this work builds the studio UI and one typed interface that the
+backend will plug into, with a mock behind it so every flow can be clicked through today.
+
+## 2. Decisions (user, 2026-12-08)
+
+| Question               | Decision                                                              |
+| ---------------------- | --------------------------------------------------------------------- |
+| Which features         | Three surfaces on one shared base (§4–§6), chosen for where time goes |
+| Order                  | New page with AI first, then ✨ on text fields, then the AI tab       |
+| No backend yet         | Mock responses through the real interface, labelled as samples        |
+| Applying results       | Review, then Apply; nothing reaches a page unseen                     |
+| Visibility             | Behind `STUDIO_AI=on` in the CMS env; off by default (production)     |
+| Storage / render speed | A separate task, measured first; not part of this work                |
+
+## 3. Shared base (step 0)
+
+- **Switch.** `STUDIO_AI` (`on` | `off`, default `off`) in `backend/cms/src/env.ts`. Off: no AI
+  UI is rendered and every AI server action refuses.
+- **Interface.** `studio/lib/ai/types.ts` defines `AiProvider`. Each operation takes plain,
+  serialisable input and returns **content**, never Payload field data:
+  - `planPage(brief) → AiPagePlan` (name, meta title/description, hero text, sections);
+  - `writePage(brief, plan) → AiPageContent` (text for each planned section);
+  - later: `assistText` (§5) and `editPage` (§6).
+- **One swap point.** `studio/lib/ai/provider.ts` returns the provider. Today: the mock
+  (`mock.ts`, about 1 s delay, deterministic sample text built from the brief). Later: a client
+  for the AI backend (likely `backend/api`, where design.md puts AI generation). The UI does not
+  change.
+- **Server actions only.** The browser calls `studio/ai-actions.ts`; those check the switch and
+  the editor's session first. A real backend's keys therefore never reach the browser.
+- **Builder.** `studio/lib/ai/build.ts` turns content into page fields with the live studio
+  schema: Lexical rich text in the exact shape Payload stores, section groups, embedded blocks
+  started from the block's own defaults (`newBlock`). A block the schema does not allow in that
+  place is left out. So any backend only writes text, and drafts are always valid page data.
+- **Labelling.** While the mock answers, every result says "Sample — AI is not connected".
+
+## 4. New page with AI (step 3, built first)
+
+**Where.** Content → Create new → Page. With the switch on, the dialog has
+"✨ Start with AI instead"; the AI dialog has "Start blank instead" back. Typed name, content
+type and folder carry over.
+
+**Content types.** Insurance guide and Carrier review (the article layout, nearly all new
+pages). Other types keep the normal dialog; the AI option says why it is unavailable.
+
+**Flow.**
+
+1. **Brief.** Topic (required), audience, keywords (comma separated), tone, content type,
+   folder. "Plan page →".
+2. **Plan (review).** Editable: page name, SEO title (with a 60-character counter), SEO
+   description (160), hero heading and subheading. Sections as a list: heading, kind (Text,
+   FAQ, Table, Quick facts, Call to action), short note; move up/down, remove, add. "Re-plan"
+   asks again with the same brief; "← Back" returns to the brief.
+3. **Create.** "Write draft and open" → `writePage` → builder → `createPage` with the fields, as
+   a **draft** → the editor opens on the new page. Nothing is published.
+
+**Where the content goes** (article templates):
+
+| Plan                      | Page field                                                                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| name                      | `name` (the address is made from it, as today)                                                                                                                        |
+| SEO title / description   | `metaTitle`, `metaDescription`                                                                                                                                        |
+| hero heading / subheading | `heroSection.heading`, `heroSection.subheading`                                                                                                                       |
+| sections                  | one `contentSections` group (block defaults) with one `contentSection` block per section: `anchor` from the heading, `content` = H2 + paragraphs (+ the kind's block) |
+
+Section kinds, embedded in the section's rich text as real pages do:
+
+| Kind           | Embedded block                                                 |
+| -------------- | -------------------------------------------------------------- |
+| Text           | none                                                           |
+| FAQ            | `faq` (questions + rich-text answers)                          |
+| Table          | `simpleTable` (header cells, rows)                             |
+| Quick facts    | `quickFacts` (bullet list)                                     |
+| Call to action | `ctaBox` (heading, subheading; other fields from its defaults) |
+
+**States.** Planning and writing show progress and can be cancelled (the result is then
+ignored). Errors show "Try again" and keep everything typed. Signed out / switch off: a clear
+message, no retry loop.
+
+## 5. ✨ on text fields (next)
+
+A button on `text` and `textarea` fields: Rewrite, Shorten, Expand, Fix grammar, Change tone;
+page name and SEO fields also "Generate from page". 2–3 alternatives; pick one → `setValue`
+(autosave, backup and Undo as a manual edit). ⌘J on the focused field. Rich text is left out
+(formatting and links would be lost); it gets AI through the AI tab.
+
+## 6. AI tab in the editor (after)
+
+A right-rail tab beside Edit / Info / History / Config. Scope: whole page or the selected block.
+Instruction box plus quick picks ("Add an FAQ section", "Write SEO title and description",
+"Shorten all headings", "Add a call to action"). The answer is a list of changes (field: before →
+after, new sections) with checkboxes; Apply selected / Try again / Discard. Apply goes through
+`setValue` / `changeList`, one Undo for the whole apply. Changes naming a missing field or a
+block not allowed there are dropped with a note. This also covers "generate a section".
+
+## 7. Not in this work
+
+Chat history, streaming answers, usage limits and cost display (the interface leaves room);
+AI for Home, About, Legal, Knowledge and Archive pages; storage and render performance (§2).
+
+## 8. Tests
+
+- Unit: the mock is deterministic; plan edits (move, remove, add) keep ids.
+- Integration (real Payload config): for every section kind, the builder's output is saved by
+  Payload **as published** (full validation), and its rich text round-trips through Lexical
+  unchanged.
+- Browser: switch off → no AI UI; on → brief → plan → edit plan → create → the editor opens
+  the draft with the sections in the preview.
