@@ -9,7 +9,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { renewPreview } from '@/studio/actions';
+import { findPageAtPath, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
 import { restorePageVersion } from '@/studio/publishing-actions';
 import { Icon, type IconName } from '@/studio/components/shell/icons';
@@ -27,6 +27,7 @@ import { articleSectionsOf } from '@/studio/lib/ai/build';
 import { collectTexts, sectionPlaceOf, type EditTarget } from '@/studio/lib/ai/edit';
 import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
+import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
 import { rowOf } from '@/studio/lib/lists';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
@@ -153,6 +154,7 @@ export function Editor({
   const selectedRef = useRef(selected);
   const inPreviewRef = useRef<ReadonlySet<string>>(new Set());
   const openPickerRef = useRef<(listPath: string, at: number) => void>(() => {});
+  const openLinkRef = useRef<(href: string) => void>(() => {});
   const origin = preview.ok ? preview.origin : null;
 
   const post = useCallback(
@@ -271,6 +273,8 @@ export function Editor({
         setInPreview(paths);
       } else if (message.type === 'hover') {
         setHovered(message.block);
+      } else if (message.type === 'link') {
+        openLinkRef.current(message.href);
       } else if (message.type === 'insert') {
         // "+" above or below a block in the preview.
         const row = rowOf(message.path);
@@ -449,6 +453,45 @@ export function Editor({
       window.history.replaceState(null, '', address + window.location.search);
     }
   }, [address]);
+
+  /**
+   * A link clicked in the preview (studio.md §4.2): another page or author of the site opens in
+   * the editor (after saving, as leaving always does); other sites open in a new tab. An address
+   * with no page in Content (a quiz, a redirect) is offered in a new tab, as the site serves it.
+   */
+  const openLink = async (href: string) => {
+    if (!origin) return;
+    const to = linkDestination(href, { previewOrigin: origin, siteDomain: site.domain });
+    if (!to) return;
+    const newTab = () => {
+      if (!window.open(to.url, '_blank', 'noopener,noreferrer')) {
+        setNotice({ tone: 'error', text: `The browser blocked a new tab for ${to.url}.` });
+      }
+    };
+    if (to.kind === 'external') return newTab();
+    const found = await findPageAtPath(site.id, to.path);
+    if (!found.ok) {
+      setNotice(
+        found.reason === 'signed-out'
+          ? { tone: 'error', text: 'Your session has ended.', signIn: true }
+          : { tone: 'error', text: 'The CMS cannot be reached. Try again.' },
+      );
+      return;
+    }
+    if (!found.page) {
+      setNotice({
+        tone: 'error',
+        text: `No page in Content has the address ${to.path}.`,
+        action: { label: 'Open in new tab', run: newTab },
+      });
+      return;
+    }
+    if (found.page.id === pageId && found.page.collection === collection) return;
+    void leave(editorHref(site.slug, found.page.id, found.page.path, found.page.collection));
+  };
+  useEffect(() => {
+    openLinkRef.current = (href) => void openLink(href);
+  });
   // The selected block or array row: the panel header offers its row menu.
   const selectedRow = (() => {
     const row = target.path === null ? null : rowOf(target.path);

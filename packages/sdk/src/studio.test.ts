@@ -12,6 +12,9 @@ describe('studio protocol', () => {
       { source: 'adstia-preview', type: 'select', block },
       { source: 'adstia-preview', type: 'insert', path: 'layout.0', where: 'before' },
       { source: 'adstia-preview', type: 'insert', path: 'a.2.b.10', where: 'after' },
+      { source: 'adstia-preview', type: 'link', href: '/car-insurance/gap?x=1#cost' },
+      { source: 'adstia-preview', type: 'link', href: '/' },
+      { source: 'adstia-preview', type: 'link', href: 'https://www.geico.com/auto/' },
     ]) {
       expect(parsePreviewMessage(message)).toEqual(message);
     }
@@ -31,6 +34,16 @@ describe('studio protocol', () => {
       { source: 'adstia-preview', type: 'insert', path: 'a.b#x', where: 'after' },
       { source: 'adstia-preview', type: 'insert', path: 'layout.01', where: 'after' },
       { source: 'adstia-preview', type: 'insert', path: 'layout.0', where: 'inside' },
+      // Links: a site path or an http(s) URL, nothing a browser would run or hand elsewhere.
+      { source: 'adstia-preview', type: 'link', href: 'javascript:alert(1)' },
+      { source: 'adstia-preview', type: 'link', href: 'data:text/html,x' },
+      { source: 'adstia-preview', type: 'link', href: 'mailto:a@b.example' },
+      { source: 'adstia-preview', type: 'link', href: '//evil.example/x' },
+      { source: 'adstia-preview', type: 'link', href: '/\\evil.example' },
+      { source: 'adstia-preview', type: 'link', href: 'car-insurance' },
+      { source: 'adstia-preview', type: 'link', href: '' },
+      { source: 'adstia-preview', type: 'link', href: `/${'a'.repeat(3000)}` },
+      { source: 'adstia-preview', type: 'link', href: 3 },
     ]) {
       expect(parsePreviewMessage(data)).toBeNull();
     }

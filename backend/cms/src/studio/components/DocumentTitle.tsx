@@ -10,7 +10,10 @@ import { useEffect } from 'react';
  */
 export function DocumentTitle({ title }: { title: string }) {
   useEffect(() => {
-    const wanted = `${title} · Adstia Studio`;
+    // As document.title reads back: whitespace collapsed and trimmed. Compared raw, a name like
+    // "Liability car insurance " never matches, and setting it again re-runs this observer
+    // without end, freezing the tab.
+    const wanted = titleAsRead(`${title} · Adstia Studio`);
     const apply = () => {
       if (document.title !== wanted) document.title = wanted;
     };
@@ -21,3 +24,6 @@ export function DocumentTitle({ title }: { title: string }) {
   }, [title]);
   return null;
 }
+
+/** A title as `document.title` returns it: ASCII whitespace collapsed to one space, trimmed. */
+export const titleAsRead = (title: string) => title.replace(/[\t\n\f\r ]+/g, ' ').trim();
