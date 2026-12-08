@@ -20,6 +20,8 @@ import { env } from '@/env';
 import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio';
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { refOf, type DocRef, type DocTarget } from '@/studio/lib/docRef';
+import type { SavedSectionRow } from '@/studio/lib/saved';
+import { isSuperAdminUser, sitesWithRole } from '@/access/roles';
 import type { Member, RedirectRow, SiteRecord } from '@/studio/lib/settings';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
 import {
@@ -604,6 +606,105 @@ export function studioAs(payload: Payload, user: Editor) {
       });
       return docs as unknown as Record<string, unknown>[];
     },
+
+    /**
+     * The site's saved sections, newest first, without their data (studio-admin.md §19.2);
+     * null if the editor has no role on the site.
+     */
+    async savedSections(siteId: number): Promise<SavedSectionRow[] | null> {
+      if ((await memberSite(payload, user, siteId)) === null) return null;
+      const { docs } = await payload.find({
+        collection: 'saved-sections',
+        where: { site: { equals: siteId } },
+        select: {
+          name: true,
+          kind: true,
+          blockType: true,
+          listShape: true,
+          listLabel: true,
+          summary: true,
+          savedBy: true,
+          updatedAt: true,
+        },
+        sort: '-updatedAt',
+        depth: 1,
+        pagination: false,
+        ...as,
+      });
+      const admin =
+        isSuperAdminUser(user) ||
+        sitesWithRole(user, ['site-admin']).some((id) => Number(id) === siteId);
+      return docs.map((doc) => {
+        const by = doc.savedBy as { id?: number; name?: string | null; email?: string } | null;
+        return {
+          id: doc.id,
+          name: doc.name,
+          kind: doc.kind,
+          blockType: doc.blockType ?? null,
+          listShape: doc.listShape ?? null,
+          listLabel: doc.listLabel ?? null,
+          summary: doc.summary ?? '',
+          savedBy: by ? by.name || by.email || null : null,
+          updatedAt: doc.updatedAt,
+          canDelete: admin || (by?.id !== undefined && by.id === user.id),
+        };
+      });
+    },
+
+    /** A saved section's data (to insert it), or null when it cannot be read. */
+    savedSectionData: (id: number) =>
+      nullOn([403, 404], async () => {
+        const doc = await payload.findByID({
+          collection: 'saved-sections',
+          id,
+          select: { kind: true, listShape: true, listLabel: true, data: true },
+          depth: 0,
+          ...as,
+        });
+        return doc as unknown as {
+          kind: 'block' | 'row';
+          listShape: string | null;
+          listLabel: string | null;
+          data: unknown;
+        };
+      }),
+
+    /** Saves a block or row under a name; refusals are results. */
+    saveSection: (siteId: number, data: Record<string, unknown>) =>
+      refusable(
+        async () =>
+          (await payload.create({
+            collection: 'saved-sections',
+            data: { ...data, site: siteId } as never,
+            depth: 0,
+            ...as,
+          })) as unknown as { id: number },
+      ),
+
+    renameSection: (id: number, name: string) =>
+      refusable(
+        async () =>
+          (await payload.update({
+            collection: 'saved-sections',
+            id,
+            data: { name },
+            depth: 0,
+            ...as,
+          })) as unknown as { id: number },
+      ),
+
+    deleteSection: (id: number) =>
+      refusable(
+        async () =>
+          (await payload.delete({
+            collection: 'saved-sections',
+            id,
+            depth: 0,
+            ...as,
+          })) as unknown as {
+            id: number;
+          },
+      ),
 
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     async previewToken(target: DocTarget) {

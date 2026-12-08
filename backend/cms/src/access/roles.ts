@@ -35,6 +35,7 @@ type Id = number | string;
 type MaybeUser = PayloadRequest['user'];
 
 interface UserShape {
+  id?: Id;
   collection?: string;
   role?: string | null;
   sites?: { site?: Id | { id: Id } | null; role?: string | null }[] | null;
@@ -121,6 +122,28 @@ export const contentAccess = {
   create: createOnSites(EDIT_ROLES),
   update: onSites(EDIT_ROLES),
   delete: onSites(ADMIN_ROLES),
+};
+
+/**
+ * Saved sections (studio-admin.md §19.2): editors save and rename; site-admins delete any, and
+ * an editor may delete the ones they saved. Always a query on the stored document.
+ */
+export const savedSectionAccess = {
+  create: createOnSites(EDIT_ROLES),
+  update: onSites(EDIT_ROLES),
+  delete: (({ req: { user } }) => {
+    if (isSuperAdminUser(user)) return true;
+    const admin = sitesWithRole(user, ADMIN_ROLES);
+    const edit = sitesWithRole(user, EDIT_ROLES);
+    const id = asUser(user)?.id;
+    const own: Where[] =
+      edit.length && id !== undefined
+        ? [{ and: [{ site: { in: edit } }, { savedBy: { equals: id } }] }]
+        : [];
+    const any: Where[] = admin.length ? [{ site: { in: admin } }] : [];
+    const rules = [...any, ...own];
+    return rules.length ? ({ or: rules } satisfies Where) : false;
+  }) satisfies Access,
 };
 
 /** Site settings and redirects of a site: site-admins only (editors may read). */

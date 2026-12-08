@@ -30,8 +30,8 @@ export interface RowPlace {
 const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * Keys on a focused row: Alt+↑/↓ moves it, ⌘D / Ctrl+D duplicates, ⌘C / ⌘V copies a block and
- * pastes after it (§18), Delete / Backspace deletes. Focus stays on the row (at its new place).
+ * Keys on a focused row: Alt+↑/↓ moves it, ⌘D / Ctrl+D duplicates, ⌘C / ⌘V copies it and
+ * pastes after it (§18, §19), Delete / Backspace deletes. Focus stays on the row (at its new place).
  */
 export function onRowKeyDown(
   event: KeyboardEvent<HTMLElement>,
@@ -51,10 +51,10 @@ export function onRowKeyDown(
     if (cannotAdd(field, length)) return;
     actions.duplicate(listPath, index);
     focusRow(scope, `${listPath}.${index + 1}`);
-  } else if (mod && field.type === 'blocks' && event.key.toLowerCase() === 'c') {
+  } else if (mod && event.key.toLowerCase() === 'c') {
     event.preventDefault();
     actions.copy(listPath, index);
-  } else if (mod && field.type === 'blocks' && event.key.toLowerCase() === 'v') {
+  } else if (mod && event.key.toLowerCase() === 'v') {
     event.preventDefault();
     actions.paste(listPath, index + 1);
     if (!actions.pasteProblem(listPath)) focusRow(scope, `${listPath}.${index + 1}`);
@@ -156,7 +156,7 @@ export interface MenuAction {
 
 /**
  * Move up, Move down, Duplicate, Copy, Paste after, Delete: for list rows and for blocks in
- * text. Copy and Paste after show only when given (blocks, §18).
+ * text. Copy and Paste after show only when given (§18, §19).
  */
 export function ActionMenu({
   label,
@@ -165,6 +165,7 @@ export function ActionMenu({
   duplicate,
   copy,
   paste,
+  save,
   remove,
   align = 'right',
 }: {
@@ -175,6 +176,8 @@ export function ActionMenu({
   duplicate: MenuAction;
   copy?: MenuAction;
   paste?: MenuAction;
+  /** Save as section… (§19.2). */
+  save?: MenuAction;
   remove: MenuAction;
   align?: 'left' | 'right';
 }) {
@@ -248,6 +251,7 @@ export function ActionMenu({
           {item('Duplicate', `${mod}D`, duplicate)}
           {copy && item('Copy', `${mod}C`, copy)}
           {paste && item('Paste after', `${mod}V`, paste)}
+          {save && item('Save as section…', '', save)}
           <div className="my-1 border-t border-slate-100" />
           {item('Delete', '⌫', remove)}
         </div>
@@ -255,6 +259,13 @@ export function ActionMenu({
     </div>
   );
 }
+
+/**
+ * What can be saved as a section (§19.2): any block, and a row of a top-level list of the page
+ * (a Section group, an About section), not a FAQ item or a card.
+ */
+export const saveable = ({ field, listPath }: Pick<RowPlace, 'field' | 'listPath'>) =>
+  field.type === 'blocks' || !listPath.includes('.');
 
 /** The menu of a list row. */
 export function RowMenu({
@@ -285,13 +296,12 @@ export function RowMenu({
         run: () => actions.duplicate(listPath, index),
         disabled: cannotAdd(field, length),
       }}
-      {...(field.type === 'blocks' && {
-        copy: { run: () => actions.copy(listPath, index) },
-        paste: {
-          run: () => actions.paste(listPath, index + 1),
-          disabled: () => actions.pasteProblem(listPath),
-        },
-      })}
+      copy={{ run: () => actions.copy(listPath, index) }}
+      {...(saveable(place) && { save: { run: () => actions.saveAs(listPath, index) } })}
+      paste={{
+        run: () => actions.paste(listPath, index + 1),
+        disabled: () => actions.pasteProblem(listPath),
+      }}
       remove={{ run: () => actions.remove(listPath, index) }}
     />
   );

@@ -54,6 +54,7 @@ export function BlockCard({ fields }: { nodeKey: NodeKey; fields: Data }) {
         }}
         duplicate={{ run: () => lists.text.duplicate(path, id) }}
         copy={{ run: () => lists.text.copy(path, id) }}
+        save={{ run: () => lists.text.saveAs(path, id) }}
         remove={{ run: () => lists.text.remove(path, id) }}
       />
     </div>

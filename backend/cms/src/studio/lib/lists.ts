@@ -111,6 +111,11 @@ export function copyBlock(schema: StudioSchema, block: Data): Data {
   return { ...renewIn(schema, fields, structuredClone(block)), id: newId() };
 }
 
+/** A copy of a row of `list` (a block, or an array row) with fresh ids throughout. */
+export function copyRow(schema: StudioSchema, list: StudioField, row: Data): Data {
+  return renewRow(schema, list, row);
+}
+
 function renewRow(schema: StudioSchema, list: StudioField, row: Data): Data {
   const fields =
     list.type === 'blocks'

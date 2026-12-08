@@ -236,3 +236,43 @@ Step A2 of the editor speed plan (§17): reuse a block from any page without reb
 - **Where it may go:** only where its type is allowed and the list is not full, and only on a page of the site it was copied from (media and links belong to a site). Otherwise Paste after is greyed out and its tooltip says why, the picker's Paste button says why, and ⌘V shows the reason.
 - **Not in this step:** pasting into rich text (the text field's picker inserts at its cursor and does not offer Paste), and ⌘C or ⌘V while focus is in the preview frame (cross-origin). Copying a block out of rich text works.
 - Code: `studio/lib/clipboard.ts` (tested in `test/studio/unit/clipboard.test.ts`), `copy`, `paste`, `pasteProblem` and `text.copy` in `useListActions`, the menu entries in `lists/rows.tsx`, and the Paste button in `BlockPicker`.
+
+## 19. Saved sections, and copying Section groups (built 2026-12-09)
+
+Step A3 of the editor speed plan (§17). User decisions:
+- A "complete section" is a **Section group** (a Content sections row: background, padding and every block inside).
+- Both blocks and Section groups can be saved.
+- Saved sections are managed on the Block library page.
+- They are shared with the whole site team, per site.
+- Inserting one always places an independent copy, never a link.
+
+### 19.1 Copy and paste rows (extends §18)
+
+- **Copy and Paste after** now work on every list row, not only blocks: a Section group, and also a FAQ item, a highlight or a card. Same menus and keys (⌘C / ⌘V on a focused row).
+- **Matching:** a copied row pastes into a list of the same shape: the same field names and types, worked out from the schema (`listShape`). A Section group therefore pastes into Content sections on any page of the site, and a FAQ item into any FAQ block.
+- **The clipboard** (localStorage) still holds one thing: a block or a row. Its entry is version 2 and says which; a version 1 entry, from §18, still reads as a block.
+
+### 19.2 Saved sections
+
+- **Collection `saved-sections`** (per site via the multi-tenant plugin, hidden in Payload's admin):
+  - `name`;
+  - `kind`: block or row;
+  - for a block: `blockType`; for a row: `listShape` and `listLabel` (e.g. "Section group");
+  - `data` (JSON: the block or row as saved);
+  - `summary` (e.g. "Section group · 6 blocks");
+  - `savedBy` (set from the signed-in user).
+- **Access:** site members read; editors and site-admins create and rename; delete is for site-admins, or for the person who saved it. A section's data is limited to 1 MB.
+- **Save:** "Save as section…" in the ⋯ menu of a block (in lists and in rich text), and of a top-level page row such as a Section group or an About section. A dialog asks for a name, starting from the block or row's label and summary.
+- **Insert a block:** the Add-a-block picker lists **Saved sections** above the block groups, only those whose block type the list accepts, and search matches their names. Picking one inserts a copy with fresh ids at the picker's place. The picker loads the site's list each time it opens.
+- **Insert a Section group (or another row):** "+" / Add on a list of rows still adds a blank row at once, unless there is something to choose. When a copied row or a saved section matches the list, it opens a chooser: *Blank <row>*, *Paste <row>*, and the matching saved sections.
+- **Not here:** inserting saved blocks into rich text (the text picker makes new blocks at the cursor), and linked or synced sections.
+- **Stale entries:** a saved block whose type was removed from the code, or a saved row whose list changed shape, shows as "can no longer be inserted" in the Block library and is not offered in the editor.
+
+### 19.3 Block library: Saved sections tab
+
+- **Tabs** at the top: *Blocks* and *Saved sections (n)*.
+- **Table:** name, what it is (a block's label, or "Section group"), contents (the blocks inside, counted by type), saved by, and last change. Search by name.
+- **Details** on click:
+  - The contents, and where it can be inserted.
+  - **Rename** inline.
+  - **Delete** after a confirmation, greyed out with the reason when the user may not delete it.

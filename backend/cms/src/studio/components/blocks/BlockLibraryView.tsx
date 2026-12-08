@@ -6,6 +6,9 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/studio/components/shell/icons';
 import type { LibraryBlock } from '@/studio/lib/blockLibrary';
 import { editorHref } from '@/studio/lib/content';
+import type { LibrarySaved } from '@/studio/lib/saved';
+
+import { SavedSectionsTab } from './SavedSectionsTab';
 
 type Use = 'all' | 'used' | 'unused';
 type Sort = 'name' | 'usage';
@@ -18,11 +21,18 @@ export function BlockLibraryView({
   siteSlug,
   blocks,
   pageCount,
+  saved = [],
+  initialTab = 'blocks',
 }: {
   siteSlug: string;
   blocks: LibraryBlock[];
   pageCount: number;
+  /** The site's saved sections (§19.3). */
+  saved?: LibrarySaved[];
+  /** From the address (?tab=saved), so a link can open the Saved sections tab. */
+  initialTab?: 'blocks' | 'saved';
 }) {
+  const [tab, setTab] = useState<'blocks' | 'saved'>(initialTab);
   const [search, setSearch] = useState('');
   const [use, setUse] = useState<Use>('all');
   const [sort, setSort] = useState<Sort>('name');
@@ -40,11 +50,52 @@ export function BlockLibraryView({
   const current = blocks.find((block) => block.slug === selected) ?? null;
   const unused = blocks.filter((block) => block.pages.length === 0).length;
 
+  const switchTo = (next: 'blocks' | 'saved') => {
+    setTab(next);
+    const url = new URL(window.location.href);
+    if (next === 'saved') url.searchParams.set('tab', 'saved');
+    else url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url);
+  };
+  const header = (
+    <>
+      <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">Block library</h1>
+      <div
+        role="tablist"
+        aria-label="Block library"
+        className="mt-4 flex gap-1 border-b border-slate-200"
+      >
+        {(
+          [
+            ['blocks', `Blocks (${blocks.length})`],
+            ['saved', `Saved sections (${saved.length})`],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => switchTo(key)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
+              tab === key
+                ? 'border-teal-700 text-teal-800'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+  if (tab === 'saved') return <SavedSectionsTab saved={saved} header={header} />;
+
   return (
     <div className="flex min-h-screen">
       <main className="mx-auto max-w-7xl flex-1 px-10 py-12">
-        <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">Block library</h1>
-        <p className="mt-1 text-sm text-slate-500">
+        {header}
+        <p className="mt-4 text-sm text-slate-500">
           {blocks.length} blocks, {unused} not used on any of the site’s {pageCount} pages. Blocks
           are defined in code; ask a developer for a new one.
         </p>
