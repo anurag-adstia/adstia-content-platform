@@ -1,11 +1,19 @@
 'use client';
 
-import type { StudioSchema } from '@adstia/sdk';
+import type { StudioField, StudioSchema } from '@adstia/sdk';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { pasteProblem, readCopied, writeCopied } from '@/studio/lib/clipboard';
+import {
+  copiedLabel,
+  listShape,
+  pasteProblem,
+  readCopied,
+  writeCopied,
+  type CopiedThing,
+} from '@/studio/lib/clipboard';
 import {
   copyBlock,
+  copyRow,
   duplicateRow,
   insertRow,
   moveRow,
@@ -38,12 +46,16 @@ export interface ListActions {
   duplicate: (listPath: string, index: number) => void;
   /** Delete at once; the editor offers Undo. */
   remove: (listPath: string, index: number) => void;
-  /** Copy a block of a blocks list (studio-admin.md §18); pasting works on any page of the site. */
+  /** Copy a row: a block, or an array row such as a Section group (studio-admin.md §18, §19). */
   copy: (listPath: string, index: number) => void;
-  /** The copied block, with fresh ids, at `at` of a blocks list; selected; Undo offered. */
+  /** The copied thing, with fresh ids, at `at` of a list; selected; Undo offered. */
   paste: (listPath: string, at: number) => void;
-  /** Why the copied block cannot go in this blocks list now, or null. */
+  /** Why the copied thing cannot go in this list now, or null. */
   pasteProblem: (listPath: string) => string | null;
+  /** Insert a copy of `thing` (a saved section, §19.2) at `at`; selected; Undo offered. */
+  place: (listPath: string, at: number, thing: CopiedThing, label: string) => void;
+  /** The block or row at `index` as a thing to keep (for Save as section), or null. */
+  thingAt: (listPath: string, index: number) => CopiedThing | null;
   /**
    * Blocks embedded in rich text (milestone 5), by the text field's path and the block's id.
    * Inserting happens in the text editor, at the cursor.
@@ -121,17 +133,27 @@ export function useListActions({
       }
     };
 
-    const keep = (block: Data) => {
-      const label = blockLabel(schema, block.blockType);
-      if (siteId === null) return report('This page has no site: its blocks cannot be copied.');
-      const done = writeCopied({
-        siteId,
-        block: structuredClone(block) as Data & { blockType: string },
-        from: pageName(),
-      });
-      if (done) inform(`Copied ${label}. Paste it with ⌘V on a block, or from + on any page.`);
-      else report(`${label} could not be copied: the browser refused to keep it.`);
+    const keep = (thing: CopiedThing) => {
+      const label = copiedLabel(schema, thing);
+      if (siteId === null) return report('This page has no site: nothing on it can be copied.');
+      const done = writeCopied({ ...structuredClone(thing), siteId, from: pageName() });
+      if (done) {
+        inform(
+          thing.kind === 'block'
+            ? `Copied ${label}. Paste it with ⌘V on a block, or from + on any page.`
+            : `Copied ${label}. Paste it with ⌘V on a ${label}, or from + on any page.`,
+        );
+      } else report(`${label} could not be copied: the browser refused to keep it.`);
     };
+    const thingOf = (field: StudioField, row: Data): CopiedThing =>
+      field.type === 'blocks'
+        ? { kind: 'block', block: row as Data & { blockType: string } }
+        : {
+            kind: 'row',
+            row,
+            shape: listShape(field),
+            label: field.labels?.singular ?? fieldLabel(field),
+          };
     const problemAt = (listPath: string) => {
       const target = listAt(listPath);
       if (!target || siteId === null) return 'Blocks cannot be pasted here.';
@@ -149,6 +171,23 @@ export function useListActions({
       apply(listPath, change.list, change.map);
       selectedRef.current = `${listPath}.${Math.min(at, target.rows.length)}`;
       select(selectedRef.current);
+    };
+    /** A copy of `thing` (fresh ids) at `at`, with Undo. The caller checked it fits. */
+    const placeThing = (listPath: string, at: number, thing: CopiedThing, done: string) => {
+      const target = listAt(listPath);
+      if (!target) return;
+      const row =
+        thing.kind === 'block'
+          ? copyBlock(schema, thing.block)
+          : copyRow(schema, target.field, thing.row);
+      insert(listPath, at, row);
+      offerUndo(done, () => {
+        const now = listAt(listPath);
+        const index = now?.rows.findIndex((each) => each.id === row.id) ?? -1;
+        if (!now || index === -1) return;
+        const change = removeRow(now.rows, index);
+        apply(listPath, change.list, change.map, parentOfRow(`${listPath}.${index}`));
+      });
     };
 
     return {
@@ -179,24 +218,21 @@ export function useListActions({
       copy: (listPath, index) => {
         const target = listAt(listPath);
         const row = target?.rows[index];
-        if (target?.field.type === 'blocks' && row) keep(row);
+        if (target && row) keep(thingOf(target.field, row));
       },
       paste: (listPath, at) => {
         const problem = problemAt(listPath);
         const copied = readCopied();
         if (problem || !copied) return report(problem ?? 'Nothing copied yet.');
-        const block = copyBlock(schema, copied.block);
-        insert(listPath, at, block);
-        const label = blockLabel(schema, block.blockType);
-        offerUndo(`Pasted ${label}.`, () => {
-          const now = listAt(listPath);
-          const index = now?.rows.findIndex((row) => row.id === block.id) ?? -1;
-          if (!now || index === -1) return;
-          const change = removeRow(now.rows, index);
-          apply(listPath, change.list, change.map, parentOfRow(`${listPath}.${index}`));
-        });
+        placeThing(listPath, at, copied, `Pasted ${copiedLabel(schema, copied)}.`);
       },
       pasteProblem: problemAt,
+      place: (listPath, at, thing, label) => placeThing(listPath, at, thing, `Added ${label}.`),
+      thingAt: (listPath, index) => {
+        const target = listAt(listPath);
+        const row = target?.rows[index];
+        return target && row ? thingOf(target.field, structuredClone(row)) : null;
+      },
       remove: (listPath, index) => {
         const target = listAt(listPath);
         if (!target || !target.rows[index]) return;
@@ -219,7 +255,9 @@ export function useListActions({
         copy: (fieldPath, id) => {
           const value = getIn(current(), fieldPath) as { root?: { children?: Data[] } } | undefined;
           const node = value?.root?.children?.[textBlockIndex(value, id)];
-          if (node && typeof node.fields === 'object' && node.fields) keep(node.fields as Data);
+          if (node && typeof node.fields === 'object' && node.fields) {
+            keep({ kind: 'block', block: node.fields as Data & { blockType: string } });
+          }
         },
         move: (fieldPath, id, by) => {
           const next = moveTextBlock(getIn(current(), fieldPath), id, by);

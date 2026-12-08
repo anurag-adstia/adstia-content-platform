@@ -74,7 +74,9 @@ export function BlockPicker({
     return onCopiedChange(update);
   }, [paste]);
   const list = lists.find((entry) => entry.path === listPath);
-  const copiedLabel = copied ? schema.blocks[copied.block.blockType]?.labels.singular : undefined;
+  // Rows (a Section group) paste from their own list's chooser, not here.
+  const copiedLabel =
+    copied?.kind === 'block' ? schema.blocks[copied.block.blockType]?.labels.singular : undefined;
   const pasteProblem = paste && copied && list ? paste.problem(list.path) : null;
   const groups = list ? pickerGroups(schema, list.blocks, search) : [];
   const first = groups[0]?.blocks[0];
