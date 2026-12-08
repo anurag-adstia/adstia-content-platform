@@ -10,7 +10,12 @@ import type {
 
 import { actionEditor } from '@/studio/lib/cms';
 import { SINGLE_PAGE_TEMPLATES } from '@/studio/lib/content';
-import { duplicateFolder, duplicatePage, type DuplicateResult } from '@/studio/lib/duplicate';
+import {
+  createFromTemplate,
+  duplicateFolder,
+  duplicatePage,
+  type DuplicateResult,
+} from '@/studio/lib/duplicate';
 
 /**
  * Server actions of the content list (studio-admin.md §5, §12). Each one runs with the editor's
@@ -65,12 +70,17 @@ export type CreateResult =
   | { ok: true; id: number }
   | { ok: false; message: string; fieldErrors: { path: string; message: string }[] };
 
-/** A new page, as a draft, in a folder (or at the top level). */
+/**
+ * A new page, as a draft, in a folder (or at the top level): blank, or a copy of a page marked
+ * "Use as a template" of the same content type on the same site (studio-admin.md §17).
+ */
 export async function createPage(input: {
   siteId: number;
   name: string;
   template: string;
   folder: number | null;
+  /** The template page to start from; null or left out for a blank page. */
+  from?: number | null;
 }): Promise<CreateResult> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
@@ -91,14 +101,20 @@ export async function createPage(input: {
         return { ok: false, message, fieldErrors: [{ path: 'template', message }] };
       }
     }
-    const result = await cms.create<{ id: number }>(
-      'pages',
-      {
-        site: input.siteId,
+    const folder = positive(input.folder) ? input.folder : null;
+    if (input.from !== undefined && input.from !== null) {
+      if (!positive(input.from)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+      return await createFromTemplate(cms, {
+        siteId: input.siteId,
+        from: input.from,
         name,
         template,
-        folder: positive(input.folder) ? input.folder : null,
-      },
+        folder,
+      });
+    }
+    const result = await cms.create<{ id: number }>(
+      'pages',
+      { site: input.siteId, name, template, folder },
       { draft: true },
     );
     if (result.ok) return { ok: true, id: result.doc.id };

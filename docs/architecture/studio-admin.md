@@ -214,3 +214,13 @@ User decisions: one item at a time; a folder copies with everything inside; copi
 - **Access and failures:** everything runs with the editor's own access, one document at a time (each its own transaction, like the other bulk actions). The folder itself must be made, or nothing is copied and the dialog says why; after that, a page or subfolder that fails is listed by name in the result, and the rest is kept.
 - **References** inside copied pages (related articles, links) still point at the originals.
 - Code: `studio/lib/duplicate.ts` (tested in `studio/duplicate.int.test.ts`), the `duplicateItem` action, `DuplicateDialog`.
+
+## 17. Page templates (built 2026-12-09)
+
+Goal: faster page publishing, so new pages stop starting empty. This is step A1 of the editor speed plan: A1 page templates, A2 copy/paste blocks between pages, A3 saved sections (copies, not linked), then B shared Layout & Style presets.
+
+- **Marking a template:** any page (not the home page) has **Use as a template** in its Config tab (`isTemplate`, a sidebar checkbox). A template is an ordinary page: it can be live or never published. A "Templates" folder that is never published keeps them out of the way.
+- **Using one:** Create new → Page has **Start from**: *Blank page*, or the site's templates of the chosen content type (by name, with their address). Changing the content type goes back to Blank, because content fields differ between types. *Start with AI* is offered only for a blank page.
+- **The new page** is Payload's duplicate of the template's latest version (unpublished changes included), saved as a draft under the typed name, in the chosen folder. Its slug is made from the name, as for a blank page. The same `beforeDuplicate` hooks as Duplicate (§16) reset the path, publish dates and so on, and `isTemplate` resets too, so neither a page made from a template nor a duplicate of one is a template.
+- **Checks:** the template must still be marked, on the same site, and of the same content type; otherwise the dialog says so on Start from. A taken address shows like any other. Everything runs with the editor's own access.
+- Code: `createFromTemplate` in `studio/lib/duplicate.ts` (tested in `studio/templates.int.test.ts`), `createPage({ from })`, the Start from field in `CreateDialogs.tsx`, and the list loaded in `views/ContentPage.tsx` (at most 500 per site). Migration `20261208_203421_page_templates`.

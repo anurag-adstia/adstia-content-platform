@@ -9,6 +9,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
 
   // Backfill, as setContentSize would have stored it: the page row from the page as it is,
   // its latest version from the latest version (a draft may be bigger or smaller).
+  // A new database has no pages to backfill. Skip it there: the Local API reads with today's
+  // schema, which can have columns that later migrations have not added yet.
+  const { rows } = await db.execute(sql`select exists (select 1 from "payload"."pages") as any`)
+  if (!(rows[0] as { any?: boolean } | undefined)?.any) {
+    payload.logger.info('content_size: no pages to backfill')
+    return
+  }
   const read = { collection: 'pages', depth: 0, pagination: false, overrideAccess: true, req } as const
   const [live, latest] = await Promise.all([
     payload.find({ ...read, draft: false }),

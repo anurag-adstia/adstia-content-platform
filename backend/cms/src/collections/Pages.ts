@@ -229,6 +229,21 @@ export const Pages: CollectionConfig = {
       },
     },
     {
+      name: 'isTemplate',
+      label: 'Use as a template',
+      type: 'checkbox',
+      defaultValue: false,
+      index: true,
+      admin: {
+        position: 'sidebar',
+        description:
+          'New pages of the same content type can start as a copy of this one (Create new → Page → Start from).',
+        condition: showWhen({ field: 'template', notIn: ['home'] }),
+      },
+      // A page made from a template (or a duplicate of one) is an ordinary page.
+      hooks: { beforeDuplicate: [() => false] },
+    },
+    {
       type: 'collapsible',
       label: 'URL',
       admin: { position: 'sidebar' },

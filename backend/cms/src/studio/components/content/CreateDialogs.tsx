@@ -9,7 +9,7 @@ import {
   createPage,
   type CreateResult,
 } from '@/studio/content-actions';
-import { editorHref } from '@/studio/lib/content';
+import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
 import {
   FORM_INPUT,
   FormError,
@@ -32,11 +32,15 @@ const fieldsOf = (failure: Failure | null) =>
     (failure?.fieldErrors ?? []).map((field) => [field.path.split('.')[0]!, field.message]),
   );
 
-/** Create new → Page: name, template, folder; then the editor opens (studio-admin.md §5). */
+/**
+ * Create new → Page: name, content type, start from (blank or a page template, §17), folder;
+ * then the editor opens (studio-admin.md §5).
+ */
 export function CreatePageDialog({
   site,
   templates,
   initialTemplate,
+  starters = [],
   folders,
   folder: initialFolder,
   initialName = '',
@@ -47,6 +51,8 @@ export function CreatePageDialog({
   templates: { value: string; label: string }[];
   /** The content type selected at first (Insurance guide; see newPageTemplates). */
   initialTemplate: string;
+  /** Pages marked "Use as a template"; those of the chosen content type are offered. */
+  starters?: PageStarter[];
   folders: FolderOption[];
   folder: number | null;
   /** Typed in the AI dialog before "Start blank instead". */
@@ -59,14 +65,17 @@ export function CreatePageDialog({
   const [name, setName] = useState(initialName);
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
+  // The template page to copy; null for a blank page. Reset when the content type changes.
+  const [from, setFrom] = useState<number | null>(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const fields = fieldsOf(failure);
+  const offered = startersFor(starters, template);
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
-    const result = await createPage({ siteId: site.id, name, template, folder }).catch(
+    const result = await createPage({ siteId: site.id, name, template, folder, from }).catch(
       () => UNREACHABLE,
     );
     if (result.ok) {
@@ -89,7 +98,7 @@ export function CreatePageDialog({
         </button>
       }
     >
-      {onStartAi && (
+      {onStartAi && from === null && (
         <button
           type="button"
           onClick={() => onStartAi({ name, template, folder })}
@@ -117,11 +126,38 @@ export function CreatePageDialog({
         <select
           className={FORM_INPUT}
           value={template}
-          onChange={(event) => setTemplate(event.target.value)}
+          onChange={(event) => {
+            setTemplate(event.target.value);
+            setFrom(null);
+          }}
         >
           {templates.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
+            </option>
+          ))}
+        </select>
+      </FormField>
+      <FormField
+        label="Start from"
+        error={fields.from}
+        help={
+          offered.length
+            ? 'A template gives the new page a copy of its blocks and content, as a draft.'
+            : 'No templates of this content type yet. Mark a page "Use as a template" in its Config tab.'
+        }
+      >
+        <select
+          className={FORM_INPUT}
+          value={from ?? ''}
+          disabled={!offered.length}
+          onChange={(event) => setFrom(event.target.value ? Number(event.target.value) : null)}
+        >
+          <option value="">Blank page</option>
+          {offered.map((starter) => (
+            <option key={starter.id} value={starter.id}>
+              {starter.name}
+              {starter.path ? ` (${starter.path})` : ''}
             </option>
           ))}
         </select>

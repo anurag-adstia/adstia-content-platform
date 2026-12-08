@@ -246,6 +246,10 @@ export interface Page {
    */
   template: 'home' | 'about' | 'blog' | 'archive' | 'insurance' | 'carrier' | 'legal';
   /**
+   * New pages of the same content type can start as a copy of this one (Create new → Page → Start from).
+   */
+  isTemplate?: boolean | null;
+  /**
    * The folder decides the start of the URL. Empty for top level.
    */
   folder?: (number | null) | Folder;
@@ -898,6 +902,14 @@ export interface ContentSectionBlock {
  * via the `definition` "CarrierCardWrapperBlock".
  */
 export interface CarrierCardWrapperBlock {
+  /**
+   * Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Of the headline and description.
+   */
+  textAlign?: ('left' | 'center' | 'right') | null;
   headline?: string | null;
   description?: string | null;
   carrierCard?:
@@ -2142,6 +2154,7 @@ export interface PagesSelect<T extends boolean = true> {
   site?: T;
   name?: T;
   template?: T;
+  isTemplate?: T;
   folder?: T;
   slug?: T;
   path?: T;

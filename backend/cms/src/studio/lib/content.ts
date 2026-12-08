@@ -207,3 +207,28 @@ export function newPageTemplates<T extends { value: string }>(
     '';
   return { templates, initial };
 }
+
+/** The most page templates New page lists for a site (§17). */
+export const MAX_PAGE_TEMPLATES = 500;
+
+/** A page marked "Use as a template", as New page's "Start from" lists it. */
+export interface PageStarter {
+  id: number;
+  name: string;
+  /** Its content type: a new page can start from it only with the same type. */
+  template: string;
+  path: string | null;
+}
+
+export const starterOf = (doc: Record<string, unknown>): PageStarter => ({
+  id: Number(doc.id),
+  name: String(doc.name ?? ''),
+  template: String(doc.template ?? ''),
+  path: typeof doc.path === 'string' ? doc.path : null,
+});
+
+/** The templates New page offers for a content type, by name. Pure. */
+export const startersFor = (starters: readonly PageStarter[], template: string): PageStarter[] =>
+  starters
+    .filter((starter) => starter.template === template)
+    .sort((a, b) => a.name.localeCompare(b.name));

@@ -27,6 +27,7 @@ import {
   summarize,
   type ActionSummary,
   type ContentView as View,
+  type PageStarter,
 } from '@/studio/lib/content';
 import { formatBytes } from '@/lib/contentSize';
 import { timeAgo } from '@/studio/lib/sites';
@@ -65,7 +66,12 @@ export function ContentView({
   filters: ContentFilters;
   templates: { value: string; label: string }[];
   /** New page's content types (Home left out once the site has one) and its first choice. */
-  newPage: { templates: { value: string; label: string }[]; initial: string };
+  newPage: {
+    templates: { value: string; label: string }[];
+    initial: string;
+    /** Pages marked "Use as a template" (studio-admin.md §17). */
+    starters?: PageStarter[];
+  };
   folders: FolderOption[];
   favorites: number[];
   canDelete: boolean;
@@ -684,6 +690,7 @@ export function ContentView({
           templates={newPage.templates}
           initialTemplate={pageDraft?.template ?? newPage.initial}
           initialName={pageDraft?.name}
+          starters={newPage.starters ?? []}
           folders={folders}
           folder={pageDraft ? pageDraft.folder : (currentFolder?.id ?? null)}
           onClose={closeCreating}

@@ -8,6 +8,9 @@ import * as migration_20261206_142517_activity_log from './20261206_142517_activ
 import * as migration_20261207_175004_content_size from './20261207_175004_content_size';
 import * as migration_20261207_191220_robots_txt from './20261207_191220_robots_txt';
 import * as migration_20261207_193426_site_head_code from './20261207_193426_site_head_code';
+import * as migration_20261208_200031_carrier_cards_layout from './20261208_200031_carrier_cards_layout';
+import * as migration_20261208_201134_carrier_cards_auto_columns from './20261208_201134_carrier_cards_auto_columns';
+import * as migration_20261208_203421_page_templates from './20261208_203421_page_templates';
 
 export const migrations = [
   {
@@ -58,6 +61,21 @@ export const migrations = [
   {
     up: migration_20261207_193426_site_head_code.up,
     down: migration_20261207_193426_site_head_code.down,
-    name: '20261207_193426_site_head_code'
+    name: '20261207_193426_site_head_code',
+  },
+  {
+    up: migration_20261208_200031_carrier_cards_layout.up,
+    down: migration_20261208_200031_carrier_cards_layout.down,
+    name: '20261208_200031_carrier_cards_layout',
+  },
+  {
+    up: migration_20261208_201134_carrier_cards_auto_columns.up,
+    down: migration_20261208_201134_carrier_cards_auto_columns.down,
+    name: '20261208_201134_carrier_cards_auto_columns',
+  },
+  {
+    up: migration_20261208_203421_page_templates.up,
+    down: migration_20261208_203421_page_templates.down,
+    name: '20261208_203421_page_templates'
   },
 ];
