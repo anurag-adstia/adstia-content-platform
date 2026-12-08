@@ -88,6 +88,7 @@ export function Editor({
   collection = 'pages',
   place,
   superAdmin = false,
+  ai = false,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -111,6 +112,8 @@ export function Editor({
   place?: { crumbs: { name: string; href: string }[]; title: string; closeHref: string };
   /** Payload's screens for pages, authors and folders are for super-admins only (roles.ts studioOnly). */
   superAdmin?: boolean;
+  /** STUDIO_AI is on: ✨ on text fields of pages and authors (studio-ai.md §5). */
+  ai?: boolean;
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -462,6 +465,19 @@ export function Editor({
     pickBlock,
     touched: draft.touched,
     serverErrors: draft.serverErrorMap,
+    ai:
+      ai && (collection === 'pages' || collection === 'authors')
+        ? {
+            collection,
+            page: () => pageSummary(draft.current(), templateLabel),
+            place:
+              selection.crumbs
+                .slice(1)
+                .map((crumb) => crumb.label)
+                .join(' › ') || 'Page',
+            offerUndo,
+          }
+        : null,
   };
   const width = DEVICES[device].width;
 
@@ -1006,8 +1022,23 @@ const SHORTCUTS: [string, string][] = [
   ['⌘ S', 'Save now'],
   ['⌥ ↑ / ⌥ ↓', 'Move the focused row'],
   ['⌘ D', 'Duplicate the focused row'],
+  ['⌘ J', 'AI for the focused text field (when AI is on)'],
   ['⌫', 'Delete the focused row'],
 ];
+
+/** What ✨ is told about the page (studio-ai.md §5): a summary, never the whole page. */
+function pageSummary(values: Data, type: string) {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  const hero = values.heroSection;
+  const heroOf = (key: string) =>
+    typeof hero === 'object' && hero !== null ? text((hero as Data)[key]) : '';
+  return {
+    name: text(values.name),
+    type,
+    heading: heroOf('heading'),
+    description: text(values.metaDescription) || heroOf('subheading'),
+  };
+}
 
 function findTemplateLabel(schema: StudioSchema, value: unknown): string | null {
   const field = findField(schema.pages, 'template');

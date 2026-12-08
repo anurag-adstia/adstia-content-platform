@@ -3,9 +3,11 @@
 import type { StudioField } from '@adstia/sdk';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { assistable } from '@/studio/lib/ai/assist';
 import { fromInputValue, toInputValue } from '@/studio/lib/dates';
 import { fieldLabel } from '@/studio/lib/selection';
 
+import { AssistButton, AssistPanel, isAssistShortcut } from './AiAssist';
 import { fieldId, useFieldError, usePanel } from './panel';
 import { ReferenceField } from './ReferenceField';
 
@@ -22,7 +24,23 @@ interface EditorProps {
 /** One value field (not a layout, list or rich text): its label, editor and message. */
 export function ValueField({ field, path, value }: EditorProps) {
   const error = useFieldError(field, path, value);
+  const { ai, setValue } = usePanel();
+  const [assisting, setAssisting] = useState(false);
   const id = fieldId(path);
+  const assist = ai && assistable(field, path, ai.collection) ? ai : null;
+  const closeAssist = () => {
+    setAssisting(false);
+    document.getElementById(id)?.focus();
+  };
+  /** A suggestion chosen: applied as if typed, with Undo back to the text before it. */
+  const applySuggestion = (text: string) => {
+    const before = value;
+    setValue(path, text);
+    assist?.offerUndo(`“${fieldLabel(field)}” replaced with AI text.`, () =>
+      setValue(path, before),
+    );
+    closeAssist();
+  };
   const describedBy = [field.description && `${id}-help`, error && `${id}-error`]
     .filter(Boolean)
     .join(' ');
@@ -69,12 +87,49 @@ export function ValueField({ field, path, value }: EditorProps) {
           <legend className="mb-1">
             <LabelText field={field} />
           </legend>
+        ) : assist ? (
+          <div className="mb-1 flex items-end justify-between gap-2">
+            <label htmlFor={id}>
+              <LabelText field={field} />
+            </label>
+            <AssistButton
+              label={fieldLabel(field)}
+              open={assisting}
+              controls={`${id}-ai`}
+              onClick={() => (assisting ? closeAssist() : setAssisting(true))}
+            />
+          </div>
         ) : (
           <label htmlFor={id} className="mb-1 block">
             <LabelText field={field} />
           </label>
         ))}
-      {editor}
+      {assist ? (
+        <div
+          onKeyDown={(event) => {
+            if (event.target instanceof HTMLElement && event.target.id === id) {
+              if (isAssistShortcut(event)) {
+                event.preventDefault();
+                setAssisting(true);
+              }
+            }
+          }}
+        >
+          {editor}
+        </div>
+      ) : (
+        editor
+      )}
+      {assist && assisting && (
+        <AssistPanel
+          id={`${id}-ai`}
+          field={field}
+          text={typeof value === 'string' ? value : ''}
+          assist={assist}
+          onUse={applySuggestion}
+          onClose={closeAssist}
+        />
+      )}
       {field.description && (
         <p id={`${id}-help`} className="mt-1 text-xs text-slate-500">
           {field.description}

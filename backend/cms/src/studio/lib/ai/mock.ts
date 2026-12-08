@@ -1,4 +1,6 @@
 import {
+  type AiAssistAnswer,
+  type AiAssistRequest,
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
   type AiPageBrief,
@@ -198,6 +200,198 @@ export function mockContent(brief: AiPageBrief, plan: AiPagePlan): AiPageContent
   return { sections: plan.sections.map((section) => mockSection(brief, section)) };
 }
 
+// ✨ on text fields (§5): plausible, deterministic rewordings so the flow can be tried.
+
+const SWAPS: [RegExp, string][] = [
+  [/\bcheap\b/gi, 'affordable'],
+  [/\bimportant\b/gi, 'key'],
+  [/\bchoose\b/gi, 'pick'],
+  [/\beasy\b/gi, 'simple'],
+  [/\bbig\b/gi, 'large'],
+  [/\bhelp\b/gi, 'support'],
+  [/\bbest\b/gi, 'top'],
+  [/\blower\b/gi, 'reduce'],
+  [/\bbuy\b/gi, 'get'],
+  [/\bquick\b/gi, 'fast'],
+];
+
+const FILLERS = /\b(very|really|actually|just|basically|simply|quite|in order)\s+/gi;
+
+/** Keeps the case of the word it replaces ("Cheap" → "Affordable"). */
+const swapWords = (text: string) =>
+  SWAPS.reduce(
+    (out, [pattern, to]) =>
+      out.replace(pattern, (word) =>
+        word[0] === word[0]!.toUpperCase() ? to[0]!.toUpperCase() + to.slice(1) : to,
+      ),
+    text,
+  );
+
+const sentencesOf = (text: string) =>
+  text
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+
+const upperFirst = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);
+const lowerFirst = (text: string) =>
+  // "Car insurance…" → "car insurance…", but "SR-22…" and "I…" stay.
+  /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+const bare = (text: string) => text.replace(/[\s.!?:;,]+$/, '');
+const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+/** Spacing, doubled words, "i", capitals after a full stop, a closing full stop in prose. */
+export function fixGrammar(text: string, multiline: boolean): string {
+  const fixed = text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\s+([,.;:!?])/g, '$1')
+        .replace(/([,;:])(?=\S)/g, '$1 ')
+        // "low.it is" → "low. it is" (not "3.5" or "e.g.").
+        .replace(/([a-z]{2}[.!?])(?=[a-z]{2})/gi, '$1 ')
+        .replace(/\b(\w+)\s+\1\b/gi, '$1')
+        .replace(/\bi\b/g, 'I')
+        .replace(
+          /(^|[.!?]\s+)([a-z])/g,
+          (_, before: string, letter: string) => before + letter.toUpperCase(),
+        )
+        .trim(),
+    )
+    .join('\n')
+    .trim();
+  return multiline && fixed ? sentence(fixed) : fixed;
+}
+
+const TONE_LINES = {
+  Friendly: {
+    prose: (text: string) => [
+      `Good news: ${lowerFirst(text)}`,
+      `${sentence(text)} We're here to help you every step of the way.`,
+    ],
+    line: (text: string) => [`${text}, Made Easy`, `Your Friendly Guide to ${text}`],
+  },
+  Expert: {
+    prose: (text: string) => [
+      `Industry data shows that ${lowerFirst(text)}`,
+      `${sentence(text)} Our analysts review these figures every year.`,
+    ],
+    line: (text: string) => [`${text}: An Expert Analysis`, `${text}, Reviewed by Experts`],
+  },
+  'Plain and simple': {
+    prose: (text: string) => [
+      sentencesOf(text.replace(FILLERS, ''))[0] ?? text,
+      swapWords(text.replace(FILLERS, '')),
+    ],
+    line: (text: string) => [`${text}, Simply Explained`, `${text} in Plain English`],
+  },
+  Persuasive: {
+    prose: (text: string) => [
+      `${sentence(text)} Compare quotes today and start saving.`,
+      `Don't overpay: ${lowerFirst(text)}`,
+    ],
+    line: (text: string) => [`Save More on ${text}`, `${text}: Don't Overpay`],
+  },
+} as const;
+
+export function mockAssist(request: AiAssistRequest): AiAssistAnswer {
+  const { action, field, page } = request;
+  const text = request.text.trim();
+  const prose = field.multiline;
+  const topic = titleCase(bare(page.name || page.heading || field.label));
+  const lowTopic = topic.toLowerCase();
+  const asked = /question/i.test(field.label) || /question/i.test(request.place);
+  const line = bare(text);
+  let options: string[];
+
+  switch (action) {
+    case 'write':
+      if (field.name === 'metaTitle') {
+        options = [
+          `${topic}: Guide for ${year()}`,
+          `${topic} (${year()}): Costs and Tips`,
+          `${topic}, Explained`,
+        ];
+      } else if (field.name === 'metaDescription') {
+        options = [
+          `Everything you need to know about ${lowTopic}: costs, coverage, discounts and answers to common questions.`,
+          `Compare ${lowTopic} options, see typical costs and learn simple ways to save.`,
+          `A clear guide to ${lowTopic}, with real costs and practical tips.`,
+        ];
+      } else if (asked) {
+        options = [
+          `How much does ${lowTopic} cost?`,
+          `What affects ${lowTopic} rates?`,
+          `How can I save on ${lowTopic}?`,
+        ];
+      } else if (prose) {
+        options = [
+          `${topic} affects what you pay and what you are covered for. Here is what to know before you choose.`,
+          `Choosing ${lowTopic} is easier when you know the basics. This guide covers costs, coverage and ways to save.`,
+          `Rates for ${lowTopic} vary widely, so comparing quotes is the surest way to save.`,
+        ];
+      } else {
+        options = [
+          `${topic}: What You Need to Know`,
+          `A Simple Guide to ${topic}`,
+          `How to Save on ${topic}`,
+        ];
+      }
+      break;
+    case 'rewrite':
+      options = prose
+        ? [
+            swapWords(text),
+            `In short: ${lowerFirst(text)}`,
+            sentencesOf(text).length > 1
+              ? [...sentencesOf(text).slice(1), sentencesOf(text)[0]!].join(' ')
+              : `${sentence(text)} Here is what that means for you.`,
+          ]
+        : line.endsWith('?') || text.endsWith('?')
+          ? [swapWords(text), `What should you know about ${lowerFirst(line)}?`]
+          : [swapWords(text), `Understanding ${line}`, `${line}: What to Know`];
+      break;
+    case 'shorten': {
+      const lean = text.replace(FILLERS, '');
+      options = [
+        ...(prose && sentencesOf(text).length > 1 ? [sentencesOf(lean)[0]!] : []),
+        lean,
+        clip(lean, Math.max(20, Math.round(lean.length * 0.6))),
+      ];
+      break;
+    }
+    case 'expand':
+      options = prose
+        ? [
+            `${sentence(text)} Rates depend on your location, driving record and the coverage you choose.`,
+            `${sentence(text)} Comparing at least three quotes is the simplest way to find the right price.`,
+          ]
+        : [
+            `${line}: Costs, Coverage and Tips`,
+            `${line} — and How to Save`,
+            `${line} in ${year()}`,
+          ];
+      break;
+    case 'fixGrammar':
+      options = [fixGrammar(text, prose)];
+      break;
+    case 'tone': {
+      const lines = TONE_LINES[request.tone ?? 'Friendly'];
+      options = prose ? [...lines.prose(text)] : [...lines.line(line)];
+      break;
+    }
+  }
+
+  const limit = field.maxLength;
+  return {
+    options: options.map((option) => {
+      const fitted = limit ? clip(option, limit) : option;
+      return prose ? fitted : upperFirst(fitted);
+    }),
+  };
+}
+
 export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
   return {
     sample: true,
@@ -209,6 +403,11 @@ export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
       // Writing takes longer than planning, as it will with a model.
       await wait(delayMs * 1.5);
       return mockContent(brief, plan);
+    },
+    async assistText(request) {
+      // One field: quicker than a page.
+      await wait(delayMs * 0.6);
+      return mockAssist(request);
     },
   };
 }
