@@ -7,8 +7,10 @@ import { ContentView } from '@/studio/components/content/ContentView';
 import {
   contentParams,
   folderPathOf,
+  MAX_PAGE_TEMPLATES,
   newPageTemplates,
   SINGLE_PAGE_TEMPLATES,
+  starterOf,
   viewOf,
 } from '@/studio/lib/content';
 import { aiEnabled } from '@/studio/lib/ai/provider';
@@ -43,7 +45,7 @@ export async function ContentPage(props: AdminViewServerProps) {
   const view = viewOf(searchParamsOf(props));
   const favorites = favoritesOf(user).pages;
   const query = contentParams(view, folderPath, favorites);
-  const [list, filters, schema, folders, singles] = await Promise.all([
+  const [list, filters, schema, folders, singles, starters] = await Promise.all([
     cms.content(site.id, query),
     cms.contentFilters(site.id),
     getSchema(cms),
@@ -61,6 +63,13 @@ export async function ContentPage(props: AdminViewServerProps) {
       select: ['template'],
       limit: SINGLE_PAGE_TEMPLATES.length * 2,
     }),
+    // Pages marked "Use as a template": New page can start as a copy of one (§17).
+    cms.findDocuments('pages', {
+      where: { and: [{ site: { equals: site.id } }, { isTemplate: { equals: true } }] },
+      select: ['name', 'template', 'path'],
+      sort: 'name',
+      limit: MAX_PAGE_TEMPLATES,
+    }),
   ]);
   if (!list) notFound();
 
@@ -68,10 +77,13 @@ export async function ContentPage(props: AdminViewServerProps) {
     value: option.value,
     label: option.label,
   }));
-  const newPage = newPageTemplates(
-    templates,
-    singles.map((page) => String(page.template)),
-  );
+  const newPage = {
+    ...newPageTemplates(
+      templates,
+      singles.map((page) => String(page.template)),
+    ),
+    starters: starters.map(starterOf),
+  };
 
   return (
     <SiteFrame site={site} user={user}>

@@ -246,6 +246,10 @@ export interface Page {
    */
   template: 'home' | 'about' | 'blog' | 'archive' | 'insurance' | 'carrier' | 'legal';
   /**
+   * New pages of the same content type can start as a copy of this one (Create new → Page → Start from).
+   */
+  isTemplate?: boolean | null;
+  /**
    * The folder decides the start of the URL. Empty for top level.
    */
   folder?: (number | null) | Folder;
@@ -2150,6 +2154,7 @@ export interface PagesSelect<T extends boolean = true> {
   site?: T;
   name?: T;
   template?: T;
+  isTemplate?: T;
   folder?: T;
   slug?: T;
   path?: T;

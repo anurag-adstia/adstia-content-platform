@@ -217,3 +217,41 @@ export async function duplicateFolder(
     failed,
   };
 }
+
+/**
+ * New page → Start from (studio-admin.md §17): a draft copy of a page marked "Use as a
+ * template", under a new name, with its address made from that name. The template must be on
+ * the same site and of the same content type (the content fields differ between types).
+ */
+export async function createFromTemplate(
+  cms: StudioCms,
+  input: { siteId: number; from: number; name: string; template: string; folder: number | null },
+): Promise<{ ok: true; id: number } | { ok: false; message: string; fieldErrors: FieldError[] }> {
+  const [page] = await cms.findDocuments('pages', {
+    where: { and: [{ id: { equals: input.from } }, { site: { equals: input.siteId } }] },
+    select: ['template', 'isTemplate'],
+    limit: 1,
+  });
+  if (!page || page.isTemplate !== true) {
+    const message = 'This template can no longer be found. Pick another, or start blank.';
+    return { ok: false, message, fieldErrors: [{ path: 'from', message }] };
+  }
+  if (String(page.template) !== input.template) {
+    const message = 'This template is of another content type.';
+    return { ok: false, message, fieldErrors: [{ path: 'from', message }] };
+  }
+  const result = await cms.duplicate<{ id: number }>('pages', input.from, {
+    name: input.name,
+    // Empty: the path hook makes it from the name, as for a blank page.
+    slug: null,
+    folder: input.folder,
+  });
+  if (!result.ok) {
+    return {
+      ok: false,
+      message: result.status === 403 ? 'You may not create pages on this site.' : result.message,
+      fieldErrors: result.fieldErrors,
+    };
+  }
+  return { ok: true, id: result.doc.id };
+}

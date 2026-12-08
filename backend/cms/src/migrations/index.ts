@@ -10,6 +10,7 @@ import * as migration_20261207_191220_robots_txt from './20261207_191220_robots_
 import * as migration_20261207_193426_site_head_code from './20261207_193426_site_head_code';
 import * as migration_20261208_200031_carrier_cards_layout from './20261208_200031_carrier_cards_layout';
 import * as migration_20261208_201134_carrier_cards_auto_columns from './20261208_201134_carrier_cards_auto_columns';
+import * as migration_20261208_203421_page_templates from './20261208_203421_page_templates';
 
 export const migrations = [
   {
@@ -70,6 +71,11 @@ export const migrations = [
   {
     up: migration_20261208_201134_carrier_cards_auto_columns.up,
     down: migration_20261208_201134_carrier_cards_auto_columns.down,
-    name: '20261208_201134_carrier_cards_auto_columns'
+    name: '20261208_201134_carrier_cards_auto_columns',
+  },
+  {
+    up: migration_20261208_203421_page_templates.up,
+    down: migration_20261208_203421_page_templates.down,
+    name: '20261208_203421_page_templates'
   },
 ];
