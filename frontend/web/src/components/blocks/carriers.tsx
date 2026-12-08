@@ -50,6 +50,8 @@ export function CarrierCardWrapperBlock({ block, context }: BlockProps<'carrierC
     <CarrierCardWrapperView
       headline={block.headline}
       description={block.description}
+      cardGrid={block.cardGrid}
+      textAlign={block.textAlign}
       cards={(block.carrierCard ?? []).map((card, index) => ({
         key: card.id ?? String(index),
         node: <BlockRenderer block={card} context={context} />,

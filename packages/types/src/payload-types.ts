@@ -898,6 +898,14 @@ export interface ContentSectionBlock {
  * via the `definition` "CarrierCardWrapperBlock".
  */
 export interface CarrierCardWrapperBlock {
+  /**
+   * Cards per row on wide screens. One per row on phones. Empty: 1.
+   */
+  cardGrid?: ('1' | '2' | '3' | '4') | null;
+  /**
+   * Of the headline and description.
+   */
+  textAlign?: ('left' | 'center' | 'right') | null;
   headline?: string | null;
   description?: string | null;
   carrierCard?:

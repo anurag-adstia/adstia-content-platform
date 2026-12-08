@@ -2,7 +2,7 @@ import { blockDbName, fittedEnumName } from './dbName';
 import type { Block } from 'payload';
 
 import { linkField } from '../fields/link';
-import { verticalOptions } from '../fields/options';
+import { gridColOptions, textAlignOptions, verticalOptions } from '../fields/options';
 import { richText } from '../fields/richText';
 import { carrierConfigField, listItemsField } from '../fields/shared';
 import { CARRIER_CARD_BLOCK_SLUGS } from '@adstia/blocks';
@@ -14,6 +14,30 @@ export const CarrierCardWrapper: Block = {
   interfaceName: 'CarrierCardWrapperBlock',
   labels: { singular: 'Carrier Cards', plural: 'Carrier Cards' },
   fields: [
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'cardGrid',
+          label: 'Columns',
+          type: 'select',
+          enumName: fittedEnumName('card_grid'),
+          options: gridColOptions,
+          admin: {
+            width: '50%',
+            description: 'Cards per row on wide screens. One per row on phones. Empty: 1.',
+          },
+        },
+        {
+          name: 'textAlign',
+          label: 'Text align',
+          type: 'select',
+          enumName: fittedEnumName('text_align'),
+          options: textAlignOptions,
+          admin: { width: '50%', description: 'Of the headline and description.' },
+        },
+      ],
+    },
     { name: 'headline', type: 'text' },
     { name: 'description', type: 'textarea' },
     {
