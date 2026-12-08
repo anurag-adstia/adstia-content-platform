@@ -9,7 +9,7 @@ import { DANGER_BUTTON, Modal } from '@/studio/components/shell/Modal';
 import { ScheduleDialog } from './ScheduleDialog';
 
 /**
- * Publish ▾ (studio-admin.md §13): Publish; in the menu, Schedule (milestone 6) and Unpublish
+ * Publish ▾ (studio-admin.md §16): Publish; in the menu, Schedule (milestone 6) and Unpublish
  * when the page is live.
  */
 export function PublishMenu({

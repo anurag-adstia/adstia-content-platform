@@ -47,12 +47,15 @@ export const publishingFields: Field[] = [
         name: 'firstPublishedAt',
         type: 'date',
         admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
+        // A copy is a new, unpublished page.
+        hooks: { beforeDuplicate: [() => null] },
       },
       {
         name: 'publishedAt',
         label: 'Last published at',
         type: 'date',
         admin: { readOnly: true, date: { pickerAppearance: 'dayAndTime' } },
+        hooks: { beforeDuplicate: [() => null] },
       },
     ],
   },

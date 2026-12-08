@@ -9,7 +9,7 @@ import { utcDateTime } from '@/studio/lib/activity';
 
 const when = (value: unknown) => (typeof value === 'string' && value ? utcDateTime(value) : '—');
 
-/** Info (studio-admin.md §13): facts about the page, read again whenever it changes. */
+/** Info (studio-admin.md §16): facts about the page, read again whenever it changes. */
 export function InfoPanel({
   siteId,
   doc,

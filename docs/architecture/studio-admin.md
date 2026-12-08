@@ -202,3 +202,15 @@ A read-only catalogue at `/admin/studio/sites/<slug>/blocks`, in the sidebar aft
 - **Usage** counts the site's pages (latest drafts) whose content has the block anywhere: in block lists or inside rich text. One read of the site's pages per visit (about 100 pages here).
 - **Details** (click a block): where it can be added, its fields (required ones marked) and the pages that use it, each opening in the editor.
 - **Not here:** thumbnails (open question §11 in studio.md) and editing block definitions.
+
+## 16. Duplicate (built 2026-12-09)
+
+User decisions: one item at a time; a folder copies with everything inside; copies are always drafts.
+
+- **Where:** the selection bar's **Duplicate…**, enabled with exactly one page or folder selected. Not for the home page (a site has one) or authors; with several selected it is greyed out and says why.
+- **Dialog** (like Storyblok's): Name, Slug and Target folder. It starts with the same name, the slug plus `-copy`, and the folder the original is in, so the first suggestion is a free address. A taken address is shown on the Slug field. Storyblok's "alternative version" option is left out: there are no alternative versions here.
+- **A page copy** is Payload's duplicate of the latest version (unpublished changes included), saved as a draft (`_status` forced, so a published original never makes a live copy). Field `beforeDuplicate` hooks reset what a copy must not keep: path, legacy ID, source, first and last publish dates, and the last editorial update (the copy shows its own save date until it is reviewed). Blocks get fresh row ids.
+- **A folder copy** makes the folder under the new name and slug, then its subfolders (parents first) and every page in them, keeping their names and slugs: the new folder's path keeps the addresses apart. A folder cannot go into itself or a folder inside it (also greyed out in the picker). At most 300 pages per copy; bigger folders are copied subfolder by subfolder.
+- **Access and failures:** everything runs with the editor's own access, one document at a time (each its own transaction, like the other bulk actions). The folder itself must be made, or nothing is copied and the dialog says why; after that, a page or subfolder that fails is listed by name in the result, and the rest is kept.
+- **References** inside copied pages (related articles, links) still point at the originals.
+- Code: `studio/lib/duplicate.ts` (tested in `studio/duplicate.int.test.ts`), the `duplicateItem` action, `DuplicateDialog`.

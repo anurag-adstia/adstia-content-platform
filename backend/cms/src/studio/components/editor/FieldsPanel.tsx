@@ -46,7 +46,7 @@ export function FieldsPanel({
   target: Target;
   /**
    * At page level: the content fields (Edit) or the page settings Payload keeps in its sidebar
-   * (Config, studio-admin.md §13).
+   * (Config, studio-admin.md §16).
    */
   part?: 'content' | 'settings';
 }) {

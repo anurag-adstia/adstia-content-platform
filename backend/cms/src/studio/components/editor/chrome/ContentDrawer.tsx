@@ -12,7 +12,7 @@ const DOT = {
   draft: 'border-2 border-slate-300 bg-white',
 } as const;
 
-/** Content (studio-admin.md §13): jump to another page of the site. */
+/** Content (studio-admin.md §16): jump to another page of the site. */
 export function ContentDrawer({
   siteId,
   pageId,

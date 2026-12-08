@@ -63,7 +63,7 @@ export async function EditorInContent({
   const [preview, references, live, folders] = await Promise.all([
     openPreview(cms, ref),
     lookupReferences(cms, schema, collectReferences(schema, values)),
-    // The live row: the draft above may be ahead of it (studio-admin.md §13).
+    // The live row: the draft above may be ahead of it (studio-admin.md §16).
     cms.livePage(ref),
     // The breadcrumb's folder names (the page may move while it is open).
     cms.findDocuments('folders', {

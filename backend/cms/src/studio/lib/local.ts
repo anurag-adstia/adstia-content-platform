@@ -417,6 +417,30 @@ export function studioAs(payload: Payload, user: Editor) {
           })) as T,
       ),
 
+    /**
+     * A copy of a document's latest version (its draft, if it has one), with `data` on top;
+     * the fields' own `beforeDuplicate` hooks reset what a copy must not keep (path, legacy ID,
+     * publish dates). Pages are copied as drafts. Refusals are results.
+     */
+    duplicate: <T = Record<string, unknown>>(
+      collection: 'pages' | 'folders',
+      id: number,
+      data: Record<string, unknown>,
+    ): Promise<{ ok: true; doc: T } | Refusal> =>
+      refusable(
+        async () =>
+          (await payload.duplicate({
+            collection: collection === 'pages' ? 'pages' : 'folders',
+            id,
+            // The original's status would come along: a copy of a published page must not go
+            // live at its new address before anyone has looked at it.
+            data: (collection === 'pages' ? { ...data, _status: 'draft' } : data) as never,
+            ...(collection === 'pages' ? { draft: true } : {}),
+            depth: 0,
+            ...as,
+          })) as T,
+      ),
+
     /** Saves the signed-in user's studio favourites (only their own: CMS access). */
     async saveFavorites(userId: number, favorites: { sites: number[]; pages: number[] }) {
       await payload.update({

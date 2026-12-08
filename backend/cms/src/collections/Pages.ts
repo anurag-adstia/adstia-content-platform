@@ -477,6 +477,8 @@ export const Pages: CollectionConfig = {
                 {
                   name: 'lastEditorialUpdate',
                   type: 'date',
+                  // A copy has not been reviewed yet: it shows its own last save until it is.
+                  hooks: { beforeDuplicate: [() => null] },
                   admin: {
                     date: { pickerAppearance: 'dayAndTime' },
                     description: 'Date of the last real editorial review, shown to readers.',
