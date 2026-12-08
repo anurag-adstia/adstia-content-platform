@@ -11,6 +11,8 @@ export default defineConfig({
       // Next.js server APIs only work inside a running Next.js server: use test doubles.
       'next/headers': path.join(doubles, 'next-headers.ts'),
       'server-only': path.join(doubles, 'empty.ts'),
+      // next/dynamic views render empty under renderToStaticMarkup: use the direct imports.
+      '@/components/bloks/lazy': path.join(doubles, 'bloks-lazy.ts'),
       '@': src,
     },
   },

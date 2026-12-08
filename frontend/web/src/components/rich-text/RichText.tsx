@@ -5,6 +5,7 @@ import type { BlockContext, BlockData } from '@/components/blocks/types';
 import { linkTargetProps } from '@/lib/content/links';
 import { mediaAlt, mediaUrl, asMedia } from '@/lib/content/media';
 import { docPath } from '@/lib/content/paths';
+import { fluidImage } from '@/utils/responsiveImage';
 
 /**
  * Renders Payload (Lexical) rich text on the server.
@@ -169,7 +170,11 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
       return (
         <p>
           {/* eslint-disable-next-line @next/next/no-img-element -- same plain <img> the Storyblok renderer output */}
-          <img src={mediaUrl(media)} alt={mediaAlt(media)} title={media.title ?? undefined} />
+          <img
+            {...fluidImage(mediaUrl(media), '(min-width: 1024px) 800px, 100vw')}
+            alt={mediaAlt(media)}
+            title={media.title ?? undefined}
+          />
         </p>
       );
     }

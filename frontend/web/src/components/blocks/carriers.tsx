@@ -1,12 +1,13 @@
-import CarrierCardSmallView from '@/components/bloks/CarrierCardSmallView';
+import {
+  CarrierCardSmallView,
+  ComparisonCarrierCardView,
+  DetailedCarrierCardView,
+  MapCarrierCardView,
+  ReviewsCarrierCardView,
+  ShortCarrierCardView,
+} from '@/components/bloks/lazy';
 import CarrierCardWrapperView from '@/components/bloks/CarrierCardWrapperView';
-import ComparisonCarrierCardView, {
-  type ComparedCarrier,
-} from '@/components/bloks/ComparisonCarrierCardView';
-import DetailedCarrierCardView from '@/components/bloks/DetailedCarrierCardView';
-import MapCarrierCardView from '@/components/bloks/MapCarrierCardView';
-import ReviewsCarrierCardView from '@/components/bloks/ReviewsCarrierCardView';
-import ShortCarrierCardView from '@/components/bloks/ShortCarrierCardView';
+import type { ComparedCarrier } from '@/components/bloks/ComparisonCarrierCardView';
 import SmallCarrierCardGridView from '@/components/bloks/SmallCarrierCardGridView';
 import { RichText } from '@/components/rich-text/RichText';
 import JsonLd from '@/components/ui/JsonLd';

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { SiteNavigation } from '@/types/layout';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 interface FooterProps {
   data: SiteNavigation | null;
@@ -21,7 +21,7 @@ export default function Footer({ data }: FooterProps) {
             <div className="shrink-0">
               <Link href="/" aria-label={`${data.siteName} home`}>
                 <img
-                  src={proxyImage(content.logo.url)}
+                  {...fixedImage(content.logo.url, 224)}
                   alt={content.logo.alt || `${data.siteName} logo`}
                   className="w-auto max-w-56"
                 />

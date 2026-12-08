@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { humanizeTag, listingHref, type ListingArticle } from '@/lib/content/listings';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 /** The tag archive: hero, tag navigation, then the (filtered) articles as an ItemList. */
 export type ArchiveViewProps = {
@@ -82,7 +82,7 @@ export default function ArchiveView({
                         {article.imageUrl && (
                           // eslint-disable-next-line @next/next/no-img-element -- markup as on Storyblok
                           <img
-                            src={proxyImage(article.imageUrl)}
+                            {...fixedImage(article.imageUrl, 360)}
                             alt={article.imageAlt ?? undefined}
                             width={360}
                             height={200}

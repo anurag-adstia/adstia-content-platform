@@ -8,7 +8,7 @@ import { ArrowRight, ChevronUp, ConIcon, ProIcon, VerifiedBadge } from '@/icons'
 import { fetchCarrierReviews, fetchCarrierStats } from '@/lib/carriers/api';
 import { compareHref, type CarrierProsCons } from '@/lib/carriers/cards';
 import type { CarrierStats, Review } from '@/lib/db_queries';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 export type DetailedCarrierCardViewProps = {
   editable?: Record<string, string>;
@@ -137,7 +137,7 @@ export default function DetailedCarrierCardView({
             <div className="flex-none">
               {/* eslint-disable-next-line @next/next/no-img-element -- logos come through the image proxy */}
               <img
-                src={proxyImage(logoUrl)}
+                {...fixedImage(logoUrl, 200)}
                 alt={stats.name}
                 suppressHydrationWarning
                 className="h-8 object-contain"
@@ -149,7 +149,7 @@ export default function DetailedCarrierCardView({
             <div className="flex-none">
               {/* eslint-disable-next-line @next/next/no-img-element -- logos come through the image proxy */}
               <img
-                src={proxyImage(stats.logo_url)}
+                {...fixedImage(stats.logo_url, 200)}
                 alt={stats.name}
                 suppressHydrationWarning
                 className="h-8 object-contain"

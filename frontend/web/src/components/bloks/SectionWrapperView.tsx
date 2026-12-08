@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { proxyImage } from '@/utils/proxyImage';
+import { fluidImage } from '@/utils/responsiveImage';
 
 export type SectionItem = {
   key: string;
@@ -60,7 +60,7 @@ function SectionItemView({
         {item.imageUrl && (
           // eslint-disable-next-line @next/next/no-img-element -- CMS images come through the image proxy
           <img
-            src={proxyImage(item.imageUrl)}
+            {...fluidImage(item.imageUrl, '(min-width: 1024px) 800px, 100vw')}
             alt={item.headline || ''}
             className="mb-4 h-auto w-full rounded-lg"
           />

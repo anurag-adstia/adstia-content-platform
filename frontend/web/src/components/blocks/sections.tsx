@@ -1,7 +1,10 @@
-import HomeHeroSectionView from '@/components/bloks/HomeHeroSectionView';
-import { LogoCarouselView } from '@/components/bloks/LogoCarousel';
+import {
+  HomeHeroSectionView,
+  LogoCarouselView,
+  TabsItemView,
+  TabsView,
+} from '@/components/bloks/lazy';
 import PageSectionView from '@/components/bloks/PageSectionView';
-import { TabsItemView, TabsView } from '@/components/bloks/Tabs';
 import { RichText } from '@/components/rich-text/RichText';
 import { asMedia } from '@/lib/content/media';
 import { hasRichText } from '@/lib/content/richText';
