@@ -3,7 +3,7 @@ import type { Page } from '@adstia/types';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { blockLabel, insertable } from '@/components/studio/StudioBridge';
+import { blockLabel, insertable, linkTarget } from '@/components/studio/StudioBridge';
 import { HomeTemplate } from '@/components/templates/SitePageTemplate';
 import { collectBlockPaths } from '@/lib/studio/paths';
 
@@ -165,5 +165,28 @@ describe('insert points', () => {
     expect(insertable(marker('sections.1.paragraph#abc', 'block'))).toBe(false);
     expect(insertable(marker('heroSection', 'field'))).toBe(false);
     expect(insertable(marker('contentSections.0', 'field'))).toBe(false);
+  });
+});
+
+describe('linkTarget', () => {
+  const here = { origin: 'https://site.example', pathname: '/car-insurance' };
+  const at = (href: string) => linkTarget({ href }, here);
+
+  it('passes the site path of another page, without the preview token', () => {
+    expect(at('https://site.example/car-insurance/gap?studio-preview=abc&x=1#cost')).toBe(
+      '/car-insurance/gap?x=1#cost',
+    );
+    expect(at('https://site.example/')).toBe('/');
+  });
+
+  it('leaves anchors on this page to the browser', () => {
+    expect(at('https://site.example/car-insurance#faq')).toBe('here');
+  });
+
+  it('passes other sites whole, and drops what is not http(s)', () => {
+    expect(at('https://www.geico.com/auto/')).toBe('https://www.geico.com/auto/');
+    expect(at('mailto:help@site.example')).toBeNull();
+    expect(at('tel:+18005550100')).toBeNull();
+    expect(at('javascript:void(0)')).toBeNull();
   });
 });

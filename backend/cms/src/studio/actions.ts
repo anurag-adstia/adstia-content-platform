@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor, adminRoute } from '@/studio/lib/cms';
 import { docRefOf, type DocRef } from '@/studio/lib/docRef';
+import { pagePathOf } from '@/studio/lib/links';
 import type { PreviewResult } from '@/studio/lib/preview';
 import { openPreview } from '@/studio/lib/preview-server';
 import { infoOf, selectFor, type ReferenceInfo, type References } from '@/studio/lib/references';
@@ -15,6 +16,44 @@ import {
   toggleFavorite as toggleFavoriteIn,
   type Favorites,
 } from '@/studio/lib/sites';
+
+/** A page or author of a site, found by its address. */
+export interface PageAtPath {
+  id: number;
+  path: string;
+  collection: 'pages' | 'authors';
+}
+
+/**
+ * The page or author at `path` on a site, for a link clicked in the preview (studio.md §4.2).
+ * Pages match their latest draft's path, as the preview shows it. Read with the editor's access.
+ */
+export async function findPageAtPath(
+  siteId: number,
+  path: string,
+): Promise<{ ok: true; page: PageAtPath | null } | { ok: false; reason: 'signed-out' | 'failed' }> {
+  if (!Number.isSafeInteger(siteId) || typeof path !== 'string' || !path.startsWith('/')) {
+    return { ok: false, reason: 'failed' };
+  }
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, reason: 'signed-out' };
+  const wanted = pagePathOf(path.slice(0, 2048));
+  try {
+    for (const collection of ['pages', 'authors'] as const) {
+      const [doc] = await cms.findDocuments(collection, {
+        where: { and: [{ site: { equals: siteId } }, { path: { equals: wanted } }] },
+        select: ['path'],
+        limit: 1,
+      });
+      if (doc && typeof doc.id === 'number') {
+        return { ok: true, page: { id: doc.id, path: wanted, collection } };
+      }
+    }
+    return { ok: true, page: null };
+  } catch {
+    return { ok: false, reason: 'failed' };
+  }
+}
 
 /** Signs out through Payload's admin, which ends the session and clears its cookie. */
 export async function logout() {

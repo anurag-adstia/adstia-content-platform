@@ -1,14 +1,20 @@
 'use client';
 
-import { parseStudioMessage, type PreviewBlock, type PreviewMessage } from '@adstia/sdk';
+import {
+  parseStudioMessage,
+  PREVIEW_PARAM,
+  type PreviewBlock,
+  type PreviewMessage,
+} from '@adstia/sdk';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 /**
  * The preview side of click-to-edit (studio.md §4.2), rendered only in a studio preview.
  *
- * - Hovering a block outlines it and shows its name; clicking selects it and tells the studio,
- *   instead of following links (as in Storyblok's visual editor).
+ * - Hovering a block outlines it and shows its name; clicking selects it and tells the studio.
+ * - Clicking a link asks the studio to open it: another page of the site in the editor, any
+ *   other site in a new tab (as in Storyblok's visual editor). Anchors on this page scroll.
  * - The studio selects blocks (from its tree or breadcrumb) and asks for a refresh after saving.
  * - Messages go only to the studio's origin, and only the studio's origin is listened to.
  */
@@ -76,10 +82,16 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
         return;
       }
       if (isOwn(event.target)) return;
-      // Editing, not browsing: links do not navigate away from the page being edited. Other
-      // controls keep working (tabs, accordions), so content behind them can be reached.
-      if (event.target instanceof Element && event.target.closest('a[href]')) {
+      // Links: the studio opens them (this frame stays on the page being edited, whose draft
+      // its token shows). Other controls keep working (tabs, accordions).
+      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (anchor instanceof HTMLAnchorElement) {
+        const href = linkTarget(anchor);
+        if (href === 'here') return; // "#section" on this page: scroll, as on the site
         event.preventDefault();
+        event.stopPropagation();
+        if (href) post({ source: 'adstia-preview', type: 'link', href });
+        return;
       }
       const marker = markerAt(event.target);
       const block = marker && blockOf(marker);
@@ -156,6 +168,29 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
       {hovered && insertable(hovered) && <InsertPoints element={hovered} />}
     </>
   );
+}
+
+/**
+ * Where a clicked link goes, for the studio: a path on this site ("/car-insurance?x=1#a"),
+ * an absolute http(s) URL elsewhere, `'here'` for an anchor on this page, or null for links
+ * the preview ignores (mailto:, tel:, javascript:). The preview's own query (its token) is not
+ * part of a link to another page.
+ */
+export function linkTarget(
+  anchor: Pick<HTMLAnchorElement, 'href'>,
+  location: Pick<Location, 'origin' | 'pathname'> = window.location,
+): string | 'here' | null {
+  let url: URL;
+  try {
+    url = new URL(anchor.href);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  if (url.origin !== location.origin) return url.href;
+  if (url.pathname === location.pathname && url.hash) return 'here';
+  url.searchParams.delete(PREVIEW_PARAM);
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 /** "detailedCarrierCardItem" → "Detailed carrier card item". */
