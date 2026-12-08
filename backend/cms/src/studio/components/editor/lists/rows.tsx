@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { Floating } from '@/studio/components/shell/Floating';
 import { Icon } from '@/studio/components/shell/icons';
 import { cannotAdd } from '@/studio/lib/lists';
 
@@ -183,13 +184,16 @@ export function ActionMenu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent | globalThis.KeyboardEvent) => {
       if (
         event instanceof globalThis.KeyboardEvent
           ? event.key === 'Escape'
-          : !ref.current?.contains(event.target as Node)
+          : !ref.current?.contains(event.target as Node) &&
+            !menu.current?.contains(event.target as Node)
       ) {
         event.stopPropagation();
         setOpen(false);
@@ -227,6 +231,7 @@ export function ActionMenu({
   return (
     <div ref={ref} className="relative">
       <button
+        ref={button}
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -240,21 +245,22 @@ export function ActionMenu({
         <Icon name="dots" width={16} height={16} />
       </button>
       {open && (
-        <div
-          role="menu"
-          className={`absolute top-7 z-30 w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-lg ${
-            align === 'right' ? 'right-0' : 'left-0'
-          }`}
-        >
-          {item('Move up', '⌥↑', up)}
-          {item('Move down', '⌥↓', down)}
-          {item('Duplicate', `${mod}D`, duplicate)}
-          {copy && item('Copy', `${mod}C`, copy)}
-          {paste && item('Paste after', `${mod}V`, paste)}
-          {save && item('Save as section…', '', save)}
-          <div className="my-1 border-t border-slate-100" />
-          {item('Delete', '⌫', remove)}
-        </div>
+        <Floating anchor={button} floatingRef={menu} align={align}>
+          <div
+            role="menu"
+            aria-label={`More for ${label}`}
+            className="w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          >
+            {item('Move up', '⌥↑', up)}
+            {item('Move down', '⌥↓', down)}
+            {item('Duplicate', `${mod}D`, duplicate)}
+            {copy && item('Copy', `${mod}C`, copy)}
+            {paste && item('Paste after', `${mod}V`, paste)}
+            {save && item('Save as section…', '', save)}
+            <div className="my-1 border-t border-slate-100" />
+            {item('Delete', '⌫', remove)}
+          </div>
+        </Floating>
       )}
     </div>
   );

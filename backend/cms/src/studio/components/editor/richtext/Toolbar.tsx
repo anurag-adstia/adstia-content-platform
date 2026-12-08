@@ -13,42 +13,78 @@ import {
   $insertNodes,
   $isRangeSelection,
   $setSelection,
+  CAN_REDO_COMMAND,
+  CAN_UNDO_COMMAND,
+  COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
   FORMAT_TEXT_COMMAND,
   KEY_MODIFIER_COMMAND,
+  REDO_COMMAND,
+  UNDO_COMMAND,
   type BaseSelection,
   type LexicalNode,
+  type TextFormatType,
 } from 'lexical';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { newId, newRow } from '@/studio/lib/lists';
 import {
   $applyLink,
+  $clearFormatting,
   $currentBlockType,
-  $isBrandBlue,
+  $insertPlainText,
   $removeLink,
   $selectedLink,
+  $selectionColor,
   $setBlockType,
-  $toggleBrandBlue,
-  BRAND_BLUE,
+  $setColor,
+  TEXT_COLORS,
   type BlockType,
 } from '@/studio/lib/richtext/commands';
 import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
 import { referenceKey } from '@/studio/lib/references';
 import { fieldLabel } from '@/studio/lib/selection';
 
+import { Floating } from '@/studio/components/shell/Floating';
+
 import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
 import { useRichText } from './RichTextField';
 
+/** Text formats the toolbar turns on and off (the website renders each: RichText.tsx). */
+const FORMATS = [
+  'bold',
+  'italic',
+  'underline',
+  'strikethrough',
+  'superscript',
+  'subscript',
+  'code',
+  'highlight',
+] as const satisfies readonly TextFormatType[];
+type Format = (typeof FORMATS)[number];
+
 interface State {
   block: BlockType | null;
-  bold: boolean;
-  italic: boolean;
-  underline: boolean;
-  blue: boolean;
+  formats: Record<Format, boolean>;
+  /** The selection's colour (upper case), '' for none, null when mixed. */
+  color: string | null;
   link: LinkFields | null;
 }
+
+const NO_FORMATS = Object.fromEntries(FORMATS.map((format) => [format, false])) as Record<
+  Format,
+  boolean
+>;
+
+/** The ⋯ More menu's formats (studio-admin.md §20), with their usual shortcuts. */
+const MORE_FORMATS: { format: Format; label: string; keys?: string }[] = [
+  { format: 'strikethrough', label: 'Strikethrough', keys: '⌘⇧X' },
+  { format: 'superscript', label: 'Superscript' },
+  { format: 'subscript', label: 'Subscript' },
+  { format: 'code', label: 'Inline code' },
+  { format: 'highlight', label: 'Highlight' },
+];
 
 const BLOCK_TYPES: { value: Exclude<BlockType, 'bullet' | 'number'>; label: string }[] = [
   { value: 'paragraph', label: 'Paragraph' },
@@ -63,15 +99,16 @@ export function Toolbar() {
   const [editor] = useLexicalComposerContext();
   const { path, field } = useRichText();
   const { schema, pickBlock, select, references } = usePanel();
+  const { fullScreen, setFullScreen } = useRichText();
   const [state, setState] = useState<State>({
     block: null,
-    bold: false,
-    italic: false,
-    underline: false,
-    blue: false,
+    formats: NO_FORMATS,
+    color: '',
     link: null,
   });
+  const [history, setHistory] = useState({ undo: false, redo: false });
   const [open, setOpen] = useState<'link' | 'image' | null>(null);
+  const [menu, setMenu] = useState<'color' | 'more' | null>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -84,16 +121,67 @@ export function Toolbar() {
           if (!$isRangeSelection(selection)) return;
           setState({
             block: $currentBlockType(),
-            bold: selection.hasFormat('bold'),
-            italic: selection.hasFormat('italic'),
-            underline: selection.hasFormat('underline'),
-            blue: $isBrandBlue(),
+            formats: Object.fromEntries(
+              FORMATS.map((format) => [format, selection.hasFormat(format)]),
+            ) as Record<Format, boolean>,
+            color: $selectionColor(),
             link: $selectedLink()?.getFields() ?? null,
           });
         }),
       ),
     [editor],
   );
+  // Undo and redo are greyed out when there is nothing to undo or redo.
+  useEffect(() => {
+    const undo = editor.registerCommand(
+      CAN_UNDO_COMMAND,
+      (can) => {
+        setHistory((current) => ({ ...current, undo: can }));
+        return false;
+      },
+      COMMAND_PRIORITY_LOW,
+    );
+    const redo = editor.registerCommand(
+      CAN_REDO_COMMAND,
+      (can) => {
+        setHistory((current) => ({ ...current, redo: can }));
+        return false;
+      },
+      COMMAND_PRIORITY_LOW,
+    );
+    return () => {
+      undo();
+      redo();
+    };
+  }, [editor]);
+  // ⌘⇧X / Ctrl+Shift+X: strikethrough (B, I and U are Lexical's own).
+  useEffect(
+    () =>
+      editor.registerCommand(
+        KEY_MODIFIER_COMMAND,
+        (event) => {
+          if (!(event.metaKey || event.ctrlKey) || !event.shiftKey) return false;
+          if (event.key.toLowerCase() !== 'x') return false;
+          event.preventDefault();
+          editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough');
+          return true;
+        },
+        COMMAND_PRIORITY_NORMAL,
+      ),
+    [editor],
+  );
+
+  const format = (name: Format) => editor.dispatchCommand(FORMAT_TEXT_COMMAND, name);
+  const pastePlain = async () => {
+    remember();
+    setMenu(null);
+    const text = await navigator.clipboard?.readText?.().catch(() => null);
+    if (text === null || text === undefined) {
+      return setMessage('The browser did not allow reading the clipboard: press ⌘⇧V instead.');
+    }
+    atSaved(() => $insertPlainText(text));
+    editor.focus();
+  };
 
   /** Keep the selection: the form or picker takes the focus away from the text. */
   const remember = () => {
@@ -205,36 +293,73 @@ export function Toolbar() {
           {/* An h5 already in the content is kept and shown; new text offers h2 to h4. */}
           {state.block === 'h5' && <option value="h5">Heading 5</option>}
         </select>
-        <Tool
-          label="Bold (⌘B)"
-          pressed={state.bold}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'bold')}
-        >
+        <Tool label="Bold (⌘B)" pressed={state.formats.bold} onClick={() => format('bold')}>
           <b>B</b>
         </Tool>
-        <Tool
-          label="Italic (⌘I)"
-          pressed={state.italic}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'italic')}
-        >
+        <Tool label="Italic (⌘I)" pressed={state.formats.italic} onClick={() => format('italic')}>
           <i className="font-serif">I</i>
         </Tool>
         <Tool
           label="Underline (⌘U)"
-          pressed={state.underline}
-          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'underline')}
+          pressed={state.formats.underline}
+          onClick={() => format('underline')}
         >
           <u>U</u>
         </Tool>
-        <Tool
-          label="Brand blue"
-          pressed={state.blue}
-          onClick={() => editor.update(() => $toggleBrandBlue())}
+        <Popover
+          label="Text colour"
+          open={menu === 'color'}
+          onToggle={(on) => setMenu(on ? 'color' : null)}
+          pressed={Boolean(state.color)}
+          button={
+            <span className="flex flex-col items-center leading-none">
+              <span className="text-sm font-bold">A</span>
+              <span
+                className="mt-0.5 h-1 w-4 rounded-sm"
+                style={{ background: state.color || '#1e293b' }}
+              />
+            </span>
+          }
         >
-          <span className="font-bold" style={{ color: BRAND_BLUE }}>
-            A
-          </span>
-        </Tool>
+          <div role="menu" aria-label="Text colour" className="grid w-44 grid-cols-4 gap-1.5 p-2">
+            {TEXT_COLORS.map((color) => (
+              <button
+                key={color.value}
+                type="button"
+                role="menuitemradio"
+                aria-checked={state.color === color.value}
+                title={color.label}
+                aria-label={color.label}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  editor.update(() => $setColor(color.value));
+                  setMenu(null);
+                }}
+                className={`size-8 rounded border ${
+                  state.color === color.value
+                    ? 'border-slate-900 ring-2 ring-teal-600'
+                    : 'border-slate-200'
+                }`}
+                style={{ background: color.value }}
+              />
+            ))}
+            <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={state.color === ''}
+              title="No colour"
+              aria-label="No colour"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                editor.update(() => $setColor(null));
+                setMenu(null);
+              }}
+              className="flex size-8 items-center justify-center rounded border border-slate-200 text-xs text-slate-500"
+            >
+              ⌀
+            </button>
+          </div>
+        </Popover>
         <Tool label="Link (⌘K)" pressed={state.link !== null || open === 'link'} onClick={openLink}>
           <span className="text-xs font-semibold underline">Link</span>
         </Tool>
@@ -253,29 +378,96 @@ export function Toolbar() {
         >
           <span className="text-xs">1. List</span>
         </Tool>
-        <Tool
-          label="Horizontal line"
-          onClick={() => editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)}
-        >
-          <span className="text-xs">―</span>
-        </Tool>
-        <Divider />
-        <Tool
-          label="Image"
-          pressed={open === 'image'}
-          onClick={() => {
-            remember();
-            setOpen(open === 'image' ? null : 'image');
-          }}
-        >
-          <span className="text-xs">Image</span>
-        </Tool>
         {(field.blocks?.length ?? 0) > 0 && (
           <Tool label="Add a block at the cursor" onClick={insertBlock}>
             <span className="text-xs font-semibold text-teal-800">+ Block</span>
           </Tool>
         )}
+        <Popover
+          label="More text tools"
+          open={menu === 'more'}
+          onToggle={(on) => setMenu(on ? 'more' : null)}
+          pressed={MORE_FORMATS.some(({ format: name }) => state.formats[name])}
+          button={<span className="text-xs font-semibold">⋯ More</span>}
+        >
+          <div role="menu" aria-label="More text tools" className="w-56 py-1">
+            {MORE_FORMATS.map(({ format: name, label, keys }) => (
+              <MenuItem
+                key={name}
+                checked={state.formats[name]}
+                keys={keys}
+                onClick={() => {
+                  format(name);
+                  setMenu(null);
+                }}
+              >
+                {label}
+              </MenuItem>
+            ))}
+            <hr className="my-1 border-slate-100" />
+            <MenuItem
+              onClick={() => {
+                editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined);
+                setMenu(null);
+              }}
+            >
+              Horizontal line
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                remember();
+                setMenu(null);
+                setOpen('image');
+              }}
+            >
+              Image…
+            </MenuItem>
+            <hr className="my-1 border-slate-100" />
+            <MenuItem
+              onClick={() => {
+                editor.update(() => $clearFormatting());
+                setMenu(null);
+              }}
+            >
+              Clear formatting
+            </MenuItem>
+            <MenuItem keys="⌘⇧V" onClick={() => void pastePlain()}>
+              Paste as plain text
+            </MenuItem>
+          </div>
+        </Popover>
+        <span className="ml-auto flex items-center">
+          <Tool
+            label="Undo (⌘Z)"
+            disabled={!history.undo}
+            onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
+          >
+            <span className="text-sm">↶</span>
+          </Tool>
+          <Tool
+            label="Redo (⌘⇧Z)"
+            disabled={!history.redo}
+            onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
+          >
+            <span className="text-sm">↷</span>
+          </Tool>
+          {setFullScreen && (
+            <Tool
+              label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen'}
+              pressed={fullScreen}
+              onClick={() => {
+                setFullScreen(!fullScreen);
+                editor.focus();
+              }}
+            >
+              <span className="text-sm">{fullScreen ? '⤡' : '⤢'}</span>
+            </Tool>
+          )}
+        </span>
       </div>
+      {message && open === null && (
+        <p className="border-t border-slate-100 px-2 py-1 text-xs text-red-700">{message}</p>
+      )}
 
       {linkTarget !== null && open !== 'link' && (
         <div className="flex items-center gap-2 border-t border-slate-100 bg-slate-50 px-2 py-1 text-xs">
@@ -339,11 +531,13 @@ function insertAtCursor(node: LexicalNode) {
 function Tool({
   label,
   pressed,
+  disabled,
   onClick,
   children,
 }: {
   label: string;
   pressed?: boolean;
+  disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -353,14 +547,97 @@ function Tool({
       title={label}
       aria-label={label}
       aria-pressed={pressed}
+      disabled={disabled}
       // Keep the text's selection: a toolbar click must not take the focus first.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={`min-w-7 rounded px-1.5 py-1 text-sm ${
         pressed ? 'bg-teal-100 text-teal-900' : 'text-slate-700 hover:bg-slate-100'
-      }`}
+      } disabled:text-slate-300 disabled:hover:bg-transparent`}
     >
       {children}
+    </button>
+  );
+}
+
+/** A toolbar button that opens a small menu below it; a click outside closes it. */
+function Popover({
+  label,
+  open,
+  onToggle,
+  pressed,
+  button,
+  children,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+  pressed?: boolean;
+  button: ReactNode;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (!ref.current?.contains(target) && !panel.current?.contains(target)) onToggle(false);
+    };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open, onToggle]);
+  return (
+    <span ref={ref} className="relative">
+      <button
+        ref={anchor}
+        type="button"
+        title={label}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => onToggle(!open)}
+        className={`min-w-7 rounded px-1.5 py-1 text-sm ${
+          pressed || open ? 'bg-teal-100 text-teal-900' : 'text-slate-700 hover:bg-slate-100'
+        }`}
+      >
+        {button}
+      </button>
+      {open && (
+        <Floating anchor={anchor} floatingRef={panel}>
+          <div className="rounded-lg border border-slate-200 bg-white shadow-lg">{children}</div>
+        </Floating>
+      )}
+    </span>
+  );
+}
+
+function MenuItem({
+  checked,
+  keys,
+  onClick,
+  children,
+}: {
+  checked?: boolean;
+  keys?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      aria-checked={checked}
+      // Keep the text's selection, as the toolbar's buttons do.
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50"
+    >
+      <span className="w-3 text-teal-700">{checked ? '✓' : ''}</span>
+      <span className="flex-1">{children}</span>
+      {keys && <kbd className="text-[11px] text-slate-400">{keys}</kbd>}
     </button>
   );
 }
