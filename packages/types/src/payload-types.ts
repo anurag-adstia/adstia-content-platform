@@ -899,9 +899,9 @@ export interface ContentSectionBlock {
  */
 export interface CarrierCardWrapperBlock {
   /**
-   * Cards per row on wide screens. One per row on phones. Empty: 1.
+   * Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.
    */
-  cardGrid?: ('1' | '2' | '3' | '4') | null;
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
   /**
    * Of the headline and description.
    */

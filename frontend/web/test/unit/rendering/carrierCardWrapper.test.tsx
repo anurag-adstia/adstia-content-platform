@@ -32,6 +32,14 @@ describe('CarrierCardWrapperView layout', () => {
     expect(html({ cardGrid: '4' })).toContain('md:grid-cols-2 lg:grid-cols-4');
   });
 
+  it('Auto wraps cards in a row, each in an item that grows from 18rem', () => {
+    const markup = html({ cardGrid: 'auto' });
+    expect(markup).toContain('<div class="mb-4 flex flex-wrap gap-6">');
+    expect(markup.match(/<div class="min-w-0 flex-\[1_1_18rem\]">/g)).toHaveLength(3);
+    expect(markup).toContain('<div class="min-w-0 flex-[1_1_18rem]"><div>card 1</div></div>');
+    expect(markup).not.toContain('grid');
+  });
+
   it('aligns the headline and description', () => {
     expect(html({ textAlign: 'center' })).toContain(
       '<h2 class="text-center">Top picks</h2><p class="text-center">Compared.</p>',

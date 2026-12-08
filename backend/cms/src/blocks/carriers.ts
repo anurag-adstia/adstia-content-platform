@@ -8,6 +8,18 @@ import { carrierConfigField, listItemsField } from '../fields/shared';
 import { CARRIER_CARD_BLOCK_SLUGS } from '@adstia/blocks';
 import { studioFilter } from '../lib/studioFilter';
 
+/**
+ * Columns of Carrier Cards: Auto (a wrapping row: cards of at least ~18rem share each row), or a
+ * fixed 1 to 4. Its own list, not GRID_COLS: the Cards block shares that one and has no Auto.
+ */
+const CARRIER_CARD_COLUMN_OPTIONS = [
+  { label: 'Auto (fit to space)', value: 'auto' },
+  ...gridColOptions.map(({ value }) => ({
+    label: `${value} column${value === '1' ? '' : 's'}`,
+    value,
+  })),
+];
+
 export const CarrierCardWrapper: Block = {
   slug: 'carrierCardWrapper',
   dbName: blockDbName('carrier_cards'),
@@ -22,10 +34,11 @@ export const CarrierCardWrapper: Block = {
           label: 'Columns',
           type: 'select',
           enumName: fittedEnumName('card_grid'),
-          options: gridColOptions,
+          options: CARRIER_CARD_COLUMN_OPTIONS,
           admin: {
             width: '50%',
-            description: 'Cards per row on wide screens. One per row on phones. Empty: 1.',
+            description:
+              'Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.',
           },
         },
         {

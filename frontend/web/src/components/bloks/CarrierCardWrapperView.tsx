@@ -9,7 +9,17 @@ export const CARRIER_CARD_FALLBACK = (
 );
 
 /**
- * Cards per row: one on phones, then up to the chosen number. Literal class names, so Tailwind
+ * Auto: a wrapping row. Each card gets an item of at least 18rem that grows to share the row, so
+ * as many fit as the space allows (one per row on phones) and the rest wrap. Small cards cap
+ * their own width and centre themselves in their item, so a lone card in the last row does not
+ * stretch; wide cards (detailed, comparison) use what they get. The item is our own element:
+ * a card's root may sit inside a `display: contents` studio marker, which takes no flex sizing.
+ */
+const AUTO_ROW = 'mb-4 flex flex-wrap gap-6';
+const AUTO_ITEM = 'min-w-0 flex-[1_1_18rem]';
+
+/**
+ * Fixed columns: one on phones, then up to the chosen number. Literal class names, so Tailwind
  * keeps them. Unset or 1 is the single column the block always had (no gap, as before).
  */
 const GRID_CLASSES = {
@@ -21,7 +31,7 @@ const GRID_CLASSES = {
 
 const TEXT_ALIGN_CLASSES = { left: undefined, center: 'text-center', right: 'text-right' } as const;
 
-/** carrierCardWrapper: an optional heading and intro, then the cards in 1 to 4 columns. */
+/** carrierCardWrapper: an optional heading and intro, then the cards: Auto, or 1 to 4 columns. */
 export default function CarrierCardWrapperView({
   editable = {},
   headline,
@@ -33,7 +43,7 @@ export default function CarrierCardWrapperView({
   editable?: Record<string, string>;
   headline?: string | null;
   description?: string | null;
-  cardGrid?: keyof typeof GRID_CLASSES | null;
+  cardGrid?: keyof typeof GRID_CLASSES | 'auto' | null;
   textAlign?: keyof typeof TEXT_ALIGN_CLASSES | null;
   cards: CarrierCardSlot[];
 }) {
@@ -43,13 +53,23 @@ export default function CarrierCardWrapperView({
       {headline && <h2 className={align}>{headline}</h2>}
       {description && <p className={align}>{description}</p>}
 
-      <div className={GRID_CLASSES[cardGrid ?? '1'] ?? GRID_CLASSES['1']}>
-        {cards.map(({ key, node }) => (
-          <Suspense key={key} fallback={CARRIER_CARD_FALLBACK}>
-            {node}
-          </Suspense>
-        ))}
-      </div>
+      {cardGrid === 'auto' ? (
+        <div className={AUTO_ROW}>
+          {cards.map(({ key, node }) => (
+            <div key={key} className={AUTO_ITEM}>
+              <Suspense fallback={CARRIER_CARD_FALLBACK}>{node}</Suspense>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={GRID_CLASSES[cardGrid ?? '1'] ?? GRID_CLASSES['1']}>
+          {cards.map(({ key, node }) => (
+            <Suspense key={key} fallback={CARRIER_CARD_FALLBACK}>
+              {node}
+            </Suspense>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
