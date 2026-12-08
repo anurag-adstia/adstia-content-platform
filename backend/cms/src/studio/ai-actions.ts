@@ -2,14 +2,15 @@
 
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
+import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
-import type { AiAssistAnswer, AiPagePlan, AiResult } from '@/studio/lib/ai/types';
+import type { AiAssistAnswer, AiPageEdit, AiPagePlan, AiResult } from '@/studio/lib/ai/types';
 import { actionEditor } from '@/studio/lib/cms';
 import { getSchema } from '@/studio/lib/schema-server';
 
 /**
- * AI server actions (docs/architecture/studio-ai.md §3–§5). Each checks the STUDIO_AI switch
+ * AI server actions (docs/architecture/studio-ai.md §3–§6). Each checks the STUDIO_AI switch
  * and the editor's session first; the page is created with the editor's own session, so the
  * CMS checks access as for any new page.
  */
@@ -113,6 +114,26 @@ export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAss
       },
       sample: provider.sample,
     };
+  } catch {
+    return { ok: false, message: FAILED };
+  }
+}
+
+/**
+ * The AI tab (§6): proposed changes to the texts sent, and new sections. Nothing is saved here:
+ * the editor reviews them, and applies the ones chosen as edits.
+ */
+export async function editPageWithAi(
+  request: unknown,
+): Promise<AiResult<AiPageEdit & { dropped: number }>> {
+  if (!aiEnabled()) return { ok: false, message: OFF };
+  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const checked = checkEdit(request);
+  if (!checked.ok) return checked;
+  const provider = aiProvider();
+  try {
+    const answer = await provider.editPage(checked.value);
+    return { ok: true, data: tidyEdit(answer, checked.value), sample: provider.sample };
   } catch {
     return { ok: false, message: FAILED };
   }

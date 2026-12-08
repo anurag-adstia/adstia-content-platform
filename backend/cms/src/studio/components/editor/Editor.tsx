@@ -22,6 +22,10 @@ import {
   folderOfPath,
   listKeyOf,
 } from '@/studio/lib/content';
+import { planApply } from '@/studio/lib/ai/apply';
+import { articleSectionsOf } from '@/studio/lib/ai/build';
+import { collectTexts, sectionPlaceOf, type EditTarget } from '@/studio/lib/ai/edit';
+import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
 import type { EditedCollection } from '@/studio/lib/docRef';
 import { rowOf } from '@/studio/lib/lists';
@@ -37,6 +41,7 @@ import {
 import { blockLists, buildTree, insertPointFor, listFieldAt } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
 
+import { AiTab } from './AiTab';
 import { Breadcrumb } from './Breadcrumb';
 import { ContentDrawer } from './chrome/ContentDrawer';
 import { HistoryPanel } from './chrome/HistoryPanel';
@@ -453,6 +458,26 @@ export function Editor({
       ? { listPath: row.list, field, index: row.index, length: rows.length }
       : null;
   })();
+  /** ✨ and the AI tab: pages and authors, when AI is on (studio-ai.md §5, §6). */
+  const aiCollection =
+    ai && (collection === 'pages' || collection === 'authors') ? collection : null;
+  const aiSectionPlace = sectionPlaceOf(doc, selected);
+  /** The AI tab's chosen changes, applied as edits with one Undo. */
+  const applyAi = (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => {
+    const current = draft.current();
+    const plan = planApply(schema, current, changes, targets, sectionPlaceOf(current, selected));
+    if (plan.steps.length === 0) return plan;
+    const before = new Map(plan.topKeys.map((key) => [key, current[key] ?? null]));
+    for (const step of plan.steps) {
+      if (step.kind === 'set') draft.setValue(step.path, step.value);
+      else draft.changeList(step.listPath, step.list, step.map);
+    }
+    offerUndo(`Applied ${plan.applied} AI change${plan.applied === 1 ? '' : 's'}.`, () => {
+      for (const [key, value] of before) draft.setValue(key, value);
+    });
+    if (plan.firstSection) select(plan.firstSection);
+    return plan;
+  };
   const context: PanelContext = {
     schema,
     doc,
@@ -465,19 +490,18 @@ export function Editor({
     pickBlock,
     touched: draft.touched,
     serverErrors: draft.serverErrorMap,
-    ai:
-      ai && (collection === 'pages' || collection === 'authors')
-        ? {
-            collection,
-            page: () => pageSummary(draft.current(), templateLabel),
-            place:
-              selection.crumbs
-                .slice(1)
-                .map((crumb) => crumb.label)
-                .join(' › ') || 'Page',
-            offerUndo,
-          }
-        : null,
+    ai: aiCollection
+      ? {
+          collection: aiCollection,
+          page: () => pageSummary(draft.current(), templateLabel),
+          place:
+            selection.crumbs
+              .slice(1)
+              .map((crumb) => crumb.label)
+              .join(' › ') || 'Page',
+          offerUndo,
+        }
+      : null,
   };
   const width = DEVICES[device].width;
 
@@ -488,7 +512,9 @@ export function Editor({
         ? 'Info'
         : tab === 'history'
           ? 'History'
-          : 'Page settings';
+          : tab === 'ai'
+            ? 'AI'
+            : 'Page settings';
 
   /** History: a version becomes the current draft, then the page is loaded again. */
   const restore = async (versionId: number) => {
@@ -949,6 +975,33 @@ export function Editor({
                     onRestore={restore}
                   />
                 )}
+                {aiCollection && (
+                  // Kept while another tab is open: a review is not lost by a look at Edit.
+                  <div hidden={tab !== 'ai'}>
+                    <AiTab
+                      selection={
+                        target.path !== null
+                          ? {
+                              path: target.path,
+                              // Which one: "Content Section 2".
+                              label: selectedRow ? `${title} ${selectedRow.index + 1}` : title,
+                            }
+                          : null
+                      }
+                      collectTexts={(scope) =>
+                        collectTexts(schema, draft.current(), scope, aiCollection)
+                      }
+                      page={() => pageSummary(draft.current(), templateLabel)}
+                      canAddSections={aiCollection === 'pages' && articleSectionsOf(schema).ok}
+                      sectionPlace={
+                        aiSectionPlace.kind === 'list' && aiSectionPlace.after
+                          ? `after the selected section`
+                          : 'at the end'
+                      }
+                      onApply={applyAi}
+                    />
+                  </div>
+                )}
                 {tab === 'info' && (
                   <InfoPanel
                     siteId={site.id}
@@ -971,7 +1024,7 @@ export function Editor({
             aria-orientation="vertical"
             className="flex w-14 shrink-0 flex-col items-center gap-1 border-l border-slate-200 bg-white py-3"
           >
-            {RIGHT_TABS.map((entry) => (
+            {(aiCollection ? [...RIGHT_TABS, AI_TAB] : RIGHT_TABS).map((entry) => (
               <RailButton
                 key={entry.key}
                 icon={entry.icon}
@@ -1008,7 +1061,7 @@ const STATE_CHIP = {
   draft: { label: 'Draft', tone: 'bg-slate-100 text-slate-700' },
 } as const;
 
-type RightTab = 'edit' | 'info' | 'history' | 'config';
+type RightTab = 'edit' | 'info' | 'history' | 'config' | 'ai';
 
 const RIGHT_TABS: { key: RightTab; label: string; icon: IconName }[] = [
   { key: 'edit', label: 'Edit', icon: 'pencil' },
@@ -1016,6 +1069,13 @@ const RIGHT_TABS: { key: RightTab; label: string; icon: IconName }[] = [
   { key: 'history', label: 'History', icon: 'history' },
   { key: 'config', label: 'Config', icon: 'settings' },
 ];
+
+/** The AI tab (studio-ai.md §6), after Config when AI is on. */
+const AI_TAB: { key: RightTab; label: string; icon: IconName } = {
+  key: 'ai',
+  label: 'AI',
+  icon: 'sparkles',
+};
 
 const SHORTCUTS: [string, string][] = [
   ['Esc', 'Select the parent'],

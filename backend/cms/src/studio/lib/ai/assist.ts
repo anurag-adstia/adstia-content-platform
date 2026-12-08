@@ -63,6 +63,10 @@ const wordsOf = (name: string) =>
 
 const isDataField = (name: string) => wordsOf(name).some((word) => DATA_WORDS.has(word));
 
+/** A heading-like field: its name ends in heading, title or headline (not the SEO title). */
+export const isHeadingField = (name: string) =>
+  !name.startsWith('meta') && /^(heading|title|headline)$/.test(wordsOf(name).at(-1) ?? '');
+
 /** Whether ✨ is offered on this field (pages and authors only: the caller decides that). */
 export function assistable(
   field: StudioField,
@@ -73,6 +77,8 @@ export function assistable(
   if (field.type === 'text' ? field.hasMany : field.type !== 'textarea') return false;
   // The page's name is prose (its title); any other name is a person's, a file's or a company's.
   if (field.name === 'name') return collection === 'pages' && path === 'name';
+  // A table cell or similar: data, however it reads.
+  if (field.name === 'value') return false;
   return !isDataField(field.name);
 }
 

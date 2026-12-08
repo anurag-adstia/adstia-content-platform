@@ -7,18 +7,13 @@ import {
   type AiPageContent,
   type AiPagePlan,
   type AiPlannedSection,
-  type AiProvider,
   type AiSectionContent,
 } from './types';
 
 /**
  * Sample answers until the AI backend exists (studio-ai.md §3). Deterministic: the same brief
- * gives the same plan, so the flow can be tested. The delay stands in for a model's latency.
+ * gives the same plan, so the flow can be tested. mock-provider.ts adds a model's latency.
  */
-
-const DEFAULT_DELAY_MS = 900;
-
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const SMALL_WORDS = new Set([
   'a',
@@ -59,7 +54,7 @@ export function clip(text: string, max: number): string {
   return whole.replace(/[\s,.;:–—-]+$/, '') || cut;
 }
 
-const year = () => new Date().getFullYear();
+export const year = () => new Date().getFullYear();
 
 export function mockPlan(brief: AiPageBrief): AiPagePlan {
   const topic = titleCase(brief.topic);
@@ -131,7 +126,7 @@ export function mockPlan(brief: AiPageBrief): AiPagePlan {
   };
 }
 
-function mockSection(brief: AiPageBrief, section: AiPlannedSection): AiSectionContent {
+export function mockSection(brief: AiPageBrief, section: AiPlannedSection): AiSectionContent {
   const topic = brief.topic.trim().toLowerCase();
   const audience = brief.audience.trim() || 'drivers';
   const paragraphs = [
@@ -237,7 +232,7 @@ const upperFirst = (text: string) => (text ? text[0]!.toUpperCase() + text.slice
 const lowerFirst = (text: string) =>
   // "Car insurance…" → "car insurance…", but "SR-22…" and "I…" stay.
   /^[A-Z][a-z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
-const bare = (text: string) => text.replace(/[\s.!?:;,]+$/, '');
+export const bare = (text: string) => text.replace(/[\s.!?:;,]+$/, '');
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`);
 
 /** Spacing, doubled words, "i", capitals after a full stop, a closing full stop in prose. */
@@ -389,25 +384,5 @@ export function mockAssist(request: AiAssistRequest): AiAssistAnswer {
       const fitted = limit ? clip(option, limit) : option;
       return prose ? fitted : upperFirst(fitted);
     }),
-  };
-}
-
-export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
-  return {
-    sample: true,
-    async planPage(brief) {
-      await wait(delayMs);
-      return mockPlan(brief);
-    },
-    async writePage(brief, plan) {
-      // Writing takes longer than planning, as it will with a model.
-      await wait(delayMs * 1.5);
-      return mockContent(brief, plan);
-    },
-    async assistText(request) {
-      // One field: quicker than a page.
-      await wait(delayMs * 0.6);
-      return mockAssist(request);
-    },
   };
 }

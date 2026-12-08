@@ -4,9 +4,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildStudioSchema } from '../lib/studioSchema';
 import { makeSite, testPayload } from '../../test/helpers';
 import { buildArticlePage } from './lib/ai/build';
+import { planApply } from './lib/ai/apply';
+import { collectTexts, sectionPlaceOf, tidyEdit } from './lib/ai/edit';
+import { mockEdit } from './lib/ai/mock-edit';
 import { mockContent, mockPlan } from './lib/ai/mock';
 import { AI_SECTION_KINDS, type AiPageBrief } from './lib/ai/types';
 import { collectRichText, firstDifference, roundTrip } from './lib/richtext/serialize';
+import { setIn } from './lib/values';
 
 /**
  * New page with AI (docs/architecture/studio-ai.md §8): what the builder makes from a plan is
@@ -100,5 +104,73 @@ describe('an AI draft when the schema does not allow a block', () => {
 
     const built = buildArticlePage(narrowed, plan, content);
     expect(built.skipped).toEqual([expect.stringContaining('faq')]);
+  });
+});
+
+describe('the AI tab on a real page', () => {
+  it('applies text, heading and section changes that Payload saves as published', () => {
+    const schema = buildStudioSchema(payload.config);
+    const plan = mockPlan(brief('insurance'));
+    const built = buildArticlePage(schema, plan, mockContent(brief('insurance'), plan));
+    const doc: Record<string, unknown> = {
+      ...built.fields,
+      name: plan.name,
+      template: 'insurance',
+    };
+
+    const { texts, targets } = collectTexts(schema, doc, null, 'pages');
+    // The section headings (H2 in rich text) are offered, as are the SEO fields.
+    expect(texts.filter((text) => text.heading).map((text) => text.text)).toEqual(
+      expect.arrayContaining(plan.sections.map((section) => section.heading)),
+    );
+    expect(texts.map((text) => text.label)).toEqual(
+      expect.arrayContaining(['Meta Title', 'Meta Description']),
+    );
+
+    const answer = mockEdit({
+      instruction: 'Add an FAQ section and shorten all headings',
+      scope: 'Whole page',
+      page: { name: plan.name, type: 'Insurance guide', heading: '', description: '' },
+      texts,
+      canAddSections: true,
+    });
+    const { changes } = tidyEdit(answer, {
+      instruction: 'x',
+      scope: 'Whole page',
+      page: { name: '', type: '', heading: '', description: '' },
+      texts,
+      canAddSections: true,
+    });
+    expect(changes.some((change) => change.kind === 'section')).toBe(true);
+    expect(changes.some((change) => change.kind === 'text')).toBe(true);
+
+    const result = planApply(schema, doc, changes, targets, sectionPlaceOf(doc, null));
+    expect(result.stale).toBe(0);
+    expect(result.skipped).toEqual([]);
+    expect(result.applied).toBe(changes.length);
+    let next = doc;
+    for (const step of result.steps) {
+      next = setIn(
+        next,
+        step.kind === 'set' ? step.path : step.listPath,
+        step.kind === 'set' ? step.value : step.list,
+      );
+    }
+    const sections = (next.contentSections as { contentSection: unknown[] }[])[0]!.contentSection;
+    expect(sections).toHaveLength(plan.sections.length + 1);
+    expect(result.firstSection).toBe(`contentSections.0.contentSection.${plan.sections.length}`);
+
+    for (const { where, value } of collectRichText(next, 'page')) {
+      expect(firstDifference(value, roundTrip(value)), where).toBeNull();
+    }
+    return payload
+      .create({
+        collection: 'pages',
+        data: { ...next, name: 'AI tab page', site, _status: 'published' } as never,
+        overrideAccess: true,
+      })
+      .then((page) =>
+        expect(page.contentSections?.[0]?.contentSection).toHaveLength(sections.length),
+      );
   });
 });

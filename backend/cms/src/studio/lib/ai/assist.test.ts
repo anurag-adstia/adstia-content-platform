@@ -30,7 +30,15 @@ describe('which fields get ✨', () => {
       expect(assistable(text(name), name, 'pages'), name).toBe(true);
     }
     expect(assistable({ type: 'textarea', name: 'shortBio' }, 'shortBio', 'authors')).toBe(true);
-    for (const name of ['url', 'ctaUrl', 'anchor', 'clarityProjectId', 'postalCode', 'telephone']) {
+    for (const name of [
+      'url',
+      'ctaUrl',
+      'anchor',
+      'clarityProjectId',
+      'postalCode',
+      'telephone',
+      'value',
+    ]) {
       expect(assistable(text(name), name, 'pages'), name).toBe(false);
     }
   });

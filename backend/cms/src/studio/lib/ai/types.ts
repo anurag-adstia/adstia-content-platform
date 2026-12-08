@@ -114,6 +114,43 @@ export interface AiAssistAnswer {
   options: string[];
 }
 
+/** A text the AI tab may change (§6). `id` is opaque ("t1"): the browser maps it to a field. */
+export interface AiEditText {
+  id: string;
+  label: string;
+  /** Where it is ("Content section 2 › Content"). */
+  place: string;
+  text: string;
+  multiline: boolean;
+  /** A heading (a heading field, or a heading in rich text). */
+  heading: boolean;
+  maxLength?: number;
+}
+
+export interface AiPageEditRequest {
+  instruction: string;
+  /** "Whole page", or the selected block's name. */
+  scope: string;
+  page: AiAssistRequest['page'];
+  texts: AiEditText[];
+  /** Whether new article sections can be added here. */
+  canAddSections: boolean;
+}
+
+export type AiPageEditChange =
+  | { kind: 'text'; id: string; text: string }
+  | {
+      kind: 'section';
+      section: { kind: AiSectionKind; heading: string };
+      content: Omit<AiSectionContent, 'id'>;
+    };
+
+export interface AiPageEdit {
+  changes: AiPageEditChange[];
+  /** Anything the AI wants the editor to know (shown above the changes). */
+  note?: string;
+}
+
 /** The AI backend, as the studio sees it. Today the mock (mock.ts); later the real one. */
 export interface AiProvider {
   /** Whether answers are samples (the mock): the UI labels them. */
@@ -121,6 +158,7 @@ export interface AiProvider {
   planPage(brief: AiPageBrief): Promise<AiPagePlan>;
   writePage(brief: AiPageBrief, plan: AiPagePlan): Promise<AiPageContent>;
   assistText(request: AiAssistRequest): Promise<AiAssistAnswer>;
+  editPage(request: AiPageEditRequest): Promise<AiPageEdit>;
 }
 
 /** What an AI server action returns to the browser. */
