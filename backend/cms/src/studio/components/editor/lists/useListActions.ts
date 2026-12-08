@@ -40,6 +40,8 @@ type Data = Record<string, unknown>;
 export interface ListActions {
   /** Add at `at`: an array row at once; for a blocks field, the picker opens first. */
   add: (listPath: string, at: number) => void;
+  /** Add a blank row to a list of rows (the row chooser's Blank), and select it. */
+  insertBlank: (listPath: string, at: number) => void;
   /** Add a block chosen in the picker, and select it. */
   insertBlock: (listPath: string, at: number, blockType: string) => void;
   move: (listPath: string, from: number, to: number) => void;
@@ -54,8 +56,10 @@ export interface ListActions {
   pasteProblem: (listPath: string) => string | null;
   /** Insert a copy of `thing` (a saved section, §19.2) at `at`; selected; Undo offered. */
   place: (listPath: string, at: number, thing: CopiedThing, label: string) => void;
-  /** The block or row at `index` as a thing to keep (for Save as section), or null. */
+  /** The block or row at `index` as a thing to keep, or null. */
   thingAt: (listPath: string, index: number) => CopiedThing | null;
+  /** Save as section… (§19.2): opens the editor's dialog for this block or row. */
+  saveAs: (listPath: string, index: number) => void;
   /**
    * Blocks embedded in rich text (milestone 5), by the text field's path and the block's id.
    * Inserting happens in the text editor, at the cursor.
@@ -65,6 +69,7 @@ export interface ListActions {
     duplicate: (fieldPath: string, id: string) => void;
     remove: (fieldPath: string, id: string) => void;
     copy: (fieldPath: string, id: string) => void;
+    saveAs: (fieldPath: string, id: string) => void;
   };
 }
 
@@ -91,6 +96,8 @@ export function useListActions({
   inform,
   siteId,
   pageName,
+  openSave,
+  chooseRow,
 }: {
   schema: StudioSchema;
   /** The page's values as of now. */
@@ -108,6 +115,13 @@ export function useListActions({
   siteId: number | null;
   /** The page's name now, said where a copied block came from. */
   pageName: () => string;
+  /** Opens Save as section for a block or row (§19.2). */
+  openSave?: (thing: CopiedThing) => void;
+  /**
+   * Adding to a list of rows: opens a chooser (blank, paste, saved sections) and returns true
+   * when there is something to choose; false adds a blank row at once (§19.2).
+   */
+  chooseRow?: (listPath: string, at: number, field: StudioField) => boolean;
 }): ListActions {
   const selectedRef = useRef(selected);
   useEffect(() => {
@@ -154,6 +168,14 @@ export function useListActions({
             shape: listShape(field),
             label: field.labels?.singular ?? fieldLabel(field),
           };
+    /** The data of the block `id` in a rich-text field, or null. */
+    const textBlock = (fieldPath: string, id: string) => {
+      const value = getIn(current(), fieldPath) as { root?: { children?: Data[] } } | undefined;
+      const node = value?.root?.children?.[textBlockIndex(value, id)];
+      return node && typeof node.fields === 'object' && node.fields
+        ? (node.fields as Data & { blockType: string })
+        : null;
+    };
     const problemAt = (listPath: string) => {
       const target = listAt(listPath);
       if (!target || siteId === null) return 'Blocks cannot be pasted here.';
@@ -195,7 +217,15 @@ export function useListActions({
         const target = listAt(listPath);
         if (!target) return;
         if (target.field.type === 'blocks') openPicker(listPath, at);
-        else insert(listPath, at, newRow(schema, target.field));
+        else if (!chooseRow?.(listPath, at, target.field)) {
+          insert(listPath, at, newRow(schema, target.field));
+        }
+      },
+      insertBlank: (listPath, at) => {
+        const target = listAt(listPath);
+        if (target && target.field.type !== 'blocks') {
+          insert(listPath, at, newRow(schema, target.field));
+        }
       },
       insertBlock: (listPath, at, blockType) => {
         const target = listAt(listPath);
@@ -233,6 +263,11 @@ export function useListActions({
         const row = target?.rows[index];
         return target && row ? thingOf(target.field, structuredClone(row)) : null;
       },
+      saveAs: (listPath, index) => {
+        const target = listAt(listPath);
+        const row = target?.rows[index];
+        if (target && row) openSave?.(thingOf(target.field, structuredClone(row)));
+      },
       remove: (listPath, index) => {
         const target = listAt(listPath);
         if (!target || !target.rows[index]) return;
@@ -253,11 +288,12 @@ export function useListActions({
       },
       text: {
         copy: (fieldPath, id) => {
-          const value = getIn(current(), fieldPath) as { root?: { children?: Data[] } } | undefined;
-          const node = value?.root?.children?.[textBlockIndex(value, id)];
-          if (node && typeof node.fields === 'object' && node.fields) {
-            keep({ kind: 'block', block: node.fields as Data & { blockType: string } });
-          }
+          const block = textBlock(fieldPath, id);
+          if (block) keep({ kind: 'block', block });
+        },
+        saveAs: (fieldPath, id) => {
+          const block = textBlock(fieldPath, id);
+          if (block) openSave?.({ kind: 'block', block: structuredClone(block) });
         },
         move: (fieldPath, id, by) => {
           const next = moveTextBlock(getIn(current(), fieldPath), id, by);
@@ -314,5 +350,7 @@ export function useListActions({
     inform,
     siteId,
     pageName,
+    openSave,
+    chooseRow,
   ]);
 }

@@ -29,7 +29,16 @@ import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
+import {
+  fitProblem,
+  listShape,
+  pasteProblem,
+  readCopied,
+  type CopiedThing,
+} from '@/studio/lib/clipboard';
 import { rowOf } from '@/studio/lib/lists';
+import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
+import { listSavedSections, savedSectionThing } from '@/studio/saved-actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
 import type { References } from '@/studio/lib/references';
 import {
@@ -53,6 +62,7 @@ import { LockDialog, usePageLock } from './usePageLock';
 import { FieldsPanel } from './FieldsPanel';
 import { BlockPicker, type PickerList } from './lists/BlockPicker';
 import { RowMenu } from './lists/rows';
+import { RowChooser, SaveSectionDialog } from './SavedSections';
 import { useListActions } from './lists/useListActions';
 import type { PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
@@ -140,6 +150,26 @@ export function Editor({
     onPick?: (blockType: string) => void;
   } | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
+  // Saved sections (studio-admin.md §19.2): the site's list, Save as section, the row chooser.
+  const [saved, setSaved] = useState<SavedSectionRow[]>([]);
+  const savedRef = useRef(saved);
+  useEffect(() => {
+    savedRef.current = saved;
+  }, [saved]);
+  const [saving, setSaving] = useState<CopiedThing | null>(null);
+  const [rowChooser, setRowChooser] = useState<{
+    listPath: string;
+    at: number;
+    label: string;
+    saved: SavedSectionRow[];
+    paste: boolean;
+  } | null>(null);
+  const refreshSaved = useCallback(() => {
+    void listSavedSections(site.id)
+      .then(setSaved)
+      .catch(() => {});
+  }, [site.id]);
+  useEffect(refreshSaved, [refreshSaved]);
   const [tab, setTab] = useState<RightTab>('edit');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -215,6 +245,23 @@ export function Editor({
   const report = useCallback((text: string) => setNotice({ tone: 'error', text }), []);
   const inform = useCallback((text: string) => setNotice({ tone: 'success', text }), []);
   const pageName = useCallback(() => String(draft.current().name ?? 'Untitled'), [draft]);
+  const openSave = useCallback((thing: CopiedThing) => setSaving(thing), []);
+  const chooseRow = useCallback(
+    (listPath: string, at: number, field: Parameters<typeof listShape>[0]) => {
+      const rows = getIn(draft.current(), listPath);
+      const length = Array.isArray(rows) ? rows.length : 0;
+      const copied = readCopied();
+      const paste =
+        copied?.kind === 'row' &&
+        !pasteProblem(schema, copied, { siteId: site.id, list: field, length });
+      const fits = savedFor(savedRef.current, { type: 'array', shape: listShape(field) });
+      if (!paste && !fits.length) return false;
+      const label = field.labels?.singular ?? fieldLabel(field);
+      setRowChooser({ listPath, at, label, saved: fits, paste });
+      return true;
+    },
+    [draft, schema, site.id],
+  );
   const lists = useListActions({
     schema,
     current: draft.current,
@@ -228,7 +275,28 @@ export function Editor({
     inform,
     siteId: site.id,
     pageName,
+    openSave,
+    chooseRow,
   });
+
+  /** A copy of a saved section at `at` of `listPath`, if it still fits there. */
+  const insertSaved = async (listPath: string, at: number, row: SavedSectionRow) => {
+    const result = await savedSectionThing(row.id).catch(() => null);
+    if (!result?.ok) {
+      return report(result?.message ?? 'The CMS cannot be reached. Try again.');
+    }
+    const values = draft.current();
+    const field = listFieldAt(schema, values, listPath);
+    const rows = getIn(values, listPath);
+    const problem = field
+      ? fitProblem(schema, result.thing, {
+          list: field,
+          length: Array.isArray(rows) ? rows.length : 0,
+        })
+      : 'Its list is no longer on the page.';
+    if (problem) return report(`“${row.name}” cannot be added: ${problem}`);
+    lists.place(listPath, at, result.thing, `“${row.name}”`);
+  };
 
   /** Blocks (left rail): after the selected block, or choose a list (studio.md §8, M4). */
   const openBlocks = () => {
@@ -854,11 +922,63 @@ export function Editor({
             onClose={() => setDrawer(null)}
           />
         )}
+        {saving && (
+          <SaveSectionDialog
+            schema={schema}
+            siteId={site.id}
+            thing={saving}
+            onClose={() => setSaving(null)}
+            onSaved={(name) => {
+              setSaving(null);
+              inform(`Saved “${name}”. Add it from + on any page, under Saved sections.`);
+              refreshSaved();
+            }}
+          />
+        )}
+        {rowChooser && (
+          <RowChooser
+            label={rowChooser.label}
+            saved={rowChooser.saved}
+            paste={
+              rowChooser.paste
+                ? {
+                    from: readCopied()?.from ?? 'another page',
+                    run: () => {
+                      setRowChooser(null);
+                      lists.paste(rowChooser.listPath, rowChooser.at);
+                    },
+                  }
+                : null
+            }
+            onBlank={() => {
+              setRowChooser(null);
+              lists.insertBlank(rowChooser.listPath, rowChooser.at);
+            }}
+            onSaved={(row) => {
+              setRowChooser(null);
+              void insertSaved(rowChooser.listPath, rowChooser.at, row);
+            }}
+            onClose={() => setRowChooser(null)}
+          />
+        )}
         {picker && (
           <BlockPicker
             schema={schema}
             lists={picker.lists}
             onPick={pick}
+            saved={
+              // Blocks fields only, like Paste: a text field's picker makes new blocks.
+              picker.onPick
+                ? undefined
+                : {
+                    rows: saved,
+                    pick: (listPath, row) => {
+                      const at = picker.at ?? Number.MAX_SAFE_INTEGER;
+                      setPicker(null);
+                      void insertSaved(listPath, at, row);
+                    },
+                  }
+            }
             paste={
               // Blocks fields only: a text field's picker inserts at its cursor (§18).
               picker.onPick

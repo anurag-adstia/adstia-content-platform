@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
 import { onCopiedChange, readCopied, type CopiedBlock } from '@/studio/lib/clipboard';
+import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { FORM_INPUT } from '@/studio/components/shell/Modal';
 
 export interface PickerList {
@@ -45,6 +46,7 @@ export function BlockPicker({
   initial,
   onPick,
   paste,
+  saved,
   onClose,
 }: {
   schema: StudioSchema;
@@ -54,6 +56,8 @@ export function BlockPicker({
   onPick: (listPath: string, blockType: string) => void;
   /** Paste the copied block here instead (§18); left out where pasting is not offered. */
   paste?: { problem: (listPath: string) => string | null; run: (listPath: string) => void };
+  /** The site's saved sections (§19.2): those the list accepts are offered first. */
+  saved?: { rows: SavedSectionRow[]; pick: (listPath: string, row: SavedSectionRow) => void };
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -79,6 +83,8 @@ export function BlockPicker({
     copied?.kind === 'block' ? schema.blocks[copied.block.blockType]?.labels.singular : undefined;
   const pasteProblem = paste && copied && list ? paste.problem(list.path) : null;
   const groups = list ? pickerGroups(schema, list.blocks, search) : [];
+  const savedHere =
+    saved && list ? savedFor(saved.rows, { type: 'blocks', blocks: list.blocks }, search) : [];
   const first = groups[0]?.blocks[0];
 
   return (
@@ -162,8 +168,37 @@ export function BlockPicker({
         {lists.length === 0 && (
           <p className="text-sm text-slate-500">This page has no list that takes blocks.</p>
         )}
-        {list && groups.length === 0 && (
+        {list && groups.length === 0 && savedHere.length === 0 && (
           <p className="text-sm text-slate-500">No block matches “{search}”.</p>
+        )}
+        {saved && savedHere.length > 0 && (
+          <section className="mb-5">
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              Saved sections
+            </h3>
+            <ul className="space-y-2">
+              {savedHere.map((row) => (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    onClick={() => saved.pick(listPath, row)}
+                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-left text-sm hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+                  >
+                    <Icon name="blocks" width={16} height={16} className="shrink-0 text-teal-700" />
+                    <span className="min-w-0">
+                      <strong className="block truncate font-medium text-slate-800">
+                        {row.name}
+                      </strong>
+                      <span className="block truncate text-xs text-slate-500">
+                        {row.summary}
+                        {row.savedBy ? ` · saved by ${row.savedBy}` : ''}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         {groups.map(({ group, blocks }) => (
           <section key={group} className="mb-5 last:mb-0">

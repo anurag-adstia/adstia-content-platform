@@ -165,6 +165,7 @@ export function ActionMenu({
   duplicate,
   copy,
   paste,
+  save,
   remove,
   align = 'right',
 }: {
@@ -175,6 +176,8 @@ export function ActionMenu({
   duplicate: MenuAction;
   copy?: MenuAction;
   paste?: MenuAction;
+  /** Save as section… (§19.2). */
+  save?: MenuAction;
   remove: MenuAction;
   align?: 'left' | 'right';
 }) {
@@ -248,6 +251,7 @@ export function ActionMenu({
           {item('Duplicate', `${mod}D`, duplicate)}
           {copy && item('Copy', `${mod}C`, copy)}
           {paste && item('Paste after', `${mod}V`, paste)}
+          {save && item('Save as section…', '', save)}
           <div className="my-1 border-t border-slate-100" />
           {item('Delete', '⌫', remove)}
         </div>
@@ -255,6 +259,13 @@ export function ActionMenu({
     </div>
   );
 }
+
+/**
+ * What can be saved as a section (§19.2): any block, and a row of a top-level list of the page
+ * (a Section group, an About section), not a FAQ item or a card.
+ */
+export const saveable = ({ field, listPath }: Pick<RowPlace, 'field' | 'listPath'>) =>
+  field.type === 'blocks' || !listPath.includes('.');
 
 /** The menu of a list row. */
 export function RowMenu({
@@ -286,6 +297,7 @@ export function RowMenu({
         disabled: cannotAdd(field, length),
       }}
       copy={{ run: () => actions.copy(listPath, index) }}
+      {...(saveable(place) && { save: { run: () => actions.saveAs(listPath, index) } })}
       paste={{
         run: () => actions.paste(listPath, index + 1),
         disabled: () => actions.pasteProblem(listPath),

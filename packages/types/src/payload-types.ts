@@ -100,6 +100,7 @@ export interface Config {
     folders: Folder;
     authors: Author;
     media: Media;
+    'saved-sections': SavedSection;
     'site-settings': SiteSetting;
     redirects: Redirect;
     sites: Site;
@@ -117,6 +118,7 @@ export interface Config {
     folders: FoldersSelect<false> | FoldersSelect<true>;
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    'saved-sections': SavedSectionsSelect<false> | SavedSectionsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
@@ -1598,6 +1600,90 @@ export interface ChartCircleBlock {
   blockType: 'chartCircle';
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "saved-sections".
+ */
+export interface SavedSection {
+  id: number;
+  site?: (number | null) | Site;
+  name: string;
+  kind: 'block' | 'row';
+  /**
+   * For a block: its type.
+   */
+  blockType?: string | null;
+  /**
+   * For a row: the shape of the list it fits (field names and types).
+   */
+  listShape?: string | null;
+  /**
+   * For a row: e.g. Section group.
+   */
+  listLabel?: string | null;
+  summary?: string | null;
+  data:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  savedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * People who can log in. Give each one a role per site. Only super-admins manage users.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users".
+ */
+export interface User {
+  id: number;
+  name?: string | null;
+  studioFavorites?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * Super-admins manage every site, sites and users. Members get roles per site below.
+   */
+  role: 'super-admin' | 'member';
+  sites?:
+    | {
+        site: number | Site;
+        role: 'site-admin' | 'editor' | 'reviewer';
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'users';
+}
+/**
  * Navigation, organization details and tracking for the selected site.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1873,55 +1959,6 @@ export interface Redirect {
   createdAt: string;
 }
 /**
- * People who can log in. Give each one a role per site. Only super-admins manage users.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  name?: string | null;
-  studioFavorites?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  /**
-   * Super-admins manage every site, sites and users. Members get roles per site below.
-   */
-  role: 'super-admin' | 'member';
-  sites?:
-    | {
-        site: number | Site;
-        role: 'site-admin' | 'editor' | 'reviewer';
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
-}
-/**
  * Who created, changed, published or deleted content. Written automatically.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2083,6 +2120,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'saved-sections';
+        value: number | SavedSection;
       } | null)
     | ({
         relationTo: 'site-settings';
@@ -2384,6 +2425,23 @@ export interface MediaSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "saved-sections_select".
+ */
+export interface SavedSectionsSelect<T extends boolean = true> {
+  site?: T;
+  name?: T;
+  kind?: T;
+  blockType?: T;
+  listShape?: T;
+  listLabel?: T;
+  summary?: T;
+  data?: T;
+  savedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
