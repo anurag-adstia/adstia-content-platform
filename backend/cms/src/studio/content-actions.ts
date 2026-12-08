@@ -10,6 +10,7 @@ import type {
 
 import { actionEditor } from '@/studio/lib/cms';
 import { SINGLE_PAGE_TEMPLATES } from '@/studio/lib/content';
+import { duplicateFolder, duplicatePage, type DuplicateResult } from '@/studio/lib/duplicate';
 
 /**
  * Server actions of the content list (studio-admin.md §5, §12). Each one runs with the editor's
@@ -158,6 +159,42 @@ export async function createFolder(input: {
       message: result.status === 403 ? 'You may not create folders on this site.' : result.message,
       fieldErrors: result.fieldErrors,
     };
+  } catch {
+    return { ok: false, message: UNREACHABLE, fieldErrors: [] };
+  }
+}
+
+/**
+ * Duplicate (studio-admin.md §16): one page, or one folder with everything in it, copied as
+ * drafts under a new name and address.
+ */
+export async function duplicateItem(input: {
+  siteId: number;
+  item: { collection: 'pages' | 'folders'; id: number };
+  name: string;
+  slug: string;
+  folder: number | null;
+}): Promise<DuplicateResult> {
+  const name = String(input.name ?? '').trim();
+  const slug = String(input.slug ?? '').trim();
+  if (!name) {
+    const message = 'Give the copy a name.';
+    return { ok: false, message, fieldErrors: [{ path: 'name', message }] };
+  }
+  const collection = input.item?.collection;
+  if (
+    !positive(input.siteId) ||
+    !positive(input.item?.id) ||
+    (collection !== 'pages' && collection !== 'folders') ||
+    (input.folder !== null && !positive(input.folder))
+  ) {
+    return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  }
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
+  const copy = collection === 'pages' ? duplicatePage : duplicateFolder;
+  try {
+    return await copy(cms, input.siteId, input.item.id, { name, slug, folder: input.folder });
   } catch {
     return { ok: false, message: UNREACHABLE, fieldErrors: [] };
   }

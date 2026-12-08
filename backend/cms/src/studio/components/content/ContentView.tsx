@@ -32,6 +32,7 @@ import { formatBytes } from '@/lib/contentSize';
 import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
+import { DuplicateDialog, type Duplicated, type DuplicateSource } from './DuplicateDialog';
 import { AiPageDialog } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
@@ -121,6 +122,7 @@ export function ContentView({
   }, [menuOpen]);
   const [filtersOpen, setFiltersOpen] = useState(filterCount(view) > 0);
   const [bulk, setBulk] = useState<ContentAction | null>(null);
+  const [duplicating, setDuplicating] = useState<DuplicateSource | null>(null);
   const [summary, setSummary] = useState<ActionSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -212,6 +214,56 @@ export function ContentView({
     );
     // Keep what was not done selected, to try again or look at.
     setSelected(new Set(result.results.filter((entry) => !entry.ok).map(keyOf)));
+    router.refresh();
+  };
+
+  // Duplicate (§16): one page or one folder at a time; not the home page (one per site), not
+  // authors. The copy goes to the folder the original is in, unless another is chosen.
+  const folderOfPath = (path: string | null | undefined) => {
+    if (!path) return currentFolder?.id ?? null;
+    const parent = path.slice(0, path.lastIndexOf('/'));
+    return parent ? (folders.find((folder) => folder.path === parent)?.id ?? null) : null;
+  };
+  const duplicateSource = ((): DuplicateSource | null => {
+    if (chosen.length !== 1 || inAuthors) return null;
+    const [row] = chosen;
+    if (row!.collection === 'folders') {
+      const folder = list.folders.find((entry) => entry.id === row!.id && !entry.virtual);
+      return folder
+        ? {
+            collection: 'folders',
+            id: folder.id,
+            name: folder.name,
+            slug: folder.slug,
+            folder: folderOfPath(folder.path),
+          }
+        : null;
+    }
+    const page = pages.find((entry) => entry.id === row!.id && !entry.collection);
+    if (!page || page.template === 'home') return null;
+    return {
+      collection: 'pages',
+      id: page.id,
+      name: page.name,
+      slug: page.slug,
+      folder: folderOfPath(page.path),
+    };
+  })();
+  const duplicated = (source: DuplicateSource, result: Duplicated) => {
+    setDuplicating(null);
+    const copied = result.copied;
+    setSummary({
+      done: copied
+        ? `Folder duplicated to ${result.path ?? 'a new folder'}: ${copied.folders} folder${copied.folders === 1 ? '' : 's'} and ${copied.pages} page${copied.pages === 1 ? '' : 's'}, as drafts.`
+        : `${source.name} duplicated${result.path ? ` to ${result.path}` : ''}, as a draft.`,
+      details: (result.failed ?? []).map((entry) => ({
+        name: entry.name,
+        ok: false,
+        text: entry.message,
+      })),
+      failed: result.failed?.length ?? 0,
+    });
+    setSelected(new Set());
     router.refresh();
   };
 
@@ -475,6 +527,23 @@ export function ContentView({
               {action === 'move' ? 'Move…' : action}
             </button>
           ))}
+          {!inAuthors && (
+            <button
+              type="button"
+              disabled={!duplicateSource}
+              title={
+                duplicateSource
+                  ? undefined
+                  : selected.size > 1
+                    ? 'Select one page or folder to duplicate'
+                    : 'The home page cannot be duplicated'
+              }
+              onClick={() => setDuplicating(duplicateSource)}
+              className="rounded-md px-3 py-1.5 font-medium hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              Duplicate…
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSelected(new Set())}
@@ -646,6 +715,15 @@ export function ContentView({
           folders={folders}
           parent={currentFolder?.id ?? null}
           onClose={() => setCreating(null)}
+        />
+      )}
+      {duplicating && (
+        <DuplicateDialog
+          siteId={site.id}
+          source={duplicating}
+          folders={folders}
+          onDone={(result) => duplicated(duplicating, result)}
+          onClose={() => setDuplicating(null)}
         />
       )}
       {bulk && (
