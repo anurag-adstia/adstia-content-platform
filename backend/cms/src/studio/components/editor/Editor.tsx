@@ -355,7 +355,7 @@ export function Editor({
     return () => clearTimeout(timer);
   }, [notice]);
 
-  /** Leaving the page (a studio link): save first, or ask (studio-admin.md §16). */
+  /** Leaving the page (a studio link): save first, or ask (studio-admin.md §13). */
   const leave = async (href: string) => {
     const saved = await draft.flush();
     if (!saved && !window.confirm('Your latest changes are not saved. Leave without saving?')) {

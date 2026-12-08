@@ -154,7 +154,7 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
     autosave.current?.retry();
   }, []);
 
-  /** Save what is pending now: true when everything is saved (studio-admin.md §16). */
+  /** Save what is pending now: true when everything is saved (studio-admin.md §13). */
   const flush = useCallback(() => autosave.current?.flush() ?? Promise.resolve(true), []);
 
   /** Errors from elsewhere (publishing) shown on the fields, as autosave's are. */
