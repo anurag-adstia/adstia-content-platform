@@ -5,6 +5,7 @@ import {
   articleDates,
   heroBreadcrumbs,
   relatedArticlesProps,
+  relatedCandidates,
   tocItems,
   type ArticleDoc,
 } from '@/components/templates/article';
@@ -113,10 +114,10 @@ describe('tocItems', () => {
 const summary = (data: Partial<ArticleSummary>): ArticleSummary =>
   ({ id: 1, name: 'Article', template: 'insurance', path: '/p', ...data }) as ArticleSummary;
 
-describe('relatedArticlesProps', () => {
+describe('relatedCandidates', () => {
   it('keys articles by legacy id when migrated, so manual picks match', () => {
     const picked = { id: 9, legacyId: 'sb-9', name: 'Picked' };
-    const props = relatedArticlesProps(
+    const props = relatedCandidates(
       page({
         legacyId: 'sb-7',
         relatedMode: 'manual',
@@ -143,7 +144,7 @@ describe('relatedArticlesProps', () => {
   });
 
   it('matches carrier pages against carrier pages only', () => {
-    const props = relatedArticlesProps(page({ id: 4, template: 'carrier' }), [
+    const props = relatedCandidates(page({ id: 4, template: 'carrier' }), [
       summary({
         id: 5,
         template: 'carrier',
@@ -156,5 +157,46 @@ describe('relatedArticlesProps', () => {
     expect(props.allArticles).toEqual([
       expect.objectContaining({ uuid: 'page-5', component: 'carrier' }),
     ]);
+  });
+});
+
+describe('relatedArticlesProps', () => {
+  const many = Array.from({ length: 10 }, (_, index) =>
+    summary({ id: 10 + index, name: `A${index}`, path: `/a${index}`, productType: 'car' }),
+  );
+
+  it('sends only the chosen articles, at most six, not every candidate', () => {
+    const props = relatedArticlesProps(page({ id: 1, productType: 'car' }), many);
+    expect(props.related).toHaveLength(6);
+    expect(props.layout).toBe('list');
+    expect(props).not.toHaveProperty('allArticles');
+  });
+
+  it('puts manual picks first in manual mode, and ignores them in auto mode', () => {
+    const picked = { id: 19, name: 'A9' };
+    const manual = relatedArticlesProps(
+      page({ id: 1, relatedMode: 'manual', manualRelatedArticles: [picked as never] }),
+      many,
+    );
+    expect(manual.related[0]).toMatchObject({ uuid: 'page-19' });
+    const auto = relatedArticlesProps(
+      page({
+        id: 1,
+        productType: 'car',
+        relatedMode: 'auto',
+        manualRelatedArticles: [picked as never],
+      }),
+      [summary({ id: 19, name: 'A9', productType: 'home' }), ...many.slice(0, 6)],
+    );
+    expect(auto.related.map((article) => article.uuid)).not.toContain('page-19');
+  });
+
+  it('never offers the page itself, and keeps carriers with carriers', () => {
+    const props = relatedArticlesProps(page({ id: 4, template: 'carrier' }), [
+      summary({ id: 4, template: 'carrier' }),
+      summary({ id: 5, template: 'carrier' }),
+      summary({ id: 6, template: 'insurance' }),
+    ]);
+    expect(props.related.map((article) => article.uuid)).toEqual(['page-5']);
   });
 });

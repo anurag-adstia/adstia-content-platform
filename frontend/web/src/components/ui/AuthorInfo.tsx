@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 import type { Byline } from './byline';
 
@@ -27,7 +27,7 @@ export default function AuthorInfo({
       <div className="bg-neutrals-200 h-[24px] w-[24px] shrink-0 overflow-hidden rounded-full">
         {person.imageUrl && (
           <img
-            src={proxyImage(person.imageUrl)}
+            {...fixedImage(person.imageUrl, 24, { lazy: false })}
             alt={person.imageAlt || person.name}
             className="h-full w-full object-cover"
           />

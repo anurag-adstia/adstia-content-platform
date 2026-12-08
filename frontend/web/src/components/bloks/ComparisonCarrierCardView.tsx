@@ -7,7 +7,7 @@ import { useHasMounted } from '@/components/ui/useHasMounted';
 import { fetchCarrierStats } from '@/lib/carriers/api';
 import { compareHref } from '@/lib/carriers/cards';
 import type { CarrierStats } from '@/lib/db_queries';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 export type ComparedCarrier = { slug: string; stats: CarrierStats };
 
@@ -158,7 +158,7 @@ export default function ComparisonCarrierCardView({
                       {stats.logo_url && !stats.logo_url.includes('placeholder') ? (
                         // eslint-disable-next-line @next/next/no-img-element -- logos come through the image proxy
                         <img
-                          src={proxyImage(stats.logo_url)}
+                          {...fixedImage(stats.logo_url, 200)}
                           alt={stats.name}
                           suppressHydrationWarning
                           className="max-h-full max-w-full object-contain"

@@ -1,7 +1,9 @@
-import ChartBarGroupedView from '@/components/bloks/ChartBarGroupedView';
-import ChartCircleView from '@/components/bloks/ChartCircleView';
-import HorizontalChartBarView from '@/components/bloks/HorizontalChartBarView';
-import InsuranceCalculatorView from '@/components/bloks/InsuranceCalculatorView';
+import {
+  ChartBarGroupedView,
+  ChartCircleView,
+  HorizontalChartBarView,
+  InsuranceCalculatorView,
+} from '@/components/bloks/lazy';
 import { RichText } from '@/components/rich-text/RichText';
 import { linkHref } from '@/lib/content/links';
 import { hasRichText } from '@/lib/content/richText';

@@ -128,7 +128,10 @@ describe('carrier card blocks', () => {
 
     expect(query('/api/carriers/cards-small')).toEqual({ page_slug: GEICO, state_code: 'TX' });
     // The quote card's logo, price, date and description (K1: the server sends the full card).
-    expect(markup).toContain(encodeURIComponent(quoteCard.logo_url));
+    // Through the proxy, then resized by the image optimizer (src/utils/responsiveImage.ts).
+    expect(markup).toContain(
+      `/_next/image?url=${encodeURIComponent(`/api/proxy-image?url=${encodeURIComponent(quoteCard.logo_url)}`)}`,
+    );
     expect(markup).toContain('>$88<');
     expect(markup).toContain('Feb 14, 2026');
     expect(markup).toContain('<p>Recent liability quote in Dallas.</p>');

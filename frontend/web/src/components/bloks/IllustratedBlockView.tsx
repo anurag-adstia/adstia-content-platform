@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { IllustratedBlockCardColor, IllustratedBlockCardLayout } from '@/types/select';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 export type IllustratedCardViewItem = {
   key: string;
@@ -39,7 +39,7 @@ export function IllustratedCardItemView({
       {item.iconUrl && (
         // eslint-disable-next-line @next/next/no-img-element -- same plain <img> as before
         <img
-          src={proxyImage(item.iconUrl)}
+          {...fixedImage(item.iconUrl, 48)}
           alt={item.iconAlt || ''}
           className="h-auto w-12"
           style={{ width: '48px', height: 'auto' }}

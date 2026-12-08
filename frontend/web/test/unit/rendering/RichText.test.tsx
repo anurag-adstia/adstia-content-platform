@@ -111,7 +111,7 @@ describe('RichText', () => {
         { type: 'upload', value: 12 },
       ),
     ).toBe(
-      '<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><p><img src="/media/a.png" alt="A"/></p>',
+      '<blockquote><p>q</p></blockquote><hr/><p>a<br/>b</p><p><img src="/media/a.png" loading="lazy" decoding="async" alt="A"/></p>',
     );
   });
 

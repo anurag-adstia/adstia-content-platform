@@ -2,7 +2,7 @@
 
 import { ChevronDown, CloseIcon } from '@/icons';
 import type { NavImage, NavItem } from '@/types/layout';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage, fluidImage } from '@/utils/responsiveImage';
 import Link from 'next/link';
 import { useState } from 'react';
 
@@ -24,7 +24,11 @@ export default function MobileMenu({ logo, content, isOpen, onClose }: MobileMen
         {logo && (
           <div className="shrink-0">
             <Link href="/" onClick={onClose}>
-              <img src={proxyImage(logo.url)} alt={logo.alt || 'Logo'} className="h-9 w-auto" />
+              <img
+                {...fixedImage(logo.url, 224, { lazy: false })}
+                alt={logo.alt || 'Logo'}
+                className="h-9 w-auto"
+              />
             </Link>
           </div>
         )}
@@ -65,7 +69,7 @@ export default function MobileMenu({ logo, content, isOpen, onClose }: MobileMen
                       <div className="bg-primary-50 mb-6 overflow-hidden rounded-xl">
                         {item.megaMenu.promo.image?.url && (
                           <img
-                            src={proxyImage(item.megaMenu.promo.image.url)}
+                            {...fluidImage(item.megaMenu.promo.image.url, '100vw')}
                             alt={item.megaMenu.promo.title ?? ''}
                             className="h-[180px] w-full object-cover"
                           />

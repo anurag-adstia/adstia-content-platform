@@ -6,7 +6,7 @@ import type { SiteNavigation } from '@/types/layout';
 import MegaMenu from './MegaMenu';
 import MobileMenu from './MobileMenu';
 import { ChevronDown, CloseIcon, HamburgerIcon } from '@/icons';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 interface HeaderProps {
   data: SiteNavigation | null;
@@ -37,7 +37,7 @@ export default function Header({ data }: HeaderProps) {
           <div className="shrink-0">
             <Link href="/" aria-label={`${content.siteName} home`}>
               <img
-                src={proxyImage(content.logo.url)}
+                {...fixedImage(content.logo.url, 224, { lazy: false })}
                 alt={content.logo.alt || ''}
                 className="h-9 w-auto"
               />

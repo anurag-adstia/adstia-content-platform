@@ -9,7 +9,7 @@ import { linkHref, type LinkValue } from '@/lib/content/links';
 import { asMedia } from '@/lib/content/media';
 import { pagePath } from '@/lib/content/paths';
 import { richTextHeading } from '@/lib/content/richText';
-import type { Article } from '@/types/relatedArticles';
+import { getRelatedArticles, type Article } from '@/types/relatedArticles';
 
 /** Maps article pages (the insurance and carrier templates) onto the props of the shared views. */
 export type ArticleDoc = Page;
@@ -82,10 +82,32 @@ const toArticle = (summary: ArticleSummary): Article => {
 };
 
 /**
- * Props for RelatedArticles: the current page and the candidate articles (articles of the same
- * template, as an insurance page picked from insurance pages and a carrier page from carriers).
+ * The related articles of a page, chosen here on the server: up to six articles of the same
+ * template (an insurance page picks from insurance pages, a carrier page from carriers), the
+ * manual picks first in manual mode. Only those six go to the page, not every candidate
+ * (docs/architecture/performance.md).
  */
-export const relatedArticlesProps = (doc: ArticleDoc, summaries: ArticleSummary[]) => ({
+export function relatedArticlesProps(
+  doc: ArticleDoc,
+  summaries: ArticleSummary[],
+): { related: Article[]; layout: 'list' | 'grid' } {
+  const { current, allArticles } = relatedCandidates(doc, summaries);
+  return {
+    related: getRelatedArticles({
+      current: {
+        ...current,
+        manualRelatedArticles:
+          current.relatedMode === 'manual' ? current.manualRelatedArticles : [],
+      },
+      allArticles,
+      limit: 6,
+    }),
+    layout: current.relatedCardLayout ?? 'list',
+  };
+}
+
+/** The current page and the candidates, as the related-articles matcher reads them. */
+export const relatedCandidates = (doc: ArticleDoc, summaries: ArticleSummary[]) => ({
   current: {
     uuid: articleKey(doc),
     title: doc.metaTitle || doc.name,

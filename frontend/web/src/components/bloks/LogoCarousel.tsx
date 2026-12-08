@@ -1,7 +1,7 @@
 'use client';
 
 import { CARRIERS } from '@/constants';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 // Slot width matches .logoCarousel__slot width in custom.css
 const SLOT_WIDTH_PX = 180;
@@ -39,13 +39,11 @@ export function LogoCarouselView({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           alt={`${item.name} logo`}
-          loading="lazy"
           width={120}
           height={36}
-          decoding="async"
           className="object-contain"
           style={{ color: 'transparent' }}
-          src={proxyImage(item.logo_url)}
+          {...fixedImage(item.logo_url, 120)}
         />
       </div>
     ));

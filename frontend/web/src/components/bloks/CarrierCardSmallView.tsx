@@ -7,7 +7,7 @@ import { useHasMounted } from '@/components/ui/useHasMounted';
 import { fetchCarrierQuoteCard, fetchCarrierStats } from '@/lib/carriers/api';
 import { compareHref } from '@/lib/carriers/cards';
 import type { CarrierCard, CarrierStats } from '@/lib/db_queries';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 export type CarrierCardSmallViewProps = {
   editable?: Record<string, string>;
@@ -93,7 +93,7 @@ export default function CarrierCardSmallView({
           {logoSrc ? (
             // eslint-disable-next-line @next/next/no-img-element -- logos come from the carrier API, through the image proxy
             <img
-              src={proxyImage(logoSrc)}
+              {...fixedImage(logoSrc, 200)}
               alt={carrierName || 'Carrier Logo'}
               suppressHydrationWarning
               className="max-h-full max-w-[200px] object-contain"

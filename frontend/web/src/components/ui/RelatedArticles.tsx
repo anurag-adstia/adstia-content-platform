@@ -1,18 +1,10 @@
-'use client';
-
 import Link from 'next/link';
 import Image from 'next/image';
-import dynamic from 'next/dynamic';
 import type { Article } from '@/types/relatedArticles';
-import { getRelatedArticles } from '@/types/relatedArticles';
 import { ArrowTopRight } from '@/icons';
 import { proxyImage } from '@/utils/proxyImage';
 
-// Dynamically import the slider to reduce initial client bundle
-const RelatedArticlesSlider = dynamic(() => import('./RelatedArticlesSlider'), {
-  loading: () => <div className="bg-neutrals-50 h-[400px] w-full animate-pulse rounded-2xl" />,
-  ssr: false, // Swiper is client-only anyway
-});
+import { RelatedArticlesSlider } from './RelatedArticlesSliderLazy';
 
 const DateFormat = ({ date }: { date?: string }) => {
   if (!date) return null;
@@ -28,34 +20,18 @@ const DateFormat = ({ date }: { date?: string }) => {
   );
 };
 
+/**
+ * The related articles chosen on the server (relatedArticlesProps): a list, or the slider.
+ * A server component: the list is plain HTML, and only the slider loads code in the browser.
+ */
 export function RelatedArticles({
-  current,
-  allArticles,
+  related,
+  layout,
 }: {
-  current: Article & {
-    relatedMode?: 'auto' | 'manual';
-    manualRelatedArticles?: string[];
-    relatedCardLayout?: 'list' | 'grid';
-    productType?: string;
-    component?: string;
-  };
-  allArticles: Article[];
+  related: Article[];
+  layout: 'list' | 'grid';
 }) {
-  const mode = current.relatedMode ?? 'auto';
-  const safeCurrent = {
-    ...current,
-    manualRelatedArticles: mode === 'manual' ? current.manualRelatedArticles : [],
-  };
-
-  const related = getRelatedArticles({
-    current: safeCurrent,
-    allArticles,
-    limit: 6,
-  });
-
   if (!related.length) return null;
-
-  const layout = safeCurrent.relatedCardLayout ?? 'list';
 
   return (
     <section className="related-articles-section flex flex-col gap-[32px]">

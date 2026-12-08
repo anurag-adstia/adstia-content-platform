@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 /** Author box of a sources section (never shown at the moment: no caller passes an author). */
 export type SourcesAuthor = {
@@ -47,7 +47,7 @@ export default function SourcesSectionView({
               {author.imageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element -- same plain <img> as before
                 <img
-                  src={proxyImage(author.imageUrl)}
+                  {...fixedImage(author.imageUrl, 48)}
                   alt={author.imageAlt || author.name}
                   className="h-full w-full object-cover"
                 />

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { NavItem } from '@/types/layout';
-import { proxyImage } from '@/utils/proxyImage';
+import { fixedImage } from '@/utils/responsiveImage';
 
 interface MegaMenuProps {
   item: NavItem;
@@ -23,7 +23,7 @@ export default function MegaMenu({ item, isOpen }: MegaMenuProps) {
           <div className="bg-primary-50 flex w-[250px] shrink-0 flex-col overflow-hidden rounded-2xl shadow-sm">
             {promo.image?.url ? (
               <img
-                src={proxyImage(promo.image.url)}
+                {...fixedImage(promo.image.url, 250)}
                 alt={promo.image.alt || promo.title || ''}
                 className="h-[180px] w-full object-cover"
               />
