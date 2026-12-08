@@ -32,6 +32,7 @@ import { formatBytes } from '@/lib/contentSize';
 import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
+import { AiPageDialog } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
 
@@ -53,6 +54,7 @@ export function ContentView({
   favorites: initialFavorites,
   canDelete,
   now,
+  ai = false,
 }: {
   site: { id: number; slug: string; name: string };
   list: ContentList;
@@ -67,6 +69,8 @@ export function ContentView({
   favorites: number[];
   canDelete: boolean;
   now: number;
+  /** STUDIO_AI is on: New page offers "Start with AI" (studio-ai.md §4). */
+  ai?: boolean;
 }) {
   const router = useRouter();
   // The editor's Close returns here, with this view's search, filter and sort (§3.2).
@@ -87,7 +91,24 @@ export function ContentView({
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [favorites, setFavorites] = useState(() => new Set(initialFavorites));
-  const [creating, setCreating] = useState<'page' | 'folder' | 'author' | null>(null);
+  const [creating, setCreating] = useState<'page' | 'page-ai' | 'folder' | 'author' | null>(null);
+  // What is typed in one New page dialog, carried to the other (blank ⇄ AI).
+  const [pageDraft, setPageDraft] = useState<{
+    name: string;
+    template: string;
+    folder: number | null;
+  } | null>(null);
+  const switchPageDialog = (
+    to: 'page' | 'page-ai',
+    draft: { name: string; template: string; folder: number | null },
+  ) => {
+    setPageDraft(draft);
+    setCreating(to);
+  };
+  const closeCreating = () => {
+    setPageDraft(null);
+    setCreating(null);
+  };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -592,10 +613,28 @@ export function ContentView({
         <CreatePageDialog
           site={site}
           templates={newPage.templates}
-          initialTemplate={newPage.initial}
+          initialTemplate={pageDraft?.template ?? newPage.initial}
+          initialName={pageDraft?.name}
           folders={folders}
-          folder={currentFolder?.id ?? null}
-          onClose={() => setCreating(null)}
+          folder={pageDraft ? pageDraft.folder : (currentFolder?.id ?? null)}
+          onClose={closeCreating}
+          onStartAi={ai ? (draft) => switchPageDialog('page-ai', draft) : undefined}
+        />
+      )}
+      {creating === 'page-ai' && ai && (
+        <AiPageDialog
+          site={site}
+          templates={newPage.templates}
+          initial={
+            pageDraft ?? {
+              name: '',
+              template: newPage.initial,
+              folder: currentFolder?.id ?? null,
+            }
+          }
+          folders={folders}
+          onClose={closeCreating}
+          onStartBlank={(draft) => switchPageDialog('page', draft)}
         />
       )}
       {creating === 'author' && (

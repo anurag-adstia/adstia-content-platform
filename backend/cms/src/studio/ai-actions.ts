@@ -1,0 +1,94 @@
+'use server';
+
+import { buildArticlePage } from '@/studio/lib/ai/build';
+import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
+import type { AiPagePlan, AiResult } from '@/studio/lib/ai/types';
+import { actionEditor } from '@/studio/lib/cms';
+import { getSchema } from '@/studio/lib/schema-server';
+
+/**
+ * AI server actions (docs/architecture/studio-ai.md §3, §4). Each checks the STUDIO_AI switch
+ * and the editor's session first; the page is created with the editor's own session, so the
+ * CMS checks access as for any new page.
+ */
+
+const OFF = 'AI is turned off for this studio.';
+const SIGNED_OUT = 'Your session has ended. Sign in again.';
+const FAILED = 'AI could not answer. Try again.';
+const UNREACHABLE = 'The CMS cannot be reached. Try again.';
+
+const positive = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+
+/** Step 1 → 2 of New page with AI: a plan to review. */
+export async function planPageWithAi(brief: unknown): Promise<AiResult<AiPagePlan>> {
+  if (!aiEnabled()) return { ok: false, message: OFF };
+  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const checked = checkBrief(brief);
+  if (!checked.ok) return checked;
+  const provider = aiProvider();
+  try {
+    return { ok: true, data: await provider.planPage(checked.value), sample: provider.sample };
+  } catch {
+    return { ok: false, message: FAILED };
+  }
+}
+
+/** Step 3: write the reviewed plan, build the page fields and create the draft. */
+export async function createPageWithAi(input: {
+  siteId: number;
+  folder: number | null;
+  brief: unknown;
+  plan: unknown;
+}): Promise<AiResult<{ id: number; skipped: string[] }>> {
+  if (!aiEnabled()) return { ok: false, message: OFF };
+  if (!positive(input?.siteId)) return { ok: false, message: 'Bad request.' };
+  const brief = checkBrief(input.brief);
+  if (!brief.ok) return brief;
+  const plan = checkPlan(input.plan);
+  if (!plan.ok) return plan;
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
+
+  const provider = aiProvider();
+  let content;
+  try {
+    content = await provider.writePage(brief.value, plan.value);
+  } catch {
+    return { ok: false, message: FAILED };
+  }
+
+  try {
+    const built = buildArticlePage(await getSchema(cms), plan.value, content);
+    const result = await cms.create<{ id: number }>(
+      'pages',
+      {
+        ...built.fields,
+        // After the built fields: these are never the AI's to set.
+        site: input.siteId,
+        name: plan.value.name,
+        template: brief.value.template,
+        folder: positive(input.folder) ? input.folder : null,
+      },
+      { draft: true },
+    );
+    if (result.ok) {
+      return {
+        ok: true,
+        data: { id: result.doc.id, skipped: built.skipped },
+        sample: provider.sample,
+      };
+    }
+    const fieldMessage = result.fieldErrors[0]?.message;
+    return {
+      ok: false,
+      message:
+        result.status === 403
+          ? 'You may not create pages on this site.'
+          : (fieldMessage ?? result.message),
+    };
+  } catch {
+    return { ok: false, message: UNREACHABLE };
+  }
+}

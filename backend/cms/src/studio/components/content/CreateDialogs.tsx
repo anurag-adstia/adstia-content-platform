@@ -39,7 +39,9 @@ export function CreatePageDialog({
   initialTemplate,
   folders,
   folder: initialFolder,
+  initialName = '',
   onClose,
+  onStartAi,
 }: {
   site: { id: number; slug: string };
   templates: { value: string; label: string }[];
@@ -47,10 +49,14 @@ export function CreatePageDialog({
   initialTemplate: string;
   folders: FolderOption[];
   folder: number | null;
+  /** Typed in the AI dialog before "Start blank instead". */
+  initialName?: string;
   onClose: () => void;
+  /** Shown when STUDIO_AI is on: switches to New page with AI, with what is typed here. */
+  onStartAi?: (draft: { name: string; template: string; folder: number | null }) => void;
 }) {
   const router = useRouter();
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
   const [pending, setPending] = useState(false);
@@ -83,6 +89,21 @@ export function CreatePageDialog({
         </button>
       }
     >
+      {onStartAi && (
+        <button
+          type="button"
+          onClick={() => onStartAi({ name, template, folder })}
+          className="flex w-full items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-left text-sm text-teal-900 hover:bg-teal-100"
+        >
+          <span aria-hidden="true">✨</span>
+          <span>
+            <strong className="font-semibold">Start with AI instead</strong>
+            <span className="block text-xs text-teal-800">
+              Describe the page; review a plan; get a filled-in draft.
+            </span>
+          </span>
+        </button>
+      )}
       <FormField label="Name" error={fields.name} help="The address is made from the name.">
         <input
           required

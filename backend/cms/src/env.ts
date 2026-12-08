@@ -46,6 +46,12 @@ export const env = parseEnv(
         .optional()
         .or(z.literal('').transform(() => undefined))
         .transform((value) => (value ? new URL(value).origin : undefined)),
+      // AI in the studio (docs/architecture/studio-ai.md). Off: no AI UI, and the AI server
+      // actions refuse. Answers come from a mock until the AI backend exists.
+      STUDIO_AI: z
+        .enum(['on', 'off'])
+        .default('off')
+        .transform((value) => value === 'on'),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),
