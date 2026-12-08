@@ -4,6 +4,7 @@ import type { Redirect, Site } from '@adstia/types';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { getEnv } from '@/env';
+import { edgeCacheControl } from '@/lib/cdn';
 import { memoKeys, remember } from '@/lib/memo';
 import { STUDIO_PREVIEW_HEADER } from '@/lib/studio/constants';
 
@@ -12,6 +13,7 @@ import { STUDIO_PREVIEW_HEADER } from '@/lib/studio/constants';
  * 1. Maps the request host to a site (404 for unknown hosts).
  * 2. Applies the site's redirects (created by hand or when a published page moves).
  * 3. Passes the path to the layout (x-pathname), which needs it for the page's JSON-LD.
+ * 4. Lets a CDN keep public pages for a few seconds (src/lib/cdn.ts).
  *
  * Sites and redirects are kept in memory for PROXY_CACHE_SECONDS; POST /api/revalidate clears them.
  */
@@ -60,7 +62,14 @@ export async function proxy(request: NextRequest) {
   headers.delete(STUDIO_PREVIEW_HEADER);
   const previewToken = request.nextUrl.searchParams.get(PREVIEW_PARAM);
   if (previewToken) headers.set(STUDIO_PREVIEW_HEADER, previewToken);
-  return NextResponse.next({ request: { headers } });
+  const response = NextResponse.next({ request: { headers } });
+  const env = getEnv();
+  const cacheControl = edgeCacheControl(request, {
+    seconds: env.CDN_CACHE_SECONDS,
+    staleSeconds: env.CDN_STALE_SECONDS,
+  });
+  if (cacheControl) response.headers.set('Cache-Control', cacheControl);
+  return response;
 }
 
 export const config = {

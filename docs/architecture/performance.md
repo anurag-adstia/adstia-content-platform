@@ -84,11 +84,39 @@ client code for list layouts.
 every page), and it would show first-time visitors on slow connections the fallback font instead
 of Inter and Roboto. Kept `swap`.
 
+### E. CDN page caching
+
+Hosting is not chosen yet (design.md §13), and a publish must show within seconds, so pages are
+cached in a way any CDN honours, with no purge call: `proxy.ts` sends public pages with
+
+```
+Cache-Control: public, max-age=0, s-maxage=10, stale-while-revalidate=20, stale-if-error=86400
+```
+
+(`src/lib/cdn.ts`; `CDN_CACHE_SECONDS`, default 10, and `CDN_STALE_SECONDS`, default 20; 0 turns it off).
+
+- A CDN location renders each page from the origin at most about once every 10 s, however much
+  traffic it gets. Browsers always ask again (`max-age=0`).
+- A publish shows at the edge within about 10 s; a page nobody visited meanwhile can be served
+  stale once more, so at most `s-maxage + stale-while-revalidate` (30 s).
+- If the origin is down, the edge keeps serving the last good page for a day.
+- Studio previews keep Next's `private, no-store`. Pages and 404s are cached alike (a page
+  published at a 404 address shows within the same 10 s).
+- In-app navigation (RSC requests) is cached too. Each carries `_rsc=<hash of its router
+headers>`, and Next refuses an RSC request whose hash is missing or wrong, so the variants never
+  mix even at a CDN that ignores `Vary`. The CDN must keep the query string in its cache key (the
+  default everywhere). `proxy.ts` cannot tell RSC requests apart anyway: Next strips their headers
+  and `_rsc` before it runs.
+- Checked on a production build: the header survives (Next only sets its own when none is set),
+  previews stay private, and client navigation responses carry it.
+- Known limit: a page whose render fails after streaming starts goes out as 200 and can be kept
+  for up to 10 s at one location. Short on purpose.
+
+When hosting is chosen, a purge-on-publish adapter (Vercel tags, Cloudflare Cache-Tag, CloudFront
+invalidations) can be called from the revalidate route, and `CDN_CACHE_SECONDS` raised.
+
 ## Later
 
-- **E. CDN page caching.** Every route is dynamic, so each page view renders on the server. Caching
-  rendered pages at the CDN, purged on publish, is the next big win for time to first byte. It needs
-  its own design (purging per site and path, preview bypass).
 - `/api/proxy-image` sends `CDN-Cache-Control: no-store`. The optimizer caches what it fetches from
   the proxy (the proxy sends `max-age=31536000`), so this does not hurt `/_next/image`, but letting a
-  CDN cache the optimizer's responses belongs with E.
+  CDN cache them is a separate choice (images rarely change; the optimizer caches anyway).
