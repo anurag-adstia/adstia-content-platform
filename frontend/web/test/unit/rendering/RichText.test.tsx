@@ -143,6 +143,38 @@ describe('RichText', () => {
     expect(html(p(link({ linkType: 'custom', url: '#faq' })))).toBe('<p><a href="#faq">go</a></p>');
   });
 
+  it('renders tables: a first row of header cells as <thead>, header columns as row headers', () => {
+    const cell = (value: string, headerState = 0, extra: Record<string, unknown> = {}): Node => ({
+      type: 'tablecell',
+      headerState,
+      ...extra,
+      children: [p(text(value))],
+    });
+    const row = (...cells: Node[]): Node => ({ type: 'tablerow', children: cells });
+    const markup = html({
+      type: 'table',
+      children: [
+        row(cell('Plan', 1), cell('Price', 1)),
+        row(cell('Basic', 2), cell('$10', 0, { colSpan: 1 })),
+        row(cell('Plus', 2), cell('', 0, { colSpan: 2 })),
+      ],
+    });
+    const plain = markup.replace(/ class="[^"]*"/g, '');
+    expect(plain).toBe(
+      '<div><div><table>' +
+        '<thead><tr><th scope="col"><p>Plan</p></th><th scope="col"><p>Price</p></th></tr></thead>' +
+        '<tbody><tr><th scope="row"><p>Basic</p></th><td><p>$10</p></td></tr>' +
+        '<tr><th scope="row"><p>Plus</p></th><td colSpan="2"><p></p></td></tr></tbody>' +
+        '</table></div></div>',
+    );
+    expect(markup).toContain('overflow-x-auto');
+    // No header row: every row is in the body.
+    expect(html({ type: 'table', children: [row(cell('A'))] }).replace(/ class="[^"]*"/g, '')).toBe(
+      '<div><div><table><tbody><tr><td><p>A</p></td></tr></tbody></table></div></div>',
+    );
+    expect(html({ type: 'table', children: [] })).toBe('');
+  });
+
   it('renders quotes, rules, line breaks and uploads', () => {
     expect(
       html(

@@ -30,7 +30,7 @@ describe('the rich-text round-trip', () => {
   });
 
   it('refuses a node it does not know instead of dropping it', () => {
-    const unknown = root(paragraph(text('x')), { type: 'table', version: 1, children: [] });
+    const unknown = root(paragraph(text('x')), { type: 'collapsible', version: 1, children: [] });
     expect(() => roundTrip(unknown)).toThrow();
     expect(roundTripDifference(unknown)).toMatch(/^cannot be loaded/);
   });

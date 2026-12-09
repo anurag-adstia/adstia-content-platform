@@ -1,5 +1,6 @@
 import {
   BlocksFeature,
+  EXPERIMENTAL_TableFeature,
   FixedToolbarFeature,
   LinkFeature,
   lexicalEditor,
@@ -32,6 +33,8 @@ const editor = (blocks?: readonly BlockSlug[]) =>
           },
         ],
       }),
+      // Tables in text (studio-admin.md §23): Lexical's table nodes, which the studio edits.
+      EXPERIMENTAL_TableFeature(),
       ...(blocks ? [BlocksFeature({ blocks: [...blocks] })] : []),
       FixedToolbarFeature(),
     ],

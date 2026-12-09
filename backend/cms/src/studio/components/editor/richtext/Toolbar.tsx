@@ -48,6 +48,15 @@ import {
   type BlockType,
 } from '@/studio/lib/richtext/commands';
 import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
+import {
+  $insertTable,
+  $tableAction,
+  $tablePosition,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  type TableAction,
+  type TablePosition,
+} from '@/studio/lib/richtext/tables';
 import { referenceKey } from '@/studio/lib/references';
 import { fieldLabel } from '@/studio/lib/selection';
 
@@ -78,6 +87,8 @@ interface State {
   /** The selection's colour (upper case), '' for none, null when mixed. */
   color: string | null;
   link: LinkFields | null;
+  /** Where the cursor is in a table; null outside one. */
+  table: TablePosition | null;
 }
 
 const NO_FORMATS = Object.fromEntries(FORMATS.map((format) => [format, false])) as Record<
@@ -121,9 +132,10 @@ export function Toolbar() {
     formats: NO_FORMATS,
     color: '',
     link: null,
+    table: null,
   });
   const [history, setHistory] = useState({ undo: false, redo: false });
-  const [open, setOpen] = useState<'link' | 'image' | null>(null);
+  const [open, setOpen] = useState<'link' | 'image' | 'table' | null>(null);
   const [menu, setMenu] = useState<'color' | 'align' | 'more' | null>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
@@ -143,6 +155,7 @@ export function Toolbar() {
             ) as Record<Format, boolean>,
             color: $selectionColor(),
             link: $selectedLink()?.getFields() ?? null,
+            table: $tablePosition(),
           });
         }),
       ),
@@ -263,6 +276,16 @@ export function Toolbar() {
         select(`${path}#${String(fields.id)}`);
       },
     );
+  };
+
+  const insertTable = (rows: number, columns: number, headerRow: boolean) => {
+    atSaved(() => $insertTable(rows, columns, headerRow));
+    setOpen(null);
+    editor.focus();
+  };
+  const tableAction = (action: TableAction) => {
+    editor.update(() => $tableAction(action));
+    editor.focus();
   };
 
   const insertImage = (id: number | string) => {
@@ -427,8 +450,14 @@ export function Toolbar() {
           <Icon name="listNumber" width={18} height={18} />
         </Tool>
         {(field.blocks?.length ?? 0) > 0 && (
-          <Tool label="Add a block at the cursor" onClick={insertBlock}>
-            <span className="flex items-center gap-0.5 text-xs font-semibold text-teal-800">
+          <Tool
+            label={state.table ? 'Blocks cannot go in a table' : 'Add a block at the cursor'}
+            disabled={state.table !== null}
+            onClick={insertBlock}
+          >
+            <span
+              className={`flex items-center gap-0.5 text-xs font-semibold ${state.table ? '' : 'text-teal-800'}`}
+            >
               <Icon name="plus" width={16} height={16} strokeWidth={2.25} />
               Block
             </span>
@@ -470,6 +499,7 @@ export function Toolbar() {
               Horizontal line
             </MenuItem>
             <MenuItem
+              disabled={state.table !== null}
               onClick={() => {
                 remember();
                 setMenu(null);
@@ -477,6 +507,16 @@ export function Toolbar() {
               }}
             >
               Image…
+            </MenuItem>
+            <MenuItem
+              disabled={state.table !== null}
+              onClick={() => {
+                remember();
+                setMenu(null);
+                setOpen('table');
+              }}
+            >
+              Table…
             </MenuItem>
             <hr className="my-1 border-slate-100" />
             <MenuItem
@@ -552,6 +592,16 @@ export function Toolbar() {
           initial={state.link}
           message={message}
           onApply={applyLink}
+          onCancel={() => {
+            setOpen(null);
+            editor.focus();
+          }}
+        />
+      )}
+      {state.table && open === null && <TableBar table={state.table} onAction={tableAction} />}
+      {open === 'table' && (
+        <TableForm
+          onInsert={insertTable}
           onCancel={() => {
             setOpen(null);
             editor.focus();
@@ -672,12 +722,14 @@ function Popover({
 
 function MenuItem({
   checked,
+  disabled,
   radio,
   keys,
   onClick,
   children,
 }: {
   checked?: boolean;
+  disabled?: boolean;
   /** One of a set (the alignments), rather than on or off. */
   radio?: boolean;
   keys?: string;
@@ -689,10 +741,11 @@ function MenuItem({
       type="button"
       role={checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}
       aria-checked={checked}
+      disabled={disabled}
       // Keep the text's selection, as the toolbar's buttons do.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50"
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-400 disabled:hover:bg-transparent"
     >
       <span className="w-3 text-teal-700">{checked ? '✓' : ''}</span>
       <span className="flex-1">{children}</span>
@@ -721,6 +774,133 @@ const LINK_KINDS: { value: LinkKind; label: string }[] = [
   { value: 'section', label: 'A section of this page' },
   { value: 'custom', label: 'An address (URL)' },
 ];
+
+/** Rows, columns and a header row for a new table. */
+function TableForm({
+  onInsert,
+  onCancel,
+}: {
+  onInsert: (rows: number, columns: number, headerRow: boolean) => void;
+  onCancel: () => void;
+}) {
+  const [rows, setRows] = useState(3);
+  const [columns, setColumns] = useState(3);
+  const [headerRow, setHeaderRow] = useState(true);
+  const number = (label: string, value: number, max: number, set: (value: number) => void) => (
+    <label className="flex items-center gap-1.5">
+      {label}
+      <input
+        type="number"
+        aria-label={label}
+        min={1}
+        max={max}
+        value={value}
+        onChange={(event) => set(Math.min(max, Math.max(1, Number(event.target.value) || 1)))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            onInsert(rows, columns, headerRow);
+          }
+        }}
+        className="w-14 rounded border border-slate-300 bg-white px-1.5 py-1 outline-none focus:border-teal-600"
+      />
+    </label>
+  );
+  return (
+    <div
+      role="group"
+      aria-label="New table"
+      className="flex flex-wrap items-center gap-3 border-t border-slate-100 bg-slate-50 p-2 text-xs"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      {number('Rows', rows, MAX_TABLE_ROWS, setRows)}
+      {number('Columns', columns, MAX_TABLE_COLUMNS, setColumns)}
+      <label className="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={headerRow}
+          onChange={(event) => setHeaderRow(event.target.checked)}
+        />
+        Header row
+      </label>
+      <span className="ml-auto flex gap-2">
+        <button
+          type="button"
+          onClick={() => onInsert(rows, columns, headerRow)}
+          className="rounded bg-teal-700 px-3 py-1 font-semibold text-white hover:bg-teal-800"
+        >
+          Insert table
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded px-2 text-slate-600 hover:bg-slate-100"
+        >
+          Cancel
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** The table's tools while the cursor is in one: rows, columns, headers, delete. */
+function TableBar({
+  table,
+  onAction,
+}: {
+  table: TablePosition;
+  onAction: (action: TableAction) => void;
+}) {
+  const button = (
+    action: TableAction,
+    label: string,
+    options: { pressed?: boolean; danger?: boolean } = {},
+  ) => (
+    <button
+      type="button"
+      aria-pressed={options.pressed}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onAction(action)}
+      className={`rounded px-1.5 py-1 font-medium ${
+        options.pressed
+          ? 'bg-teal-100 text-teal-900'
+          : options.danger
+            ? 'text-red-700 hover:bg-red-50'
+            : 'text-slate-700 hover:bg-slate-100'
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div
+      role="toolbar"
+      aria-label="Table"
+      className="flex flex-wrap items-center gap-0.5 border-t border-slate-100 bg-slate-50 px-2 py-1 text-xs"
+    >
+      <span className="mr-1 text-slate-500">
+        Table · row {table.row + 1} of {table.rows}, column {table.column + 1} of {table.columns}
+      </span>
+      {button('rowAbove', '+ Row above')}
+      {button('rowBelow', '+ Row below')}
+      {button('columnLeft', '+ Column left')}
+      {button('columnRight', '+ Column right')}
+      <Divider />
+      {button('headerRow', 'Header row', { pressed: table.headerRow })}
+      {button('headerColumn', 'Header column', { pressed: table.headerColumn })}
+      <Divider />
+      {button('deleteRow', 'Delete row', { danger: true })}
+      {button('deleteColumn', 'Delete column', { danger: true })}
+      {button('deleteTable', 'Delete table', { danger: true })}
+    </div>
+  );
+}
 
 const Divider = () => <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" />;
 
