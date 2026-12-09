@@ -68,6 +68,12 @@ export interface StudioField {
   labels?: { singular?: string; plural?: string };
   pickerAppearance?: string;
   initCollapsed?: boolean;
+  /** A select drawn as a row of buttons, the first one clearing it (studio-admin.md §27). */
+  appearance?: 'buttons';
+  /** Label of the button that clears a button-group select. Default: "Default". */
+  emptyLabel?: string;
+  /** A collapsible or group gathered into the block's "Layout & style" section (§27). */
+  section?: 'layoutStyle';
   /** A field the studio never edits, and why (see SYSTEM_FIELDS). */
   system?: string;
   fields?: StudioField[];

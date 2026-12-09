@@ -128,7 +128,7 @@ export const CardsWrapper: Block = {
       ],
     },
     listLayout({
-      columnsDescription: 'Empty: 2 on tablets, 4 on wide screens.',
+      columnsDescription: 'Default: 2 on tablets, 4 on wide screens.',
       enumNames: { gap: fittedEnumName('gap'), align: fittedEnumName('items_align') },
     }),
     {

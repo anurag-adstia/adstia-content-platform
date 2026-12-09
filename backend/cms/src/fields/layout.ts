@@ -9,11 +9,11 @@ import type { Field, SelectField } from 'payload';
  */
 
 const COLUMN_LABELS: Record<(typeof LIST_COLUMNS)[number], string> = {
-  auto: 'Auto (fit to space)',
-  '1': '1 column',
-  '2': '2 columns',
-  '3': '3 columns',
-  '4': '4 columns',
+  auto: 'Auto',
+  '1': '1',
+  '2': '2',
+  '3': '3',
+  '4': '4',
 };
 const GAP_LABELS: Record<(typeof LIST_GAPS)[number], string> = {
   small: 'Small',
@@ -33,6 +33,8 @@ export const listColumnOptions = LIST_COLUMNS.map((value) => ({
 
 type EnumName = SelectField['enumName'];
 
+const BUTTONS = { studio: { appearance: 'buttons' } };
+
 export function listLayout({
   columnsDescription,
   enumNames = {},
@@ -45,38 +47,43 @@ export function listLayout({
   return {
     type: 'collapsible',
     label: 'Layout',
+    // In the studio: part of the block's "Layout & style" section, as buttons (§27).
+    custom: { studio: { section: 'layoutStyle' } },
     fields: [
       {
         type: 'row',
         fields: [
           {
             name: 'cardGrid',
+            custom: BUTTONS,
             label: 'Columns',
             type: 'select',
             ...(enumNames.columns && { enumName: enumNames.columns }),
             options: listColumnOptions,
             admin: {
               width: '34%',
-              description: `Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. ${columnsDescription}`,
+              description: `Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. ${columnsDescription}`,
             },
           },
           {
             name: 'gap',
+            custom: BUTTONS,
             label: 'Gap',
             type: 'select',
             ...(enumNames.gap && { enumName: enumNames.gap }),
             options: LIST_GAPS.map((value) => ({ label: GAP_LABELS[value], value })),
-            admin: { width: '33%', description: 'Space between items. Empty: medium.' },
+            admin: { width: '33%', description: 'Space between items. Default: medium.' },
           },
           {
             name: 'itemsAlign',
+            custom: BUTTONS,
             label: 'Align',
             type: 'select',
             ...(enumNames.align && { enumName: enumNames.align }),
             options: LIST_ALIGNS.map((value) => ({ label: ALIGN_LABELS[value], value })),
             admin: {
               width: '33%',
-              description: 'Where a row that is not full sits. Empty: left.',
+              description: 'Where a row that is not full sits. Default: left.',
             },
           },
         ],

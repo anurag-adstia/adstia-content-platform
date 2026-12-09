@@ -20,6 +20,8 @@ const HIDE_LABELS: Record<(typeof BLOCK_HIDE_ON)[number], string> = {
   desktop: 'Tablets and desktops',
 };
 
+const BUTTONS = { studio: { appearance: 'buttons' } };
+
 const spaceOptions = BLOCK_SPACES.map((value) => ({ label: SPACE_LABELS[value], value }));
 
 export function blockStyle({ anchor }: { anchor: boolean }): Field {
@@ -27,13 +29,16 @@ export function blockStyle({ anchor }: { anchor: boolean }): Field {
     name: 'style',
     label: 'Style',
     type: 'group',
-    admin: { description: 'Empty: as the block always looks.' },
+    admin: { description: 'Default: as the block always looks.' },
+    // In the studio: part of the block's "Layout & style" section, as buttons (§27).
+    custom: { studio: { section: 'layoutStyle' } },
     fields: [
       {
         type: 'row',
         fields: [
           {
             name: 'spaceAbove',
+            custom: BUTTONS,
             label: 'Space above',
             type: 'select',
             enumName: fittedEnumName('space_above'),
@@ -42,6 +47,7 @@ export function blockStyle({ anchor }: { anchor: boolean }): Field {
           },
           {
             name: 'spaceBelow',
+            custom: BUTTONS,
             label: 'Space below',
             type: 'select',
             enumName: fittedEnumName('space_below'),
@@ -55,6 +61,7 @@ export function blockStyle({ anchor }: { anchor: boolean }): Field {
         fields: [
           {
             name: 'hideOn',
+            custom: { studio: { appearance: 'buttons', emptyLabel: 'Never' } },
             label: 'Hide on',
             type: 'select',
             enumName: fittedEnumName('hide_on'),
