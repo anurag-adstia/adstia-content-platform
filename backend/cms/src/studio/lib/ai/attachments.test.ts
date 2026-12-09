@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   ATTACHMENT_TTL_SECONDS,
-  attachmentStore,
+  attachmentKey,
+  attachmentStore as storeWith,
   attachmentType,
   type AttachmentRedis,
 } from './attachments';
@@ -28,6 +29,9 @@ function fakeRedis() {
   };
   return { redis, values, ttl };
 }
+
+const KEY = attachmentKey('test-secret-test-secret-test-secret');
+const attachmentStore = (redis: AttachmentRedis) => storeWith(redis, KEY);
 
 const FILE = {
   user: 7,
@@ -70,6 +74,28 @@ describe('the attachment store', () => {
     expect(await store.remove(saved.id, 7)).toBe(true);
     expect(values.size).toBe(0);
     expect(await store.load(saved.id, 7, 3)).toBeNull();
+  });
+
+  it('keeps the file encrypted, readable only with the same secret and key', async () => {
+    const { redis, values } = fakeRedis();
+    const saved = await attachmentStore(redis).save(FILE);
+    const stored = values.get(`ai:file:${saved.id}`)!;
+    expect(stored).toMatch(/^v1\./);
+    expect(stored).not.toContain('Senior drivers');
+    expect(stored).not.toContain('rules.pdf');
+
+    const other = storeWith(redis, attachmentKey('another-secret-another-secret-another'));
+    expect(await other.load(saved.id, 7, 3)).toBeNull();
+    expect(await other.remove(saved.id, 7)).toBe(false);
+
+    // Moved to another key, or changed: not read.
+    const copy = await attachmentStore(redis).save(FILE);
+    values.set(`ai:file:${copy.id}`, stored);
+    expect(await attachmentStore(redis).load(copy.id, 7, 3)).toBeNull();
+    values.set(`ai:file:${saved.id}`, stored.slice(0, -4) + 'AAAA');
+    expect(await attachmentStore(redis).load(saved.id, 7, 3)).toBeNull();
+    values.set(`ai:file:${saved.id}`, JSON.stringify(FILE));
+    expect(await attachmentStore(redis).load(saved.id, 7, 3)).toBeNull();
   });
 });
 

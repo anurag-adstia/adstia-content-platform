@@ -31,30 +31,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # Files attached in the studio's AI tab (studio-ai-attachments.md): kept in memory only, for
-  # hours. Never written to disk, so a restart forgets them.
-  redis-ai:
-    image: redis:8-alpine
-    command:
-      [
-        'redis-server',
-        '--save',
-        '',
-        '--appendonly',
-        'no',
-        '--maxmemory',
-        '256mb',
-        '--maxmemory-policy',
-        'volatile-ttl',
-      ]
-    ports:
-      - '6381:6379'
-    healthcheck:
-      test: ['CMD', 'redis-cli', 'ping']
-      interval: 2s
-      timeout: 3s
-      retries: 30
-
 volumes:
   postgres-data:
   redis-data:

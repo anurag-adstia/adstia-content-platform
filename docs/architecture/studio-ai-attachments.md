@@ -1,8 +1,8 @@
 # Studio AI: files attached in the AI tab
 
-Approved 2026-12-10. Steps 1–3 built 2026-12-10.
+Approved 2026-12-10. Steps 1–4 built 2026-12-10.
 
-An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it with each request on that page. The file is never stored in PostgreSQL: only its text is kept, in a memory-only Redis, for the session.
+An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it with each request on that page. The file is never stored in PostgreSQL: only its text is kept, encrypted, in Redis, for the session.
 
 ## 1. What editors see
 
@@ -10,15 +10,16 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
 - After upload, a chip: "texas-sr22.pdf · 2 pages · kept for this session only", with ✕ to remove it.
 - Each Ask AI then uses the file; the answer says "Used: Attached file: texas-sr22.pdf".
 - A scanned PDF (no text) is refused with "No text found in this file". A file that is no longer kept is reported, and the chip goes away.
+- **New chat** (top right of the tab) starts over: the file is deleted from Redis at once, and the questions and answers, the result and the instruction box are cleared. A new instruction alone keeps the file, so one file can serve several steps.
 
 ## 2. Storage
 
 - `POST /api/studio/ai-files` (multipart: `file`, and the open page's `collection` and `id`) reads the text with `lib/documentText.ts`, the same reader as AI documents. The site is the page's, read with the editor's access. The file itself is dropped.
-- The text is kept in Redis under `ai:file:<random 128-bit id>`, as JSON with the user, site, name and chunks. It expires **2 hours after its last use**: each request that uses it starts the time again.
+- The text is kept in Redis under `ai:file:<random 128-bit id>`, as JSON with the user, site, name and chunks, **encrypted** with AES-256-GCM (the Redis key is bound in as associated data, so a value cannot be moved to another key). The encryption key is derived from the CMS's `PAYLOAD_SECRET` with HKDF, so there is nothing new to set; changing the secret makes kept files unreadable, which only means attaching them again. It expires **2 hours after its last use**: each request that uses it starts the time again.
 - Only the user who attached it can use it, and only on its site.
-- It is deleted at once on ✕, when the editor closes, and when the browser tab closes (`DELETE /api/studio/ai-files/:id`, sent with `keepalive`). Otherwise it expires.
-- The Redis is `redis-ai` in `docker-compose.yml` (port 6381). It is started with `--save '' --appendonly no`, so it never writes to disk and a restart forgets everything. It is capped at 256 MB and drops the keys closest to expiring first. The API's Redis (port 6380) saves to disk and is not used for this.
-- Setting: `AI_FILES_REDIS_URL` in the CMS `.env`. Unset: the 📎 button is hidden and the endpoints answer 404.
+- It is deleted at once on ✕, on **New chat**, when the editor closes, and when the browser tab closes (`DELETE /api/studio/ai-files/:id`, sent with `keepalive`). Otherwise it expires.
+- The Redis is the API's (`redis` in `docker-compose.yml`, port 6380): one Redis for the platform. Attachments use their own Redis database, number 1, apart from the API's queues in database 0. That Redis saves to disk (scheduled publish jobs need it), which is why the text is encrypted: a snapshot holds only ciphertext, and keys still expire after 2 hours.
+- Setting: `REDIS_URL` in the CMS `.env`, the same URL as the API's. Unset: the 📎 button is hidden and the endpoints answer 404.
 
 ## 3. How the AI uses it
 
@@ -37,6 +38,7 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
    - The sample AI asks about vague instructions such as "Improve this page", so the flow works without a key.
    - Each round is one more request, and only when the AI has a question.
 3. **Built:** word for word from the file (§5). Code: `studio/lib/ai/exact.ts`, `exactFromFile` in `studio/ai-actions.ts`, `mockExact`. Tests: `exact.test.ts`.
+4. **Built:** one Redis (the API's, database 1) with the text encrypted, in place of the separate memory-only `redis-ai`; and **New chat**. Tests: `attachments.test.ts`.
 
 ## 5. Word for word (step 3)
 
