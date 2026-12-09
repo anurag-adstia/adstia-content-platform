@@ -29,6 +29,7 @@ import { richText } from '../fields/richText';
 import { breadcrumbsField, heroSectionField, listItemsField } from '../fields/shared';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
 import { showWhen } from '../lib/showWhen';
+import { sameSite } from './AiGuides';
 import { ADMIN_GROUPS } from './groups';
 import { activityHooks } from '../hooks/activity';
 import { setContentSize } from '../hooks/contentSize';
@@ -242,6 +243,20 @@ export const Pages: CollectionConfig = {
       },
       // A page made from a template (or a duplicate of one) is an ordinary page.
       hooks: { beforeDuplicate: [() => false] },
+    },
+    {
+      // studio-ai-knowledge.md §3.2: the AI topic guide used when AI writes on this page.
+      name: 'aiGuide',
+      label: 'AI topic',
+      type: 'relationship',
+      relationTo: 'ai-guides',
+      filterOptions: sameSite,
+      admin: {
+        position: 'sidebar',
+        description:
+          'What the AI should know when it writes on this page. Empty: the topic of the page’s folder.',
+        condition: showWhen({ field: 'template', in: ['insurance', 'carrier'] }),
+      },
     },
     {
       type: 'collapsible',

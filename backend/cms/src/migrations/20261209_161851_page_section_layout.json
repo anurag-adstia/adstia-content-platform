@@ -3911,6 +3911,12 @@
           "notNull": false,
           "default": false
         },
+        "ai_guide_id": {
+          "name": "ai_guide_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "folder_id": {
           "name": "folder_id",
           "type": "integer",
@@ -4259,6 +4265,21 @@
           "method": "btree",
           "with": {}
         },
+        "pages_ai_guide_idx": {
+          "name": "pages_ai_guide_idx",
+          "columns": [
+            {
+              "expression": "ai_guide_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "pages_folder_idx": {
           "name": "pages_folder_idx",
           "columns": [
@@ -4424,6 +4445,20 @@
           "schemaTo": "payload",
           "columnsFrom": [
             "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "pages_ai_guide_id_ai_guides_id_fk": {
+          "name": "pages_ai_guide_id_ai_guides_id_fk",
+          "tableFrom": "pages",
+          "tableTo": "ai_guides",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "ai_guide_id"
           ],
           "columnsTo": [
             "id"
@@ -8817,6 +8852,12 @@
           "notNull": false,
           "default": false
         },
+        "version_ai_guide_id": {
+          "name": "version_ai_guide_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "version_folder_id": {
           "name": "version_folder_id",
           "type": "integer",
@@ -9204,6 +9245,21 @@
           "method": "btree",
           "with": {}
         },
+        "_pages_v_version_version_ai_guide_idx": {
+          "name": "_pages_v_version_version_ai_guide_idx",
+          "columns": [
+            {
+              "expression": "version_ai_guide_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "_pages_v_version_version_folder_idx": {
           "name": "_pages_v_version_version_folder_idx",
           "columns": [
@@ -9443,6 +9499,20 @@
           "schemaTo": "payload",
           "columnsFrom": [
             "version_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "_pages_v_version_ai_guide_id_ai_guides_id_fk": {
+          "name": "_pages_v_version_ai_guide_id_ai_guides_id_fk",
+          "tableFrom": "_pages_v",
+          "tableTo": "ai_guides",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "version_ai_guide_id"
           ],
           "columnsTo": [
             "id"
@@ -11614,6 +11684,563 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "payload.ai_guides": {
+      "name": "ai_guides",
+      "schema": "payload",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "instructions": {
+          "name": "instructions",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "template_id": {
+          "name": "template_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "ai_guides_site_idx": {
+          "name": "ai_guides_site_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_template_idx": {
+          "name": "ai_guides_template_idx",
+          "columns": [
+            {
+              "expression": "template_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_updated_at_idx": {
+          "name": "ai_guides_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_created_at_idx": {
+          "name": "ai_guides_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_guides_site_id_sites_id_fk": {
+          "name": "ai_guides_site_id_sites_id_fk",
+          "tableFrom": "ai_guides",
+          "tableTo": "sites",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "ai_guides_template_id_pages_id_fk": {
+          "name": "ai_guides_template_id_pages_id_fk",
+          "tableFrom": "ai_guides",
+          "tableTo": "pages",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "template_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "payload.ai_guides_rels": {
+      "name": "ai_guides_rels",
+      "schema": "payload",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "order": {
+          "name": "order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_id": {
+          "name": "parent_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "folders_id": {
+          "name": "folders_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_documents_id": {
+          "name": "ai_documents_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pages_id": {
+          "name": "pages_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ai_guides_rels_order_idx": {
+          "name": "ai_guides_rels_order_idx",
+          "columns": [
+            {
+              "expression": "order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_rels_parent_idx": {
+          "name": "ai_guides_rels_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_rels_path_idx": {
+          "name": "ai_guides_rels_path_idx",
+          "columns": [
+            {
+              "expression": "path",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_rels_folders_id_idx": {
+          "name": "ai_guides_rels_folders_id_idx",
+          "columns": [
+            {
+              "expression": "folders_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_rels_ai_documents_id_idx": {
+          "name": "ai_guides_rels_ai_documents_id_idx",
+          "columns": [
+            {
+              "expression": "ai_documents_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_guides_rels_pages_id_idx": {
+          "name": "ai_guides_rels_pages_id_idx",
+          "columns": [
+            {
+              "expression": "pages_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_guides_rels_parent_fk": {
+          "name": "ai_guides_rels_parent_fk",
+          "tableFrom": "ai_guides_rels",
+          "tableTo": "ai_guides",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_guides_rels_folders_fk": {
+          "name": "ai_guides_rels_folders_fk",
+          "tableFrom": "ai_guides_rels",
+          "tableTo": "folders",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "folders_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_guides_rels_ai_documents_fk": {
+          "name": "ai_guides_rels_ai_documents_fk",
+          "tableFrom": "ai_guides_rels",
+          "tableTo": "ai_documents",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "ai_documents_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "ai_guides_rels_pages_fk": {
+          "name": "ai_guides_rels_pages_fk",
+          "tableFrom": "ai_guides_rels",
+          "tableTo": "pages",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "payload.ai_documents": {
+      "name": "ai_documents",
+      "schema": "payload",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "site_id": {
+          "name": "site_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "title": {
+          "name": "title",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum_ai_documents_status",
+          "typeSchema": "payload",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'ready'"
+        },
+        "pages": {
+          "name": "pages",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "characters": {
+          "name": "characters",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "preview": {
+          "name": "preview",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chunks": {
+          "name": "chunks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "url": {
+          "name": "url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "thumbnail_u_r_l": {
+          "name": "thumbnail_u_r_l",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filename": {
+          "name": "filename",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "filesize": {
+          "name": "filesize",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "width": {
+          "name": "width",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "height": {
+          "name": "height",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "focal_x": {
+          "name": "focal_x",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "focal_y": {
+          "name": "focal_y",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "ai_documents_site_idx": {
+          "name": "ai_documents_site_idx",
+          "columns": [
+            {
+              "expression": "site_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_documents_updated_at_idx": {
+          "name": "ai_documents_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_documents_created_at_idx": {
+          "name": "ai_documents_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "ai_documents_filename_idx": {
+          "name": "ai_documents_filename_idx",
+          "columns": [
+            {
+              "expression": "filename",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "ai_documents_site_id_sites_id_fk": {
+          "name": "ai_documents_site_id_sites_id_fk",
+          "tableFrom": "ai_documents",
+          "tableTo": "sites",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "payload.nav_mega_cols_links": {
       "name": "nav_mega_cols_links",
       "schema": "payload",
@@ -12975,6 +13602,12 @@
         },
         "head_custom_code": {
           "name": "head_custom_code",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_writing_guide": {
+          "name": "ai_writing_guide",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -14860,6 +15493,12 @@
         },
         "version_head_custom_code": {
           "name": "version_head_custom_code",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_ai_writing_guide": {
+          "name": "version_ai_writing_guide",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -16903,6 +17542,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "ai_guides_id": {
+          "name": "ai_guides_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ai_documents_id": {
+          "name": "ai_documents_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "site_settings_id": {
           "name": "site_settings_id",
           "type": "integer",
@@ -17045,6 +17696,36 @@
           "columns": [
             {
               "expression": "saved_sections_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_locked_documents_rels_ai_guides_id_idx": {
+          "name": "payload_locked_documents_rels_ai_guides_id_idx",
+          "columns": [
+            {
+              "expression": "ai_guides_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "payload_locked_documents_rels_ai_documents_id_idx": {
+          "name": "payload_locked_documents_rels_ai_documents_id_idx",
+          "columns": [
+            {
+              "expression": "ai_documents_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -17209,6 +17890,34 @@
           "schemaTo": "payload",
           "columnsFrom": [
             "saved_sections_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_ai_guides_fk": {
+          "name": "payload_locked_documents_rels_ai_guides_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "ai_guides",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "ai_guides_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_ai_documents_fk": {
+          "name": "payload_locked_documents_rels_ai_documents_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "ai_documents",
+          "schemaTo": "payload",
+          "columnsFrom": [
+            "ai_documents_id"
           ],
           "columnsTo": [
             "id"
@@ -19425,6 +20134,15 @@
       "values": [
         "block",
         "row"
+      ]
+    },
+    "payload.enum_ai_documents_status": {
+      "name": "enum_ai_documents_status",
+      "schema": "payload",
+      "values": [
+        "ready",
+        "no-text",
+        "failed"
       ]
     },
     "payload.enum_nav_mega_cols_links_link_type": {

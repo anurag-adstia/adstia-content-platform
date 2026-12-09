@@ -77,6 +77,16 @@ describe('the OpenRouter provider', () => {
     ]);
   });
 
+  it('puts the site knowledge in the system message', async () => {
+    const { provider, body } = client(reply(PLAN_ANSWER));
+    await provider.planPage(BRIEF, {
+      blocks: [{ kind: 'rules', label: 'Topic guide: Pet', text: 'Mention waiting periods.' }],
+      used: ['Topic: Pet'],
+    });
+    expect(body().messages[0].content).toContain('Mention waiting periods.');
+    expect(body().messages[1].content).not.toContain('Mention waiting periods.');
+  });
+
   it('retries once when the answer is not JSON, then gives up', async () => {
     const retried = client(
       reply('not json'),

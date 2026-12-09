@@ -88,12 +88,88 @@ export function withHeadingText(
   return { ...value, root: { ...value.root, children } };
 }
 
+// ── Paragraphs and list items in rich text (template fill only) ─────────────────────────────
+
+/**
+ * The text of a paragraph or list item that can be replaced without losing anything: only text
+ * children, all with the same formatting (no links, no mixed bold). Else null.
+ */
+function plainNodeText(node: unknown, type: 'paragraph' | 'listitem'): string | null {
+  if (!isRecord(node) || node.type !== type || !Array.isArray(node.children)) return null;
+  if (node.children.length === 0) return null;
+  let text = '';
+  let format: unknown;
+  for (const [index, child] of node.children.entries()) {
+    if (!isRecord(child) || child.type !== 'text' || typeof child.text !== 'string') return null;
+    if (index === 0) format = child.format;
+    else if (child.format !== format) return null;
+    text += child.text;
+  }
+  return text.trim() ? text : null;
+}
+
+/** Top-level paragraphs (`item` null) and items of top-level lists AI may rewrite. */
+export function richParagraphs(
+  value: unknown,
+): { index: number; item: number | null; text: string }[] {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) return [];
+  type Found = { index: number; item: number | null; text: string };
+  return value.root.children.flatMap((node, index): Found[] => {
+    if (isRecord(node) && node.type === 'list' && Array.isArray(node.children)) {
+      return node.children.flatMap((child, item) => {
+        const text = plainNodeText(child, 'listitem');
+        return text === null ? [] : [{ index, item, text }];
+      });
+    }
+    const text = plainNodeText(node, 'paragraph');
+    return text === null ? [] : [{ index, item: null, text }];
+  });
+}
+
+/** The rich text with that paragraph or list item saying `text`; null when it changed. */
+export function withParagraphText(
+  value: unknown,
+  index: number,
+  item: number | null,
+  before: string,
+  text: string,
+): Data | null {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) {
+    return null;
+  }
+  const children = [...value.root.children];
+  const replace = (node: Data) => {
+    const first = (node.children as Data[])[0]!;
+    return { ...node, children: [{ ...first, text }] };
+  };
+  const node = children[index];
+  if (item === null) {
+    if (plainNodeText(node, 'paragraph') !== before) return null;
+    children[index] = replace(node as Data);
+  } else {
+    if (!isRecord(node) || !Array.isArray(node.children)) return null;
+    const items = [...node.children];
+    if (plainNodeText(items[item], 'listitem') !== before) return null;
+    items[item] = replace(items[item] as Data);
+    children[index] = { ...node, children: items };
+  }
+  return { ...value, root: { ...value.root, children } };
+}
+
 // ── Texts in scope ───────────────────────────────────────────────────────────────────────────
 
 /** Where an id's text is, and what it said when it was sent (a later edit wins over AI). */
 export type EditTarget =
   | { kind: 'field'; path: string; before: string; hardMax?: number }
-  | { kind: 'heading'; path: string; index: number; before: string };
+  | { kind: 'heading'; path: string; index: number; before: string }
+  | { kind: 'paragraph'; path: string; index: number; item: number | null; before: string };
+
+/** Template fill (studio-ai-knowledge.md §5): paragraphs too, no empty texts, more of them. */
+export interface CollectOptions {
+  paragraphs?: boolean;
+  skipEmpty?: boolean;
+  max?: number;
+}
 
 /**
  * The texts AI may change: text fields ✨ offers (§5), empty ones included, and plain headings
@@ -105,7 +181,9 @@ export function collectTexts(
   doc: Data,
   scope: string | null,
   collection: 'pages' | 'authors',
+  options: CollectOptions = {},
 ): { texts: AiEditText[]; targets: Map<string, EditTarget> } {
+  const max = options.max ?? MAX_TEXTS;
   const texts: AiEditText[] = [];
   const targets = new Map<string, EditTarget>();
   const inScope = (path: string) =>
@@ -114,7 +192,8 @@ export function collectTexts(
     path.startsWith(`${scope}.`) ||
     path.startsWith(`${scope}#`);
   const add = (text: Omit<AiEditText, 'id'>, target: EditTarget) => {
-    if (texts.length >= MAX_TEXTS) return;
+    if (texts.length >= max) return;
+    if (options.skipEmpty && !text.text.trim()) return;
     const id = `t${texts.length + 1}`;
     texts.push({ id, ...text });
     targets.set(id, target);
@@ -164,7 +243,33 @@ export function collectTexts(
           });
           break;
         case 'richText':
-          if (inScope(path)) {
+          if (inScope(path) && options.paragraphs) {
+            // In reading order: headings, paragraphs and list items as they come.
+            const nodes = [
+              ...richHeadings(value).map((node) => ({ ...node, item: null, heading: true })),
+              ...richParagraphs(value).map((node) => ({ ...node, heading: false })),
+            ].sort((a, b) => a.index - b.index || (a.item ?? -1) - (b.item ?? -1));
+            for (const node of nodes) {
+              add(
+                {
+                  label: node.heading ? 'Heading' : node.item === null ? 'Paragraph' : 'List item',
+                  place: placeOf([...place, fieldLabel(field)]),
+                  text: node.text,
+                  multiline: !node.heading,
+                  heading: node.heading,
+                },
+                node.heading
+                  ? { kind: 'heading', path, index: node.index, before: node.text }
+                  : {
+                      kind: 'paragraph',
+                      path,
+                      index: node.index,
+                      item: node.item,
+                      before: node.text,
+                    },
+              );
+            }
+          } else if (inScope(path)) {
             for (const { index, text } of richHeadings(value)) {
               add(
                 {

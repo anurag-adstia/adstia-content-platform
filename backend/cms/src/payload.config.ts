@@ -17,6 +17,8 @@ import { Media } from './collections/Media';
 import { Pages } from './collections/Pages';
 import { Redirects } from './collections/Redirects';
 import { SavedSections } from './collections/SavedSections';
+import { AiDocuments } from './collections/AiDocuments';
+import { AiGuides } from './collections/AiGuides';
 import { Sites } from './collections/Sites';
 import { SiteSettings } from './collections/SiteSettings';
 import { Users } from './collections/Users';
@@ -101,6 +103,8 @@ export default withStatusBadges(
       Authors,
       Media,
       SavedSections,
+      AiGuides,
+      AiDocuments,
       SiteSettings,
       Redirects,
       Sites,
@@ -167,6 +171,8 @@ export default withStatusBadges(
           redirects: {},
           activity: {},
           'saved-sections': {},
+          'ai-guides': {},
+          'ai-documents': {},
           'site-settings': { isGlobal: true },
         },
         i18n: {
@@ -182,7 +188,7 @@ export default withStatusBadges(
       // Media goes to S3 when a bucket is configured; otherwise to backend/cms/media (local dev).
       s3Storage({
         enabled: Boolean(env.S3_BUCKET),
-        collections: { media: true },
+        collections: { media: true, 'ai-documents': true },
         bucket: env.S3_BUCKET ?? '',
         config: {
           region: env.S3_REGION,

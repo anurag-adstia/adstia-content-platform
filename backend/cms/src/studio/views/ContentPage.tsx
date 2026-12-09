@@ -13,6 +13,8 @@ import {
   starterOf,
   viewOf,
 } from '@/studio/lib/content';
+import { topicsByFolder } from '@/studio/lib/ai/context';
+import { siteKnowledge } from '@/studio/lib/ai/knowledge-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
 import { requestTime } from '@/studio/lib/request-time';
 import { getSchema } from '@/studio/lib/schema-server';
@@ -73,6 +75,19 @@ export async function ContentPage(props: AdminViewServerProps) {
   ]);
   if (!list) notFound();
 
+  // New page with AI: the site's topics, and the one each folder implies (studio-ai-knowledge.md).
+  const knowledge = aiEnabled() ? await siteKnowledge(cms, site.id).catch(() => null) : null;
+  const aiTopics = knowledge
+    ? {
+        topics: knowledge.guides.map(({ id, name, template }) => ({
+          id,
+          name,
+          template: template ?? null,
+        })),
+        byFolder: topicsByFolder(knowledge.guides, knowledge.folders),
+      }
+    : undefined;
+
   const templates = (findField(schema.pages, 'template')?.options ?? []).map((option) => ({
     value: option.value,
     label: option.label,
@@ -107,6 +122,7 @@ export async function ContentPage(props: AdminViewServerProps) {
         canDelete={site.role === 'super-admin' || site.role === 'site-admin'}
         now={requestTime()}
         ai={aiEnabled()}
+        aiTopics={aiTopics}
       />
     </SiteFrame>
   );

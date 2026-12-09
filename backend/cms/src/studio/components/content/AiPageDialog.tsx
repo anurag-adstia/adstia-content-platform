@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 
-import { createPageWithAi, planPageWithAi } from '@/studio/ai-actions';
+import { createPageWithAi, fillTemplateWithAi, planPageWithAi } from '@/studio/ai-actions';
 import {
   AI_SECTION_KIND_LABELS,
   AI_SECTION_KINDS,
@@ -16,7 +16,8 @@ import {
   type AiSectionKind,
   type AiTone,
 } from '@/studio/lib/ai/types';
-import { editorHref } from '@/studio/lib/content';
+import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
+import { AiUsed } from '@/studio/components/AiUsed';
 import {
   FORM_INPUT,
   FormError,
@@ -76,11 +77,21 @@ function Working({ text }: { text: string }) {
   );
 }
 
+/** The site's AI topics (studio-ai-knowledge.md §3.2), and the topic each folder implies. */
+export interface AiTopics {
+  /** `template`: the page new AI pages on the topic start from (§5). */
+  topics: { id: number; name: string; template?: number | null }[];
+  /** Folder id → the topic its pages use (inherited from parent folders); top level: "0". */
+  byFolder: Record<string, number>;
+}
+
 export function AiPageDialog({
   site,
   templates,
   initial,
   folders,
+  topics,
+  starters = [],
   onClose,
   onStartBlank,
 }: {
@@ -90,6 +101,9 @@ export function AiPageDialog({
   /** What was typed in the normal dialog, carried over. */
   initial: { name: string; template: string; folder: number | null };
   folders: FolderOption[];
+  topics?: AiTopics;
+  /** Pages marked "Use as a template" (any content type): AI can rewrite one's text. */
+  starters?: PageStarter[];
   onClose: () => void;
   /** Back to the normal New page dialog, with what is typed here. */
   onStartBlank: (draft: { name: string; template: string; folder: number | null }) => void;
@@ -106,6 +120,25 @@ export function AiPageDialog({
     isAiPageTemplate(initial.template) ? initial.template : (aiTemplates[0]?.value ?? ''),
   );
   const [folder, setFolder] = useState(initial.folder);
+  const folderTopic = (id: number | null) => topics?.byFolder[String(id ?? 0)] ?? null;
+  // The folder's topic until one is picked here.
+  const [guide, setGuide] = useState<number | null>(folderTopic(initial.folder));
+  const [guidePicked, setGuidePicked] = useState(false);
+  const [used, setUsed] = useState<string[] | undefined>(undefined);
+  // Start from: a template whose text AI rewrites (§5), or null for a plan of sections. It
+  // follows the topic's template until one is picked here.
+  const offered = startersFor(starters, template);
+  const topicTemplate = (topicId: number | null, type: string) => {
+    const id = topics?.topics.find((option) => option.id === topicId)?.template ?? null;
+    return id !== null && startersFor(starters, type).some((starter) => starter.id === id)
+      ? id
+      : null;
+  };
+  const [from, setFrom] = useState<number | null>(topicTemplate(guide, template));
+  const [fromPicked, setFromPicked] = useState(false);
+  const followTopic = (topicId: number | null, type: string) => {
+    if (!fromPicked) setFrom(topicTemplate(topicId, type));
+  };
 
   const [plan, setPlan] = useState<AiPagePlan | null>(null);
   const [edited, setEdited] = useState(false);
@@ -120,7 +153,7 @@ export function AiPageDialog({
   const closed = useRef(false);
   const nextSectionId = useRef(0);
 
-  const brief = { topic, audience, keywords, tone, template };
+  const brief = { topic, audience, keywords, tone, template, guide };
 
   const close = () => {
     request.current++;
@@ -133,7 +166,7 @@ export function AiPageDialog({
     setPending(true);
     setError(null);
     setConfirmReplan(false);
-    const result = await planPageWithAi(brief).catch(() => ({
+    const result = await planPageWithAi(brief, { siteId: site.id }).catch(() => ({
       ok: false as const,
       message: 'The CMS cannot be reached. Try again.',
     }));
@@ -145,8 +178,32 @@ export function AiPageDialog({
     }
     setPlan(result.data);
     setSample(result.sample);
+    setUsed(result.used);
     setEdited(false);
     setStep('plan');
+  };
+
+  /** From a template: AI rewrites its text, then the editor opens the new draft. */
+  const fillTemplate = async () => {
+    if (from === null) return;
+    const mine = ++request.current;
+    setPending(true);
+    setError(null);
+    const result = await fillTemplateWithAi({ siteId: site.id, folder, from, brief }).catch(() => ({
+      ok: false as const,
+      message: 'The CMS cannot be reached. Try again.',
+    }));
+    if (closed.current) {
+      if (result.ok) router.refresh();
+      return;
+    }
+    if (mine !== request.current) return;
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    router.push(editorHref(site.slug, result.data.id));
   };
 
   const write = async () => {
@@ -237,14 +294,20 @@ export function AiPageDialog({
       <Modal
         title="New page with AI"
         onClose={close}
-        onSubmit={askForPlan}
+        onSubmit={from === null ? askForPlan : fillTemplate}
         actions={
           <button
             type="submit"
             disabled={pending || !aiTemplates.length}
             className={PRIMARY_BUTTON}
           >
-            {pending ? 'Planning…' : 'Plan page →'}
+            {from === null
+              ? pending
+                ? 'Planning…'
+                : 'Plan page →'
+              : pending
+                ? 'Writing…'
+                : 'Write draft from template →'}
           </button>
         }
       >
@@ -308,7 +371,12 @@ export function AiPageDialog({
                 <select
                   className={FORM_INPUT}
                   value={template}
-                  onChange={(event) => setTemplate(event.target.value)}
+                  onChange={(event) => {
+                    setTemplate(event.target.value);
+                    // Templates belong to one content type.
+                    setFromPicked(false);
+                    setFrom(topicTemplate(guide, event.target.value));
+                  }}
                 >
                   {aiTemplates.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -319,9 +387,77 @@ export function AiPageDialog({
               </FormField>
             </div>
             <FormField label="Folder">
-              <FolderSelect folders={folders} value={folder} onChange={setFolder} />
+              <FolderSelect
+                folders={folders}
+                value={folder}
+                onChange={(next) => {
+                  setFolder(next);
+                  if (!guidePicked) {
+                    setGuide(folderTopic(next));
+                    followTopic(folderTopic(next), template);
+                  }
+                }}
+              />
             </FormField>
-            {pending && <Working text="Planning the page…" />}
+            {topics && topics.topics.length > 0 && (
+              <FormField
+                label="Topic"
+                help="What the AI should know (Settings → AI knowledge). Starts as the folder’s topic."
+              >
+                <select
+                  className={FORM_INPUT}
+                  value={guide ?? ''}
+                  onChange={(event) => {
+                    const next = event.target.value ? Number(event.target.value) : null;
+                    setGuidePicked(true);
+                    setGuide(next);
+                    followTopic(next, template);
+                  }}
+                >
+                  <option value="">No topic</option>
+                  {topics.topics.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
+            {offered.length > 0 && (
+              <FormField
+                label="Start from"
+                help={
+                  from === null
+                    ? 'AI plans the sections; you review the plan first.'
+                    : 'A copy of the template: same blocks and layout, with its text rewritten for this page.'
+                }
+              >
+                <select
+                  className={FORM_INPUT}
+                  value={from ?? ''}
+                  onChange={(event) => {
+                    setFromPicked(true);
+                    setFrom(event.target.value ? Number(event.target.value) : null);
+                  }}
+                >
+                  <option value="">AI plans the sections</option>
+                  {offered.map((starter) => (
+                    <option key={starter.id} value={starter.id}>
+                      Template: {starter.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
+            {pending && (
+              <Working
+                text={
+                  from === null
+                    ? 'Planning the page…'
+                    : 'Rewriting the template for this page… Long templates take a minute.'
+                }
+              />
+            )}
           </>
         )}
         <FormError message={error} />
@@ -372,6 +508,7 @@ export function AiPageDialog({
       }
     >
       {sample && <SampleNote />}
+      <AiUsed used={used} />
       {plan && (
         <fieldset disabled={writing} className="space-y-4">
           <FormField label="Page name" help="The address is made from the name.">

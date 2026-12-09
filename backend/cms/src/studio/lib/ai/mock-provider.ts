@@ -1,4 +1,5 @@
 import { mockAssist, mockContent, mockPlan } from './mock';
+import { mockFill } from './fill';
 import { mockEdit } from './mock-edit';
 import type { AiProvider } from './types';
 
@@ -28,6 +29,10 @@ export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
     async editPage(request) {
       await wait(delayMs * 1.2);
       return mockEdit(request);
+    },
+    async fillTemplate(request) {
+      await wait(delayMs);
+      return mockFill(request);
     },
   };
 }

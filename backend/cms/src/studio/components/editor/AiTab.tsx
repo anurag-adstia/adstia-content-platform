@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { editPageWithAi } from '@/studio/ai-actions';
+import { AiUsed } from '@/studio/components/AiUsed';
 import type { ApplyPlan } from '@/studio/lib/ai/apply';
 import type { EditTarget } from '@/studio/lib/ai/edit';
 import {
@@ -39,6 +40,7 @@ interface Proposal {
   dropped: number;
   note?: string;
   sample: boolean;
+  used?: string[];
   texts: Map<string, AiEditText>;
   targets: Map<string, EditTarget>;
   /** Indexes of the changes ticked. */
@@ -58,6 +60,7 @@ export function AiTab({
   canAddSections,
   sectionPlace,
   onApply,
+  doc,
 }: {
   /** The selected block or row, when there is one: the other scope offered. */
   selection: { path: string; label: string } | null;
@@ -68,6 +71,8 @@ export function AiTab({
   /** Where new sections go, in words ("after the selected section", "at the end"). */
   sectionPlace: string;
   onApply: (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => ApplyPlan;
+  /** The open document: the server reads its AI topic and site (studio-ai-knowledge.md §4). */
+  doc: { collection: 'pages' | 'authors'; id: number };
 }) {
   const [scope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
   const [instruction, setInstruction] = useState('');
@@ -100,13 +105,16 @@ export function AiTab({
     const mine = ++request.current;
     setState({ kind: 'working' });
     const { texts, targets } = collectTexts(scoped?.path ?? null);
-    const result = await editPageWithAi({
-      instruction: asked,
-      scope: scoped ? scoped.label : 'Whole page',
-      page: page(),
-      texts,
-      canAddSections,
-    }).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
+    const result = await editPageWithAi(
+      {
+        instruction: asked,
+        scope: scoped ? scoped.label : 'Whole page',
+        page: page(),
+        texts,
+        canAddSections,
+      },
+      doc,
+    ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
     if (mine !== request.current) return;
     if (!result.ok) {
       setState({ kind: 'error', message: result.message });
@@ -121,6 +129,7 @@ export function AiTab({
         dropped,
         note,
         sample: result.sample,
+        used: result.used,
         texts: new Map(texts.map((item) => [item.id, item])),
         targets,
         chosen: new Set(
@@ -364,6 +373,7 @@ function Review({
           how the flow works. Check every word before publishing.
         </p>
       )}
+      <AiUsed used={proposal.used} />
       {proposal.note && (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">{proposal.note}</p>
       )}

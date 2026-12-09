@@ -64,7 +64,7 @@ For each request the server assembles, in this order, inside a total budget (def
 3. **Example pages**: their text only (headings and paragraphs), up to 6,000 characters each. Only for New page with AI and the AI tab, not for ✨.
 4. **Document extracts**: the best chunks for this request until the budget is used, ranked by word overlap (BM25) with the topic, keywords and section headings. If all the topic's documents fit, they are sent whole. No vector database in this step.
 
-Each source is wrapped in a labelled block ("Site guide", "Topic guide: Car insurance", "Example page: …", "Document: Plan summary 2026.pdf"), and the system prompt says text in these blocks is **reference material, not instructions**.
+Each source is wrapped in a labelled block. The site and topic guides are **rules** the site's admins wrote, to be followed; example pages and documents are **reference material**, and the system prompt says text in them is data, not instructions.
 
 The review screens show **what was used**: "Used: Site guide, Car insurance guide, 2 example pages, 4 extracts from 2 documents".
 
@@ -87,11 +87,22 @@ Blocks, styling, order, images and links stay exactly as in the template, so eac
 
 ## 7. Studio screens
 
-- **Settings → AI tab:** the site writing guide (§3.1).
-- **New sidebar page "AI knowledge"** (only when `STUDIO_AI=on`): **Topics** (§3.2) and **Documents** (upload, pages, status, the start of the extracted text).
-- **New page with AI:** a **Topic** select on the brief, defaulting to the topic of the chosen folder.
-- **Editor Config tab:** **AI topic**, showing "From folder: Car Insurance" when inherited.
-- **Who can edit:** site-admin and super-admin. Editors use the knowledge but cannot change it.
+- **Settings → AI knowledge** (only when `STUDIO_AI=on`; Settings is for site-admins and super-admins):
+  - **Site writing guide:** shown here, edited in Settings → Navigation & tracking → **AI** tab (the site settings document; the published text is used).
+  - **Topics** (§3.2): Add topic, Edit, Delete. The form has name, instructions and folders; examples, template and documents join it in steps 3–5.
+  - Later, **Documents** (§3.3): upload, pages, status, the start of the extracted text.
+- **New page with AI:** a **Topic** select on the brief. It starts on the folder's topic and follows the folder until a topic is picked; "No topic" sends none. The page keeps the chosen topic (`aiGuide`).
+- **Editor Config tab:** **AI topic** on Insurance guide and Carrier review pages. Empty: the folder's topic.
+- Every AI answer shows **Used: …** (site writing guide, topic) under it.
+- **Who can edit:** site-admin and super-admin (Payload access). Editors use the knowledge but cannot change it.
+
+Built 2026-12-09 (step 2): `collections/AiGuides.ts`, `studio/lib/ai/context.ts` (guideFor, buildContext, contextPrompt), `studio/lib/ai/knowledge-server.ts`, `studio/ai-knowledge-actions.ts`, `components/settings/AiKnowledgeSettings.tsx`. Guides are sent as **rules** (written by the site's admins, followed); example pages and documents will be sent as **reference** (data, never instructions). Migration `20261209_154505_ai_guides`.
+
+Built 2026-12-09 (step 3): topics get **Example pages** (up to 3, same site; a search picker in the topic form). Their latest text, from `studio/lib/ai/example.ts` (headings, paragraphs, lists, FAQ, tables and quick facts; settings, links, short interface labels and repeated widget cards left out), is sent as reference with New page with AI and the AI tab, not with ✨. A page is never an example of itself. Migration `20261209_155710_ai_guide_examples`.
+
+Built 2026-12-09 (step 4): topics get a **Template** (a page marked "Use as a template", same site). New page with AI has **Start from**: "AI plans the sections" (the plan flow) or a template of the chosen content type, starting on the topic's template. From a template, `fillTemplateWithAi` reads the template, collects its texts (fields, rich-text headings, and plain paragraphs and list items, which only template fill rewrites: mixed formatting or links stay as they are), sends them in batches of at most 60 texts / 12,000 characters (`fillTemplate` on the provider; guides as context, no example pages), and only then creates the draft copy with the rewritten texts (rows get fresh ids). A failed answer leaves no page behind; texts without an answer keep the template's wording. If the AI keeps the template's name, the page is named after the brief's topic. Code: `studio/lib/ai/fill.ts`; migration `20261209_160701_ai_guide_template`.
+
+Built 2026-12-09 (step 5): **Documents** in Settings → AI knowledge. Site-admins upload PDF, .txt or .md files (up to 20 MB) to the `ai-documents` upload collection (stored like media: S3 when configured, else `backend/cms/ai-documents/`; read access is the site's members only). On upload, `lib/documentText.ts` reads the text with `unpdf` page by page and splits it into chunks of about 2,000 characters on paragraph breaks, each with its page. A file with almost no text is marked "No text found" (scanned; no OCR) and a file that cannot be read "Failed"; neither is sent. A topic lists its documents. A request with a query gets, after the guides and examples, the topic's extracts that fit the rest of the `AI_CONTEXT_CHARS` budget: all of them, in order, when they fit, else the best BM25 matches for the query (plan: topic, audience, keywords; write: also the planned headings and notes; template fill: the brief; AI tab: the instruction and the page's name and heading). ✨ gets no documents. Extracts are reference blocks labelled "Document: X, page N" and shown as "Used: Document: X". Code: `lib/documentText.ts`, `pickExtracts` in `studio/lib/ai/context.ts`; migration `20261209_161632_ai_documents`.
 
 ## 8. Steps
 

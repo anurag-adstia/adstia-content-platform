@@ -34,7 +34,7 @@ import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
 import { DuplicateDialog, type Duplicated, type DuplicateSource } from './DuplicateDialog';
-import { AiPageDialog } from './AiPageDialog';
+import { AiPageDialog, type AiTopics } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
 
@@ -57,6 +57,7 @@ export function ContentView({
   canDelete,
   now,
   ai = false,
+  aiTopics,
 }: {
   site: { id: number; slug: string; name: string };
   list: ContentList;
@@ -78,6 +79,8 @@ export function ContentView({
   now: number;
   /** STUDIO_AI is on: New page offers "Start with AI" (studio-ai.md §4). */
   ai?: boolean;
+  /** New page with AI: the site's AI topics. */
+  aiTopics?: AiTopics;
 }) {
   const router = useRouter();
   // The editor's Close returns here, with this view's search, filter and sort (§3.2).
@@ -709,6 +712,8 @@ export function ContentView({
             }
           }
           folders={folders}
+          topics={aiTopics}
+          starters={newPage.starters ?? []}
           onClose={closeCreating}
           onStartBlank={(draft) => switchPageDialog('page', draft)}
         />

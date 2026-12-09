@@ -680,6 +680,7 @@ export function Editor({
     ai: aiCollection
       ? {
           collection: aiCollection,
+          id: pageId,
           page: () => pageSummary(draft.current(), templateLabel),
           place:
             selection.crumbs
@@ -1265,6 +1266,7 @@ export function Editor({
                           : 'at the end'
                       }
                       onApply={applyAi}
+                      doc={{ collection: aiCollection, id: pageId }}
                     />
                   </div>
                 )}
