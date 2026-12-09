@@ -372,6 +372,9 @@ function convertValue(field: Field & { name: string }, value: any, ctx: Ctx): un
     case 'radio':
       return convertSelect(field, value, ctx);
     case 'number':
+      // Storyblok's tabs never read defaultTab (the first tab always opened); the site now
+      // honours it, so it is not imported and pages keep opening the first tab (§28).
+      if (ctx.component === 'tabs' && field.name === 'defaultTab') return null;
       return convertNumber(field, value, ctx);
     case 'checkbox':
       return Boolean(value);

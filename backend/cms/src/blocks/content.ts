@@ -304,10 +304,11 @@ export const SimpleTable: Block = {
       ],
     },
     {
-      // Structured "comparison" variant (tableColumn / tableRow components in Storyblok)
+      // Structured "comparison" variant (tableColumn / tableRow components in Storyblok). The
+      // site has never shown it, so it is hidden from editors; imported data is kept (§28).
       type: 'collapsible',
       label: 'Comparison columns & rows',
-      admin: { initCollapsed: true },
+      admin: { initCollapsed: true, hidden: true },
       fields: [
         {
           name: 'columns',
@@ -337,8 +338,9 @@ export const SimpleTable: Block = {
     {
       type: 'row',
       fields: [
-        { name: 'highlightEven', type: 'checkbox', admin: { width: '50%' } },
-        { name: 'variation', type: 'text', admin: { width: '50%' } },
+        // Never read by the site (rows are always striped): hidden from editors (§28).
+        { name: 'highlightEven', type: 'checkbox', admin: { width: '50%', hidden: true } },
+        { name: 'variation', type: 'text', admin: { width: '50%', hidden: true } },
       ],
     },
     { name: 'footnote', type: 'textarea' },
@@ -365,7 +367,7 @@ export const Tabs: Block = {
       name: 'defaultTab',
       type: 'number',
       min: 1,
-      admin: { description: '1-based index of the tab open by default.' },
+      admin: { description: 'Which tab is open when the page loads: 1 is the first. Default: 1.' },
     },
     {
       name: 'items',

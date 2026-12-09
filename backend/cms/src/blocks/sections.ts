@@ -1,6 +1,7 @@
-import { blockDbName } from './dbName';
+import { blockDbName, fittedEnumName } from './dbName';
 import type { Block } from 'payload';
 
+import { listLayout } from '../fields/layout';
 import { sectionBgColorOptions, sectionPaddingOptions } from '../fields/options';
 import { richText } from '../fields/richText';
 import { INNER_SECTION_BLOCK_SLUGS } from '@adstia/blocks';
@@ -36,6 +37,15 @@ export const PageSection: Block = {
       blocks: [],
       blockReferences: [...INNER_SECTION_BLOCK_SLUGS],
     },
+    // How the inner blocks sit (studio-admin.md §28). Empty: one per row, as before.
+    listLayout({
+      columnsDescription: 'Default: one per row.',
+      enumNames: {
+        columns: fittedEnumName('card_grid'),
+        gap: fittedEnumName('gap'),
+        align: fittedEnumName('items_align'),
+      },
+    }),
   ],
 };
 

@@ -447,7 +447,8 @@ export const Pages: CollectionConfig = {
                   type: 'select',
                   options: pageLayoutOptions,
                   defaultValue: 'fixed-width',
-                  admin: { width: '50%' },
+                  // One option, which the site does not read: hidden from editors (§28).
+                  admin: { width: '50%', hidden: true },
                 },
               ],
             },

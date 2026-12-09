@@ -383,3 +383,14 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 
   Payload's own form (Edit as form) ignores them and keeps its dropdowns. The column choices are labelled Auto, 1, 2, 3, 4. Code: `lib/layoutStyle.ts` (parts and header summary), `ButtonsEditor` in `fields.tsx`, `LayoutStyleSection` in `FieldsPanel.tsx`.
 - **No data changes:** no migration.
+
+## 28. Page Section layout and fields the site ignored (B4 built 2026-12-09)
+
+- **Page Section inner blocks:** a Page Section has the Layout section (§25: Columns, Gap, Align) for its inner blocks, shown in its "Layout & style" (§27). Empty keeps the old look, one per row (`flex-col`). Once something is set, the inner blocks sit in the same wrapping row as list blocks, so two can sit side by side. The site's code is `PageSectionBlock` and `PageSectionView` (`inner`).
+- **Tabs default tab:** the site now opens the chosen tab (1 is the first; a number past the last tab opens the first). Storyblok never read this field, and all imported Tabs held 2, 3 or 4. So that pages keep opening their first tab (user decision 2026-12-09):
+  - the migration clears it in block tables and in Tabs inside rich text, for pages, versions and saved sections;
+  - the importer no longer reads it.
+- **Hidden from editors, data kept:** fields the site never reads are hidden with `admin.hidden`, so editors no longer change them for nothing:
+  - the Table's `highlightEven` (rows are always striped), `variation` and "Comparison columns & rows" (3 imported tables hold some; the site never showed them);
+  - the page `layout` (one option, `fixed-width`).
+- **Migration** `20261209_161851_page_section_layout`: adds `card_grid`, `gap` and `items_align` to Page Sections (and `_v`), then clears the imported default tabs. down() only removes the columns; the cleared values are not restored.

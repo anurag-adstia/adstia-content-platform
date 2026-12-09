@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 import type { sectionBgColor } from '@/types/select';
 
@@ -23,6 +23,7 @@ export default function PageSectionView({
   title,
   paragraph,
   children,
+  inner,
   editable = {},
 }: {
   anchor?: string | null;
@@ -33,6 +34,8 @@ export default function PageSectionView({
   paragraph?: ReactNode;
   /** Rendered inner blocks; undefined when the section has none. */
   children?: ReactNode;
+  /** The row around the inner blocks when its Layout is set (studio-admin.md §28). */
+  inner?: { className: string; style: CSSProperties };
   editable?: Record<string, string>;
 }) {
   const bgColorClass = bgColor ? bgClasses[bgColor] : '';
@@ -60,7 +63,12 @@ export default function PageSectionView({
           </div>
         )}
         {children !== undefined && (
-          <div className="flex flex-col flex-wrap overflow-hidden">{children}</div>
+          <div
+            className={inner?.className ?? 'flex flex-col flex-wrap overflow-hidden'}
+            style={inner?.style}
+          >
+            {children}
+          </div>
         )}
       </div>
     </section>
