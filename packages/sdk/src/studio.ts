@@ -38,6 +38,8 @@ export type PreviewMessage =
 /** What the bar on the selected block in the preview can do (studio-admin.md §24). */
 export const BLOCK_ACTIONS = [
   'parent',
+  // The AI chat for this block (studio-ai.md §9).
+  'ai',
   'up',
   'down',
   'duplicate',

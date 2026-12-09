@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { editPageWithAi } from '@/studio/ai-actions';
 import { AiUsed } from '@/studio/components/AiUsed';
@@ -22,6 +22,15 @@ import {
  * selected block, then the proposed changes to review. Nothing changes until "Apply selected";
  * the editor applies them as edits, with one Undo.
  */
+
+/** Quick picks of the chat for one section: it only rewrites that section's texts. */
+export const SECTION_QUICK_PICKS = [
+  'Rewrite this section',
+  'Shorten',
+  'Add more detail',
+  'Fix grammar',
+  'Make it friendlier',
+] as const;
 
 const QUICK_PICKS = [
   'Add an FAQ section',
@@ -78,6 +87,9 @@ export function AiTab({
   onApply,
   doc,
   canAttach = false,
+  section,
+  onClose,
+  onPending,
 }: {
   /** The selected block or row, when there is one: the other scope offered. */
   selection: { path: string; label: string } | null;
@@ -92,13 +104,25 @@ export function AiTab({
   doc: { collection: 'pages' | 'authors'; id: number };
   /** Files can be attached (studio-ai-attachments.md). */
   canAttach?: boolean;
+  /**
+   * The chat for one section (studio-ai.md §9): always that block or row, never the whole page.
+   * Its texts are the only ones the AI is sent, so the only ones it can change.
+   */
+  section?: { path: string; label: string };
+  /** Closes the section chat. */
+  onClose?: () => void;
+  /** Tells whether questions or a review are waiting, not to be dropped unasked. */
+  onPending?: (pending: boolean) => void;
 }) {
-  const [scope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
+  const [chosenScope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
+  const scope = section ? 'selection' : chosenScope;
   const [instruction, setInstruction] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const request = useRef(0);
   const box = useRef<HTMLTextAreaElement>(null);
-  const scoped = scope === 'selection' && selection ? selection : null;
+  // The AI tab and a section chat can both be on the page.
+  const boxId = useId();
+  const scoped = section ?? (scope === 'selection' && selection ? selection : null);
   const [file, setFile] = useState<AttachmentSummary | null>(null);
   // With a file: lay its text out word for word (the default), or use it as facts.
   const [fileMode, setFileMode] = useState<'exact' | 'facts'>('exact');
@@ -288,49 +312,86 @@ export function AiTab({
     box.current?.focus();
   };
 
+  const pending = state.kind === 'review' || state.kind === 'questions';
+  useEffect(() => {
+    onPending?.(pending);
+  }, [pending, onPending]);
+  // Closed: nothing is waiting any more.
+  useEffect(() => () => onPending?.(false), [onPending]);
+
   const working = state.kind === 'working';
   const started =
     Boolean(file || instruction || fileError) || state.kind !== 'idle' || Boolean(state.message);
 
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex items-start justify-between gap-2">
-        <fieldset>
-          <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
-          <div className="inline-flex rounded-md border border-slate-300 p-0.5">
-            <ScopeButton
-              active={!scoped}
-              onClick={() => setScope('page')}
-              disabled={working}
-              label="Whole page"
-            />
-            {selection && (
-              <ScopeButton
-                active={Boolean(scoped)}
-                onClick={() => setScope('selection')}
-                disabled={working}
-                label={selection.label}
-              />
+      {section ? (
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xs font-semibold text-slate-700">
+            <span aria-hidden>✨ </span>AI for:{' '}
+            <span data-testid="ai-section-for">{section.label}</span>
+          </p>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={newChat}
+              disabled={!started}
+              title="Start over"
+              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              New chat
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close the AI for this section"
+                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              >
+                ✕
+              </button>
             )}
           </div>
-        </fieldset>
-        <button
-          type="button"
-          onClick={newChat}
-          disabled={!started}
-          title="Forget the attached file and start over"
-          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          New chat
-        </button>
-      </div>
+        </div>
+      ) : (
+        <div className="flex items-start justify-between gap-2">
+          <fieldset>
+            <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
+            <div className="inline-flex rounded-md border border-slate-300 p-0.5">
+              <ScopeButton
+                active={!scoped}
+                onClick={() => setScope('page')}
+                disabled={working}
+                label="Whole page"
+              />
+              {selection && (
+                <ScopeButton
+                  active={Boolean(scoped)}
+                  onClick={() => setScope('selection')}
+                  disabled={working}
+                  label={selection.label}
+                />
+              )}
+            </div>
+          </fieldset>
+          <button
+            type="button"
+            onClick={newChat}
+            disabled={!started}
+            title="Forget the attached file and start over"
+            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            New chat
+          </button>
+        </div>
+      )}
 
       <div>
-        <label htmlFor="ai-instruction" className="mb-1 block text-xs font-semibold text-slate-700">
+        <label htmlFor={boxId} className="mb-1 block text-xs font-semibold text-slate-700">
           What should AI do?
         </label>
         <textarea
-          id="ai-instruction"
+          id={boxId}
           ref={box}
           value={instruction}
           disabled={working}
@@ -343,7 +404,11 @@ export function AiTab({
           }}
           rows={3}
           maxLength={1000}
-          placeholder="e.g. Add a section about discounts for seniors"
+          placeholder={
+            section
+              ? 'e.g. Make this section shorter and easier to read'
+              : 'e.g. Add a section about discounts for seniors'
+          }
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50"
         />
         {canAttach && (
@@ -384,7 +449,7 @@ export function AiTab({
       <div>
         <p className="mb-1 text-xs font-semibold text-slate-700">Quick picks</p>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_PICKS.map((text) => (
+          {(section ? SECTION_QUICK_PICKS : QUICK_PICKS).map((text) => (
             <button
               key={text}
               type="button"
