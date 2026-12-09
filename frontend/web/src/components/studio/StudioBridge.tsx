@@ -3,11 +3,13 @@
 import {
   parseStudioMessage,
   PREVIEW_PARAM,
+  type BlockAction,
+  type BlockTools,
   type PreviewBlock,
   type PreviewMessage,
 } from '@adstia/sdk';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
 /**
  * The preview side of click-to-edit (studio.md §4.2), rendered only in a studio preview.
@@ -16,12 +18,15 @@ import { useEffect, useRef, useState } from 'react';
  * - Clicking a link asks the studio to open it: another page of the site in the editor, any
  *   other site in a new tab (as in Storyblok's visual editor). Anchors on this page scroll.
  * - The studio selects blocks (from its tree or breadcrumb) and asks for a refresh after saving.
+ * - The selected block carries a bar (studio-admin.md §24): its parent, move, duplicate, and a
+ *   ⋯ menu (copy, paste, save, delete). The studio says what it offers and does the work.
  * - Messages go only to the studio's origin, and only the studio's origin is listened to.
  */
 export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; pageId: number }) {
   const router = useRouter();
   const [hovered, setHovered] = useState<Element | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [tools, setTools] = useState<BlockTools | null>(null);
   const [, setFrame] = useState(0);
   const lastHover = useRef<string | null>(null);
 
@@ -109,6 +114,10 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
         router.refresh();
         return;
       }
+      if (message.type === 'tools') {
+        setTools(message.tools);
+        return;
+      }
       setSelected(message.path);
       if (message.path) {
         document
@@ -156,6 +165,15 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
     };
   }, [pageId, router, studioOrigin]);
 
+  const act = (action: BlockAction) => {
+    if (tools && window.parent !== window) {
+      window.parent.postMessage(
+        { source: 'adstia-preview', type: 'action', path: tools.path, action },
+        studioOrigin,
+      );
+    }
+  };
+
   const selectedElement =
     selected && typeof document !== 'undefined'
       ? document.querySelector(`[data-studio-path="${CSS.escape(selected)}"]`)
@@ -164,7 +182,17 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
   return (
     <>
       {hovered && hovered !== selectedElement && <Outline element={hovered} variant="hover" />}
-      {selectedElement && <Outline element={selectedElement} variant="selected" />}
+      {selectedElement && (
+        <Outline
+          element={selectedElement}
+          variant="selected"
+          bar={
+            tools && tools.path === selected ? (
+              <BlockBar key={tools.path} tools={tools} onAction={act} />
+            ) : null
+          }
+        />
+      )}
       {hovered && insertable(hovered) && <InsertPoints element={hovered} />}
     </>
   );
@@ -258,10 +286,54 @@ const boxOf = (element: Element): DOMRect | null => {
   return box.width || box.height ? box : null;
 };
 
-function Outline({ element, variant }: { element: Element; variant: 'hover' | 'selected' }) {
+function Outline({
+  element,
+  variant,
+  bar,
+}: {
+  element: Element;
+  variant: 'hover' | 'selected';
+  /** The selected block's bar, in place of its name. */
+  bar?: ReactNode;
+}) {
   const box = boxOf(element);
   if (!box) return null;
   const colour = variant === 'selected' ? '#0f766e' : '#14b8a6';
+  // The bar shows while some of the block is in view.
+  if (bar && box.bottom > 36 && box.top < window.innerHeight - 8) {
+    // Above the block; inside its top when there is no room; held at the top of the window
+    // while a tall block scrolls under it.
+    const top = Math.min(Math.max(box.top - 32, 4), Math.max(box.bottom - 32, 4));
+    return (
+      <>
+        <div
+          aria-hidden
+          style={{
+            position: 'fixed',
+            top: box.top,
+            left: box.left,
+            width: box.width,
+            height: box.height,
+            outline: `3px solid ${colour}`,
+            outlineOffset: -1,
+            pointerEvents: 'none',
+            zIndex: 2147483646,
+          }}
+        />
+        <div
+          data-studio-ui
+          style={{
+            position: 'fixed',
+            top,
+            left: Math.max(box.left - 1, 4),
+            zIndex: 2147483647,
+          }}
+        >
+          {bar}
+        </div>
+      </>
+    );
+  }
   return (
     <div
       aria-hidden
@@ -294,6 +366,195 @@ function Outline({ element, variant }: { element: Element; variant: 'hover' | 's
           ? (element.getAttribute('data-studio-name') ?? '')
           : blockLabel(element.getAttribute('data-studio-name') ?? '')}
       </span>
+    </div>
+  );
+}
+
+// Line icons (24 × 24), as the studio draws them.
+const ICON_PATHS = {
+  parent: 'M15 6l-6 6 6 6',
+  up: 'M12 19V5 M6 11l6-6 6 6',
+  down: 'M12 5v14 M6 13l6 6 6-6',
+  duplicate: 'M9 9h11v11H9z M5 15V4h11',
+  more: 'M6 12h.01 M12 12h.01 M18 12h.01',
+} as const;
+
+function BarIcon({ name }: { name: keyof typeof ICON_PATHS }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={16}
+      height={16}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={name === 'more' ? 3.5 : 2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d={ICON_PATHS[name]} />
+    </svg>
+  );
+}
+
+const BAR_FONT = '600 12px/16px system-ui, -apple-system, sans-serif';
+
+const barButton = (enabled: boolean): CSSProperties => ({
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  height: 26,
+  minWidth: 26,
+  justifyContent: 'center',
+  padding: '0 6px',
+  border: 0,
+  borderRadius: 4,
+  background: 'transparent',
+  color: enabled ? '#fff' : 'rgba(255,255,255,.45)',
+  font: BAR_FONT,
+  cursor: enabled ? 'pointer' : 'default',
+});
+
+const MENU: {
+  action: Exclude<BlockAction, 'parent' | 'up' | 'down' | 'duplicate'>;
+  label: string;
+}[] = [
+  { action: 'copy', label: 'Copy' },
+  { action: 'paste', label: 'Paste after' },
+  { action: 'save', label: 'Save as section…' },
+  { action: 'delete', label: 'Delete' },
+];
+
+/**
+ * The bar on the selected block (studio-admin.md §24): ‹ parent, its name, ↑ ↓, duplicate and
+ * ⋯. A greyed-out button says why in its tooltip.
+ */
+export function BlockBar({
+  tools,
+  onAction,
+}: {
+  tools: BlockTools;
+  onAction: (action: BlockAction) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // The menu opens above the bar when the window has no room for it below.
+  const [above, setAbove] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  const state = (action: Exclude<BlockAction, 'parent'>) => tools.actions[action];
+  const button = (
+    action: BlockAction,
+    icon: keyof typeof ICON_PATHS,
+    label: string,
+    text?: string,
+  ) => {
+    const value = action === 'parent' ? (tools.parent === null ? undefined : true) : state(action);
+    if (value === undefined) return null;
+    const enabled = value === true;
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        title={enabled ? label : `${label}: ${value}`}
+        aria-disabled={!enabled}
+        onClick={() => enabled && onAction(action)}
+        style={barButton(enabled)}
+      >
+        <BarIcon name={icon} />
+        {text}
+      </button>
+    );
+  };
+  const menuItems = MENU.filter(({ action }) => state(action) !== undefined);
+  return (
+    <div ref={barRef} style={{ position: 'relative' }}>
+      <div
+        role="toolbar"
+        aria-label={`${tools.label} tools`}
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          padding: 2,
+          borderRadius: 6,
+          background: '#0f766e',
+          boxShadow: '0 2px 8px rgba(0,0,0,.25)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {button('parent', 'parent', `Select ${tools.parent ?? 'parent'}`)}
+        <span style={{ padding: '0 6px', color: '#fff', font: BAR_FONT }}>{tools.label}</span>
+        {button('up', 'up', 'Move up')}
+        {button('down', 'down', 'Move down')}
+        {button('duplicate', 'duplicate', 'Duplicate')}
+        {menuItems.length > 0 && (
+          <button
+            type="button"
+            aria-label="More"
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={() => {
+              const box = barRef.current?.getBoundingClientRect();
+              setAbove(box ? box.bottom + 40 + menuItems.length * 30 > window.innerHeight : false);
+              setOpen((current) => !current);
+            }}
+            style={{
+              ...barButton(true),
+              background: open ? 'rgba(255,255,255,.2)' : 'transparent',
+            }}
+          >
+            <BarIcon name="more" />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div
+          role="menu"
+          aria-label={`More for ${tools.label}`}
+          style={{
+            position: 'absolute',
+            ...(above ? { bottom: 34 } : { top: 34 }),
+            right: 0,
+            minWidth: 170,
+            padding: '4px 0',
+            borderRadius: 8,
+            background: '#fff',
+            border: '1px solid #e2e8f0',
+            boxShadow: '0 8px 24px rgba(15,23,42,.18)',
+          }}
+        >
+          {menuItems.map(({ action, label }) => {
+            const value = state(action);
+            const enabled = value === true;
+            return (
+              <button
+                key={action}
+                type="button"
+                role="menuitem"
+                aria-disabled={!enabled}
+                title={enabled ? undefined : String(value)}
+                onClick={() => {
+                  if (!enabled) return;
+                  setOpen(false);
+                  onAction(action);
+                }}
+                style={{
+                  display: 'block',
+                  width: '100%',
+                  padding: '6px 12px',
+                  border: 0,
+                  background: 'transparent',
+                  textAlign: 'left',
+                  font: '500 13px/18px system-ui, -apple-system, sans-serif',
+                  color: !enabled ? '#94a3b8' : action === 'delete' ? '#b91c1c' : '#0f172a',
+                  cursor: enabled ? 'pointer' : 'default',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

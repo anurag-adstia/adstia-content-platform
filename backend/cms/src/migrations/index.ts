@@ -12,10 +12,13 @@ import * as migration_20261208_200031_carrier_cards_layout from './20261208_2000
 import * as migration_20261208_201134_carrier_cards_auto_columns from './20261208_201134_carrier_cards_auto_columns';
 import * as migration_20261208_203421_page_templates from './20261208_203421_page_templates';
 import * as migration_20261208_221438_saved_sections from './20261208_221438_saved_sections';
+import * as migration_20261209_154447_list_layout from './20261209_154447_list_layout';
 import * as migration_20261209_154505_ai_guides from './20261209_154505_ai_guides';
+import * as migration_20261209_155514_block_style from './20261209_155514_block_style';
 import * as migration_20261209_155710_ai_guide_examples from './20261209_155710_ai_guide_examples';
 import * as migration_20261209_160701_ai_guide_template from './20261209_160701_ai_guide_template';
 import * as migration_20261209_161632_ai_documents from './20261209_161632_ai_documents';
+import * as migration_20261209_161851_page_section_layout from './20261209_161851_page_section_layout';
 
 export const migrations = [
   {
@@ -89,9 +92,19 @@ export const migrations = [
     name: '20261208_221438_saved_sections',
   },
   {
+    up: migration_20261209_154447_list_layout.up,
+    down: migration_20261209_154447_list_layout.down,
+    name: '20261209_154447_list_layout',
+  },
+  {
     up: migration_20261209_154505_ai_guides.up,
     down: migration_20261209_154505_ai_guides.down,
     name: '20261209_154505_ai_guides',
+  },
+  {
+    up: migration_20261209_155514_block_style.up,
+    down: migration_20261209_155514_block_style.down,
+    name: '20261209_155514_block_style',
   },
   {
     up: migration_20261209_155710_ai_guide_examples.up,
@@ -106,6 +119,11 @@ export const migrations = [
   {
     up: migration_20261209_161632_ai_documents.up,
     down: migration_20261209_161632_ai_documents.down,
-    name: '20261209_161632_ai_documents'
+    name: '20261209_161632_ai_documents',
+  },
+  {
+    up: migration_20261209_161851_page_section_layout.up,
+    down: migration_20261209_161851_page_section_layout.down,
+    name: '20261209_161851_page_section_layout',
   },
 ];

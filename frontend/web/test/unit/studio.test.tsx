@@ -3,7 +3,7 @@ import type { Page } from '@adstia/types';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { blockLabel, insertable, linkTarget } from '@/components/studio/StudioBridge';
+import { BlockBar, blockLabel, insertable, linkTarget } from '@/components/studio/StudioBridge';
 import { HomeTemplate } from '@/components/templates/SitePageTemplate';
 import { collectBlockPaths } from '@/lib/studio/paths';
 
@@ -188,5 +188,41 @@ describe('linkTarget', () => {
     expect(at('mailto:help@site.example')).toBeNull();
     expect(at('tel:+18005550100')).toBeNull();
     expect(at('javascript:void(0)')).toBeNull();
+  });
+});
+
+describe('the bar on the selected block (studio-admin.md §24)', () => {
+  it('shows parent, name and the offered buttons; greyed-out ones say why', () => {
+    const markup = renderToStaticMarkup(
+      <BlockBar
+        tools={{
+          path: 'layout.0',
+          label: 'Carrier Cards',
+          parent: 'Page Section',
+          actions: { up: 'Already first', down: true, duplicate: true, copy: true },
+        }}
+        onAction={() => {}}
+      />,
+    );
+    expect(markup).toContain('aria-label="Carrier Cards tools"');
+    expect(markup).toContain('aria-label="Select Page Section"');
+    expect(markup).toContain('title="Move up: Already first"');
+    expect(markup).toMatch(
+      /aria-label="Move up"[^>]*aria-disabled="true"|aria-disabled="true"[^>]*aria-label="Move up"/,
+    );
+    expect(markup).toContain('title="Move down"');
+    expect(markup).toContain('aria-label="More"');
+  });
+
+  it('leaves out what is not offered', () => {
+    const markup = renderToStaticMarkup(
+      <BlockBar
+        tools={{ path: 'seo', label: 'SEO', parent: null, actions: {} }}
+        onAction={() => {}}
+      />,
+    );
+    expect(markup).not.toContain('Select ');
+    expect(markup).not.toContain('Move up');
+    expect(markup).not.toContain('aria-label="More"');
   });
 });

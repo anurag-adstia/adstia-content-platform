@@ -1,5 +1,7 @@
 import { Suspense, type ReactNode } from 'react';
 
+import { keepsOldLayout, listLayout, type ListAlign, type ListGap } from './listLayout';
+
 /** One card in a carrier card list; `key` must be unique in the list. */
 export type CarrierCardSlot = { key: string; node: ReactNode };
 
@@ -31,12 +33,17 @@ const GRID_CLASSES = {
 
 const TEXT_ALIGN_CLASSES = { left: undefined, center: 'text-center', right: 'text-right' } as const;
 
-/** carrierCardWrapper: an optional heading and intro, then the cards: Auto, or 1 to 4 columns. */
+/**
+ * carrierCardWrapper: an optional heading and intro, then the cards: Auto, or 1 to 4 columns.
+ * With a gap or alignment set (studio-admin.md §25), the shared list layout.
+ */
 export default function CarrierCardWrapperView({
   editable = {},
   headline,
   description,
   cardGrid,
+  gap,
+  itemsAlign,
   textAlign,
   cards,
 }: {
@@ -44,6 +51,8 @@ export default function CarrierCardWrapperView({
   headline?: string | null;
   description?: string | null;
   cardGrid?: keyof typeof GRID_CLASSES | 'auto' | null;
+  gap?: ListGap | null;
+  itemsAlign?: ListAlign | null;
   textAlign?: keyof typeof TEXT_ALIGN_CLASSES | null;
   cards: CarrierCardSlot[];
 }) {
@@ -53,7 +62,12 @@ export default function CarrierCardWrapperView({
       {headline && <h2 className={align}>{headline}</h2>}
       {description && <p className={align}>{description}</p>}
 
-      {cardGrid === 'auto' ? (
+      {!keepsOldLayout({ gap, align: itemsAlign }, [null]) ? (
+        <ListRow
+          layout={listLayout({ columns: cardGrid, gap, align: itemsAlign }, '1')}
+          cards={cards}
+        />
+      ) : cardGrid === 'auto' ? (
         <div className={AUTO_ROW}>
           {cards.map(({ key, node }) => (
             <div key={key} className={AUTO_ITEM}>
@@ -70,6 +84,27 @@ export default function CarrierCardWrapperView({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Cards in the shared list layout (listLayout.ts), each waiting for the carrier API alone. */
+export function ListRow({
+  layout,
+  cards,
+  className = 'mb-4',
+}: {
+  layout: ReturnType<typeof listLayout>;
+  cards: CarrierCardSlot[];
+  className?: string;
+}) {
+  return (
+    <div className={`${className} ${layout.container}`} style={layout.style}>
+      {cards.map(({ key, node }) => (
+        <div key={key} className={layout.item}>
+          <Suspense fallback={CARRIER_CARD_FALLBACK}>{node}</Suspense>
+        </div>
+      ))}
     </div>
   );
 }

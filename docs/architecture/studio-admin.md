@@ -305,3 +305,92 @@ Emoji, cut/copy/paste buttons (the keyboard does this), and a format painter.
 - **What it aligns:** every paragraph, heading, list item and quote the selection touches. A list is aligned item by item; the list itself keeps no alignment.
 - **Stored as** Lexical's element `format` (`center`, `right`, `justify`). Left is the default and is stored as no format.
 - **Website** (`RichText.tsx`): centre, right and justify render as `style="text-align:…"` on the `p`, `h1`–`h6`, `li` or `blockquote`, and `end` renders as right. Left, or no format, renders no style, so text inside a centred section still follows the section. The few imported nodes with `format: "left"` therefore render as before.
+
+## 22. Anchor links (T3 built 2026-12-09)
+
+Sections already have anchors: the **Anchor** field of Content Section blocks becomes the section's `id`, and the table of contents links to it. T3 lets rich-text links jump to them.
+
+- **Link form** (⌘K): _A page of the site_, _A section of this page_, _An address (URL)_.
+  - **A page of the site** has an optional **Section** field, stored as `fields.anchor` (a new field on Payload's link, with no migration because rich text is JSON). The website writes `/path#anchor`.
+  - **A section of this page** is stored as an address `#anchor`, which the website already rendered. It never opens in a new tab.
+  - **Suggestions:** the Section field lists the anchors of the target page, labelled by each section's first heading. They come from `anchorsIn` (`lib/anchors.ts`): this page's from the editor, another page's from its latest draft (`pageAnchors` in `editor-actions.ts`).
+  - **Checks:** an anchor has letters, digits, `-`, `_`, `.` or `:`, with no spaces, and a leading `#` is dropped. An anchor the page doesn't have yet is allowed, with a warning.
+- **Link bar** under the toolbar shows "Page › #anchor".
+- **Not here:** anchors on headings inside rich text. Sections are the targets, as the table of contents already uses them.
+
+### 22.1 Toolbar icons
+
+Undo, redo, full screen, link and the two lists are line icons from `shell/icons.tsx` (18 px) instead of text characters. Toolbar buttons are 32 px, greyed-out buttons use slate-400, and menu shortcuts are easier to read.
+
+## 23. Tables in rich text (T4 built 2026-12-09)
+
+- **Insert:** More → **Table…** asks for rows (1–30, default 3), columns (1–8, default 3) and a header row (on). The table goes after the cursor's words, the cursor lands in its first cell, and a paragraph follows it.
+- **Table bar:** while the cursor is in a table, a bar under the toolbar shows "row 2 of 4, column 1 of 3" and offers:
+  - - Row above / below, + Column left / right;
+  - Header row and Header column (toggles);
+  - Delete row, Delete column, Delete table. Deleting the last row or column deletes the table.
+- **Typing:** Tab and Shift+Tab move between cells (Lexical's table plugin). Undo covers every table change.
+- **In a cell:** text, formats, colours, links and lists. Not blocks, images or nested tables: + Block, Image… and Table… are greyed out there. No merged cells or cell colours.
+- **Stored as** Lexical's table nodes (`table`, `tablerow`, `tablecell` with `headerState`: 1 header row, 2 header column, 3 both). Payload's `EXPERIMENTAL_TableFeature` is on in every rich-text field, so Payload knows and validates these nodes. No migration, because rich text is JSON. The CMS now depends on `@lexical/table` 0.50.0 directly, the version Payload uses.
+- **Website** (`RichText.tsx`): styled like the Simple Table block, in a bordered, rounded box that scrolls sideways on small screens. A first row of header cells becomes `<thead>`, and a header column becomes `<th scope="row">`.
+
+## 24. Bar on the selected block, and the clipboard bar (T5 built 2026-12-09)
+
+### 24.1 Bar on the selected block (preview)
+
+- **Where:** the selected block in the preview carries a bar in place of its name: **‹** (select the parent; its tooltip names it), the block's name, **↑ ↓** (move), **duplicate**, and **⋯** with Copy, Paste after, Save as section… and Delete. The bar sits above the block, or inside its top when there is no room. It stays at the top of the window while a tall block scrolls under it, and hides when the block is out of view. The menu opens above the bar when there is no room below.
+- **Same rules as the row's ⋯ menu:** `blockTools()` (`lib/blockTools.ts`) works out what is offered for the selected path. A greyed-out button gives its reason in a tooltip ("Already first", "Nothing copied yet.", "At most 4 rows").
+  - **List rows** (blocks, Section groups) get all of it. Save is offered for blocks and rows of top-level lists, as in §19.2.
+  - **Blocks in rich text** move among the text and have no Paste, since blocks are pasted into lists.
+  - **Other areas** (hero, SEO group) get only the parent button.
+- **Protocol** (`@adstia/sdk`, `studio.ts`): the studio sends `{ type: 'tools', tools }` after each selection and whenever what is possible changes (page, clipboard). The preview sends `{ type: 'action', path, action }`. Both are checked when parsed. The studio runs an action only if its own current tools for that path allow it, through the same list actions as the row menus, so Undo, notices and selection behave as there.
+
+### 24.2 Clipboard bar (studio)
+
+- When something is copied, a strip above the preview shows "Copied: Carrier Cards · from <page>" with **Paste after <selected block>** (greyed out with the reason when it does not fit there) and **Clear**.
+- It follows the clipboard in this tab and others (`useSyncExternalStore` on the localStorage entry). Clear empties it (`clearCopied`).
+
+## 25. Layout section on list blocks (B1 built 2026-12-09)
+
+- **What:** blocks that show a list of cards get a **Layout** section (collapsible) with three choices side by side. The field list is in `fields/layout.ts` (`listLayout()`), and the options are in `@adstia/blocks` (`LIST_COLUMNS`, `LIST_GAPS`, `LIST_ALIGNS`).
+  - **Columns:** Auto (fit to space), 1–4. A number is the most per row on wide screens. Tablets show at most 2, phones show 1. Auto fits as many items of about 18rem as there is room for.
+  - **Gap:** Small / Medium / Large (0.75 / 1.5 / 2.5rem). Empty means medium.
+  - **Align:** Left / Centre / Right. This is where a row that is not full sits. It is separate from **Text align**.
+- **Blocks:** Cards, Carrier Cards and Small Carrier Card Grid. Illustrated Card is unchanged.
+- **No data moves:** the section is an unnamed collapsible, so `cardGrid` keeps its path. The migration `20261209_154447_list_layout` only adds columns: `gap` and `items_align` on carrier cards, and those plus `card_grid` on the small grid, with their `_v` tables. Cards lives in rich text (JSON), so it needs no columns.
+- **Existing pages look the same:** the website (`components/bloks/listLayout.ts`) keeps the old classes until an editor sets a gap or an align, or picks a column value the block did not have before (`keepsOldLayout`). The new layout is a wrapping flex row:
+  - the gap is set with a CSS variable;
+  - numbered columns get widths from `--cols-md` / `--cols-lg`;
+  - Auto uses `flex: 1 1 18rem` (or `0 1 18rem` when aligned, so the alignment shows).
+
+## 26. Style section on every block (B2 built 2026-12-09)
+
+- **What:** every block ends with a **Style** group (`fields/style.ts`, added to all blocks in `blocks/index.ts` with `withStyle`). The options are in `@adstia/blocks` (`BLOCK_SPACES`, `BLOCK_HIDE_ON`).
+  - **Space above / Space below:** No space / Small / Medium / Large (0 / 1 / 2 / 4rem). This sets the block's own top or bottom margin, so No space removes a margin the block had.
+  - **Hide on:** Phones (narrower than 768px) or Tablets and desktops (768px and wider).
+  - **Anchor id:** the id that links jump to. It is listed in "A section of this page" links (§22). Content Sections keep their own Anchor field and get no second one.
+- **Data:** a named group, `style`, so its names cannot clash with a block's fields. The migration `20261209_155514_block_style` only adds columns (`style_space_above`, `style_space_below`, `style_hide_on`, `style_anchor`) to each block's tables and their `_v` tables. Blocks inside rich text store it in their JSON.
+- **Website:** `BlockRenderer` wraps a block in a `div` only when something is set (`components/blocks/blockStyle.ts`). The div carries the id and the classes: `[&>*:first-child]:mt-*!`, `[&>*:last-child]:mb-*!`, `max-md:hidden` / `md:hidden`. Blocks with no style render exactly as before.
+- **Studio:** shown in the block's "Layout & style" section (§27). A block hidden on phones is also hidden in the Mobile preview; select it from Layers.
+
+## 27. "Layout & style" section in the studio (B3 built 2026-12-09)
+
+- **One section:** a block's Layout fields (§25) and Style fields (§26) are drawn together at the end of its fields, in one **Layout & style** section with the headings Layout and Style. It starts closed. Its header says what is set, e.g. "Columns Auto · Gap Large · Hide on Phones · #compare", or "Default" when nothing is.
+- **Button groups:** short choices are a row of buttons instead of a dropdown. The first button, dashed, clears the choice so the block looks as it always did: "Default", or "Never" for Hide on. The arrow keys move between choices, as in any radio group. Help text says "Default: …" to match.
+- **How fields opt in:** Payload's `custom.studio` carries the hints, and the studio schema passes them on:
+  - `section: 'layoutStyle'` on the Layout collapsible and the Style group;
+  - `appearance: 'buttons'`, plus an optional `emptyLabel`, on a select.
+
+  Payload's own form (Edit as form) ignores them and keeps its dropdowns. The column choices are labelled Auto, 1, 2, 3, 4. Code: `lib/layoutStyle.ts` (parts and header summary), `ButtonsEditor` in `fields.tsx`, `LayoutStyleSection` in `FieldsPanel.tsx`.
+- **No data changes:** no migration.
+
+## 28. Page Section layout and fields the site ignored (B4 built 2026-12-09)
+
+- **Page Section inner blocks:** a Page Section has the Layout section (§25: Columns, Gap, Align) for its inner blocks, shown in its "Layout & style" (§27). Empty keeps the old look, one per row (`flex-col`). Once something is set, the inner blocks sit in the same wrapping row as list blocks, so two can sit side by side. The site's code is `PageSectionBlock` and `PageSectionView` (`inner`).
+- **Tabs default tab:** the site now opens the chosen tab (1 is the first; a number past the last tab opens the first). Storyblok never read this field, and all imported Tabs held 2, 3 or 4. So that pages keep opening their first tab (user decision 2026-12-09):
+  - the migration clears it in block tables and in Tabs inside rich text, for pages, versions and saved sections;
+  - the importer no longer reads it.
+- **Hidden from editors, data kept:** fields the site never reads are hidden with `admin.hidden`, so editors no longer change them for nothing:
+  - the Table's `highlightEven` (rows are always striped), `variation` and "Comparison columns & rows" (3 imported tables hold some; the site never showed them);
+  - the page `layout` (one option, `fixed-width`).
+- **Migration** `20261209_161851_page_section_layout`: adds `card_grid`, `gap` and `items_align` to Page Sections (and `_v`), then clears the imported default tabs. down() only removes the columns; the cleared values are not restored.

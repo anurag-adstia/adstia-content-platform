@@ -100,11 +100,16 @@ const alignStyle = (
   }
 };
 
+/** href of a link node; a page link with a section ends in "#anchor" (studio-admin.md §22). */
 const linkHref = (fields: Record<string, unknown> | undefined): string => {
   if (!fields) return '#';
   if (fields.linkType === 'internal') {
     const doc = (fields.doc as { value?: unknown } | undefined)?.value;
-    return docPath(doc) ?? '#';
+    const anchor =
+      typeof fields.anchor === 'string' ? fields.anchor.trim().replace(/^#+/, '').trim() : '';
+    const path = docPath(doc);
+    if (!anchor) return path ?? '#';
+    return `${path ?? ''}#${anchor}`;
   }
   return typeof fields.url === 'string' && fields.url ? fields.url : '#';
 };
@@ -138,6 +143,86 @@ const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
   const parts = renderParagraphs(node, ctx);
   return <li style={alignStyle(node)}>{parts.length ? parts : null}</li>;
 };
+
+// Lexical's header states: 1 a header row, 2 a header column, 3 both.
+const HEADER_ROW = 1;
+const isHeader = (cell: LexicalNode) =>
+  typeof cell.headerState === 'number' && cell.headerState > 0;
+const span = (value: unknown) => (typeof value === 'number' && value > 1 ? value : undefined);
+
+/**
+ * A table in the text (studio-admin.md §23), styled as the Simple Table block: a bordered,
+ * rounded box that scrolls sideways on small screens. A first row of header cells becomes the
+ * <thead>; other header cells (a header column) are <th scope="row">.
+ */
+function renderTable(node: LexicalNode, ctx: BlockContext): ReactNode {
+  const rows = (node.children ?? []).filter((row) => row.type === 'tablerow');
+  if (!rows.length) return null;
+  const first = rows[0]!.children ?? [];
+  const headRow =
+    first.length > 0 &&
+    first.every(
+      (cell) => typeof cell.headerState === 'number' && (cell.headerState & HEADER_ROW) !== 0,
+    );
+  const cells = (row: LexicalNode, inHead: boolean) =>
+    (row.children ?? [])
+      .filter((cell) => cell.type === 'tablecell')
+      .map((cell, index) => {
+        const content = renderNodes(cell.children, ctx);
+        const spans = { colSpan: span(cell.colSpan), rowSpan: span(cell.rowSpan) };
+        return inHead ? (
+          <th
+            key={index}
+            scope="col"
+            {...spans}
+            className="border-primary-200 bg-primary-50 paragraphSM-bold text-primary-400 border-r border-b px-[16px] py-[12px] align-top last:border-r-0"
+          >
+            {content}
+          </th>
+        ) : isHeader(cell) ? (
+          <th
+            key={index}
+            scope="row"
+            {...spans}
+            className="bg-primary-50 paragraphSM-bold text-primary-400 border-r border-b border-neutral-200 px-[16px] py-[6px] align-top"
+          >
+            {content}
+          </th>
+        ) : (
+          <td
+            key={index}
+            {...spans}
+            className="text-neutrals-600 paragraphSM border-r border-b border-neutral-200 px-[16px] py-[6px] align-top last:border-r-0"
+          >
+            {content}
+          </td>
+        );
+      });
+  const body = headRow ? rows.slice(1) : rows;
+  return (
+    <div className="tableWrapper my-4">
+      <div className="border-primary-400 overflow-x-auto rounded-2xl border">
+        <table className="min-w-full border-collapse text-left">
+          {headRow && (
+            <thead>
+              <tr>{cells(rows[0]!, true)}</tr>
+            </thead>
+          )}
+          <tbody>
+            {body.map((row, index) => (
+              <tr
+                key={index}
+                className="odd:bg-neutrals-50 even:bg-neutrals-200 border-b border-neutral-100 last:border-0"
+              >
+                {cells(row, false)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
 
 function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
   switch (node.type) {
@@ -179,6 +264,8 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
     }
     case 'horizontalrule':
       return <hr />;
+    case 'table':
+      return renderTable(node, ctx);
     case 'upload': {
       const media = asMedia(node.value);
       if (!media?.url) return null;

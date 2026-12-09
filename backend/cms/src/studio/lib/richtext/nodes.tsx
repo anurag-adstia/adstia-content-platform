@@ -1,3 +1,4 @@
+import { TableCellNode, TableNode, TableRowNode } from '@lexical/table';
 import {
   DecoratorBlockNode,
   type SerializedDecoratorBlockNode,
@@ -31,6 +32,8 @@ export interface LinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: { relationTo: string; value: number | string } | null;
+  /** A section of the linked page, without "#" (studio-admin.md §22). */
+  anchor?: string;
   newTab: boolean;
   [key: string]: unknown;
 }
@@ -256,6 +259,9 @@ export const $isUploadNode = (node: LexicalNode | null | undefined): node is Upl
 /** Every node the studio's text editor knows; anything else fails to load (never dropped). */
 export const NODES: Klass<LexicalNode>[] = [
   HeadingNode,
+  TableNode,
+  TableRowNode,
+  TableCellNode,
   QuoteNode,
   ListNode,
   ListItemNode,

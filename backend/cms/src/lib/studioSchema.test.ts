@@ -73,6 +73,30 @@ describe('serializeFields', () => {
       fields: [{ type: 'number', name: 'n', min: 1, width: '50%' }],
     });
   });
+
+  it('passes on the Layout & style hints (studio-admin.md §27)', async () => {
+    const { listLayout } = await import('../fields/layout');
+    const { blockStyle } = await import('../fields/style');
+    const [layout, style] = serializeFields(
+      [listLayout({ columnsDescription: '' }), blockStyle({ anchor: true })],
+      '',
+      noBlocks,
+    );
+    expect(layout).toMatchObject({ type: 'collapsible', section: 'layoutStyle' });
+    expect(style).toMatchObject({ type: 'group', name: 'style', section: 'layoutStyle' });
+    const selects = [layout, style]
+      .flatMap((part) => part?.fields ?? [])
+      .flatMap((row) => row.fields ?? [])
+      .filter((field) => field.type === 'select');
+    expect(selects.map((field) => [field.name, field.appearance, field.emptyLabel])).toEqual([
+      ['cardGrid', 'buttons', undefined],
+      ['gap', 'buttons', undefined],
+      ['itemsAlign', 'buttons', undefined],
+      ['spaceAbove', 'buttons', undefined],
+      ['spaceBelow', 'buttons', undefined],
+      ['hideOn', 'buttons', 'Never'],
+    ]);
+  });
 });
 
 describe('relationship filters (raw configs, before the multi-tenant plugin wraps them)', () => {

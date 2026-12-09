@@ -200,6 +200,21 @@ export interface AccordionBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'accordian';
@@ -230,6 +245,21 @@ export interface ButtonBlock {
   };
   variant?: ('primary' | 'secondary') | null;
   buttonWidth?: ('auto' | 'full' | 'cta') | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'button';
@@ -860,6 +890,21 @@ export interface HomeHeroSectionBlock {
   heading?: string | null;
   subheading?: string | null;
   image?: (number | null) | Media;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'homeHeroSection';
@@ -876,6 +921,21 @@ export interface LogoCarouselBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'logoCarousel';
@@ -904,6 +964,33 @@ export interface PageSectionBlock {
     [k: string]: unknown;
   } | null;
   innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
+  /**
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: one per row.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'pageSection';
@@ -914,7 +1001,7 @@ export interface PageSectionBlock {
  */
 export interface TabsBlock {
   /**
-   * 1-based index of the tab open by default.
+   * Which tab is open when the page loads: 1 is the first. Default: 1.
    */
   defaultTab?: number | null;
   items?:
@@ -938,6 +1025,21 @@ export interface TabsBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'tabs';
@@ -967,6 +1069,17 @@ export interface ContentSectionBlock {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'contentSection';
@@ -977,9 +1090,17 @@ export interface ContentSectionBlock {
  */
 export interface CarrierCardWrapperBlock {
   /**
-   * Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: 1.
    */
   cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   /**
    * Of the headline and description.
    */
@@ -997,6 +1118,21 @@ export interface CarrierCardWrapperBlock {
         | SmallCarrierCardGridBlock
       )[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'carrierCardWrapper';
@@ -1038,6 +1174,21 @@ export interface DetailedCarrierCardItemBlock {
       }[]
     | null;
   prosCons?: ProsConsBlock[] | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'DetailedCarrierCardItem';
@@ -1061,6 +1212,21 @@ export interface ProsConsBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'prosconsBlok';
@@ -1112,6 +1278,21 @@ export interface CarrierCardSmallBlock {
      */
     anchor?: string | null;
   };
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'carrierCardSmall';
@@ -1127,6 +1308,21 @@ export interface ComparisonCarrierCardBlock {
      */
     carriers?: string[] | null;
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
   };
   id?: string | null;
   blockName?: string | null;
@@ -1144,6 +1340,21 @@ export interface MapCarrierCardItemBlock {
     carrier?: string | null;
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
   };
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'mapCarrierCardItem';
@@ -1159,6 +1370,21 @@ export interface ReviewsCarrierCardItemBlock {
      */
     carrier?: string | null;
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  };
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
   };
   id?: string | null;
   blockName?: string | null;
@@ -1194,6 +1420,21 @@ export interface ShortCarrierCardItemBlock {
     [k: string]: unknown;
   } | null;
   prosCons?: ProsConsBlock[] | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'shortCarrierCardItem';
@@ -1203,7 +1444,34 @@ export interface ShortCarrierCardItemBlock {
  * via the `definition` "SmallCarrierCardGridBlock".
  */
 export interface SmallCarrierCardGridBlock {
+  /**
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: up to 3 (2 on tablets).
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   smallCarrierCard?: CarrierCardSmallBlock[] | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'smallCarrierCardGrid';
@@ -1230,6 +1498,21 @@ export interface SourcesBlock {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'sources';
@@ -1239,10 +1522,21 @@ export interface SourcesBlock {
  * via the `definition` "CardsWrapperBlock".
  */
 export interface CardsWrapperBlock {
-  cardGrid?: ('1' | '2' | '3' | '4') | null;
   cardsStyle?: ('solid' | 'border') | null;
   bgColor?: ('dark' | 'medium' | 'light') | null;
   textAlign?: ('left' | 'center' | 'right') | null;
+  /**
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: 2 on tablets, 4 on wide screens.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   cards?:
     | {
         title?: string | null;
@@ -1266,6 +1560,21 @@ export interface CardsWrapperBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'cardsWrapper';
@@ -1300,6 +1609,21 @@ export interface CtaBoxBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'ctaBox';
@@ -1330,6 +1654,21 @@ export interface FaqBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'faq';
@@ -1363,6 +1702,21 @@ export interface IllustratedCardBlock {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'illustratedCard';
@@ -1397,6 +1751,21 @@ export interface InsuranceCalculatorBlock {
     anchor?: string | null;
   };
   carrierLogos?: (number | Media)[] | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'insuranceCalculator';
@@ -1426,6 +1795,17 @@ export interface NestedContentSectionBlock {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'nestedContentSection';
@@ -1453,6 +1833,21 @@ export interface QuickFactsBlock {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'quickFacts';
@@ -1538,6 +1933,21 @@ export interface SimpleTableBlock {
   highlightEven?: boolean | null;
   variation?: string | null;
   footnote?: string | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'simpleTable';
@@ -1587,6 +1997,21 @@ export interface ChartBarGroupedBlock {
       }[]
     | null;
   footnote?: string | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'chartBarGrouped';
@@ -1628,6 +2053,21 @@ export interface ChartBarHorizontalBlock {
       }[]
     | null;
   footnote?: string | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'chartBarHorizontal';
@@ -1667,6 +2107,21 @@ export interface ChartCircleBlock {
       }[]
     | null;
   footnote?: string | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
   id?: string | null;
   blockName?: string | null;
   blockType: 'chartCircle';

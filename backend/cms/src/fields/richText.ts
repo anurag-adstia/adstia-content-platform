@@ -1,5 +1,6 @@
 import {
   BlocksFeature,
+  EXPERIMENTAL_TableFeature,
   FixedToolbarFeature,
   LinkFeature,
   lexicalEditor,
@@ -17,7 +18,23 @@ const editor = (blocks?: readonly BlockSlug[]) =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter((feature) => feature.key !== 'link'),
-      LinkFeature({ enabledCollections: LINKABLE_COLLECTIONS }),
+      LinkFeature({
+        enabledCollections: LINKABLE_COLLECTIONS,
+        // A section of the linked page (studio-admin.md §22): the website appends "#anchor".
+        fields: ({ defaultFields }) => [
+          ...defaultFields,
+          {
+            name: 'anchor',
+            label: 'Section (anchor)',
+            type: 'text',
+            admin: {
+              condition: (_data, siblingData) => siblingData?.linkType === 'internal',
+            },
+          },
+        ],
+      }),
+      // Tables in text (studio-admin.md §23): Lexical's table nodes, which the studio edits.
+      EXPERIMENTAL_TableFeature(),
       ...(blocks ? [BlocksFeature({ blocks: [...blocks] })] : []),
       FixedToolbarFeature(),
     ],

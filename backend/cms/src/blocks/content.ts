@@ -1,6 +1,7 @@
-import { blockDbName } from './dbName';
+import { blockDbName, fittedEnumName } from './dbName';
 import type { Block, Field } from 'payload';
 
+import { listLayout } from '../fields/layout';
 import { linkField } from '../fields/link';
 import {
   bgColorOptions,
@@ -10,7 +11,6 @@ import {
   cardsStyleOptions,
   ctaBoxLayoutOptions,
   ctaBoxVariantOptions,
-  gridColOptions,
   illustratedCardColorOptions,
   illustratedCardLayoutOptions,
   tableColumnTypeOptions,
@@ -122,12 +122,15 @@ export const CardsWrapper: Block = {
     {
       type: 'row',
       fields: [
-        { name: 'cardGrid', type: 'select', options: gridColOptions, admin: { width: '25%' } },
-        { name: 'cardsStyle', type: 'select', options: cardsStyleOptions, admin: { width: '25%' } },
-        { name: 'bgColor', type: 'select', options: bgColorOptions, admin: { width: '25%' } },
-        { name: 'textAlign', type: 'select', options: textAlignOptions, admin: { width: '25%' } },
+        { name: 'cardsStyle', type: 'select', options: cardsStyleOptions, admin: { width: '34%' } },
+        { name: 'bgColor', type: 'select', options: bgColorOptions, admin: { width: '33%' } },
+        { name: 'textAlign', type: 'select', options: textAlignOptions, admin: { width: '33%' } },
       ],
     },
+    listLayout({
+      columnsDescription: 'Default: 2 on tablets, 4 on wide screens.',
+      enumNames: { gap: fittedEnumName('gap'), align: fittedEnumName('items_align') },
+    }),
     {
       name: 'cards',
       type: 'array',
@@ -301,10 +304,11 @@ export const SimpleTable: Block = {
       ],
     },
     {
-      // Structured "comparison" variant (tableColumn / tableRow components in Storyblok)
+      // Structured "comparison" variant (tableColumn / tableRow components in Storyblok). The
+      // site has never shown it, so it is hidden from editors; imported data is kept (§28).
       type: 'collapsible',
       label: 'Comparison columns & rows',
-      admin: { initCollapsed: true },
+      admin: { initCollapsed: true, hidden: true },
       fields: [
         {
           name: 'columns',
@@ -334,8 +338,9 @@ export const SimpleTable: Block = {
     {
       type: 'row',
       fields: [
-        { name: 'highlightEven', type: 'checkbox', admin: { width: '50%' } },
-        { name: 'variation', type: 'text', admin: { width: '50%' } },
+        // Never read by the site (rows are always striped): hidden from editors (§28).
+        { name: 'highlightEven', type: 'checkbox', admin: { width: '50%', hidden: true } },
+        { name: 'variation', type: 'text', admin: { width: '50%', hidden: true } },
       ],
     },
     { name: 'footnote', type: 'textarea' },
@@ -362,7 +367,7 @@ export const Tabs: Block = {
       name: 'defaultTab',
       type: 'number',
       min: 1,
-      admin: { description: '1-based index of the tab open by default.' },
+      admin: { description: 'Which tab is open when the page loads: 1 is the first. Default: 1.' },
     },
     {
       name: 'items',

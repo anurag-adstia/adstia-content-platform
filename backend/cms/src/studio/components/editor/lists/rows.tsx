@@ -12,7 +12,7 @@ import {
 
 import { Floating } from '@/studio/components/shell/Floating';
 import { Icon } from '@/studio/components/shell/icons';
-import { cannotAdd } from '@/studio/lib/lists';
+import { cannotAdd, saveable } from '@/studio/lib/lists';
 
 import { focusRow, type ListActions } from './useListActions';
 
@@ -270,8 +270,6 @@ export function ActionMenu({
  * What can be saved as a section (§19.2): any block, and a row of a top-level list of the page
  * (a Section group, an About section), not a FAQ item or a card.
  */
-export const saveable = ({ field, listPath }: Pick<RowPlace, 'field' | 'listPath'>) =>
-  field.type === 'blocks' || !listPath.includes('.');
 
 /** The menu of a list row. */
 export function RowMenu({

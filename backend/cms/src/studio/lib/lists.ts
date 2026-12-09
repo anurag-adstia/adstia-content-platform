@@ -222,6 +222,10 @@ export function parentOfRow(path: string): string | null {
   return dot === -1 ? null : row.list.slice(0, dot);
 }
 
+/** Rows that can be saved as sections (§19.2): blocks, and rows of a top-level list. */
+export const saveable = ({ field, listPath }: { field: StudioField; listPath: string }) =>
+  field.type === 'blocks' || !listPath.includes('.');
+
 /** Why a row cannot be added to this list now, or null when it can. */
 export function cannotAdd(field: StudioField, length: number): string | null {
   return field.maxRows !== undefined && length >= field.maxRows

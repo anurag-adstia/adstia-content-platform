@@ -31,12 +31,41 @@ export type PreviewMessage =
    * path, with the editor opening that page; other http(s) links as an absolute URL, opened in
    * a new tab (the preview's sandbox cannot open one).
    */
-  | { source: 'adstia-preview'; type: 'link'; href: string };
+  | { source: 'adstia-preview'; type: 'link'; href: string }
+  /** A button of the bar on the selected block (studio-admin.md §24): the studio does it. */
+  | { source: 'adstia-preview'; type: 'action'; path: string; action: BlockAction };
+
+/** What the bar on the selected block in the preview can do (studio-admin.md §24). */
+export const BLOCK_ACTIONS = [
+  'parent',
+  'up',
+  'down',
+  'duplicate',
+  'copy',
+  'paste',
+  'save',
+  'delete',
+] as const;
+export type BlockAction = (typeof BLOCK_ACTIONS)[number];
+
+/**
+ * The bar for the selected block or row, sent by the studio. `actions` lists what it offers:
+ * `true` when it can be done, else the reason it cannot (the button shows, greyed out).
+ */
+export interface BlockTools {
+  path: string;
+  label: string;
+  /** The parent's label ("Page Section", "Page"), or null when there is none to go to. */
+  parent: string | null;
+  actions: Partial<Record<Exclude<BlockAction, 'parent'>, true | string>>;
+}
 
 /** Sent by the studio to the preview. */
 export type StudioMessage =
   | { source: 'adstia-studio'; type: 'select'; path: string | null }
-  | { source: 'adstia-studio'; type: 'refresh' };
+  | { source: 'adstia-studio'; type: 'refresh' }
+  /** The bar for the selected block, or null for none. Sent after `select` and on changes. */
+  | { source: 'adstia-studio'; type: 'tools'; tools: BlockTools | null };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null;
@@ -71,12 +100,41 @@ export function parsePreviewMessage(data: unknown): PreviewMessage | null {
       return typeof data.href === 'string' && linkHref(data.href)
         ? { source: 'adstia-preview', type: 'link', href: data.href }
         : null;
+    case 'action':
+      return typeof data.path === 'string' &&
+        data.path.length <= TEXT_MAX &&
+        (BLOCK_ACTIONS as readonly unknown[]).includes(data.action)
+        ? {
+            source: 'adstia-preview',
+            type: 'action',
+            path: data.path,
+            action: data.action as BlockAction,
+          }
+        : null;
     default:
       return null;
   }
 }
 
 const HREF_MAX = 2048;
+const TEXT_MAX = 500;
+
+const isText = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= TEXT_MAX;
+
+/** Block tools as sent by the studio, checked; else null. */
+function parseTools(value: unknown): BlockTools | null {
+  if (!isRecord(value) || !isText(value.path) || !isText(value.label)) return null;
+  if (value.parent !== null && !isText(value.parent)) return null;
+  if (!isRecord(value.actions)) return null;
+  const actions: BlockTools['actions'] = {};
+  for (const [key, state] of Object.entries(value.actions)) {
+    if (key === 'parent' || !(BLOCK_ACTIONS as readonly string[]).includes(key)) return null;
+    if (state !== true && !isText(state)) return null;
+    actions[key as Exclude<BlockAction, 'parent'>] = state;
+  }
+  return { path: value.path, label: value.label, parent: value.parent, actions };
+}
 
 /**
  * Whether a clicked link may be passed on: a path on the site ("/car-insurance", not "//host")
@@ -99,6 +157,11 @@ export function parseStudioMessage(data: unknown): StudioMessage | null {
   if (data.type === 'refresh') return { source: 'adstia-studio', type: 'refresh' };
   if (data.type === 'select' && (data.path === null || typeof data.path === 'string')) {
     return { source: 'adstia-studio', type: 'select', path: data.path };
+  }
+  if (data.type === 'tools') {
+    if (data.tools === null) return { source: 'adstia-studio', type: 'tools', tools: null };
+    const tools = parseTools(data.tools);
+    return tools ? { source: 'adstia-studio', type: 'tools', tools } : null;
   }
   return null;
 }

@@ -26,8 +26,11 @@ export {
   type PreviewVerifyResult,
 } from './preview.js';
 export {
+  BLOCK_ACTIONS,
   parsePreviewMessage,
   parseStudioMessage,
+  type BlockAction,
+  type BlockTools,
   type PreviewBlock,
   type PreviewMessage,
   type StudioMessage,

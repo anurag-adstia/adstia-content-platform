@@ -2,23 +2,12 @@ import { blockDbName, fittedEnumName } from './dbName';
 import type { Block } from 'payload';
 
 import { linkField } from '../fields/link';
-import { gridColOptions, textAlignOptions, verticalOptions } from '../fields/options';
+import { listLayout } from '../fields/layout';
+import { textAlignOptions, verticalOptions } from '../fields/options';
 import { richText } from '../fields/richText';
 import { carrierConfigField, listItemsField } from '../fields/shared';
 import { CARRIER_CARD_BLOCK_SLUGS } from '@adstia/blocks';
 import { studioFilter } from '../lib/studioFilter';
-
-/**
- * Columns of Carrier Cards: Auto (a wrapping row: cards of at least ~18rem share each row), or a
- * fixed 1 to 4. Its own list, not GRID_COLS: the Cards block shares that one and has no Auto.
- */
-const CARRIER_CARD_COLUMN_OPTIONS = [
-  { label: 'Auto (fit to space)', value: 'auto' },
-  ...gridColOptions.map(({ value }) => ({
-    label: `${value} column${value === '1' ? '' : 's'}`,
-    value,
-  })),
-];
 
 export const CarrierCardWrapper: Block = {
   slug: 'carrierCardWrapper',
@@ -26,30 +15,21 @@ export const CarrierCardWrapper: Block = {
   interfaceName: 'CarrierCardWrapperBlock',
   labels: { singular: 'Carrier Cards', plural: 'Carrier Cards' },
   fields: [
+    listLayout({
+      columnsDescription: 'Default: 1.',
+      enumNames: {
+        columns: fittedEnumName('card_grid'),
+        gap: fittedEnumName('gap'),
+        align: fittedEnumName('items_align'),
+      },
+    }),
     {
-      type: 'row',
-      fields: [
-        {
-          name: 'cardGrid',
-          label: 'Columns',
-          type: 'select',
-          enumName: fittedEnumName('card_grid'),
-          options: CARRIER_CARD_COLUMN_OPTIONS,
-          admin: {
-            width: '50%',
-            description:
-              'Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.',
-          },
-        },
-        {
-          name: 'textAlign',
-          label: 'Text align',
-          type: 'select',
-          enumName: fittedEnumName('text_align'),
-          options: textAlignOptions,
-          admin: { width: '50%', description: 'Of the headline and description.' },
-        },
-      ],
+      name: 'textAlign',
+      label: 'Text align',
+      type: 'select',
+      enumName: fittedEnumName('text_align'),
+      options: textAlignOptions,
+      admin: { width: '50%', description: 'Of the headline and description.' },
     },
     { name: 'headline', type: 'text' },
     { name: 'description', type: 'textarea' },
@@ -126,6 +106,14 @@ export const SmallCarrierCardGrid: Block = {
   interfaceName: 'SmallCarrierCardGridBlock',
   labels: { singular: 'Small Carrier Card Grid', plural: 'Small Carrier Card Grids' },
   fields: [
+    listLayout({
+      columnsDescription: 'Default: up to 3 (2 on tablets).',
+      enumNames: {
+        columns: fittedEnumName('card_grid'),
+        gap: fittedEnumName('gap'),
+        align: fittedEnumName('items_align'),
+      },
+    }),
     {
       name: 'smallCarrierCard',
       label: 'Cards',

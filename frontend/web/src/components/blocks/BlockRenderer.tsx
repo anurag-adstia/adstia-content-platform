@@ -1,22 +1,26 @@
 import { studioRequest } from '@/lib/studio/store';
 
+import { blockStyleProps } from './blockStyle';
 import { blockRegistry } from './registry';
 import type { BlockComponent, BlockContext, BlockData, BlockSlug } from './types';
 
 type Props = { block: BlockData; context?: BlockContext };
 
 /**
- * Renders one CMS block with its registered component. In a studio preview only, the block is
+ * Renders one CMS block with its registered component, inside a wrapper only when its Style
+ * section is set (see blockStyle.ts). In a studio preview only, the block is
  * wrapped in a marker (`display: contents`, so layout is unchanged) carrying its document path,
  * which the preview bridge uses for hover, click-to-edit and selection.
  */
 export function BlockRenderer({ block, context = {} }: Props) {
   const Component = blockRegistry[block.blockType] as BlockComponent<BlockSlug> | undefined;
-  const rendered = Component ? (
+  const inner = Component ? (
     <Component block={block} context={context} />
   ) : (
     <MissingBlock slug={block.blockType} />
   );
+  const styled = blockStyleProps(block.style);
+  const rendered = styled ? <div {...styled}>{inner}</div> : inner;
   const paths = studioRequest().paths;
   if (!paths) return rendered;
   return (

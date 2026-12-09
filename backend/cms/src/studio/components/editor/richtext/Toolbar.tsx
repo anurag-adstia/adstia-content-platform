@@ -25,8 +25,10 @@ import {
   type LexicalNode,
   type TextFormatType,
 } from 'lexical';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { pageAnchors } from '@/studio/editor-actions';
+import { anchorsIn, cleanAnchor, isAnchor, type PageAnchor } from '@/studio/lib/anchors';
 import { newId, newRow } from '@/studio/lib/lists';
 import {
   $applyLink,
@@ -46,10 +48,20 @@ import {
   type BlockType,
 } from '@/studio/lib/richtext/commands';
 import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
+import {
+  $insertTable,
+  $tableAction,
+  $tablePosition,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
+  type TableAction,
+  type TablePosition,
+} from '@/studio/lib/richtext/tables';
 import { referenceKey } from '@/studio/lib/references';
 import { fieldLabel } from '@/studio/lib/selection';
 
 import { Floating } from '@/studio/components/shell/Floating';
+import { Icon } from '@/studio/components/shell/icons';
 
 import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
@@ -75,6 +87,8 @@ interface State {
   /** The selection's colour (upper case), '' for none, null when mixed. */
   color: string | null;
   link: LinkFields | null;
+  /** Where the cursor is in a table; null outside one. */
+  table: TablePosition | null;
 }
 
 const NO_FORMATS = Object.fromEntries(FORMATS.map((format) => [format, false])) as Record<
@@ -118,9 +132,10 @@ export function Toolbar() {
     formats: NO_FORMATS,
     color: '',
     link: null,
+    table: null,
   });
   const [history, setHistory] = useState({ undo: false, redo: false });
-  const [open, setOpen] = useState<'link' | 'image' | null>(null);
+  const [open, setOpen] = useState<'link' | 'image' | 'table' | null>(null);
   const [menu, setMenu] = useState<'color' | 'align' | 'more' | null>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
@@ -140,6 +155,7 @@ export function Toolbar() {
             ) as Record<Format, boolean>,
             color: $selectionColor(),
             link: $selectedLink()?.getFields() ?? null,
+            table: $tablePosition(),
           });
         }),
       ),
@@ -262,6 +278,16 @@ export function Toolbar() {
     );
   };
 
+  const insertTable = (rows: number, columns: number, headerRow: boolean) => {
+    atSaved(() => $insertTable(rows, columns, headerRow));
+    setOpen(null);
+    editor.focus();
+  };
+  const tableAction = (action: TableAction) => {
+    editor.update(() => $tableAction(action));
+    editor.focus();
+  };
+
   const insertImage = (id: number | string) => {
     atSaved(() =>
       insertAtCursor(
@@ -286,7 +312,8 @@ export function Toolbar() {
   const linkTarget = state.link
     ? state.link.linkType === 'internal' && state.link.doc
       ? (references[referenceKey(state.link.doc.relationTo, state.link.doc.value)]?.label ??
-        `Page #${state.link.doc.value}`)
+          `Page #${state.link.doc.value}`) +
+        (cleanAnchor(state.link.anchor) ? ` › #${cleanAnchor(state.link.anchor)}` : '')
       : (state.link.url ?? '')
     : null;
 
@@ -405,7 +432,7 @@ export function Toolbar() {
           </div>
         </Popover>
         <Tool label="Link (⌘K)" pressed={state.link !== null || open === 'link'} onClick={openLink}>
-          <span className="text-xs font-semibold underline">Link</span>
+          <Icon name="link" width={18} height={18} />
         </Tool>
         <Divider />
         <Tool
@@ -413,18 +440,27 @@ export function Toolbar() {
           pressed={state.block === 'bullet'}
           onClick={() => toggleList('bullet')}
         >
-          <span className="text-xs">• List</span>
+          <Icon name="listBullet" width={18} height={18} />
         </Tool>
         <Tool
           label="Numbered list"
           pressed={state.block === 'number'}
           onClick={() => toggleList('number')}
         >
-          <span className="text-xs">1. List</span>
+          <Icon name="listNumber" width={18} height={18} />
         </Tool>
         {(field.blocks?.length ?? 0) > 0 && (
-          <Tool label="Add a block at the cursor" onClick={insertBlock}>
-            <span className="text-xs font-semibold text-teal-800">+ Block</span>
+          <Tool
+            label={state.table ? 'Blocks cannot go in a table' : 'Add a block at the cursor'}
+            disabled={state.table !== null}
+            onClick={insertBlock}
+          >
+            <span
+              className={`flex items-center gap-0.5 text-xs font-semibold ${state.table ? '' : 'text-teal-800'}`}
+            >
+              <Icon name="plus" width={16} height={16} strokeWidth={2.25} />
+              Block
+            </span>
           </Tool>
         )}
         <Popover
@@ -432,7 +468,12 @@ export function Toolbar() {
           open={menu === 'more'}
           onToggle={(on) => setMenu(on ? 'more' : null)}
           pressed={MORE_FORMATS.some(({ format: name }) => state.formats[name])}
-          button={<span className="text-xs font-semibold">⋯ More</span>}
+          button={
+            <span className="flex items-center gap-1 text-xs font-semibold">
+              <Icon name="dots" width={16} height={16} />
+              More
+            </span>
+          }
         >
           <div role="menu" aria-label="More text tools" className="w-56 py-1">
             {MORE_FORMATS.map(({ format: name, label, keys }) => (
@@ -458,6 +499,7 @@ export function Toolbar() {
               Horizontal line
             </MenuItem>
             <MenuItem
+              disabled={state.table !== null}
               onClick={() => {
                 remember();
                 setMenu(null);
@@ -465,6 +507,16 @@ export function Toolbar() {
               }}
             >
               Image…
+            </MenuItem>
+            <MenuItem
+              disabled={state.table !== null}
+              onClick={() => {
+                remember();
+                setMenu(null);
+                setOpen('table');
+              }}
+            >
+              Table…
             </MenuItem>
             <hr className="my-1 border-slate-100" />
             <MenuItem
@@ -486,14 +538,14 @@ export function Toolbar() {
             disabled={!history.undo}
             onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}
           >
-            <span className="text-sm">↶</span>
+            <Icon name="undo" width={18} height={18} />
           </Tool>
           <Tool
             label="Redo (⌘⇧Z)"
             disabled={!history.redo}
             onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}
           >
-            <span className="text-sm">↷</span>
+            <Icon name="redo" width={18} height={18} />
           </Tool>
           {setFullScreen && (
             <Tool
@@ -504,7 +556,7 @@ export function Toolbar() {
                 editor.focus();
               }}
             >
-              <span className="text-sm">{fullScreen ? '⤡' : '⤢'}</span>
+              <Icon name={fullScreen ? 'collapse' : 'expand'} width={18} height={18} />
             </Tool>
           )}
         </span>
@@ -540,6 +592,16 @@ export function Toolbar() {
           initial={state.link}
           message={message}
           onApply={applyLink}
+          onCancel={() => {
+            setOpen(null);
+            editor.focus();
+          }}
+        />
+      )}
+      {state.table && open === null && <TableBar table={state.table} onAction={tableAction} />}
+      {open === 'table' && (
+        <TableForm
+          onInsert={insertTable}
           onCancel={() => {
             setOpen(null);
             editor.focus();
@@ -595,9 +657,9 @@ function Tool({
       // Keep the text's selection: a toolbar click must not take the focus first.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className={`min-w-7 rounded px-1.5 py-1 text-sm ${
-        pressed ? 'bg-teal-100 text-teal-900' : 'text-slate-700 hover:bg-slate-100'
-      } disabled:text-slate-300 disabled:hover:bg-transparent`}
+      className={`inline-flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-sm ${
+        pressed ? 'bg-teal-100 text-teal-900' : 'text-slate-800 hover:bg-slate-100'
+      } disabled:text-slate-400 disabled:hover:bg-transparent`}
     >
       {children}
     </button>
@@ -643,8 +705,8 @@ function Popover({
         aria-expanded={open}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => onToggle(!open)}
-        className={`min-w-7 rounded px-1.5 py-1 text-sm ${
-          pressed || open ? 'bg-teal-100 text-teal-900' : 'text-slate-700 hover:bg-slate-100'
+        className={`inline-flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-sm ${
+          pressed || open ? 'bg-teal-100 text-teal-900' : 'text-slate-800 hover:bg-slate-100'
         }`}
       >
         {button}
@@ -660,12 +722,14 @@ function Popover({
 
 function MenuItem({
   checked,
+  disabled,
   radio,
   keys,
   onClick,
   children,
 }: {
   checked?: boolean;
+  disabled?: boolean;
   /** One of a set (the alignments), rather than on or off. */
   radio?: boolean;
   keys?: string;
@@ -677,14 +741,15 @@ function MenuItem({
       type="button"
       role={checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}
       aria-checked={checked}
+      disabled={disabled}
       // Keep the text's selection, as the toolbar's buttons do.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50"
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-400 disabled:hover:bg-transparent"
     >
       <span className="w-3 text-teal-700">{checked ? '✓' : ''}</span>
       <span className="flex-1">{children}</span>
-      {keys && <kbd className="text-[11px] text-slate-400">{keys}</kbd>}
+      {keys && <kbd className="font-sans text-xs text-slate-500">{keys}</kbd>}
     </button>
   );
 }
@@ -693,13 +758,147 @@ function MenuItem({
 function AlignIcon({ align }: { align: Alignment }) {
   const lines = [14, 10, 14, 8];
   return (
-    <svg aria-hidden viewBox="0 0 16 14" className="size-4" fill="currentColor">
+    <svg aria-hidden viewBox="0 0 16 14" className="size-[18px]" fill="currentColor">
       {lines.map((length, row) => {
         const width = align === 'justify' ? 14 : length;
         const x = align === 'center' ? (16 - width) / 2 : align === 'right' ? 15 - width : 1;
         return <rect key={row} x={x} y={1 + row * 3.4} width={width} height={1.6} rx={0.8} />;
       })}
     </svg>
+  );
+}
+
+type LinkKind = 'internal' | 'section' | 'custom';
+const LINK_KINDS: { value: LinkKind; label: string }[] = [
+  { value: 'internal', label: 'A page of the site' },
+  { value: 'section', label: 'A section of this page' },
+  { value: 'custom', label: 'An address (URL)' },
+];
+
+/** Rows, columns and a header row for a new table. */
+function TableForm({
+  onInsert,
+  onCancel,
+}: {
+  onInsert: (rows: number, columns: number, headerRow: boolean) => void;
+  onCancel: () => void;
+}) {
+  const [rows, setRows] = useState(3);
+  const [columns, setColumns] = useState(3);
+  const [headerRow, setHeaderRow] = useState(true);
+  const number = (label: string, value: number, max: number, set: (value: number) => void) => (
+    <label className="flex items-center gap-1.5">
+      {label}
+      <input
+        type="number"
+        aria-label={label}
+        min={1}
+        max={max}
+        value={value}
+        onChange={(event) => set(Math.min(max, Math.max(1, Number(event.target.value) || 1)))}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            onInsert(rows, columns, headerRow);
+          }
+        }}
+        className="w-14 rounded border border-slate-300 bg-white px-1.5 py-1 outline-none focus:border-teal-600"
+      />
+    </label>
+  );
+  return (
+    <div
+      role="group"
+      aria-label="New table"
+      className="flex flex-wrap items-center gap-3 border-t border-slate-100 bg-slate-50 p-2 text-xs"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
+    >
+      {number('Rows', rows, MAX_TABLE_ROWS, setRows)}
+      {number('Columns', columns, MAX_TABLE_COLUMNS, setColumns)}
+      <label className="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          checked={headerRow}
+          onChange={(event) => setHeaderRow(event.target.checked)}
+        />
+        Header row
+      </label>
+      <span className="ml-auto flex gap-2">
+        <button
+          type="button"
+          onClick={() => onInsert(rows, columns, headerRow)}
+          className="rounded bg-teal-700 px-3 py-1 font-semibold text-white hover:bg-teal-800"
+        >
+          Insert table
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="rounded px-2 text-slate-600 hover:bg-slate-100"
+        >
+          Cancel
+        </button>
+      </span>
+    </div>
+  );
+}
+
+/** The table's tools while the cursor is in one: rows, columns, headers, delete. */
+function TableBar({
+  table,
+  onAction,
+}: {
+  table: TablePosition;
+  onAction: (action: TableAction) => void;
+}) {
+  const button = (
+    action: TableAction,
+    label: string,
+    options: { pressed?: boolean; danger?: boolean } = {},
+  ) => (
+    <button
+      type="button"
+      aria-pressed={options.pressed}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => onAction(action)}
+      className={`rounded px-1.5 py-1 font-medium ${
+        options.pressed
+          ? 'bg-teal-100 text-teal-900'
+          : options.danger
+            ? 'text-red-700 hover:bg-red-50'
+            : 'text-slate-700 hover:bg-slate-100'
+      }`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div
+      role="toolbar"
+      aria-label="Table"
+      className="flex flex-wrap items-center gap-0.5 border-t border-slate-100 bg-slate-50 px-2 py-1 text-xs"
+    >
+      <span className="mr-1 text-slate-500">
+        Table · row {table.row + 1} of {table.rows}, column {table.column + 1} of {table.columns}
+      </span>
+      {button('rowAbove', '+ Row above')}
+      {button('rowBelow', '+ Row below')}
+      {button('columnLeft', '+ Column left')}
+      {button('columnRight', '+ Column right')}
+      <Divider />
+      {button('headerRow', 'Header row', { pressed: table.headerRow })}
+      {button('headerColumn', 'Header column', { pressed: table.headerColumn })}
+      <Divider />
+      {button('deleteRow', 'Delete row', { danger: true })}
+      {button('deleteColumn', 'Delete column', { danger: true })}
+      {button('deleteTable', 'Delete table', { danger: true })}
+    </div>
   );
 }
 
@@ -717,18 +916,71 @@ function LinkForm({
   onApply: (fields: LinkFields) => void;
   onCancel: () => void;
 }) {
-  const { references } = usePanel();
-  const [type, setType] = useState<'internal' | 'custom'>(initial?.linkType ?? 'internal');
+  const { references, doc: page } = usePanel();
+  // A custom "#anchor" is a section of this page (studio-admin.md §22).
+  const initialType: LinkKind =
+    initial?.linkType === 'custom' && initial.url?.startsWith('#')
+      ? 'section'
+      : (initial?.linkType ?? 'internal');
+  const [type, setType] = useState<LinkKind>(initialType);
   const [doc, setDoc] = useState(initial?.doc ?? null);
-  const [url, setUrl] = useState(initial?.url ?? '');
+  const [url, setUrl] = useState(initialType === 'custom' ? (initial?.url ?? '') : '');
+  const [anchor, setAnchor] = useState(
+    initialType === 'section' ? cleanAnchor(initial?.url) : cleanAnchor(initial?.anchor),
+  );
   const [newTab, setNewTab] = useState(initial?.newTab ?? false);
   const [error, setError] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(!initial?.doc);
+  // The linked page's anchors, loaded when it is chosen; this page's come from the editor.
+  const [linked, setLinked] = useState<{ key: string; anchors: PageAnchor[] } | null>(null);
+  const docKey = doc ? referenceKey(doc.relationTo, doc.value) : null;
+  useEffect(() => {
+    if (!doc || !docKey || typeof doc.value !== 'number') return;
+    if (doc.relationTo !== 'pages' && doc.relationTo !== 'authors') return;
+    let live = true;
+    void pageAnchors({ collection: doc.relationTo, id: doc.value }).then(
+      (anchors) => live && setLinked({ key: docKey, anchors }),
+    );
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- docKey stands for doc
+  }, [docKey]);
+  const here = useMemo(() => anchorsIn(page), [page]);
+  const suggestions =
+    type === 'section' ? here : type === 'internal' && linked?.key === docKey ? linked.anchors : [];
+  const listId = useId();
+
+  const checkedAnchor = (required: boolean): string | null | false => {
+    const value = cleanAnchor(anchor);
+    if (!value) {
+      if (!required) return null;
+      setError('Choose the section to link to.');
+      return false;
+    }
+    if (!isAnchor(value)) {
+      setError('A section anchor has letters, digits and dashes, no spaces.');
+      return false;
+    }
+    return value;
+  };
 
   const apply = () => {
     if (type === 'internal') {
       if (!doc) return setError('Choose the page to link to.');
-      return onApply({ linkType: 'internal', doc, newTab });
+      const section = checkedAnchor(false);
+      if (section === false) return;
+      return onApply({
+        linkType: 'internal',
+        doc,
+        newTab,
+        ...(section ? { anchor: section } : {}),
+      });
+    }
+    if (type === 'section') {
+      const section = checkedAnchor(true);
+      if (!section) return;
+      return onApply({ linkType: 'custom', url: `#${section}`, newTab: false });
     }
     const address = url.trim();
     if (!/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(address)) {
@@ -736,6 +988,57 @@ function LinkForm({
     }
     onApply({ linkType: 'custom', url: address, newTab });
   };
+  const onEnter = (event: React.KeyboardEvent) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      apply();
+    }
+  };
+
+  const sectionInput = (
+    <div>
+      <label className="flex items-center gap-2 text-xs">
+        <span className="shrink-0 text-slate-600">
+          {type === 'section' ? 'Section' : 'Section (optional)'}
+        </span>
+        <span className="flex flex-1 items-center rounded border border-slate-300 bg-white focus-within:border-teal-600">
+          <span className="pl-2 text-slate-400">#</span>
+          <input
+            autoFocus={type === 'section'}
+            aria-label="Section anchor"
+            list={listId}
+            value={anchor}
+            onChange={(event) => {
+              setAnchor(event.target.value);
+              setError(null);
+            }}
+            onKeyDown={onEnter}
+            placeholder={suggestions[0]?.anchor ?? 'how-it-works'}
+            className="w-full bg-transparent px-1 py-1.5 text-sm outline-none"
+          />
+        </span>
+      </label>
+      <datalist id={listId}>
+        {suggestions.map((option) => (
+          <option key={option.anchor} value={option.anchor}>
+            {option.label}
+          </option>
+        ))}
+      </datalist>
+      {type === 'section' && here.length === 0 && (
+        <p className="mt-1 text-xs text-slate-500">
+          No section of this page has an anchor yet: give one in its “Anchor” field.
+        </p>
+      )}
+      {cleanAnchor(anchor) &&
+        suggestions.length > 0 &&
+        !suggestions.some((option) => option.anchor === cleanAnchor(anchor)) && (
+          <p className="mt-1 text-xs text-amber-700">
+            No section on {type === 'section' ? 'this page' : 'that page'} has this anchor yet.
+          </p>
+        )}
+    </div>
+  );
 
   return (
     <div
@@ -748,16 +1051,27 @@ function LinkForm({
         }
       }}
     >
-      <div role="radiogroup" aria-label="Link to" className="flex gap-3 text-xs">
-        {(['internal', 'custom'] as const).map((value) => (
+      <div
+        role="radiogroup"
+        aria-label="Link to"
+        className="flex flex-wrap gap-x-3 gap-y-1 text-xs"
+      >
+        {LINK_KINDS.map(({ value, label }) => (
           <label key={value} className="flex items-center gap-1">
-            <input type="radio" checked={type === value} onChange={() => setType(value)} />
-            {value === 'internal' ? 'A page of the site' : 'An address (URL)'}
+            <input
+              type="radio"
+              checked={type === value}
+              onChange={() => {
+                setType(value);
+                setError(null);
+              }}
+            />
+            {label}
           </label>
         ))}
       </div>
-      {type === 'internal' ? (
-        doc && !choosing ? (
+      {type === 'internal' &&
+        (doc && !choosing ? (
           <div className="flex items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5">
             <span className="min-w-0 flex-1 truncate">
               {references[referenceKey(doc.relationTo, doc.value)]?.label ?? `#${doc.value}`}
@@ -780,24 +1094,20 @@ function LinkForm({
             }}
             onClose={() => (doc ? setChoosing(false) : onCancel())}
           />
-        )
-      ) : (
+        ))}
+      {type === 'custom' && (
         <input
           autoFocus
           aria-label="Address"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              apply();
-            }
-          }}
+          onKeyDown={onEnter}
           placeholder="https://…"
           className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 outline-none focus:border-teal-600"
         />
       )}
-      <label className="flex items-center gap-1.5 text-xs">
+      {((type === 'internal' && doc && !choosing) || type === 'section') && sectionInput}
+      <label className={`flex items-center gap-1.5 text-xs ${type === 'section' ? 'hidden' : ''}`}>
         <input
           type="checkbox"
           checked={newTab}
