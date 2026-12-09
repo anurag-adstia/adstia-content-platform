@@ -1,10 +1,13 @@
 'use server';
 
+import { env } from '@/env';
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fill';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import { attachments } from '@/studio/lib/ai/attachments-server';
+import { withAttachment } from '@/studio/lib/ai/context';
 import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
@@ -92,6 +95,38 @@ async function docContext(
     console.error('[studio ai] knowledge', error);
     return undefined;
   });
+}
+
+/**
+ * Adds the file attached in the AI tab (studio-ai-attachments.md) to the context: the parts that
+ * match the request, as reference (data, not instructions). It comes before the topic's
+ * documents: those are left out first when the budget is short.
+ */
+async function attachedContext(
+  cms: StudioCms,
+  doc: DocInput,
+  id: string,
+  query: string,
+  context: AiContext | undefined,
+): Promise<{ ok: true; context: AiContext } | { ok: false; message: string }> {
+  const store = attachments();
+  const gone = {
+    ok: false as const,
+    message: 'The attached file is no longer kept (2 hours after its last use). Attach it again.',
+  };
+  if (!store || !doc) return gone;
+  const values = (await cms.page({ collection: doc.collection, id: doc.id })) as Record<
+    string,
+    unknown
+  > | null;
+  const site = values?.site;
+  const siteId = typeof site === 'object' && site ? (site as { id?: unknown }).id : site;
+  const user = await cms.me();
+  if (typeof siteId !== 'number' || !user) return gone;
+  const file = await store.load(id, Number(user.id), siteId).catch(() => null);
+  if (!file) return gone;
+
+  return { ok: true, context: withAttachment(context, file, query, env.AI_CONTEXT_CHARS) };
 }
 
 const usedOf = (context: AiContext | undefined) =>
@@ -223,18 +258,20 @@ export async function assistTextWithAi(
 export async function editPageWithAi(
   request: unknown,
   doc?: DocInput,
+  attachment?: string | null,
 ): Promise<AiResult<AiPageEdit & { dropped: number }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
-  const context = await docContext(
-    cms,
-    doc,
-    true,
-    `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`,
-  );
+  const query = `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`;
+  let context = await docContext(cms, doc, true, query);
+  if (attachment) {
+    const attached = await attachedContext(cms, doc, attachment, query, context);
+    if (!attached.ok) return attached;
+    context = attached.context;
+  }
   const provider = aiProvider();
   try {
     const answer = await provider.editPage(checked.value, context);

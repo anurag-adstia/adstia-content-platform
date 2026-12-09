@@ -113,6 +113,7 @@ export function Editor({
   place,
   superAdmin = false,
   ai = false,
+  aiAttach = false,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -138,6 +139,8 @@ export function Editor({
   superAdmin?: boolean;
   /** STUDIO_AI is on: ✨ on text fields of pages and authors (studio-ai.md §5). */
   ai?: boolean;
+  /** Files can be attached in the AI tab (studio-ai-attachments.md). */
+  aiAttach?: boolean;
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -1267,6 +1270,7 @@ export function Editor({
                       }
                       onApply={applyAi}
                       doc={{ collection: aiCollection, id: pageId }}
+                      canAttach={aiAttach}
                     />
                   </div>
                 )}

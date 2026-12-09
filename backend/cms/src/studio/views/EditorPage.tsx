@@ -13,6 +13,7 @@ import { collectReferences } from '@/studio/lib/references';
 import { lookupReferences } from '@/studio/lib/references-server';
 import { getSchema } from '@/studio/lib/schema-server';
 import { requireSite } from '@/studio/lib/site-server';
+import { attachmentsEnabled } from '@/studio/lib/ai/attachments-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
 import { STUDIO, studioSegments } from '@/studio/lib/route';
 
@@ -86,6 +87,7 @@ export async function EditorInContent({
         key={`${collection}:${pageId}`}
         superAdmin={site.role === 'super-admin'}
         ai={aiEnabled()}
+        aiAttach={aiEnabled() && attachmentsEnabled()}
         pageId={pageId}
         collection={collection}
         site={{ id: site.id, slug: site.slug, name: site.name, domain: site.domain }}

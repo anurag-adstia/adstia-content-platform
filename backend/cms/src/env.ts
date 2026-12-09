@@ -69,6 +69,12 @@ export const env = parseEnv(
       // The most characters of site knowledge (guides, examples, documents) sent with one AI
       // request (studio-ai-knowledge.md §4).
       AI_CONTEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
+      // Where files attached in the AI tab are kept, in memory and for hours only
+      // (studio-ai-attachments.md). Unset: no attaching. Never the database.
+      AI_FILES_REDIS_URL: z
+        .url()
+        .optional()
+        .or(z.literal('').transform(() => undefined)),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),
