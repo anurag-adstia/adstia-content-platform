@@ -51,6 +51,27 @@ export const PAGE_STYLES = ['home', 'about', 'hub', 'archive', 'article', 'legal
 export const PAGE_SCHEMA_TYPES = ['Article', 'AboutPage', 'WebPage'] as const;
 /** What the page passes to its blocks: nothing, its product and state, or "carrier page". */
 export const BLOCK_CONTEXTS = ['none', 'product', 'carrier'] as const;
+/**
+ * The body settings that stand in for each old template (dynamic-pages.md Phase 3): the page's
+ * settings when it moves onto a body, and what an empty setting means meanwhile. Transitional:
+ * page types bring their own defaults in Phase 4, and this goes with the template field.
+ */
+export const TEMPLATE_BODY_SETTINGS: Record<
+  string,
+  {
+    pageStyle: (typeof PAGE_STYLES)[number];
+    schemaType?: (typeof PAGE_SCHEMA_TYPES)[number];
+    blockContext: (typeof BLOCK_CONTEXTS)[number];
+  }
+> = {
+  home: { pageStyle: 'home', blockContext: 'none' },
+  about: { pageStyle: 'about', schemaType: 'AboutPage', blockContext: 'none' },
+  blog: { pageStyle: 'hub', blockContext: 'none' },
+  archive: { pageStyle: 'archive', blockContext: 'none' },
+  insurance: { pageStyle: 'article', blockContext: 'product' },
+  carrier: { pageStyle: 'article', schemaType: 'Article', blockContext: 'carrier' },
+  legal: { pageStyle: 'legal', schemaType: 'WebPage', blockContext: 'none' },
+};
 /** Carrier/calculator vertical. Car insurance is "auto" here, not "car". */
 export const VERTICALS = ['auto', 'home', 'life', 'health', 'pet', 'renters', 'medicare'] as const;
 export const LIST_ARTICLE_LAYOUTS = ['featured', 'grid', 'list'] as const;

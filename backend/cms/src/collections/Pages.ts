@@ -52,6 +52,18 @@ type Template = (typeof PAGE_TEMPLATES)[number]['value'];
 const isTemplate = (...templates: Template[]): Condition =>
   showWhen({ field: 'template', in: templates });
 
+/**
+ * A template's own content field, which a page with sections no longer shows: hidden then, so
+ * editors edit the sections (dynamic-pages.md §6). Phase 4 removes these fields.
+ */
+const isOldPart = (...templates: Template[]): Condition =>
+  showWhen({
+    all: [
+      { field: 'template', in: templates },
+      { field: 'body', falsy: true },
+    ],
+  });
+
 const ARTICLE: Template[] = [...ARTICLE_TEMPLATES];
 const isArticle = isTemplate(...ARTICLE);
 
@@ -62,7 +74,7 @@ const contentSectionsField: Field = {
   type: 'array',
   labels: { singular: 'Section group', plural: 'Section groups' },
   admin: {
-    condition: isArticle,
+    condition: isOldPart(...ARTICLE),
     description: 'The body of the page. Each group shares one background; add blocks inside it.',
   },
   fields: contentGroupFields,
@@ -74,7 +86,7 @@ const aboutSectionsField: Field = {
   type: 'array',
   dbName: 'about_secs', // keep Postgres identifiers under 63 chars
   labels: { singular: 'Section group', plural: 'Section groups' },
-  admin: { condition: isTemplate('about') },
+  admin: { condition: isOldPart('about') },
   fields: columnSectionFields('about_secs_items'),
 };
 
@@ -216,7 +228,7 @@ export const Pages: CollectionConfig = {
             bodySettingsField,
             {
               ...heroSectionField,
-              admin: { condition: isTemplate('about', 'blog', 'archive', ...ARTICLE) },
+              admin: { condition: isOldPart('about', 'blog', 'archive', ...ARTICLE) },
             },
             {
               ...breadcrumbsField,
@@ -227,20 +239,20 @@ export const Pages: CollectionConfig = {
               type: 'blocks',
               blocks: [],
               blockReferences: [...HOME_SECTION_BLOCK_SLUGS],
-              admin: { condition: isTemplate('home') },
+              admin: { condition: isOldPart('home') },
             },
             aboutSectionsField,
             {
               name: 'articleListing',
               type: 'array',
               labels: { singular: 'Article list', plural: 'Article lists' },
-              admin: { condition: isTemplate('blog') },
+              admin: { condition: isOldPart('blog') },
               fields: articleListFields,
             },
             {
               name: 'tagArchive',
               type: 'group',
-              admin: { condition: isTemplate('archive') },
+              admin: { condition: isOldPart('archive') },
               fields: [
                 { name: 'title', type: 'text' },
                 { name: 'intro', type: 'textarea' },
@@ -260,13 +272,21 @@ export const Pages: CollectionConfig = {
               blocks: [],
               blockReferences: ['pageSection'],
               admin: {
-                condition: isArticle,
+                condition: isOldPart(...ARTICLE),
                 description: 'Optional sections shown above the content sections.',
               },
             },
             contentSectionsField,
             // Legal template
-            ...legalTextFields(legalRequired).map((field) => onlyWhen(field, isTemplate('legal'))),
+            // The title stays: it is the page's title.
+            ...legalTextFields(legalRequired).map((field) =>
+              onlyWhen(
+                field,
+                'name' in field && field.name === 'title'
+                  ? isTemplate('legal')
+                  : isOldPart('legal'),
+              ),
+            ),
           ],
         },
         {
@@ -403,7 +423,8 @@ export const Pages: CollectionConfig = {
                       name: 'showLastUpdatedBelowHero',
                       label: 'Show it below the hero',
                       type: 'checkbox',
-                      admin: { width: '50%' },
+                      // On a page with sections: the Article body's own setting.
+                      admin: { width: '50%', condition: isOldPart(...ARTICLE) },
                     },
                   ],
                 },
@@ -412,7 +433,8 @@ export const Pages: CollectionConfig = {
             {
               type: 'collapsible',
               label: 'Related articles',
-              admin: { initCollapsed: true, condition: isArticle },
+              // On a page with sections: the Article body's own settings.
+              admin: { initCollapsed: true, condition: isOldPart(...ARTICLE) },
               fields: [...relatedArticlesFields(ARTICLE)],
             },
             {

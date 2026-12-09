@@ -395,7 +395,7 @@ export interface Page {
   storyTags?: string[] | null;
   source?: ('manual' | 'ai' | 'template' | 'migration') | null;
   /**
-   * The page, section by section: hero, article body, lists... When it has sections, the page shows them instead of the fields below.
+   * The page, section by section: hero, article body, lists... With no sections, the page shows its template.
    */
   body?:
     | (
@@ -411,15 +411,15 @@ export interface Page {
       )[]
     | null;
   /**
-   * The wrapper around the sections. Default: Article.
+   * The wrapper around the sections. Default: as the page's template.
    */
   pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
   /**
-   * For search engines. Default: none.
+   * For search engines. Default: as the page's template.
    */
   schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
   /**
-   * What carrier cards and forms read from the page. Default: product and state.
+   * What carrier cards and forms read from the page. Default: as the page's template.
    */
   blockContext?: ('none' | 'product' | 'carrier') | null;
   heroSection?: {

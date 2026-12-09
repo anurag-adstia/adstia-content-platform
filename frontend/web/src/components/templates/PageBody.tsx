@@ -1,3 +1,4 @@
+import { TEMPLATE_BODY_SETTINGS } from '@adstia/blocks';
 import type { Page } from '@adstia/types';
 import type { ReactNode } from 'react';
 
@@ -36,24 +37,12 @@ type Settings = {
   blockContext: BlockContextKind;
 };
 
-/**
- * Settings a page leaves empty: what its template did. Transitional: page types bring their own
- * defaults in dynamic-pages.md Phase 4, and this goes with the template field.
- */
-const TEMPLATE_DEFAULTS: Record<string, Settings> = {
-  home: { pageStyle: 'home', blockContext: 'none' },
-  about: { pageStyle: 'about', schemaType: 'AboutPage', blockContext: 'none' },
-  blog: { pageStyle: 'hub', blockContext: 'none' },
-  archive: { pageStyle: 'archive', blockContext: 'none' },
-  insurance: { pageStyle: 'article', blockContext: 'product' },
-  carrier: { pageStyle: 'article', schemaType: 'Article', blockContext: 'carrier' },
-  legal: { pageStyle: 'legal', schemaType: 'WebPage', blockContext: 'none' },
-};
 const FALLBACK: Settings = { pageStyle: 'article', blockContext: 'product' };
 
 /** The page's body settings, each empty one taken from its template's defaults. */
 export function bodySettings(doc: Page): Settings {
-  const defaults = TEMPLATE_DEFAULTS[doc.template ?? ''] ?? FALLBACK;
+  // Transitional: what the page's template did (moved pages have their settings set).
+  const defaults = TEMPLATE_BODY_SETTINGS[doc.template ?? ''] ?? FALLBACK;
   return {
     pageStyle: doc.pageStyle ?? defaults.pageStyle,
     schemaType: doc.schemaType ?? defaults.schemaType,

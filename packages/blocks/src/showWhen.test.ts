@@ -41,4 +41,18 @@ describe('evaluateShowRule', () => {
     expect(evaluateShowRule(rule, { body: [{ blockType: 'hero' }] }, {})).toBe(true);
     expect(evaluateShowRule(rule, {}, {})).toBe(false);
   });
+
+  it('tests for a value being empty, and combines rules with all', () => {
+    const rule: ShowRule = {
+      all: [
+        { field: 'template', in: ['about'] },
+        { field: 'body', falsy: true },
+      ],
+    };
+    expect(evaluateShowRule(rule, { template: 'about', body: [] }, {})).toBe(true);
+    expect(evaluateShowRule(rule, { template: 'about', body: [{ blockType: 'hero' }] }, {})).toBe(
+      false,
+    );
+    expect(evaluateShowRule(rule, { template: 'home' }, {})).toBe(false);
+  });
 });
