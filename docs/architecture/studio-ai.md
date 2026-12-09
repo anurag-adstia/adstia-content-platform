@@ -55,7 +55,7 @@ pages). Other types keep the normal dialog; the AI option says why it is unavail
    folder. "Plan page →".
 2. **Plan (review).** Editable: page name, SEO title (with a 60-character counter), SEO
    description (160), hero heading and subheading. Sections as a list: heading, kind (Text,
-   FAQ, Table, Quick facts, Call to action), short note; move up/down, remove, add. "Re-plan"
+   FAQ, Table, Quick facts, Call to action, Cards, Accordion, Bar chart), short note; move up/down, remove, add. "Re-plan"
    asks again with the same brief; "← Back" returns to the brief.
 3. **Create.** "Write draft and open" → `writePage` → builder → `createPage` with the fields, as
    a **draft** → the editor opens on the new page. Nothing is published.
@@ -71,13 +71,16 @@ pages). Other types keep the normal dialog; the AI option says why it is unavail
 
 Section kinds, embedded in the section's rich text as real pages do:
 
-| Kind           | Embedded block                                                 |
-| -------------- | -------------------------------------------------------------- |
-| Text           | none                                                           |
-| FAQ            | `faq` (questions + rich-text answers)                          |
-| Table          | `simpleTable` (header cells, rows)                             |
-| Quick facts    | `quickFacts` (bullet list)                                     |
-| Call to action | `ctaBox` (heading, subheading; other fields from its defaults) |
+| Kind           | Embedded block                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Text           | none                                                                                                                  |
+| FAQ            | `faq` (questions + rich-text answers)                                                                                 |
+| Table          | `simpleTable` (header cells, rows)                                                                                    |
+| Quick facts    | `quickFacts` (bullet list)                                                                                            |
+| Call to action | `ctaBox` (heading, subheading; other fields from its defaults)                                                        |
+| Cards          | `illustratedCard` (title, rich-text paragraph; no icon: icons are images the editor picks, the AI only suggests them) |
+| Accordion      | `accordian` (title, rich-text answer per item)                                                                        |
+| Bar chart      | `chartBarHorizontal` (title, bars with label and number, footnote; values shown)                                      |
 
 **States.** Planning and writing show progress and can be cancelled (the result is then
 ignored). Errors show "Try again" and keep everything typed. Signed out / switch off: a clear
@@ -128,7 +131,8 @@ Settled when building it (2026-12-08):
      SEO title and description" can fill them).
   2. **Headings in rich text** (an article section's H2): the heading's text only, and only when
      it is plain text (no links); its formatting is kept.
-  3. **New article sections** (Text, FAQ, Table, Quick facts, Call to action), built exactly as
+  3. **New article sections** (Text, FAQ, Table, Quick facts, Call to action, Cards, Accordion,
+     Bar chart), built exactly as
      in §4 (one `contentSection` with H2, paragraphs and the kind's block). They go after the
      selected section, else at the end of the last section group. Only on pages whose content
      type has content sections.

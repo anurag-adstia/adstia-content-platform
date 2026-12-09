@@ -382,6 +382,7 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
   - `appearance: 'buttons'`, plus an optional `emptyLabel`, on a select.
 
   Payload's own form (Edit as form) ignores them and keeps its dropdowns. The column choices are labelled Auto, 1, 2, 3, 4. Code: `lib/layoutStyle.ts` (parts and header summary), `ButtonsEditor` in `fields.tsx`, `LayoutStyleSection` in `FieldsPanel.tsx`.
+
 - **No data changes:** no migration.
 
 ## 28. Page Section layout and fields the site ignored (B4 built 2026-12-09)

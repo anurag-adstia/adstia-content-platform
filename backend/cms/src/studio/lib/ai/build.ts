@@ -3,7 +3,13 @@ import type { StudioField, StudioSchema } from '@adstia/sdk';
 import { newBlock, newId, newRow } from '@/studio/lib/lists';
 import { findField } from '@/studio/lib/selection';
 
-import type { AiPageContent, AiPagePlan, AiSectionContent, AiSectionKind } from './types';
+import {
+  barNumber,
+  type AiPageContent,
+  type AiPagePlan,
+  type AiSectionContent,
+  type AiSectionKind,
+} from './types';
 
 /**
  * Content → page fields (studio-ai.md §3, §4). Rich text is built in the exact shape Payload's
@@ -47,8 +53,8 @@ const heading = (text: string, tag: 'h2' | 'h3' = 'h2'): Data => ({
   direction: 'ltr',
 });
 
-const bulletList = (items: string[]): Data => ({
-  tag: 'ul',
+const bulletList = (items: string[], numbered = false): Data => ({
+  tag: numbered ? 'ol' : 'ul',
   type: 'list',
   start: 1,
   format: '',
@@ -63,9 +69,44 @@ const bulletList = (items: string[]): Data => ({
     children: [textNode(item)],
     direction: 'ltr',
   })),
-  listType: 'bullet',
+  listType: numbered ? 'number' : 'bullet',
   direction: 'ltr',
 });
+
+/** "- item" / "• item": a bullet; "1. item": numbered; "### Title": a sub-heading (H3). */
+const BULLET = /^[-•]\s+/;
+const NUMBER = /^\d{1,2}[.)]\s+/;
+const SUBHEADING = /^###\s+/;
+
+/**
+ * A section's paragraphs as rich-text nodes: lines written as list items become one real list
+ * (bulleted or numbered), "### " lines become H3 sub-headings, the rest paragraphs.
+ */
+export function bodyNodes(paragraphs: string[]): Data[] {
+  const nodes: Data[] = [];
+  let list: { numbered: boolean; items: string[] } | null = null;
+  const flush = () => {
+    if (list) nodes.push(bulletList(list.items, list.numbered));
+    list = null;
+  };
+  for (const raw of paragraphs) {
+    const text = raw.trim();
+    if (!text) continue;
+    const numbered = NUMBER.test(text);
+    if (numbered || BULLET.test(text)) {
+      const item = text.replace(numbered ? NUMBER : BULLET, '');
+      if (list && list.numbered !== numbered) flush();
+      list ??= { numbered, items: [] };
+      list.items.push(item);
+      continue;
+    }
+    flush();
+    if (SUBHEADING.test(text)) nodes.push(heading(text.replace(SUBHEADING, ''), 'h3'));
+    else nodes.push(paragraph(text));
+  }
+  flush();
+  return nodes;
+}
 
 const blockNode = (fields: Data): Data => ({ type: 'block', fields, format: '', version: 2 });
 
@@ -99,6 +140,9 @@ const KIND_BLOCK: Record<Exclude<AiSectionKind, 'text'>, string> = {
   table: 'simpleTable',
   quickFacts: 'quickFacts',
   cta: 'ctaBox',
+  cards: 'illustratedCard',
+  accordion: 'accordian',
+  barChart: 'chartBarHorizontal',
 };
 
 /** The kind's block, filled from its content; undefined when the schema has no such block. */
@@ -127,6 +171,32 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
   if (kind === 'quickFacts' && section.quickFacts) {
     block.title = section.quickFacts.title;
     block.items = richTextOf([bulletList(section.quickFacts.items)]);
+  }
+  if (kind === 'cards' && section.cards) {
+    // Icons are images picked in Assets: the cards start without them.
+    block.illustratedCardItem = section.cards.map((card) => ({
+      id: newId(),
+      title: card.title,
+      paragraph: paragraphsOf([card.text]),
+    }));
+  }
+  if (kind === 'accordion' && section.accordion) {
+    block.accordianItem = section.accordion.map((item) => ({
+      id: newId(),
+      Title: item.title,
+      answer: paragraphsOf([item.text]),
+    }));
+  }
+  if (kind === 'barChart' && section.barChart) {
+    block.title = section.barChart.title;
+    block.fieldName = section.barChart.title;
+    block.showValues = true;
+    block.items = section.barChart.bars.map((bar) => ({
+      id: newId(),
+      label: bar.label,
+      value: barNumber(bar.value),
+    }));
+    if (section.barChart.footnote) block.footnote = section.barChart.footnote;
   }
   if (kind === 'cta' && section.cta) {
     block.customHeading = section.cta.heading;
@@ -175,8 +245,7 @@ export function buildSection(
   const embeddable = new Set(richField?.blocks ?? []);
   const skipped: string[] = [];
 
-  const children: Data[] = [heading(planned.heading.trim())];
-  for (const text of written.paragraphs) if (text.trim()) children.push(paragraph(text.trim()));
+  const children: Data[] = [heading(planned.heading.trim()), ...bodyNodes(written.paragraphs)];
 
   const extra = kindBlock(schema, written, planned.kind);
   if (extra) {

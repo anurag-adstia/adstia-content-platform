@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import {
   checkExact,
+  contentLines,
   EXACT_PART_CHARS,
   exactParts,
   exactRequests,
   normalized,
   pagesIn,
+  pageSettingTexts,
 } from './exact';
 import { mockExact } from './mock-edit';
 import { editPrompt } from './openrouter';
@@ -138,5 +140,168 @@ describe('the prompt and the sample AI', () => {
     const check = checkExact(answer.changes, FILE);
     expect(check.matched).toBe(check.total);
     expect(check.coverage).toBeGreaterThan(0.97);
+  });
+
+  it("follows the file's format markers, and never copies them", () => {
+    const prompt = editPrompt(request);
+    expect(prompt).toMatch(/\[CARDS\] means a\s+"cards" section/);
+    expect(prompt).toMatch(/\[ACCORDION\] an\s+"accordion" section/);
+    expect(prompt).toMatch(/\[GRAPH\] a "barChart" section/);
+    expect(prompt).toMatch(/never copy the\s+marker/);
+    const answer = mockExact({
+      blocks: [
+        { kind: 'reference', label: 'Attached file: f.pdf', text: 'Key facts [CARDS]\nOne fact.' },
+      ],
+      used: [],
+    });
+    expect(answer.changes[0]).toMatchObject({ section: { heading: 'Key facts' } });
+  });
+});
+
+describe('cards, accordions and bar charts, word for word', () => {
+  const file = [
+    'Key facts',
+    'Usually one accident GEICO forgives your first accident only. Number one in a circle',
+    'Can I add it after an accident? Not to cover that accident.',
+    'Example yearly premium Before the accident $2,000 40% surcharge $2,800',
+    'This is not a quote.',
+  ].join('\n');
+
+  it('checks every card, item and bar against the file', () => {
+    const change: AiPageEditChange = {
+      kind: 'section',
+      section: { kind: 'cards', heading: 'Key facts' },
+      content: {
+        paragraphs: [],
+        cards: [
+          {
+            title: 'Usually one accident',
+            text: 'GEICO forgives your first accident only.',
+            icon: 'Number one in a circle',
+          },
+        ],
+        accordion: [
+          { title: 'Can I add it after an accident?', text: 'Not to cover that accident.' },
+        ],
+        barChart: {
+          title: 'Example yearly premium',
+          bars: [
+            { label: 'Before the accident', value: '$2,000' },
+            { label: '40% surcharge', value: '$2,900' },
+          ],
+          footnote: 'This is not a quote.',
+        },
+      },
+    };
+    const check = checkExact([change], file);
+    expect(check.total).toBe(12);
+    expect(check.missing[0]).toEqual(['$2,900']);
+  });
+});
+
+describe('a brief laid out word for word', () => {
+  const brief = [
+    'Page setup',
+    'Title tag Accident Forgiveness: How It Works | Affordable Plans',
+    'URL slug /car-insurance/types/accident-forgiveness',
+    'Format key: [CARDS] = Illustrated cards, [GRAPH] =',
+    'Horizontal graph. Everything else is normal text.',
+    'H1: Accident Forgiveness: How It Works',
+    'One crash can raise your bill for years.',
+    'H2: Quick answer',
+    'Accident forgiveness stops the first increase. It doesn’t erase the accident from your',
+    'driving record.',
+    'H3: Earned vs. purchased',
+    '1. Ask if you already have it.',
+    '2. Compare quotes.',
+  ].join('\n');
+
+  const changes: AiPageEditChange[] = [
+    { kind: 'text', id: 't1', text: 'Accident Forgiveness: How It Works | Affordable Plans' },
+    { kind: 'text', id: 't2', text: 'Accident Forgiveness: How It Works' },
+    { kind: 'text', id: 't3', text: 'One crash can raise your bill for years.' },
+    section('Quick answer', [
+      "Accident forgiveness stops the first increase. It doesn't erase the accident from your driving record.",
+      '### Earned vs. purchased',
+      '1. Ask if you already have it.',
+      '2. Compare quotes.',
+    ]),
+  ];
+
+  it('matches page texts, sub-headings and list items, and leaves layout labels out', () => {
+    const check = checkExact(changes, brief);
+    expect(check.missing).toEqual([[], [], [], []]);
+    expect(check.matched).toBe(check.total);
+    // Only what is really left out: the slug line. Labels, the format key and "Page setup" are
+    // not content, or too short to list.
+    expect(check.unused).toEqual(['URL slug /car-insurance/types/accident-forgiveness']);
+    expect(check.coverage).toBeGreaterThan(0.8);
+    expect(contentLines(brief)).not.toContain('Horizontal graph. Everything else is normal text.');
+  });
+
+  it('finds a paragraph whose sentences have other text between them in the file', () => {
+    const file = 'First sentence here. A table cell. Second sentence here.';
+    expect(
+      checkExact([section('S', ['First sentence here. Second sentence here.'])], file).missing,
+    ).toEqual([[]]);
+    expect(
+      checkExact([section('S', ['Second sentence here. First sentence here.'])], file).missing[0],
+    ).toHaveLength(1);
+  });
+
+  it('flags a page text that is not in the file', () => {
+    const check = checkExact([{ kind: 'text', id: 't1', text: 'A better title' }], brief);
+    expect(check.missing).toEqual([['A better title']]);
+  });
+
+  it('offers only the SEO title and description and the hero heading and subheading', () => {
+    const text = (id: string, label: string, place: string) => ({
+      id,
+      label,
+      place,
+      text: '',
+      multiline: false,
+      heading: false,
+    });
+    expect(
+      pageSettingTexts([
+        text('t1', 'Name', 'Page'),
+        text('t2', 'Heading', 'Content › Hero'),
+        text('t3', 'Subheading', 'Content › Hero'),
+        text('t4', 'Label', 'Content › Hero › ZIP code form 1'),
+        text('t5', 'Meta Title', 'SEO'),
+        text('t6', 'Meta Description', 'SEO'),
+        text('t7', 'Title', 'Content › Page Section 1'),
+      ]).map((t) => t.id),
+    ).toEqual(['t2', 't3', 't5', 't6']);
+  });
+
+  it('tells the AI which page texts it may set, and keeps lists as lists', () => {
+    const request: AiPageEditRequest = {
+      instruction: 'Build the page',
+      scope: 'Whole page',
+      page: { name: 'P', type: 'insurance', heading: '', description: '' },
+      texts: [
+        {
+          id: 't5',
+          label: 'Meta Title',
+          place: 'SEO',
+          text: 'Old',
+          multiline: false,
+          heading: false,
+          maxLength: 60,
+        },
+      ],
+      canAddSections: true,
+      exact: { part: 1, parts: 1, pages: 'pages 1–7' },
+    };
+    const prompt = editPrompt(request);
+    expect(prompt).toContain(
+      'Page texts you may set: [{"id":"t5","label":"Meta Title","place":"SEO","maxLength":60}]',
+    );
+    expect(prompt).not.toContain('"Old"');
+    expect(prompt).toMatch(/starting with "- "/);
+    expect(prompt).toMatch(/never as plain paragraphs/);
+    expect(editPrompt({ ...request, texts: [] })).toContain("Change none of the page's own texts.");
   });
 });

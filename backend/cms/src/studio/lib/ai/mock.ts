@@ -80,6 +80,9 @@ export function mockPlan(brief: AiPageBrief): AiPagePlan {
           notes: 'Average premiums by driver profile.',
         },
         { kind: 'text', heading: 'Coverage Options', notes: 'Standard and optional coverages.' },
+        { kind: 'cards', heading: `Why Drivers Choose ${topic}`, notes: 'Three strengths.' },
+        { kind: 'barChart', heading: 'Yearly Rates by Coverage', notes: 'Sample yearly rates.' },
+        { kind: 'accordion', heading: 'Claims, Step by Step', notes: 'How a claim works.' },
         {
           kind: 'faq',
           heading: 'Frequently Asked Questions',
@@ -104,6 +107,9 @@ export function mockPlan(brief: AiPageBrief): AiPagePlan {
           heading: `How to Save on ${topic}`,
           notes: `Practical tips around "${keyword}".`,
         },
+        { kind: 'cards', heading: 'What to Know First', notes: 'Three short points.' },
+        { kind: 'barChart', heading: 'Yearly Costs by Coverage', notes: 'Sample yearly costs.' },
+        { kind: 'accordion', heading: 'Your Options Explained', notes: 'Each option in brief.' },
         {
           kind: 'faq',
           heading: 'Frequently Asked Questions',
@@ -185,7 +191,51 @@ export function mockSection(brief: AiPageBrief, section: AiPlannedSection): AiSe
         subheading: `Compare ${topic} quotes from top carriers in minutes.`,
       };
       break;
+    case 'cards':
+      content.paragraphs = [`What ${audience} should know about ${topic}.`];
+      content.cards = [
+        { title: 'Compare quotes', text: 'Prices differ a lot between carriers.', icon: 'Scale' },
+        { title: 'Ask for discounts', text: 'Many go unclaimed unless you ask.', icon: 'Tag' },
+        {
+          title: 'Review yearly',
+          text: 'Your needs change; so should your policy.',
+          icon: 'Calendar',
+        },
+      ];
+      break;
+    case 'accordion':
+      content.paragraphs = [`Quick answers about ${topic}.`];
+      content.accordion = [
+        { title: `Who needs ${topic}?`, text: 'Most drivers who own or regularly drive a car.' },
+        {
+          title: 'Can I change my policy later?',
+          text: 'Yes, most carriers let you change it any time.',
+        },
+      ];
+      break;
+    case 'barChart':
+      content.paragraphs = [`Sample yearly costs for ${audience}. Not a quote.`];
+      content.barChart = {
+        title: section.heading,
+        bars: [
+          { label: 'Minimum coverage', value: '$540' },
+          { label: 'Standard coverage', value: '$1,320' },
+          { label: 'Full coverage', value: '$2,160' },
+        ],
+        footnote: 'Sample figures for the preview only.',
+      };
+      break;
     case 'text':
+      // Structure as the AI writes it: a sub-heading, a bullet list and a numbered list.
+      content.paragraphs = [
+        paragraphs[0]!,
+        '### Before you compare',
+        '- Have your driving record at hand.',
+        '- Know the coverage you need.',
+        '1. Get at least three quotes.',
+        '2. Ask about every discount.',
+        paragraphs[1]!,
+      ];
       break;
   }
   return content;

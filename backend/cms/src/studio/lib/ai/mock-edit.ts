@@ -1,6 +1,7 @@
 import { bare, clip, fixGrammar, mockAssist, mockSection, titleCase } from './mock';
 import {
   AI_TONES,
+  FORMAT_MARKER,
   type AiAssistAction,
   type AiContext,
   type AiEditText,
@@ -120,6 +121,10 @@ export function mockEdit(request: AiPageEditRequest): AiPageEdit {
   if (/call to action|\bcta\b|get quotes/.test(ask)) addSection('cta', 'Compare Quotes Today');
   if (/\btable\b|compar/.test(ask)) addSection('table', `${topic}: Costs Compared`);
   if (/quick facts|key facts/.test(ask)) addSection('quickFacts', 'Key Facts at a Glance');
+  if (/\bcards?\b/.test(ask)) addSection('cards', 'What to Know');
+  if (/accordion/.test(ask)) addSection('accordion', 'Common Questions');
+  if (/\b(?:bar )?(?:chart|graph)\b/.test(ask))
+    addSection('barChart', `${topic}: Costs at a Glance`);
   const about = /section (?:about|on) (.+)$/i.exec(request.instruction.trim());
   if (about) addSection('text', titleCase(bare(about[1]!)));
 
@@ -170,7 +175,9 @@ export function mockExact(context: AiContext | undefined): AiPageEdit {
   while (index < lines.length) {
     const first = lines[index]!;
     const titled = first.length <= 80 && !/[.!?:]$/.test(first);
-    const heading = titled ? first : first.split(' ').slice(0, 6).join(' ');
+    const heading = (titled ? first : first.split(' ').slice(0, 6).join(' '))
+      .replace(FORMAT_MARKER, ' ')
+      .trim();
     const start = titled ? index + 1 : index;
     const paragraphs = lines.slice(start, start + 10);
     index = start + Math.max(paragraphs.length, 1);

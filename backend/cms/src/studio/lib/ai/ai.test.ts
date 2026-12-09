@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { anchorOf } from './build';
+import { anchorOf, bodyNodes } from './build';
 import { checkBrief, checkPlan, keywordsOf, MAX_SECTIONS } from './input';
 import { clip, mockContent, mockPlan, titleCase } from './mock';
 import { META_DESCRIPTION_MAX, META_TITLE_MAX, type AiPageBrief } from './types';
@@ -90,5 +90,33 @@ describe('checking what the browser sends', () => {
       ok: true,
       value: { sections: [{ kind: 'text' }] },
     });
+  });
+});
+
+describe('structure in a section', () => {
+  it('makes real lists and sub-headings from the paragraphs', () => {
+    const nodes = bodyNodes([
+      'Intro.',
+      '### Before you buy',
+      '- One',
+      '• Two',
+      '1. First',
+      '2) Second',
+      'After.',
+    ]) as {
+      type: string;
+      tag?: string;
+      listType?: string;
+      children: { children: { text: string }[] }[];
+    }[];
+    expect(nodes.map((node) => [node.type, node.tag ?? '', node.listType ?? ''])).toEqual([
+      ['paragraph', '', ''],
+      ['heading', 'h3', ''],
+      ['list', 'ul', 'bullet'],
+      ['list', 'ol', 'number'],
+      ['paragraph', '', ''],
+    ]);
+    expect(nodes[2]!.children.map((item) => item.children[0]!.text)).toEqual(['One', 'Two']);
+    expect(nodes[3]!.children.map((item) => item.children[0]!.text)).toEqual(['First', 'Second']);
   });
 });
