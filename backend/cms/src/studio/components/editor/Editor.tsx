@@ -2,12 +2,14 @@
 
 import {
   parsePreviewMessage,
+  type BlockAction,
+  type BlockTools,
   type PreviewBlock,
   type StudioMessage,
   type StudioSchema,
 } from '@adstia/sdk';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
 import { findPageAtPath, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
@@ -29,9 +31,15 @@ import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
+import { blockTools } from '@/studio/lib/blockTools';
 import {
+  clearCopied,
+  copiedLabel,
+  copiedRaw,
   fitProblem,
   listShape,
+  onCopiedChange,
+  parseCopied,
   pasteProblem,
   readCopied,
   type CopiedThing,
@@ -185,6 +193,8 @@ export function Editor({
   const inPreviewRef = useRef<ReadonlySet<string>>(new Set());
   const openPickerRef = useRef<(listPath: string, at: number) => void>(() => {});
   const openLinkRef = useRef<(href: string) => void>(() => {});
+  const actionRef = useRef<(path: string, action: BlockAction) => void>(() => {});
+  const toolsRef = useRef<BlockTools | null>(null);
   const origin = preview.ok ? preview.origin : null;
 
   const post = useCallback(
@@ -279,6 +289,64 @@ export function Editor({
     chooseRow,
   });
 
+  // The clipboard, as it changes in this tab or another (studio-admin.md §24).
+  const copiedText = useSyncExternalStore(onCopiedChange, copiedRaw, () => null);
+  const copied = useMemo(() => parseCopied(copiedText), [copiedText]);
+
+  /** The bar on the selected block in the preview (§24); the clipboard decides Paste. */
+  const tools = useMemo(
+    () => blockTools(schema, doc, selected, selection.crumbs, lists.pasteProblem),
+    // pasteProblem reads the clipboard: copiedText makes Paste follow it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [schema, doc, selected, selection.crumbs, lists.pasteProblem, copiedText],
+  );
+  const toolsKey = JSON.stringify(tools);
+  useEffect(() => {
+    toolsRef.current = tools;
+    post({ source: 'adstia-studio', type: 'tools', tools });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- toolsKey stands for tools
+  }, [toolsKey, post]);
+
+  /** A button of that bar: what the row's ⋯ menu would do. */
+  const runAction = useCallback(
+    (path: string, action: BlockAction) => {
+      const current = toolsRef.current;
+      if (!current || current.path !== path) return;
+      if (action === 'parent') {
+        const parent = selection.crumbs.at(-2);
+        if (parent && current.parent !== null) select(parent.path);
+        return;
+      }
+      if (current.actions[action] !== true) return;
+      const hash = path.lastIndexOf('#');
+      if (hash > 0) {
+        const field = path.slice(0, hash);
+        const id = path.slice(hash + 1);
+        if (action === 'up' || action === 'down')
+          lists.text.move(field, id, action === 'up' ? -1 : 1);
+        else if (action === 'duplicate') lists.text.duplicate(field, id);
+        else if (action === 'copy') lists.text.copy(field, id);
+        else if (action === 'save') lists.text.saveAs(field, id);
+        else if (action === 'delete') lists.text.remove(field, id);
+        return;
+      }
+      const row = rowOf(path);
+      if (!row) return;
+      const { list, index } = row;
+      if (action === 'up') lists.move(list, index, index - 1);
+      else if (action === 'down') lists.move(list, index, index + 1);
+      else if (action === 'duplicate') lists.duplicate(list, index);
+      else if (action === 'copy') lists.copy(list, index);
+      else if (action === 'paste') lists.paste(list, index + 1);
+      else if (action === 'save') lists.saveAs(list, index);
+      else if (action === 'delete') lists.remove(list, index);
+    },
+    [lists, select, selection.crumbs],
+  );
+  useEffect(() => {
+    actionRef.current = runAction;
+  }, [runAction]);
+
   /** A copy of a saved section at `at` of `listPath`, if it still fits there. */
   const insertSaved = async (listPath: string, at: number, row: SavedSectionRow) => {
     const result = await savedSectionThing(row.id).catch(() => null);
@@ -348,6 +416,8 @@ export function Editor({
         setHovered(message.block);
       } else if (message.type === 'link') {
         openLinkRef.current(message.href);
+      } else if (message.type === 'action') {
+        actionRef.current(message.path, message.action);
       } else if (message.type === 'insert') {
         // "+" above or below a block in the preview.
         const row = rowOf(message.path);
@@ -369,6 +439,7 @@ export function Editor({
   // A reloaded preview (renewed token) shows the current selection again.
   const onFrameLoad = () => {
     if (selected) post({ source: 'adstia-studio', type: 'select', path: selected });
+    post({ source: 'adstia-studio', type: 'tools', tools: toolsRef.current });
   };
 
   // Preview tokens last 30 minutes: get a new address before this one stops working.
@@ -1048,6 +1119,20 @@ export function Editor({
                 )}
               </p>
             </div>
+            {copied && (
+              <ClipboardBar
+                label={copiedLabel(schema, copied)}
+                from={copied.from}
+                paste={
+                  tools?.actions.paste === true
+                    ? { label: tools.label, run: () => runAction(tools.path, 'paste') }
+                    : typeof tools?.actions.paste === 'string'
+                      ? { label: tools.label, problem: tools.actions.paste }
+                      : null
+                }
+                onClear={clearCopied}
+              />
+            )}
             <div className="flex min-h-0 flex-1 justify-center overflow-auto p-4">
               {preview.ok ? (
                 <iframe
@@ -1320,5 +1405,55 @@ function RailButton({
       <Icon name={icon} width={18} height={18} />
       <span className="max-w-full truncate">{label}</span>
     </button>
+  );
+}
+
+/**
+ * What is in the clipboard (studio-admin.md §24), above the preview: Paste after the selected
+ * block when it fits there, and Clear.
+ */
+function ClipboardBar({
+  label,
+  from,
+  paste,
+  onClear,
+}: {
+  label: string;
+  from: string;
+  paste: { label: string; run?: () => void; problem?: string } | null;
+  onClear: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      aria-label="Clipboard"
+      className="flex h-9 shrink-0 items-center gap-2 border-b border-teal-100 bg-teal-50 px-3 text-xs text-teal-950"
+    >
+      <Icon name="clipboard" width={16} height={16} className="shrink-0 text-teal-700" />
+      <span className="min-w-0 flex-1 truncate">
+        Copied: <b className="font-semibold">{label}</b>
+        {from && <span className="text-teal-800/80"> · from {from}</span>}
+      </span>
+      {paste ? (
+        <button
+          type="button"
+          disabled={!paste.run}
+          title={paste.problem}
+          onClick={paste.run}
+          className="shrink-0 rounded-md bg-teal-700 px-2.5 py-1 font-semibold text-white hover:bg-teal-800 disabled:bg-slate-300 disabled:text-slate-600"
+        >
+          Paste after {paste.label}
+        </button>
+      ) : (
+        <span className="shrink-0 text-teal-800/80">Select a block to paste after it</span>
+      )}
+      <button
+        type="button"
+        onClick={onClear}
+        className="shrink-0 rounded-md px-2 py-1 font-medium text-teal-900 hover:bg-teal-100"
+      >
+        Clear
+      </button>
+    </div>
   );
 }

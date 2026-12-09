@@ -121,6 +121,25 @@ export function writeCopied(entry: CopiedThing & { siteId: number; from: string 
   }
 }
 
+/** The stored entry as text: a stable snapshot for useSyncExternalStore (parse with parseCopied). */
+export function copiedRaw(): string | null {
+  try {
+    return window.localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Empties the clipboard (the clipboard bar's Clear, studio-admin.md §24). */
+export function clearCopied() {
+  try {
+    window.localStorage.removeItem(KEY);
+  } catch {
+    // Storage off: nothing was kept.
+  }
+  window.dispatchEvent(new Event(EVENT));
+}
+
 /** Calls `listener` whenever the copied thing changes, in this tab or another. */
 export function onCopiedChange(listener: () => void): () => void {
   const onStorage = (event: StorageEvent) => {
