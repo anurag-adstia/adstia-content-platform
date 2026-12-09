@@ -333,3 +333,19 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 - **In a cell:** text, formats, colours, links and lists. Not blocks, images or nested tables: + Block, Image… and Table… are greyed out there. No merged cells or cell colours.
 - **Stored as** Lexical's table nodes (`table`, `tablerow`, `tablecell` with `headerState`: 1 header row, 2 header column, 3 both). Payload's `EXPERIMENTAL_TableFeature` is on in every rich-text field, so Payload knows and validates these nodes. No migration, because rich text is JSON. The CMS now depends on `@lexical/table` 0.50.0 directly, the version Payload uses.
 - **Website** (`RichText.tsx`): styled like the Simple Table block, in a bordered, rounded box that scrolls sideways on small screens. A first row of header cells becomes `<thead>`, and a header column becomes `<th scope="row">`.
+
+## 24. Bar on the selected block, and the clipboard bar (T5 built 2026-12-09)
+
+### 24.1 Bar on the selected block (preview)
+
+- **Where:** the selected block in the preview carries a bar in place of its name: **‹** (select the parent; its tooltip names it), the block's name, **↑ ↓** (move), **duplicate**, and **⋯** with Copy, Paste after, Save as section… and Delete. The bar sits above the block, or inside its top when there is no room. It stays at the top of the window while a tall block scrolls under it, and hides when the block is out of view. The menu opens above the bar when there is no room below.
+- **Same rules as the row's ⋯ menu:** `blockTools()` (`lib/blockTools.ts`) works out what is offered for the selected path. A greyed-out button gives its reason in a tooltip ("Already first", "Nothing copied yet.", "At most 4 rows").
+  - **List rows** (blocks, Section groups) get all of it. Save is offered for blocks and rows of top-level lists, as in §19.2.
+  - **Blocks in rich text** move among the text and have no Paste, since blocks are pasted into lists.
+  - **Other areas** (hero, SEO group) get only the parent button.
+- **Protocol** (`@adstia/sdk`, `studio.ts`): the studio sends `{ type: 'tools', tools }` after each selection and whenever what is possible changes (page, clipboard). The preview sends `{ type: 'action', path, action }`. Both are checked when parsed. The studio runs an action only if its own current tools for that path allow it, through the same list actions as the row menus, so Undo, notices and selection behave as there.
+
+### 24.2 Clipboard bar (studio)
+
+- When something is copied, a strip above the preview shows "Copied: Carrier Cards · from <page>" with **Paste after <selected block>** (greyed out with the reason when it does not fit there) and **Clear**.
+- It follows the clipboard in this tab and others (`useSyncExternalStore` on the localStorage entry). Clear empties it (`clearCopied`).

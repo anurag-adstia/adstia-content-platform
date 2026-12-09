@@ -74,4 +74,55 @@ describe('studio protocol', () => {
       }),
     ).toEqual({ source: 'adstia-preview', type: 'insert', path: 'layout.1', where: 'after' });
   });
+
+  it('passes block bar actions, and only known ones (studio-admin.md §24)', () => {
+    expect(
+      parsePreviewMessage({
+        source: 'adstia-preview',
+        type: 'action',
+        path: 'layout.2',
+        action: 'up',
+        x: 1,
+      }),
+    ).toEqual({ source: 'adstia-preview', type: 'action', path: 'layout.2', action: 'up' });
+    expect(
+      parsePreviewMessage({
+        source: 'adstia-preview',
+        type: 'action',
+        path: 'layout.2',
+        action: 'eval',
+      }),
+    ).toBeNull();
+    expect(
+      parsePreviewMessage({ source: 'adstia-preview', type: 'action', path: 2, action: 'up' }),
+    ).toBeNull();
+  });
+
+  it('parses block tools: true or a reason per known action', () => {
+    const tools = {
+      path: 'layout.2',
+      label: 'Carrier Cards',
+      parent: 'Page',
+      actions: { up: true, down: 'Already last', paste: 'Nothing copied' },
+    };
+    expect(parseStudioMessage({ source: 'adstia-studio', type: 'tools', tools })).toEqual({
+      source: 'adstia-studio',
+      type: 'tools',
+      tools,
+    });
+    expect(parseStudioMessage({ source: 'adstia-studio', type: 'tools', tools: null })).toEqual({
+      source: 'adstia-studio',
+      type: 'tools',
+      tools: null,
+    });
+    for (const bad of [
+      { ...tools, actions: { run: true } },
+      { ...tools, actions: { parent: true } },
+      { ...tools, actions: { up: 1 } },
+      { ...tools, parent: 3 },
+      { ...tools, label: 'x'.repeat(501) },
+    ]) {
+      expect(parseStudioMessage({ source: 'adstia-studio', type: 'tools', tools: bad })).toBeNull();
+    }
+  });
 });
