@@ -3,6 +3,7 @@ import type { StudioField, StudioSchema } from '@adstia/sdk';
 
 import { embeddedBlocks } from '@/studio/lib/display';
 import { blockLabel, fieldLabel, humanize } from '@/studio/lib/selection';
+import { getIn } from '@/studio/lib/values';
 
 import { assistable, isHeadingField, lengthLimitOf } from './assist';
 import {
@@ -323,25 +324,44 @@ export function collectTexts(
 
 // ── New sections ─────────────────────────────────────────────────────────────────────────────
 
-/** Where new sections go: after the selected section, else at the end of the last group. */
+/**
+ * Where new sections go: after the selected section, else at the end of the last group. A page
+ * with sections (`body`, dynamic-pages.md §6) keeps its article sections in its Article body
+ * block; the template's `contentSections` are hidden then and not on the site. A page with
+ * sections but no Article body has nowhere to put them (`none`).
+ */
 export type SectionPlace =
-  { kind: 'list'; listPath: string; at: number; after: string | null } | { kind: 'new-group' };
+  | { kind: 'list'; listPath: string; at: number; after: string | null }
+  | { kind: 'new-group'; groupsPath: string }
+  | { kind: 'none' };
 
-const SECTION_PATH = /^contentSections\.(\d+)\.contentSection\.(\d+)(?:$|[.#])/;
+/** The path of the page's article section groups, or null when it has none to add to. */
+export function sectionGroupsPath(doc: Data): string | null {
+  const body = Array.isArray(doc.body) ? doc.body : [];
+  if (!body.length) return 'contentSections';
+  const index = body.findIndex((block) => isRecord(block) && block.blockType === 'articleBody');
+  return index < 0 ? null : `body.${index}.groups`;
+}
 
 export function sectionPlaceOf(doc: Data, selected: string | null): SectionPlace {
-  const groups = Array.isArray(doc.contentSections) ? doc.contentSections : [];
-  const match = selected ? SECTION_PATH.exec(selected) : null;
+  const groupsPath = sectionGroupsPath(doc);
+  if (!groupsPath) return { kind: 'none' };
+  const found = getIn(doc, groupsPath);
+  const groups = Array.isArray(found) ? found : [];
+  const prefix = `${groupsPath}.`;
+  const match =
+    selected?.startsWith(prefix) &&
+    /^(\d+)\.contentSection\.(\d+)(?:$|[.#])/.exec(selected.slice(prefix.length));
   if (match && isRecord(groups[Number(match[1])])) {
-    const listPath = `contentSections.${match[1]}.contentSection`;
+    const listPath = `${groupsPath}.${match[1]}.contentSection`;
     return { kind: 'list', listPath, at: Number(match[2]) + 1, after: 'the selected section' };
   }
   const last = groups.length - 1;
-  if (last < 0 || !isRecord(groups[last])) return { kind: 'new-group' };
+  if (last < 0 || !isRecord(groups[last])) return { kind: 'new-group', groupsPath };
   const rows = (groups[last] as Data).contentSection;
   return {
     kind: 'list',
-    listPath: `contentSections.${last}.contentSection`,
+    listPath: `${groupsPath}.${last}.contentSection`,
     at: Array.isArray(rows) ? rows.length : 0,
     after: null,
   };

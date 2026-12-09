@@ -1259,7 +1259,11 @@ export function Editor({
                         collectTexts(schema, draft.current(), scope, aiCollection)
                       }
                       page={() => pageSummary(draft.current(), templateLabel)}
-                      canAddSections={aiCollection === 'pages' && articleSectionsOf(schema).ok}
+                      canAddSections={
+                        aiCollection === 'pages' &&
+                        articleSectionsOf(schema).ok &&
+                        aiSectionPlace.kind !== 'none'
+                      }
                       sectionPlace={
                         aiSectionPlace.kind === 'list' && aiSectionPlace.after
                           ? `after the selected section`
