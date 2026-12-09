@@ -362,3 +362,13 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
   - the gap is set with a CSS variable;
   - numbered columns get widths from `--cols-md` / `--cols-lg`;
   - Auto uses `flex: 1 1 18rem` (or `0 1 18rem` when aligned, so the alignment shows).
+
+## 26. Style section on every block (B2 built 2026-12-09)
+
+- **What:** every block ends with a **Style** group (`fields/style.ts`, added to all blocks in `blocks/index.ts` with `withStyle`). The options are in `@adstia/blocks` (`BLOCK_SPACES`, `BLOCK_HIDE_ON`).
+  - **Space above / Space below:** No space / Small / Medium / Large (0 / 1 / 2 / 4rem). This sets the block's own top or bottom margin, so No space removes a margin the block had.
+  - **Hide on:** Phones (narrower than 768px) or Tablets and desktops (768px and wider).
+  - **Anchor id:** the id that links jump to. It is listed in "A section of this page" links (§22). Content Sections keep their own Anchor field and get no second one.
+- **Data:** a named group, `style`, so its names cannot clash with a block's fields. The migration `20261209_155514_block_style` only adds columns (`style_space_above`, `style_space_below`, `style_hide_on`, `style_anchor`) to each block's tables and their `_v` tables. Blocks inside rich text store it in their JSON.
+- **Website:** `BlockRenderer` wraps a block in a `div` only when something is set (`components/blocks/blockStyle.ts`). The div carries the id and the classes: `[&>*:first-child]:mt-*!`, `[&>*:last-child]:mb-*!`, `max-md:hidden` / `md:hidden`. Blocks with no style render exactly as before.
+- **Studio:** for now the group shows as a plain section of dropdowns at the end of the block's fields. B3 turns Layout and Style into one "Layout & style" section with button groups. A block hidden on phones is also hidden in the Mobile preview; select it from Layers.

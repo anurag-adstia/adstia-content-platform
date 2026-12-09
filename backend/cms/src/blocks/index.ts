@@ -28,6 +28,7 @@ import {
   Sources,
   Tabs,
 } from './content';
+import { withStyle } from '../fields/style';
 import { HomeHeroSection, PageSection } from './sections';
 
 /**
@@ -36,9 +37,9 @@ import { HomeHeroSection, PageSection } from './sections';
  * them once keeps the admin fast and lets blocks nest recursively (e.g. a contentSection inside
  * an accordion inside a contentSection), as they do in the Storyblok content.
  */
-/** Puts blocks under a heading in the admin's block picker. */
+/** Puts blocks under a heading in the admin's block picker, each with the Style section (§26). */
 const inGroup = (group: string, list: Block[]): Block[] =>
-  list.map((block) => ({ ...block, admin: { ...block.admin, group } }));
+  list.map((block) => withStyle({ ...block, admin: { ...block.admin, group } }));
 
 export const blocks: Block[] = [
   ...inGroup('Content', [
