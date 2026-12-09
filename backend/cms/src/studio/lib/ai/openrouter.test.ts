@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { mockPlan } from './mock';
-import { AiFailure, openRouterProvider, parseAnswer, SCHEMAS } from './openrouter';
+import { AiFailure, assistPrompt, openRouterProvider, parseAnswer, SCHEMAS } from './openrouter';
 import type { AiPageBrief, AiPageEditRequest } from './types';
 
 const BRIEF: AiPageBrief = {
@@ -210,5 +210,21 @@ describe('the OpenRouter provider', () => {
     expect(parseAnswer('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseAnswer('oops')).toBeUndefined();
     expect(parseAnswer(null)).toBeUndefined();
+  });
+});
+
+describe('assistPrompt', () => {
+  const request = (multiline: boolean) =>
+    assistPrompt({
+      action: 'rewrite',
+      text: 'Pet deductibles guide',
+      field: { name: 'name', label: 'Name', multiline },
+      place: 'Page',
+      page: { name: 'Pet deductibles guide', type: 'insurance', heading: '', description: '' },
+    });
+
+  it('keeps disclaimers out of one-line fields, not out of text', () => {
+    expect(request(false)).toMatch(/one line .*no disclaimers/);
+    expect(request(true)).not.toMatch(/disclaimers/);
   });
 });
