@@ -8,7 +8,13 @@ import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fil
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
 import type { Attachment } from '@/studio/lib/ai/attachments';
 import { attachments } from '@/studio/lib/ai/attachments-server';
-import { checkExact, EXACT_MAX_PARTS, exactParts, pagesIn } from '@/studio/lib/ai/exact';
+import {
+  checkExact,
+  EXACT_MAX_PARTS,
+  exactParts,
+  pagesIn,
+  pageSettingTexts,
+} from '@/studio/lib/ai/exact';
 import { withAttachment } from '@/studio/lib/ai/context';
 import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
@@ -165,7 +171,10 @@ async function exactFromFile(
     };
   }
   const provider = aiProvider();
+  // A brief's page setup and H1 can set these page texts, word for word; asked once.
+  const settings = pageSettingTexts(request.texts);
   const changes: AiPageEditChange[] = [];
+  const set = new Set<string>();
   const notes: string[] = [];
   let dropped = 0;
   try {
@@ -174,7 +183,7 @@ async function exactFromFile(
         part.from === part.to ? `page ${part.from}` : `pages ${part.from}–${part.to}`;
       const asked: AiPageEditRequest = {
         ...request,
-        texts: [],
+        texts: index === 0 ? settings : [],
         exact: { part: index + 1, parts: parts.length, pages: pagesText },
       };
       const context: AiContext = {
@@ -199,7 +208,13 @@ async function exactFromFile(
         }
         continue;
       }
-      changes.push(...tidy.changes.filter((change) => change.kind === 'section'));
+      for (const change of tidy.changes) {
+        if (change.kind === 'text') {
+          if (set.has(change.id)) continue;
+          set.add(change.id);
+        }
+        changes.push(change);
+      }
       dropped += tidy.dropped;
       if (tidy.note) notes.push(tidy.note);
     }
@@ -211,9 +226,7 @@ async function exactFromFile(
     ok: true,
     data: {
       changes: changes.map((change, index) =>
-        change.kind === 'section' && check.missing[index]!.length
-          ? { ...change, notInFile: check.missing[index] }
-          : change,
+        check.missing[index]!.length ? { ...change, notInFile: check.missing[index] } : change,
       ),
       dropped,
       ...(notes.length ? { note: notes.join(' ') } : {}),
@@ -222,6 +235,7 @@ async function exactFromFile(
         total: check.total,
         coverage: check.coverage,
         parts: parts.length,
+        ...(check.unused.length ? { unused: check.unused.slice(0, 12) } : {}),
       },
     },
     sample: provider.sample,

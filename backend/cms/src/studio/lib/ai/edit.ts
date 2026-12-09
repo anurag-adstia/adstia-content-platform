@@ -10,6 +10,8 @@ import {
   AI_QUESTION_ROUNDS,
   AI_QUESTIONS_MAX,
   AI_SECTION_KINDS,
+  barNumber,
+  FORMAT_MARKER,
   type AiEditText,
   type AiPageEditChange,
   type AiPageEditRequest,
@@ -34,6 +36,18 @@ const INSTRUCTION_MAX = 1000;
 const SHORT_MAX = 200;
 const LONG_MAX = 500;
 const PARAGRAPH_MAX = 2000;
+/** Paragraphs (list items and sub-headings count as one each) in one new section. */
+const PARAGRAPHS_MAX = 40;
+const NOTE_MAX = 1500;
+
+/** At most `max` characters, ended at a sentence when it has to be cut. */
+const sentences = (value: unknown, max: number) => {
+  const text = str(value, Number.MAX_SAFE_INTEGER);
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+  return end > max / 2 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}…`;
+};
 
 const isRecord = (value: unknown): value is Data =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -448,7 +462,7 @@ const strings = (value: unknown, count: number, max: number) =>
 export function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionContent | null {
   if (!isRecord(raw)) return null;
   const content: SectionContent = {
-    paragraphs: strings(raw.paragraphs, 10, PARAGRAPH_MAX),
+    paragraphs: strings(raw.paragraphs, PARAGRAPHS_MAX, PARAGRAPH_MAX),
   };
   if (kind === 'faq' && Array.isArray(raw.faq)) {
     content.faq = raw.faq
@@ -480,7 +494,44 @@ export function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionCont
     const heading = str(raw.cta.heading, SHORT_MAX);
     if (heading) content.cta = { heading, subheading: str(raw.cta.subheading, LONG_MAX) };
   }
+  if (kind === 'cards' && Array.isArray(raw.cards)) {
+    const cards = raw.cards
+      .filter(isRecord)
+      .map((card) => ({
+        title: str(card.title, SHORT_MAX),
+        text: str(card.text, PARAGRAPH_MAX),
+        icon: str(card.icon, SHORT_MAX),
+      }))
+      .filter((card) => card.title || card.text)
+      .slice(0, 12);
+    if (cards.length) content.cards = cards;
+  }
+  if (kind === 'accordion' && Array.isArray(raw.accordion)) {
+    const items = raw.accordion
+      .filter(isRecord)
+      .map((item) => ({ title: str(item.title, SHORT_MAX), text: str(item.text, PARAGRAPH_MAX) }))
+      .filter((item) => item.title && item.text)
+      .slice(0, 20);
+    if (items.length) content.accordion = items;
+  }
+  if (kind === 'barChart' && isRecord(raw.barChart) && Array.isArray(raw.barChart.bars)) {
+    const bars = raw.barChart.bars
+      .filter(isRecord)
+      .map((bar) => ({ label: str(bar.label, SHORT_MAX), value: str(bar.value, 40) }))
+      .filter((bar) => bar.label && barNumber(bar.value) !== null)
+      .slice(0, 20);
+    if (bars.length) {
+      content.barChart = {
+        title: str(raw.barChart.title, SHORT_MAX),
+        bars,
+        footnote: str(raw.barChart.footnote, PARAGRAPH_MAX),
+      };
+    }
+  }
   const said =
+    content.cards?.length ||
+    content.accordion?.length ||
+    content.barChart ||
     content.paragraphs.length ||
     content.faq?.length ||
     content.table ||
@@ -536,7 +587,7 @@ export function tidyEdit(
       const kind = (AI_SECTION_KINDS as readonly string[]).includes(String(section.kind))
         ? (section.kind as AiSectionKind)
         : 'text';
-      const heading = str(section.heading, SHORT_MAX);
+      const heading = str(String(section.heading ?? '').replace(FORMAT_MARKER, ' '), SHORT_MAX);
       const content = sectionContentOf(kind, change.content);
       if (heading && content) {
         changes.push({ kind: 'section', section: { kind, heading }, content });
@@ -545,6 +596,6 @@ export function tidyEdit(
     }
     dropped += 1;
   }
-  const note = isRecord(answer) ? str(answer.note, LONG_MAX) : '';
+  const note = isRecord(answer) ? sentences(answer.note, NOTE_MAX) : '';
   return { changes, dropped, ...(note ? { note } : {}) };
 }

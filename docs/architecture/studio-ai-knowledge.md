@@ -54,6 +54,7 @@ An upload collection for PDFs (also `.txt` and `.md`), at most 20 MB each, per s
 - On upload, the server **extracts the text** into a hidden `text` field, with `pages`, `characters` and a `status`: Ready, No text found (a scanned PDF) or Failed.
 - The text is split into **chunks** of about 2,000 characters on paragraph boundaries. Chunks are what get sent (§4).
 - Scanned PDFs (images only) show "No text found". OCR is not part of this work.
+- **Reading order** (`pageText`, `withoutRunningLines` in `lib/documentText.ts`): PDFs often draw tables and boxes after the body text, so plain extraction puts each table at the end of its page. Text is cut into blocks where it jumps back up the page or leaves a gap, and a block that jumps back up goes before the first block below it that shares its columns (side-by-side columns keep their order). Short lines repeated at the top or bottom of most pages (running headers, "Page 3 of 7") are dropped, so text that runs on to the next page stays whole. This applies to AI documents and to files attached in the AI tab.
 
 ## 4. Building the context (`studio/lib/ai/context.ts`)
 

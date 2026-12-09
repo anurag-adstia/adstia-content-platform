@@ -14,7 +14,7 @@ import {
   withHeadingText,
 } from './edit';
 import { mockEdit } from './mock-edit';
-import type { AiPageEditRequest } from './types';
+import { barNumber, type AiPageEditRequest } from './types';
 
 const heading = (...children: Record<string, unknown>[]) => ({
   type: 'heading',
@@ -207,6 +207,81 @@ describe('the server’s checks', () => {
     }));
     expect(tidyEdit({ changes: many }, REQUEST).changes).toHaveLength(MAX_CHANGES);
     expect(tidyEdit({ changes: many }, { ...REQUEST, canAddSections: false }).changes).toEqual([]);
+  });
+});
+
+describe('cards, accordions and bar charts', () => {
+  it("keeps their parts, without the file's format marker in the heading", () => {
+    const { changes } = tidyEdit(
+      {
+        changes: [
+          {
+            kind: 'section',
+            section: { kind: 'cards', heading: 'Key facts [CARDS]' },
+            content: {
+              paragraphs: ['Here are the basics.'],
+              cards: [
+                { title: 'Usually one accident', text: 'First accident only.', icon: 'Number one' },
+                { title: '', text: '', icon: 'Empty' },
+              ],
+            },
+          },
+          {
+            kind: 'section',
+            section: { kind: 'accordion', heading: 'Frequently asked questions [ACCORDION]' },
+            content: {
+              paragraphs: [],
+              accordion: [{ title: 'Does it transfer?', text: 'No.' }, { title: 'No text' }],
+            },
+          },
+          {
+            kind: 'section',
+            section: { kind: 'barChart', heading: 'Example [graph]' },
+            content: {
+              paragraphs: [],
+              barChart: {
+                title: 'Example yearly premium',
+                bars: [
+                  { label: 'Before the accident', value: '$2,000' },
+                  { label: 'No number', value: 'n/a' },
+                ],
+                footnote: 'Not a quote.',
+              },
+            },
+          },
+        ],
+      },
+      REQUEST,
+    );
+    expect(changes.map((change) => change.kind === 'section' && change.section)).toEqual([
+      { kind: 'cards', heading: 'Key facts' },
+      { kind: 'accordion', heading: 'Frequently asked questions' },
+      { kind: 'barChart', heading: 'Example' },
+    ]);
+    expect(changes.map((change) => change.kind === 'section' && change.content)).toEqual([
+      {
+        paragraphs: ['Here are the basics.'],
+        cards: [
+          { title: 'Usually one accident', text: 'First accident only.', icon: 'Number one' },
+        ],
+      },
+      { paragraphs: [], accordion: [{ title: 'Does it transfer?', text: 'No.' }] },
+      {
+        paragraphs: [],
+        barChart: {
+          title: 'Example yearly premium',
+          bars: [{ label: 'Before the accident', value: '$2,000' }],
+          footnote: 'Not a quote.',
+        },
+      },
+    ]);
+  });
+
+  it("draws a bar at the value's number", () => {
+    expect(barNumber('$2,400')).toBe(2400);
+    expect(barNumber('40%')).toBe(40);
+    expect(barNumber('1.5 years')).toBe(1.5);
+    expect(barNumber('n/a')).toBeNull();
   });
 });
 

@@ -665,15 +665,14 @@ function AttachedFile({
 }
 
 /** The pieces of a word-for-word section that are not in the file. */
-const notInFileOf = (change: AiPageEditChange): string[] =>
-  change.kind === 'section' ? (change.notInFile ?? []) : [];
+const notInFileOf = (change: AiPageEditChange): string[] => change.notInFile ?? [];
 
 /** How a word-for-word layout compares with the file (§5). */
 function ExactSummary({ exact }: { exact: AiExactSummary }) {
   const all = exact.matched === exact.total;
   const coverage = Math.round(exact.coverage * 100);
   return (
-    <p
+    <div
       data-testid="ai-exact"
       className={`rounded-md px-3 py-2 text-xs ${
         all && coverage >= 95 ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'
@@ -685,7 +684,20 @@ function ExactSummary({ exact }: { exact: AiExactSummary }) {
       · they hold {coverage}% of its text
       {coverage < 95 ? ': some of the file is missing, check before applying.' : '.'}
       {exact.parts > 1 ? ` ${exact.parts} requests.` : ''}
-    </p>
+      {exact.unused?.length ? (
+        <details className="mt-1" data-testid="ai-unused">
+          <summary className="cursor-pointer font-medium">
+            Not on the page from the file ({exact.unused.length}
+            {exact.unused.length >= 12 ? '+' : ''})
+          </summary>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {exact.unused.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
   );
 }
 
@@ -886,6 +898,8 @@ function TextChange({
   );
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 function SectionChange({
   change,
   place,
@@ -902,7 +916,15 @@ function SectionChange({
         ? `${content.quickFacts.items.length} quick facts`
         : content.cta
           ? `a call to action: “${content.cta.heading}”`
-          : null;
+          : content.cards
+            ? plural(content.cards.length, 'card')
+            : content.accordion
+              ? `an accordion, ${plural(content.accordion.length, 'item')}`
+              : content.barChart
+                ? `a bar chart, ${plural(content.barChart.bars.length, 'bar')}`
+                : null;
+  // Icons are images: the editor picks them, from the file's ideas.
+  const icons = (content.cards ?? []).filter((card) => card.icon);
   return (
     <>
       <span className="block text-[11px] text-slate-500">
@@ -915,6 +937,12 @@ function SectionChange({
         </span>
       )}
       {holds && <span className="mt-0.5 block text-xs text-slate-500">With {holds}.</span>}
+      {icons.length > 0 && (
+        <span className="mt-0.5 block text-xs text-amber-800" data-testid="ai-icon-ideas">
+          Add the card icons in the editor. Ideas:{' '}
+          {icons.map((card) => `${card.title}: ${card.icon}`).join('; ')}.
+        </span>
+      )}
     </>
   );
 }

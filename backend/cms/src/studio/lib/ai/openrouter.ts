@@ -74,6 +74,15 @@ const sectionContentSchema = object({
   ),
   quickFacts: nullable(object({ title: string, items: strings })),
   cta: nullable(object({ heading: string, subheading: string })),
+  cards: nullable({ type: 'array', items: object({ title: string, text: string, icon: string }) }),
+  accordion: nullable({ type: 'array', items: object({ title: string, text: string }) }),
+  barChart: nullable(
+    object({
+      title: string,
+      bars: { type: 'array', items: object({ label: string, value: string }) },
+      footnote: string,
+    }),
+  ),
 });
 
 export const SCHEMAS = {
@@ -118,11 +127,22 @@ const SYSTEM = [
   'Answer with JSON only, exactly in the requested schema.',
 ].join(' ');
 
+/** How structure inside a section's paragraphs is written; build.ts turns it into real lists. */
+const STRUCTURE = [
+  'Inside "paragraphs": a list item is its own paragraph starting with "- " (bullets) or "1. ",',
+  '"2. " and so on (numbered lists), and a sub-heading inside the section is its own paragraph',
+  'starting with "### ".',
+].join(' ');
+
 const KINDS = [
   'Section kinds: "text" (paragraphs only), "faq" (paragraphs plus 3–6 questions with answers),',
   '"table" (paragraphs plus a table: title, header cells, rows with one cell per header cell),',
   '"quickFacts" (paragraphs plus a titled list of 3–6 short facts),',
-  '"cta" (one short paragraph plus a call to action: heading and subheading).',
+  '"cta" (one short paragraph plus a call to action: heading and subheading),',
+  '"cards" (paragraphs plus 2–8 cards, each a short title, one or two sentences and an icon idea),',
+  '"accordion" (paragraphs plus items that open and close, each a title and its text),',
+  '"barChart" (paragraphs plus a horizontal bar chart: title, bars with a label and a value such',
+  'as "$2,400" or "40%", and a footnote).',
 ].join(' ');
 
 const briefText = (brief: AiPageBrief) =>
@@ -154,6 +174,7 @@ export function writePrompt(brief: AiPageBrief, plan: AiPagePlan): string {
     `Return exactly ${sections.length} sections, in the same order. For each, 2–4 paragraphs`,
     '(one for "cta"), and only the part its kind needs; set the other parts to null.',
     KINDS,
+    STRUCTURE,
   ].join('\n');
 }
 
@@ -220,12 +241,42 @@ function exactPrompt(request: AiPageEditRequest, exact: NonNullable<AiPageEditRe
     "introductions, no calls to action. Keep the file's order and include all of its text, except",
     'page headers, footers and page numbers.',
     "Use the file's own headings as section headings, copied exactly. Where text has no heading,",
-    'use the first words of its first sentence, exactly. A section holds at most 10 paragraphs: split',
-    "longer parts at the file's own headings.",
+    'use the first words of its first sentence, exactly. A section holds at most 40 paragraphs.',
+    "Keep the file's structure: a top-level heading (H2) starts a section; a smaller heading (H3)",
+    'under it stays inside that section as a sub-heading, except where the section is an accordion.',
+    'Leave out labels that only describe the file\'s layout, such as "H1:", "H2:" and "H3:"',
+    'before headings, the format key, and table header rows of cards or graphs.',
+    STRUCTURE,
+    'Keep every bullet and number of a list as a list, never as plain paragraphs.',
     'A new section is {"kind":"section","sectionKind","heading","content"} with id and text null.',
-    'Use "text" for paragraphs and lists (one paragraph per list item), "faq" where the file has',
-    'questions with answers (each copied exactly, no paragraphs needed), "table" where it has a',
-    'table (cells copied exactly), "quickFacts" for a short titled list. Never use "cta".',
+    ...(request.texts.length
+      ? [
+          `Page texts you may set: ${JSON.stringify(
+            request.texts.map(({ id, label, place, maxLength }) => ({
+              id,
+              label,
+              place,
+              maxLength,
+            })),
+          )}`,
+          'Set one only where the file gives its exact text, as {"kind":"text","id","text"} with',
+          'the other fields null: "Meta Title" from a title tag or SEO title, "Meta Description"',
+          'from a meta description, the hero "Heading" from the H1, and the hero "Subheading" from',
+          'the paragraph right under the H1. Copy it exactly, even when longer than maxLength. Text',
+          'used this way is not laid out again as a section; the page setup itself (slugs, field',
+          'names) is never laid out.',
+        ]
+      : ["Change none of the page's own texts."]),
+    'The file may mark how a part is shown, after its heading or in a format key: [CARDS] means a',
+    '"cards" section (each card\'s title, text and icon idea copied from the file), [ACCORDION] an',
+    '"accordion" section (each sub-heading is an item\'s title, the text under it the item\'s',
+    'text), [GRAPH] a "barChart" section (the graph title as its title, each bar\'s label and value',
+    'as written, the disclaimer under it as the footnote). Follow every marker, and never copy the',
+    'marker itself or the format key into the page.',
+    'Elsewhere use "text" for paragraphs and lists (one paragraph per list item), "faq" where the',
+    'file has questions with answers (each copied exactly, no paragraphs needed), "table" where it',
+    'has a table (cells copied exactly), "quickFacts" for a short titled list. Never use "cta".',
+    "An intro sentence before cards, an accordion or a graph is the section's paragraph.",
     "Follow the editor's instruction only for which text to use and how to group it; the words",
     'stay the file\'s. Put anything the editor should know in "note" (empty when nothing).',
     ...(exact.part === 1 ? questionLines(request) : ['"questions" must be empty.']),
@@ -252,7 +303,9 @@ export function editPrompt(request: AiPageEditRequest): string {
     'each text within its maxLength, and headings short.',
     request.canAddSections
       ? 'A new article section is {"kind":"section","sectionKind","heading","content"} with id and text null. ' +
-        KINDS
+        KINDS +
+        ' ' +
+        STRUCTURE
       : 'New sections cannot be added here: only text changes.',
     'Change only what the instruction asks for. Put anything the editor should know in "note"',
     '(empty when there is nothing to say).',
