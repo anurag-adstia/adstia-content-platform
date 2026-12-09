@@ -93,10 +93,10 @@ export async function SettingsPage(props: AdminViewServerProps) {
             sort: 'path',
             limit: 1000,
           }),
-          // Example pages (§4.3): the article pages AI writes.
+          // Example pages (§4.3): pages of the article types AI writes (dynamic-pages.md §7).
           cms.findDocuments('pages', {
             where: {
-              and: [{ site: { equals: site.id } }, { template: { in: ['insurance', 'carrier'] } }],
+              and: [{ site: { equals: site.id } }, { 'pageType.article': { equals: true } }],
             },
             select: ['name', 'path', 'isTemplate'],
             sort: 'name',

@@ -6,6 +6,7 @@ import { generateBreadcrumbSchema, type BreadcrumbItem } from '@/lib/schema.util
 
 import { linkHref, type LinkValue } from './links';
 import { legalTextOf } from './pageParts';
+import { pageTypeOf } from './pageType';
 import { mediaUrl } from './media';
 import { pagePath } from './paths';
 import { richTextPlainText } from './richText';
@@ -69,13 +70,31 @@ const breadcrumbList = (doc: Page, origin: string): Schema | null => {
   return items.length ? generateBreadcrumbSchema(items) : null;
 };
 
+type StructuredData = NonNullable<Page['structuredData']>;
+
+/** What the old templates gave, for pages saved before page types (until Phase 4b). */
+const TEMPLATE_STRUCTURED_DATA: Record<string, StructuredData> = {
+  insurance: 'article',
+  legal: 'webPage',
+  about: 'aboutPage',
+  blog: 'collectionPage',
+  archive: 'collectionPage',
+};
+
+/** The page's JSON-LD kind: its own setting, else its page type's default (dynamic-pages.md §7). */
+export const structuredDataOf = (doc: Page): StructuredData =>
+  doc.structuredData ??
+  pageTypeOf(doc)?.defaults?.structuredData ??
+  TEMPLATE_STRUCTURED_DATA[doc.template ?? ''] ??
+  'none';
+
 const pageSchemas = (doc: Page, { name, origin }: SchemaSite): Schema[] => {
   const context = { '@context': 'https://schema.org' };
   const org = organization(origin);
   const url = pageUrl(origin, doc.path);
 
-  switch (doc.template) {
-    case 'insurance': {
+  switch (structuredDataOf(doc)) {
+    case 'article': {
       const title = doc.metaTitle || doc.name;
       const seoImage = image(doc.seoImage);
       const authors = people(doc.author, 'Expert Writer', origin);
@@ -110,7 +129,7 @@ const pageSchemas = (doc: Page, { name, origin }: SchemaSite): Schema[] => {
         },
       ];
     }
-    case 'legal': {
+    case 'webPage': {
       const legal = legalTextOf(doc);
       return [
         {
@@ -124,10 +143,9 @@ const pageSchemas = (doc: Page, { name, origin }: SchemaSite): Schema[] => {
         },
       ];
     }
-    case 'about':
+    case 'aboutPage':
       return [{ ...context, '@type': 'AboutPage', mainEntity: org }];
-    case 'blog':
-    case 'archive':
+    case 'collectionPage':
       return [
         {
           ...context,

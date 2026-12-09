@@ -6,6 +6,7 @@ import { cache } from 'react';
 
 import type { ListingSource } from '@/lib/content/listings';
 import { asMedia } from '@/lib/content/media';
+import { pageTypeKey } from '@/lib/content/pageType';
 import { pagePath } from '@/lib/content/paths';
 
 import { cacheFor, CACHE_TAGS, getCms } from './client';
@@ -59,7 +60,7 @@ export const getListingSources = cache(async (): Promise<ListingSource[]> =>
     const image = asMedia(doc.seoImage);
     return {
       key: articleKey(doc),
-      collection: doc.template,
+      collection: pageTypeKey(doc),
       path: pagePath(doc.path) ?? '/',
       title: doc.name,
       excerpt: null,

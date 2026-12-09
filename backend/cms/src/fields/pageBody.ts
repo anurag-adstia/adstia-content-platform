@@ -3,8 +3,9 @@ import {
   PAGE_BODY_BLOCK_SLUGS,
   PAGE_SCHEMA_TYPES,
   PAGE_STYLES,
+  STRUCTURED_DATA,
 } from '@adstia/blocks';
-import type { Field } from 'payload';
+import type { Field, SelectField } from 'payload';
 
 import { showWhen } from '../lib/showWhen';
 
@@ -41,6 +42,59 @@ export const bodyField: Field = {
   },
 };
 
+const STRUCTURED_DATA_LABELS: Record<(typeof STRUCTURED_DATA)[number], string> = {
+  article: 'Article (with research data)',
+  webPage: 'Web page',
+  aboutPage: 'About page',
+  collectionPage: 'Collection page',
+  none: 'None',
+};
+
+/** One page setting; on a page, an empty one takes its page type's default. */
+const setting = (field: SelectField, onPage: boolean): SelectField => ({
+  ...field,
+  admin: {
+    ...field.admin,
+    width: '25%',
+    description: `${String(field.admin?.description)}${onPage ? ' Default: from the page type.' : ''}`,
+  },
+});
+
+/** The page settings, for a page (`onPage`) or as a page type's defaults. */
+export const pageSettingFields = (onPage: boolean): SelectField[] =>
+  (
+    [
+      {
+        name: 'pageStyle',
+        label: 'Page style',
+        type: 'select',
+        options: PAGE_STYLES.map((value) => ({ label: STYLE_LABELS[value], value })),
+        admin: { description: 'The wrapper around the sections.' },
+      },
+      {
+        name: 'schemaType',
+        label: 'Schema type',
+        type: 'select',
+        options: PAGE_SCHEMA_TYPES.map((value) => ({ label: value, value })),
+        admin: { description: 'Microdata type of the wrapper.' },
+      },
+      {
+        name: 'blockContext',
+        label: 'Blocks get',
+        type: 'select',
+        options: BLOCK_CONTEXTS.map((value) => ({ label: CONTEXT_LABELS[value], value })),
+        admin: { description: 'What carrier cards and forms read from the page.' },
+      },
+      {
+        name: 'structuredData',
+        label: 'Structured data',
+        type: 'select',
+        options: STRUCTURED_DATA.map((value) => ({ label: STRUCTURED_DATA_LABELS[value], value })),
+        admin: { description: 'The JSON-LD search engines get.' },
+      },
+    ] satisfies SelectField[]
+  ).map((field) => setting(field, onPage));
+
 export const bodySettingsField: Field = {
   type: 'collapsible',
   label: 'Page sections: settings',
@@ -48,42 +102,5 @@ export const bodySettingsField: Field = {
     initCollapsed: true,
     condition: showWhen({ field: 'body', truthy: true }),
   },
-  fields: [
-    {
-      type: 'row',
-      fields: [
-        {
-          name: 'pageStyle',
-          label: 'Page style',
-          type: 'select',
-          options: PAGE_STYLES.map((value) => ({ label: STYLE_LABELS[value], value })),
-          admin: {
-            width: '33%',
-            description: "The wrapper around the sections. Default: as the page's template.",
-          },
-        },
-        {
-          name: 'schemaType',
-          label: 'Schema type',
-          type: 'select',
-          options: PAGE_SCHEMA_TYPES.map((value) => ({ label: value, value })),
-          admin: {
-            width: '33%',
-            description: "For search engines. Default: as the page's template.",
-          },
-        },
-        {
-          name: 'blockContext',
-          label: 'Blocks get',
-          type: 'select',
-          options: BLOCK_CONTEXTS.map((value) => ({ label: CONTEXT_LABELS[value], value })),
-          admin: {
-            width: '33%',
-            description:
-              "What carrier cards and forms read from the page. Default: as the page's template.",
-          },
-        },
-      ],
-    },
-  ],
+  fields: [{ type: 'row', fields: pageSettingFields(true) }],
 };

@@ -4,6 +4,7 @@ import { ValidationError } from 'payload';
 import { siteRecordUpdate, superAdminField, superAdminOnly } from '../access/roles';
 import { ADMIN_GROUPS } from './groups';
 import { liveEvents, siteOfSelf } from '../hooks/outbox';
+import { createStarterPageTypes } from '../hooks/pageType';
 
 /** Domains, name or status changed: refresh host lookups and everything of the site. */
 const siteEvents = liveEvents('site.changed', siteOfSelf);
@@ -41,7 +42,7 @@ export const Sites: CollectionConfig = {
     delete: superAdminOnly,
   },
   hooks: {
-    afterChange: [siteEvents.afterChange],
+    afterChange: [siteEvents.afterChange, createStarterPageTypes],
     afterDelete: [siteEvents.afterDelete],
     beforeValidate: [
       async ({ data, originalDoc, req }) => {

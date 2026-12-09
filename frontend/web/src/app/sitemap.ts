@@ -8,7 +8,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return entries.map((entry) => {
     const home = entry.path === '/';
-    const article = entry.template === 'insurance' || entry.template === 'carrier';
+    const article = entry.article === true;
     return {
       url: home ? `${origin}/` : `${origin}${entry.path}`,
       lastModified: new Date(entry.updatedAt),

@@ -101,12 +101,19 @@ export async function ArticleHubBlock({ block, context }: BlockProps<'articleHub
   return <KnowledgeBody {...props} />;
 }
 
+/** The archive's page type filter, as type keys: its page type, else its old template. */
+const onlyTypeOf = (block: BlockProps<'articleArchive'>['block']): string[] | undefined => {
+  const key =
+    typeof block.onlyType === 'object' && block.onlyType ? block.onlyType.key : block.onlyTemplate;
+  return key ? [key] : undefined;
+};
+
 /** Articles (of one type, or all), a page at a time, optionally filtered by ?tag=. */
 export async function ArticleArchiveBlock({ block, context }: BlockProps<'articleArchive'>) {
   const props = await archiveBodyProps({
     basePath: basePathOf(context),
     params: context.page?.params ?? FIRST_PAGE,
-    templates: block.onlyTemplate ? [block.onlyTemplate] : undefined,
+    types: onlyTypeOf(block),
     perPage: block.perPage ?? 10,
   });
   return <ArchiveBody {...props} />;

@@ -72,6 +72,10 @@ export function ContentView({
     initial: string;
     /** Pages marked "Use as a template" (studio-admin.md §17). */
     starters?: PageStarter[];
+    /** The content types AI can write (article page types). */
+    aiTemplates?: { value: string; label: string }[];
+    /** Per content type, the page New page starts from unless another is picked. */
+    defaultStarters?: Record<string, number>;
   };
   folders: FolderOption[];
   favorites: number[];
@@ -249,7 +253,8 @@ export function ContentView({
         : null;
     }
     const page = pages.find((entry) => entry.id === row!.id && !entry.collection);
-    if (!page || page.template === 'home') return null;
+    // The homepage (at /) is not duplicated or moved.
+    if (!page || page.path === '/') return null;
     return {
       collection: 'pages',
       id: page.id,
@@ -694,6 +699,7 @@ export function ContentView({
           initialTemplate={pageDraft?.template ?? newPage.initial}
           initialName={pageDraft?.name}
           starters={newPage.starters ?? []}
+          defaultStarters={newPage.defaultStarters}
           folders={folders}
           folder={pageDraft ? pageDraft.folder : (currentFolder?.id ?? null)}
           onClose={closeCreating}
@@ -703,7 +709,7 @@ export function ContentView({
       {creating === 'page-ai' && ai && (
         <AiPageDialog
           site={site}
-          templates={newPage.templates}
+          templates={newPage.aiTemplates ?? []}
           initial={
             pageDraft ?? {
               name: '',

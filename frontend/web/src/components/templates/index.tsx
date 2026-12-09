@@ -20,8 +20,8 @@ import {
 export type SearchParams = Record<string, string | string[] | undefined>;
 
 /**
- * The template for a routable document: authors have their own, pages pick one with their
- * `template` field. Returns null for an unknown template (the route then answers 404).
+ * The template for a routable document: authors have their own; a page is built from its
+ * sections, or (until dynamic-pages.md Phase 4b) by the old template its type stands for.
  */
 export const renderTemplate = (
   match: PageMatch,
@@ -53,6 +53,7 @@ export const renderTemplate = (
     case 'legal':
       return <LegalTemplate doc={doc} />;
     default:
-      return null;
+      // A page type without an old template (dynamic-pages.md §7): built from its sections.
+      return <PageBody doc={doc} params={params} />;
   }
 };

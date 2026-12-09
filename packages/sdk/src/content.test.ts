@@ -82,7 +82,8 @@ describe('content api', () => {
       url.pathname === '/api/pages'
         ? {
             docs: [
-              { path: '/b', template: 'insurance', updatedAt: 't1' },
+              { path: '/b', pageType: { id: 5, article: true }, updatedAt: 't1' },
+              { path: '/c', pageType: { id: 6, article: false }, updatedAt: 't3' },
               { path: null, updatedAt: 't' },
             ],
           }
@@ -90,7 +91,8 @@ describe('content api', () => {
     );
     await expect(cms.content.sitemap(1)).resolves.toEqual([
       { collection: 'authors', path: '/authors/a', updatedAt: 't2' },
-      { collection: 'pages', path: '/b', template: 'insurance', updatedAt: 't1' },
+      { collection: 'pages', path: '/b', article: true, updatedAt: 't1' },
+      { collection: 'pages', path: '/c', article: false, updatedAt: 't3' },
     ]);
   });
 });

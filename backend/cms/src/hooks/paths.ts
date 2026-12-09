@@ -1,4 +1,5 @@
 import { sql } from '@payloadcms/db-postgres';
+import { pageHasFeature } from './pageType';
 import {
   ValidationError,
   type CollectionAfterChangeHook,
@@ -93,7 +94,7 @@ async function assertPathFree(args: {
 
 /**
  * Computes `slug` (from the name when empty) and `path`, and checks the path is free on the
- * document's site. Pages: folder path + slug ("/" for the home template). Authors: /authors/slug.
+ * document's site. Pages: folder path + slug ("/" for the homepage type). Authors: /authors/slug.
  */
 export const resolvePath =
   (collection: RoutableCollection): CollectionBeforeValidateHook =>
@@ -102,7 +103,7 @@ export const resolvePath =
     const site = idOf(pick(data, originalDoc, 'site'));
 
     let path: string | null;
-    if (collection === 'pages' && pick(data, originalDoc, 'template') === 'home') {
+    if (collection === 'pages' && (await pageHasFeature(req, data, originalDoc, 'homepage'))) {
       data.slug = null;
       path = HOME_PATH;
     } else {

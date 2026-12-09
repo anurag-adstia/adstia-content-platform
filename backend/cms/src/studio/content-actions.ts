@@ -9,7 +9,7 @@ import type {
 } from '@adstia/sdk';
 
 import { actionEditor } from '@/studio/lib/cms';
-import { SINGLE_PAGE_TEMPLATES } from '@/studio/lib/content';
+import { resolveContentType } from '@/studio/lib/pageTypes';
 import {
   createFromTemplate,
   duplicateFolder,
@@ -85,14 +85,20 @@ export async function createPage(input: {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
   if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
-  const template = String(input.template ?? '');
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   try {
-    // A site has one home page (New page no longer offers Home once it exists).
-    if ((SINGLE_PAGE_TEMPLATES as readonly string[]).includes(template)) {
+    // The content type is one of the site's page types (dynamic-pages.md §7).
+    const type = await resolveContentType(cms, input.siteId, input.template);
+    if (!type) {
+      const message = 'Pick a content type.';
+      return { ok: false, message, fieldErrors: [{ path: 'template', message }] };
+    }
+    const template = String(type.id);
+    // A site has one homepage (New page no longer offers its type once it exists).
+    if (type.homepage) {
       const existing = await cms.findDocuments('pages', {
-        where: { and: [{ site: { equals: input.siteId } }, { template: { equals: template } }] },
+        where: { and: [{ site: { equals: input.siteId } }, { pageType: { equals: type.id } }] },
         select: ['id'],
         limit: 1,
       });
@@ -114,7 +120,7 @@ export async function createPage(input: {
     }
     const result = await cms.create<{ id: number }>(
       'pages',
-      { site: input.siteId, name, template, folder },
+      { site: input.siteId, name, pageType: type.id, folder },
       { draft: true },
     );
     if (result.ok) return { ok: true, id: result.doc.id };

@@ -3,6 +3,7 @@ import type { Page } from '@adstia/types';
 import type { ReactNode } from 'react';
 
 import { Blocks } from '@/components/blocks/BlockRenderer';
+import { pageTypeOf } from '@/lib/content/pageType';
 import type { BlockContext, ListingParams, PageContext } from '@/components/blocks/types';
 
 /**
@@ -39,14 +40,17 @@ type Settings = {
 
 const FALLBACK: Settings = { pageStyle: 'article', blockContext: 'product' };
 
-/** The page's body settings, each empty one taken from its template's defaults. */
+/**
+ * The page's body settings: each empty one from its page type's defaults (dynamic-pages.md §7),
+ * else, for a page saved before page types, from its old template (until Phase 4b).
+ */
 export function bodySettings(doc: Page): Settings {
-  // Transitional: what the page's template did (moved pages have their settings set).
-  const defaults = TEMPLATE_BODY_SETTINGS[doc.template ?? ''] ?? FALLBACK;
+  const type = pageTypeOf(doc)?.defaults;
+  const legacy = TEMPLATE_BODY_SETTINGS[doc.template ?? ''] ?? FALLBACK;
   return {
-    pageStyle: doc.pageStyle ?? defaults.pageStyle,
-    schemaType: doc.schemaType ?? defaults.schemaType,
-    blockContext: doc.blockContext ?? defaults.blockContext,
+    pageStyle: doc.pageStyle ?? type?.pageStyle ?? legacy.pageStyle,
+    schemaType: doc.schemaType ?? type?.schemaType ?? legacy.schemaType,
+    blockContext: doc.blockContext ?? type?.blockContext ?? legacy.blockContext,
   };
 }
 
