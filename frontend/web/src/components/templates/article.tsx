@@ -56,7 +56,8 @@ export const heroBreadcrumbs = (
   }));
 };
 
-type ContentGroup = NonNullable<ArticleDoc['contentSections']>[number];
+/** A group of content blocks: a page's content section group, or an Article body block's. */
+export type ContentGroup = NonNullable<ArticleDoc['contentSections']>[number];
 
 /** Table of contents of one content group: its sections marked for it, titled by their h2. */
 export const tocItems = (group: ContentGroup): TocItem[] =>
@@ -90,8 +91,9 @@ const toArticle = (summary: ArticleSummary): Article => {
 export function relatedArticlesProps(
   doc: ArticleDoc,
   summaries: ArticleSummary[],
+  settings: RelatedSettings = doc,
 ): { related: Article[]; layout: 'list' | 'grid' } {
-  const { current, allArticles } = relatedCandidates(doc, summaries);
+  const { current, allArticles } = relatedCandidates(doc, summaries, settings);
   return {
     related: getRelatedArticles({
       current: {
@@ -106,19 +108,32 @@ export function relatedArticlesProps(
   };
 }
 
+/**
+ * How related articles are chosen: the page's own fields, or an Article body block's (the same
+ * names, dynamic-pages.md §3).
+ */
+export type RelatedSettings = Pick<
+  Page,
+  'relatedMode' | 'manualRelatedArticles' | 'relatedCardLayout'
+>;
+
 /** The current page and the candidates, as the related-articles matcher reads them. */
-export const relatedCandidates = (doc: ArticleDoc, summaries: ArticleSummary[]) => ({
+export const relatedCandidates = (
+  doc: ArticleDoc,
+  summaries: ArticleSummary[],
+  settings: RelatedSettings = doc,
+) => ({
   current: {
     uuid: articleKey(doc),
     title: doc.metaTitle || doc.name,
     path: pagePath(doc.path) ?? '/',
     component: doc.template,
     productType: doc.productType ?? '',
-    relatedMode: doc.relatedMode ?? undefined,
-    manualRelatedArticles: (doc.manualRelatedArticles ?? []).flatMap((ref) =>
+    relatedMode: settings.relatedMode ?? undefined,
+    manualRelatedArticles: (settings.manualRelatedArticles ?? []).flatMap((ref) =>
       typeof ref === 'object' ? [articleKey(ref)] : [],
     ),
-    relatedCardLayout: doc.relatedCardLayout ?? undefined,
+    relatedCardLayout: settings.relatedCardLayout ?? undefined,
     lastUpdated: doc.lastEditorialUpdate ?? undefined,
   },
   allArticles: summaries.filter((summary) => summary.template === doc.template).map(toArticle),

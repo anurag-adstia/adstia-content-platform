@@ -1,20 +1,12 @@
 import type { Page } from '@adstia/types';
 
 import { getArticleSummaries } from '@/cms';
-import { BlockRenderer, Blocks } from '@/components/blocks/BlockRenderer';
+import { Blocks } from '@/components/blocks/BlockRenderer';
 import type { BlockContext } from '@/components/blocks/types';
-import ArticleLayoutView from '@/components/ui/ArticleLayoutView';
-import { RelatedArticles } from '@/components/ui/RelatedArticles';
 
-import {
-  articleBylines,
-  articleDates,
-  heroBreadcrumbs,
-  relatedArticlesProps,
-  tocItems,
-} from './article';
+import { articleBylines, articleDates, heroBreadcrumbs, relatedArticlesProps } from './article';
+import { ArticleGroups } from './ArticleGroups';
 import { PageHero } from './PageHero';
-import { StudioRegion } from '@/components/studio/StudioRegion';
 
 /**
  * Page context of each article template, as the legacy templates passed it:
@@ -22,7 +14,7 @@ import { StudioRegion } from '@/components/studio/StudioRegion';
  * - Carrier pages mark their blocks as being on a carrier page (compare buttons go to the quiz)
  *   and do not pass the state.
  */
-const pageContext = (doc: Page): BlockContext =>
+export const pageContext = (doc: Page): BlockContext =>
   doc.template === 'carrier'
     ? { productType: doc.productType, isCarrierPage: true }
     : { productType: doc.productType, stateList: doc.stateList };
@@ -62,28 +54,13 @@ export async function ArticleTemplate({ doc }: { doc: Page }) {
 
       <Blocks blocks={doc.pageSection} context={context} />
 
-      {doc.contentSections?.map((group, index) =>
-        group.contentSection?.length ? (
-          <StudioRegion
-            key={group.id ?? index}
-            path={`contentSections.${index}`}
-            label="Section group"
-          >
-            <ArticleLayoutView
-              key={group.id ?? index}
-              tocItems={tocItems(group)}
-              postHeader={doc.showLastUpdatedBelowHero ? { bylines, dates } : null}
-              bgColor={group.bgColor}
-              padding={group.padding}
-              related={<RelatedArticles {...related} />}
-            >
-              {group.contentSection.map((block, blockIndex) => (
-                <BlockRenderer key={block.id ?? blockIndex} block={block} context={context} />
-              ))}
-            </ArticleLayoutView>
-          </StudioRegion>
-        ) : null,
-      )}
+      <ArticleGroups
+        groups={doc.contentSections}
+        regionPath="contentSections"
+        context={context}
+        related={related}
+        postHeader={doc.showLastUpdatedBelowHero ? { bylines, dates } : null}
+      />
     </article>
   );
 }

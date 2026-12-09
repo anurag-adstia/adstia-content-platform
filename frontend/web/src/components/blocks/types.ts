@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { Config } from '@adstia/types';
+import type { Config, Page } from '@adstia/types';
 
 /** Every block slug in the CMS. */
 export type BlockSlug = keyof Config['blocks'];
@@ -13,12 +13,21 @@ export type BlockData<K extends BlockSlug = BlockSlug> = Config['blocks'][K];
  * - productType, isCarrierPage: set by the page for its content sections only (see nestedContext).
  * - stateList: the page's state (two-letter code); carrier cards show that state's data. It reaches
  *   every block on the page, however deeply nested, as on Storyblok.
+ * - page: the page itself, for section blocks (hero, article body...); nested blocks do not get it.
  */
 export type BlockContext = {
   productType?: string | null;
   isCarrierPage?: boolean;
   stateList?: string | null;
+  /** The page, for the section blocks of its body (dynamic-pages.md §3). Top level only. */
+  page?: PageContext;
 };
+
+/** Search parameters of the request: listings filter by ?tag= and page with ?page=. */
+export type ListingParams = { tag?: string; page: number };
+
+/** What a page's section blocks read of it: the document and the request's parameters. */
+export type PageContext = { doc: Page; params: ListingParams };
 
 const EMPTY_CONTEXT: BlockContext = Object.freeze({});
 

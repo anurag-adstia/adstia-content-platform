@@ -1,20 +1,8 @@
-import { CONTENT_SECTION_BLOCK_SLUGS, HOME_SECTION_BLOCK_SLUGS } from '@adstia/blocks';
+import { HOME_SECTION_BLOCK_SLUGS } from '@adstia/blocks';
 import type { CollectionConfig, Condition, Field, RelationshipField } from 'payload';
 
 import { contentAccess, studioOnly, publishedOrMember } from '../access/roles';
-import {
-  aboutSectionLayoutOptions,
-  colTypeOptions,
-  headlineSizeOptions,
-  listArticleLayoutOptions,
-  pageLayoutOptions,
-  productTypeOptions,
-  relatedCardLayoutOptions,
-  relatedModeOptions,
-  sectionBgColorOptions,
-  sectionPaddingOptions,
-  textAlignOptions,
-} from '../fields/options';
+import { pageLayoutOptions, productTypeOptions } from '../fields/options';
 import {
   legacyIdField,
   nameField,
@@ -25,6 +13,15 @@ import {
   sourceField,
   storyTagsField,
 } from '../fields/page';
+import {
+  ARTICLE_TEMPLATES,
+  articleListFields,
+  columnSectionFields,
+  contentGroupFields,
+  legalTextFields,
+  onlyWhen,
+  relatedArticlesFields,
+} from '../fields/pageParts';
 import { richText } from '../fields/richText';
 import { breadcrumbsField, heroSectionField, listItemsField } from '../fields/shared';
 import { redirectOnMove, requirePathOnPublish, resolvePath, setPublishDates } from '../hooks/paths';
@@ -33,7 +30,6 @@ import { ADMIN_GROUPS } from './groups';
 import { activityHooks } from '../hooks/activity';
 import { setContentSize } from '../hooks/contentSize';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
-import { studioFilter } from '../lib/studioFilter';
 
 /**
  * One collection for every page on a site. `template` picks the layout and which fields show.
@@ -54,7 +50,7 @@ type Template = (typeof PAGE_TEMPLATES)[number]['value'];
 const isTemplate = (...templates: Template[]): Condition =>
   showWhen({ field: 'template', in: templates });
 
-const ARTICLE: Template[] = ['insurance', 'carrier'];
+const ARTICLE: Template[] = [...ARTICLE_TEMPLATES];
 const isArticle = isTemplate(...ARTICLE);
 
 /** Legacy `contentSectionWrapper`: groups of blocks sharing one background. */
@@ -67,33 +63,7 @@ const contentSectionsField: Field = {
     condition: isArticle,
     description: 'The body of the page. Each group shares one background; add blocks inside it.',
   },
-  fields: [
-    {
-      type: 'row',
-      fields: [
-        {
-          name: 'bgColor',
-          label: 'Background',
-          type: 'select',
-          options: sectionBgColorOptions,
-          admin: { width: '50%' },
-        },
-        {
-          name: 'padding',
-          type: 'select',
-          options: sectionPaddingOptions,
-          admin: { width: '50%' },
-        },
-      ],
-    },
-    {
-      name: 'contentSection',
-      label: 'Blocks',
-      type: 'blocks',
-      blocks: [],
-      blockReferences: [...CONTENT_SECTION_BLOCK_SLUGS],
-    },
-  ],
+  fields: contentGroupFields,
 };
 
 const aboutSectionsField: Field = {
@@ -103,56 +73,7 @@ const aboutSectionsField: Field = {
   dbName: 'about_secs', // keep Postgres identifiers under 63 chars
   labels: { singular: 'Section group', plural: 'Section groups' },
   admin: { condition: isTemplate('about') },
-  fields: [
-    {
-      type: 'row',
-      fields: [
-        { name: 'type', type: 'select', options: colTypeOptions, admin: { width: '33%' } },
-        {
-          name: 'layout',
-          type: 'select',
-          options: aboutSectionLayoutOptions,
-          admin: { width: '33%' },
-        },
-        {
-          name: 'bgColor',
-          type: 'select',
-          options: sectionBgColorOptions,
-          admin: { width: '33%' },
-        },
-      ],
-    },
-    {
-      name: 'sectionWrapper',
-      label: 'Sections',
-      type: 'array',
-      dbName: 'about_secs_items',
-      labels: { singular: 'Section', plural: 'Sections' },
-      fields: [
-        { name: 'headline', type: 'text' },
-        {
-          type: 'row',
-          fields: [
-            {
-              name: 'headlineSize',
-              type: 'select',
-              options: headlineSizeOptions,
-              admin: { width: '50%' },
-            },
-            {
-              name: 'textAlign',
-              type: 'select',
-              options: textAlignOptions,
-              admin: { width: '50%' },
-            },
-          ],
-        },
-        richText({ name: 'subheadline' }),
-        richText({ name: 'paragraph', blocks: 'full' }),
-        { name: 'image', type: 'upload', relationTo: 'media' },
-      ],
-    },
-  ],
+  fields: columnSectionFields('about_secs_items'),
 };
 
 const authorField = (name: string, label: string, description: string): RelationshipField => ({
@@ -296,25 +217,7 @@ export const Pages: CollectionConfig = {
               type: 'array',
               labels: { singular: 'Article list', plural: 'Article lists' },
               admin: { condition: isTemplate('blog') },
-              fields: [
-                { name: 'title', type: 'text' },
-                {
-                  type: 'row',
-                  fields: [
-                    {
-                      name: 'tag',
-                      type: 'text',
-                      admin: { width: '50%', description: 'Listing tag to show, e.g. reviews' },
-                    },
-                    {
-                      name: 'layout',
-                      type: 'select',
-                      options: listArticleLayoutOptions,
-                      admin: { width: '50%' },
-                    },
-                  ],
-                },
-              ],
+              fields: articleListFields,
             },
             {
               name: 'tagArchive',
@@ -345,38 +248,7 @@ export const Pages: CollectionConfig = {
             },
             contentSectionsField,
             // Legal template
-            {
-              name: 'title',
-              type: 'text',
-              validate: legalRequired,
-              admin: { condition: isTemplate('legal') },
-            },
-            { name: 'subtitle', type: 'textarea', admin: { condition: isTemplate('legal') } },
-            {
-              type: 'row',
-              admin: { condition: isTemplate('legal') },
-              fields: [
-                {
-                  name: 'effectiveDate',
-                  type: 'date',
-                  admin: { width: '50%', date: { pickerAppearance: 'dayOnly' } },
-                },
-                {
-                  name: 'lastUpdated',
-                  type: 'date',
-                  admin: {
-                    width: '50%',
-                    date: { pickerAppearance: 'dayOnly' },
-                    description:
-                      'For search engines (structured data). The page itself shows when it was last saved.',
-                  },
-                },
-              ],
-            },
-            {
-              ...richText({ name: 'content', blocks: 'full' }),
-              admin: { condition: isTemplate('legal') },
-            },
+            ...legalTextFields(legalRequired).map((field) => onlyWhen(field, isTemplate('legal'))),
           ],
         },
         {
@@ -523,37 +395,7 @@ export const Pages: CollectionConfig = {
               type: 'collapsible',
               label: 'Related articles',
               admin: { initCollapsed: true, condition: isArticle },
-              fields: [
-                {
-                  type: 'row',
-                  fields: [
-                    {
-                      name: 'relatedMode',
-                      label: 'Choose articles',
-                      type: 'select',
-                      options: relatedModeOptions,
-                      defaultValue: 'auto',
-                      admin: { width: '50%' },
-                    },
-                    {
-                      name: 'relatedCardLayout',
-                      label: 'Card layout',
-                      type: 'select',
-                      options: relatedCardLayoutOptions,
-                      admin: { width: '50%' },
-                    },
-                  ],
-                },
-                {
-                  name: 'manualRelatedArticles',
-                  label: 'Articles',
-                  type: 'relationship',
-                  relationTo: 'pages',
-                  hasMany: true,
-                  ...studioFilter({ template: { in: ARTICLE } }),
-                  admin: { condition: showWhen({ field: 'relatedMode', in: ['manual'] }) },
-                },
-              ],
+              fields: [...relatedArticlesFields(ARTICLE)],
             },
             {
               type: 'collapsible',
