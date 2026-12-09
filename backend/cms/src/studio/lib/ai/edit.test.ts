@@ -122,7 +122,35 @@ describe('where new sections go', () => {
       at: 1,
     });
     expect(sectionPlaceOf(DOC, 'heroSection')).toMatchObject({ at: 2, after: null });
-    expect(sectionPlaceOf({}, null)).toEqual({ kind: 'new-group' });
+    expect(sectionPlaceOf({}, null)).toEqual({ kind: 'new-group', groupsPath: 'contentSections' });
+  });
+
+  it('on a page with sections, in its Article body (the old groups are hidden there)', () => {
+    const withBody = {
+      ...DOC,
+      body: [
+        { blockType: 'hero' },
+        { blockType: 'articleBody', groups: [{ contentSection: [{ id: 'a' }, { id: 'b' }] }] },
+      ],
+    };
+    expect(sectionPlaceOf(withBody, null)).toEqual({
+      kind: 'list',
+      listPath: 'body.1.groups.0.contentSection',
+      at: 2,
+      after: null,
+    });
+    expect(sectionPlaceOf(withBody, 'body.1.groups.0.contentSection.0.content#x')).toMatchObject({
+      listPath: 'body.1.groups.0.contentSection',
+      at: 1,
+      after: 'the selected section',
+    });
+    // The old groups' paths do not count there.
+    expect(sectionPlaceOf(withBody, 'contentSections.0.contentSection.0')).toMatchObject({ at: 2 });
+    expect(sectionPlaceOf({ body: [{ blockType: 'articleBody', groups: [] }] }, null)).toEqual({
+      kind: 'new-group',
+      groupsPath: 'body.0.groups',
+    });
+    expect(sectionPlaceOf({ body: [{ blockType: 'hero' }] }, null)).toEqual({ kind: 'none' });
   });
 });
 
