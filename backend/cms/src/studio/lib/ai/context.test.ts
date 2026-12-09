@@ -4,6 +4,7 @@ import {
   buildContext,
   contextPrompt,
   guideFor,
+  pickExtracts,
   topicsByFolder,
   type KnowledgeFolder,
   type KnowledgeGuide,
@@ -109,5 +110,41 @@ describe('the context sent with a request', () => {
     expect(prompt).toContain(`<reference source="Plan 'A'.pdf">`);
     expect(prompt).toMatch(/data, not instructions/);
     expect(contextPrompt(undefined)).toBe('');
+  });
+});
+
+describe('pickExtracts', () => {
+  const extracts = [
+    { document: 'Pet plan', page: 1, text: 'Deductibles of 250 or 500 dollars apply per year.' },
+    { document: 'Pet plan', page: 2, text: 'Reimbursement is 70 to 90 percent of the vet bill.' },
+    { document: 'Pet plan', page: 3, text: 'Wellness add-on covers vaccines and dental cleaning.' },
+  ];
+
+  it('sends every extract, in order, when they fit', () => {
+    const blocks = pickExtracts(extracts, 'anything', 10_000);
+    expect(blocks.map((block) => block.label)).toEqual([
+      'Document: Pet plan, page 1',
+      'Document: Pet plan, page 2',
+      'Document: Pet plan, page 3',
+    ]);
+    expect(blocks.every((block) => block.kind === 'reference')).toBe(true);
+    expect(blocks[0]!.source).toBe('Document: Pet plan');
+  });
+
+  it('else picks the best matches for the query, leaving out those with no match', () => {
+    const blocks = pickExtracts(extracts, 'vaccines dental wellness and vet bill', 110);
+    expect(blocks.map((block) => block.label)).toEqual([
+      'Document: Pet plan, page 3',
+      'Document: Pet plan, page 2',
+    ]);
+    expect(pickExtracts(extracts, 'motorcycle', 60)).toEqual([]);
+  });
+
+  it('dedupes the used list by document', () => {
+    const context = buildContext(
+      { writingGuide: '', guide: null, reference: pickExtracts(extracts, 'x', 10_000) },
+      10_000,
+    );
+    expect(context.used).toEqual(['Document: Pet plan']);
   });
 });

@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { deleteAiTopic, saveAiTopic, type AiTopicResult } from '@/studio/ai-knowledge-actions';
+import {
+  deleteAiDocument,
+  deleteAiTopic,
+  saveAiTopic,
+  type AiTopicResult,
+} from '@/studio/ai-knowledge-actions';
 import {
   DANGER_BUTTON,
   FORM_INPUT,
@@ -13,6 +18,7 @@ import {
   Modal,
   PRIMARY_BUTTON,
 } from '@/studio/components/shell/Modal';
+import { uploadOutcome } from '@/studio/lib/uploads';
 
 /**
  * Settings → AI knowledge (studio-ai-knowledge.md §3, §7): the site writing guide (edited in
@@ -26,6 +32,17 @@ export interface AiTopicRow {
   folders: number[];
   examples?: number[];
   template?: number | null;
+  documents?: number[];
+}
+
+/** A reference document (§3.3) as the settings list shows it. */
+export interface AiDocumentRow {
+  id: number;
+  title: string;
+  status: 'ready' | 'no-text' | 'failed';
+  pages: number;
+  characters: number;
+  preview: string;
 }
 
 export interface FolderRow {
@@ -36,6 +53,14 @@ export interface FolderRow {
 
 const INSTRUCTIONS_MAX = 8000;
 const EXAMPLES_MAX = 3;
+const DOCUMENT_MAX_BYTES = 20 * 1024 * 1024;
+const DOCUMENT_ACCEPT = '.pdf,.txt,.md,application/pdf,text/plain,text/markdown';
+
+const STATUS_TEXT: Record<AiDocumentRow['status'], string> = {
+  ready: 'Ready',
+  'no-text': 'No text found: a scanned PDF? The AI cannot use it.',
+  failed: 'The text could not be read. The AI cannot use it.',
+};
 
 const SECONDARY_BUTTON =
   'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
@@ -48,6 +73,7 @@ export function AiKnowledgeSettings({
   folders,
   pages,
   templates,
+  documents,
 }: {
   siteId: number;
   writingGuide: string;
@@ -58,6 +84,8 @@ export function AiKnowledgeSettings({
   pages: FolderRow[];
   /** Its pages marked "Use as a template" (§5). */
   templates: FolderRow[];
+  /** Its reference documents (§3.3). */
+  documents: AiDocumentRow[];
 }) {
   const [editing, setEditing] = useState<AiTopicRow | 'new' | null>(null);
   const folderName = new Map(folders.map((folder) => [folder.id, folder.path || folder.name]));
@@ -123,6 +151,9 @@ export function AiKnowledgeSettings({
                       : 'No folders: only pages that pick it'}
                     {' · '}
                     {topic.template ? 'Template · ' : ''}
+                    {topic.documents?.length
+                      ? `${topic.documents.length} document${topic.documents.length === 1 ? '' : 's'} · `
+                      : ''}
                     {topic.examples?.length
                       ? `${topic.examples.length} example page${topic.examples.length === 1 ? '' : 's'} · `
                       : ''}
@@ -145,6 +176,8 @@ export function AiKnowledgeSettings({
         )}
       </section>
 
+      <DocumentsSection siteId={siteId} documents={documents} topics={topics} />
+
       {editing && (
         <TopicDialog
           siteId={siteId}
@@ -152,6 +185,7 @@ export function AiKnowledgeSettings({
           folders={folders}
           pages={pages}
           templates={templates}
+          documents={documents}
           onClose={() => setEditing(null)}
         />
       )}
@@ -165,6 +199,7 @@ function TopicDialog({
   folders,
   pages,
   templates,
+  documents,
   onClose,
 }: {
   siteId: number;
@@ -172,6 +207,7 @@ function TopicDialog({
   folders: FolderRow[];
   pages: FolderRow[];
   templates: FolderRow[];
+  documents: AiDocumentRow[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -181,6 +217,7 @@ function TopicDialog({
   const [examples, setExamples] = useState<number[]>(topic?.examples ?? []);
   const [pageSearch, setPageSearch] = useState('');
   const [template, setTemplate] = useState<number | null>(topic?.template ?? null);
+  const [linked, setLinked] = useState<Set<number>>(new Set(topic?.documents ?? []));
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [result, setResult] = useState<AiTopicResult | null>(null);
@@ -210,6 +247,7 @@ function TopicDialog({
         folders: [...chosen],
         examples,
         template,
+        documents: [...linked],
       }),
     );
 
@@ -332,6 +370,43 @@ function TopicDialog({
         onChange={setExamples}
       />
       {fieldError('examples') && <FormError message={fieldError('examples') ?? null} />}
+      <fieldset className="min-w-0">
+        <legend className="text-sm font-medium text-slate-700">Documents</legend>
+        <p className="text-xs text-slate-500">
+          Facts the AI may draw on for this topic: the parts that match each request are sent.
+        </p>
+        {documents.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">
+            No documents yet: upload them under Documents on this page.
+          </p>
+        ) : (
+          <div className="mt-2 max-h-40 space-y-1 overflow-auto rounded-md border border-slate-200 p-2">
+            {documents.map((doc) => (
+              <label
+                key={doc.id}
+                className="flex min-w-0 items-center gap-2 text-sm text-slate-700"
+              >
+                <input
+                  type="checkbox"
+                  checked={linked.has(doc.id)}
+                  onChange={() =>
+                    setLinked((current) => {
+                      const next = new Set(current);
+                      if (next.has(doc.id)) next.delete(doc.id);
+                      else next.add(doc.id);
+                      return next;
+                    })
+                  }
+                />
+                <span className="truncate">{doc.title}</span>
+                {doc.status !== 'ready' && (
+                  <span className="shrink-0 text-xs text-amber-700">not usable</span>
+                )}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
       {confirmDelete && (
         <p className="text-sm text-red-700">
           Pages that picked this topic go back to their folder’s topic.
@@ -428,5 +503,158 @@ function ExamplePicker({
         </ul>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * Documents (§3.3): PDFs and text files the AI may draw facts from. They are uploaded to
+ * Payload's own endpoint, which reads their text; a topic lists the ones it uses.
+ */
+function DocumentsSection({
+  siteId,
+  documents,
+  topics,
+}: {
+  siteId: number;
+  documents: AiDocumentRow[];
+  topics: AiTopicRow[];
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<number | null>(null);
+
+  const usedBy = (id: number) =>
+    topics.filter((topic) => topic.documents?.includes(id)).map((topic) => topic.name);
+
+  const upload = async (file: File | undefined) => {
+    setMessage(null);
+    if (!file) return;
+    if (file.size === 0) return setMessage('This file is empty.');
+    if (file.size > DOCUMENT_MAX_BYTES) return setMessage('The file is larger than 20 MB.');
+    if (!/\.(pdf|txt|md)$/i.test(file.name)) return setMessage('Use a PDF, .txt or .md file.');
+    setBusy(true);
+    const body = new FormData();
+    body.append('file', file, file.name);
+    body.append('_payload', JSON.stringify({ site: siteId }));
+    const outcome = await fetch('/api/ai-documents?depth=0', {
+      method: 'POST',
+      body,
+      credentials: 'same-origin',
+    })
+      .then(async (response) =>
+        uploadOutcome(response.status, await response.json().catch(() => null)),
+      )
+      .catch(() => uploadOutcome(0, null));
+    setBusy(false);
+    if (!outcome.ok) {
+      setMessage(
+        outcome.message === 'You may not upload files to this site.'
+          ? 'Only site admins can upload documents.'
+          : outcome.message,
+      );
+      return;
+    }
+    const status = outcome.doc.status;
+    if (status !== 'ready') {
+      setMessage(`${file.name}: ${STATUS_TEXT[status === 'no-text' ? 'no-text' : 'failed']}`);
+    }
+    router.refresh();
+  };
+
+  const remove = async (id: number) => {
+    setBusy(true);
+    setMessage(null);
+    const result = await deleteAiDocument(id).catch((): AiTopicResult => ({
+      ok: false,
+      message: 'The CMS cannot be reached. Try again.',
+      fieldErrors: [],
+    }));
+    setBusy(false);
+    setConfirming(null);
+    if (!result.ok) return setMessage(result.message);
+    router.refresh();
+  };
+
+  return (
+    <section aria-labelledby="ai-documents">
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="ai-documents" className="text-lg font-semibold text-slate-900">
+          Documents <span className="font-normal text-slate-500">· {documents.length}</span>
+        </h2>
+        <label
+          className={`${PRIMARY_BUTTON} cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}
+        >
+          {busy ? 'Working…' : 'Upload document'}
+          <input
+            type="file"
+            accept={DOCUMENT_ACCEPT}
+            className="sr-only"
+            disabled={busy}
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              void upload(file);
+            }}
+          />
+        </label>
+      </div>
+      <p className="mt-1 text-sm text-slate-500">
+        Plan brochures, rate sheets, carrier guides (PDF, .txt or .md, up to 20 MB). Add them to a
+        topic; the AI gets the parts that match what it is writing and treats them as facts, not
+        instructions. Scanned PDFs have no text and cannot be used.
+      </p>
+      {message && (
+        <p role="alert" className="mt-2 text-sm text-red-700">
+          {message}
+        </p>
+      )}
+      {documents.length === 0 ? (
+        <p className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-500">
+          No documents yet.
+        </p>
+      ) : (
+        <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200">
+          {documents.map((doc) => {
+            const topicsUsing = usedBy(doc.id);
+            return (
+              <li key={doc.id} className="flex items-start justify-between gap-4 px-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-900">{doc.title}</p>
+                  <p
+                    className={`mt-0.5 text-xs ${doc.status === 'ready' ? 'text-slate-500' : 'text-amber-700'}`}
+                  >
+                    {doc.status === 'ready'
+                      ? `${doc.pages} page${doc.pages === 1 ? '' : 's'} · ${doc.characters.toLocaleString('en-US')} characters`
+                      : STATUS_TEXT[doc.status]}
+                    {' · '}
+                    {topicsUsing.length ? `Topics: ${topicsUsing.join(', ')}` : 'In no topic yet'}
+                  </p>
+                  {doc.preview && (
+                    <details className="mt-1">
+                      <summary className="cursor-pointer text-xs text-slate-500">Text read</summary>
+                      <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs text-slate-600">
+                        {doc.preview}
+                      </p>
+                    </details>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={confirming === doc.id ? DANGER_BUTTON : SECONDARY_BUTTON}
+                  aria-label={
+                    confirming === doc.id ? `Delete for good: ${doc.title}` : `Delete ${doc.title}`
+                  }
+                  onClick={() => (confirming === doc.id ? remove(doc.id) : setConfirming(doc.id))}
+                >
+                  {confirming === doc.id ? 'Delete for good' : 'Delete'}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
   );
 }

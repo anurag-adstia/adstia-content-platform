@@ -35,6 +35,7 @@ export async function saveAiTopic(
     folders: number[];
     examples?: number[];
     template?: number | null;
+    documents?: number[];
   },
 ): Promise<AiTopicResult> {
   if (!positive(siteId) || (id !== null && !positive(id))) return refused('Bad request.');
@@ -55,6 +56,9 @@ export async function saveAiTopic(
     const message = `Pick at most ${AI_GUIDE_EXAMPLES_MAX} example pages.`;
     return refused(message, [{ path: 'examples', message }]);
   }
+  const documents = [...new Set(Array.isArray(input?.documents) ? input.documents : [])].filter(
+    positive,
+  );
   const cms = await actionEditor();
   if (!cms) return refused(SIGNED_OUT);
   try {
@@ -65,6 +69,7 @@ export async function saveAiTopic(
       folders,
       examples,
       template,
+      documents,
     });
     if (result.ok) return { ok: true, id: result.doc.id };
     return refused(
@@ -85,6 +90,22 @@ export async function deleteAiTopic(id: number): Promise<AiTopicResult> {
     if (result.ok) return { ok: true, id };
     return refused(
       result.status === 403 ? 'Only site admins can delete AI topics.' : result.message,
+    );
+  } catch {
+    return refused(UNREACHABLE);
+  }
+}
+
+/** Deletes a reference document (§3.3); topics that listed it stop using it. */
+export async function deleteAiDocument(id: number): Promise<AiTopicResult> {
+  if (!positive(id)) return refused('Bad request.');
+  const cms = await actionEditor();
+  if (!cms) return refused(SIGNED_OUT);
+  try {
+    const result = await cms.deleteAiDocument(id);
+    if (result.ok) return { ok: true, id };
+    return refused(
+      result.status === 403 ? 'Only site admins can delete documents.' : result.message,
     );
   } catch {
     return refused(UNREACHABLE);

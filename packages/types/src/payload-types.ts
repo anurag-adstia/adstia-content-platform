@@ -102,6 +102,7 @@ export interface Config {
     media: Media;
     'saved-sections': SavedSection;
     'ai-guides': AiGuide;
+    'ai-documents': AiDocument;
     'site-settings': SiteSetting;
     redirects: Redirect;
     sites: Site;
@@ -121,6 +122,7 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     'saved-sections': SavedSectionsSelect<false> | SavedSectionsSelect<true>;
     'ai-guides': AiGuidesSelect<false> | AiGuidesSelect<true>;
+    'ai-documents': AiDocumentsSelect<false> | AiDocumentsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
@@ -600,6 +602,10 @@ export interface AiGuide {
    */
   template?: (number | null) | Page;
   /**
+   * PDFs and text files the AI may take facts from (Settings → AI knowledge).
+   */
+  documents?: (number | AiDocument)[] | null;
+  /**
    * Up to 3 of your best pages on this topic. The AI follows their tone, depth and structure (it does not copy them).
    */
   examples?: (number | Page)[] | null;
@@ -632,6 +638,39 @@ export interface Folder {
   contentSize?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-documents".
+ */
+export interface AiDocument {
+  id: number;
+  site?: (number | null) | Site;
+  title?: string | null;
+  status?: ('ready' | 'no-text' | 'failed') | null;
+  pages?: number | null;
+  characters?: number | null;
+  preview?: string | null;
+  chunks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * Images and files used on the site.
@@ -2169,6 +2208,10 @@ export interface PayloadLockedDocument {
         value: number | AiGuide;
       } | null)
     | ({
+        relationTo: 'ai-documents';
+        value: number | AiDocument;
+      } | null)
+    | ({
         relationTo: 'site-settings';
         value: number | SiteSetting;
       } | null)
@@ -2497,9 +2540,34 @@ export interface AiGuidesSelect<T extends boolean = true> {
   instructions?: T;
   folders?: T;
   template?: T;
+  documents?: T;
   examples?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-documents_select".
+ */
+export interface AiDocumentsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  status?: T;
+  pages?: T;
+  characters?: T;
+  preview?: T;
+  chunks?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

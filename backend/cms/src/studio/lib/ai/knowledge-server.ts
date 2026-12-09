@@ -2,7 +2,14 @@ import 'server-only';
 
 import type { StudioCms } from '@/studio/lib/cms';
 
-import { buildContext, guideFor, type KnowledgeFolder, type KnowledgeGuide } from './context';
+import {
+  buildContext,
+  guideFor,
+  pickExtracts,
+  type DocumentExtract,
+  type KnowledgeFolder,
+  type KnowledgeGuide,
+} from './context';
 import { exampleText } from './example';
 import type { AiContext, AiContextBlock } from './types';
 
@@ -54,7 +61,7 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
   const [guideDocs, folderDocs, settingsDocs] = await Promise.all([
     cms.findDocuments('ai-guides', {
       where: { site: { equals: siteId } },
-      select: ['name', 'instructions', 'folders', 'examples', 'template'],
+      select: ['name', 'instructions', 'folders', 'examples', 'template', 'documents'],
       sort: 'name',
       limit: 500,
     }),
@@ -76,6 +83,7 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
     folders: idsOf(doc.folders),
     examples: idsOf(doc.examples),
     template: idOf(doc.template),
+    documents: idsOf(doc.documents),
   }));
   const folders: KnowledgeFolder[] = folderDocs.map((doc) => ({
     id: Number(doc.id),
@@ -86,21 +94,68 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
 }
 
 /**
- * The context for a request on a site: its writing guide, the topic guide that applies and,
- * with `examples` (New page with AI, the AI tab; not ✨), the topic's example pages.
+ * The topic's documents' extracts that fit in `budget` (§4.4): all of them when they fit, else
+ * the best matches for `query`. Documents without text are left out.
+ */
+async function extractsOf(
+  cms: StudioCms,
+  siteId: number,
+  guide: KnowledgeGuide | null,
+  query: string,
+  budget: number,
+): Promise<AiContextBlock[]> {
+  const ids = guide?.documents ?? [];
+  if (!ids.length || budget < 500) return [];
+  const docs = await cms.findDocuments('ai-documents', {
+    where: {
+      and: [{ id: { in: ids } }, { site: { equals: siteId } }, { status: { equals: 'ready' } }],
+    },
+    select: ['title', 'filename', 'chunks'],
+    limit: ids.length,
+  });
+  const byId = new Map(docs.map((doc) => [Number(doc.id), doc]));
+  const extracts: DocumentExtract[] = ids.flatMap((id) => {
+    const doc = byId.get(id);
+    if (!doc || !Array.isArray(doc.chunks)) return [];
+    const document = String(doc.title || doc.filename || `Document ${id}`);
+    return (doc.chunks as unknown[]).flatMap((chunk) => {
+      const { page, text } = (chunk ?? {}) as { page?: unknown; text?: unknown };
+      return typeof text === 'string' && text.trim()
+        ? [{ document, page: typeof page === 'number' ? page : 1, text }]
+        : [];
+    });
+  });
+  return pickExtracts(extracts, query, budget);
+}
+
+const sizeOf = (blocks: AiContextBlock[]) =>
+  blocks.reduce((sum, block) => sum + block.text.length, 0);
+
+/**
+ * The context for a request on a site: its writing guide, the topic guide that applies, with
+ * `examples` (New page with AI, the AI tab; not ✨) the topic's example pages, and with a
+ * `query` (what the request is about) the best extracts of the topic's documents.
  */
 export async function aiContextFor(
   cms: StudioCms,
   siteId: number,
   target: { guide?: number | null; folder?: number | null; page?: number },
-  options: { examples?: boolean } = {},
+  options: { examples?: boolean; query?: string } = {},
 ): Promise<AiContext> {
   const knowledge = await siteKnowledge(cms, siteId);
   const guide = guideFor(knowledge.guides, knowledge.folders, target);
-  const reference = options.examples ? await examplesOf(cms, siteId, guide, target.page) : [];
+  const examples = options.examples ? await examplesOf(cms, siteId, guide, target.page) : [];
+  const budget = env.AI_CONTEXT_CHARS;
+  const taken =
+    knowledge.writingGuide.trim().length +
+    (guide?.instructions.trim().length ?? 0) +
+    sizeOf(examples);
+  const extracts = options.query?.trim()
+    ? await extractsOf(cms, siteId, guide, options.query, budget - taken)
+    : [];
   return buildContext(
-    { writingGuide: knowledge.writingGuide, guide, reference },
-    env.AI_CONTEXT_CHARS,
+    { writingGuide: knowledge.writingGuide, guide, reference: [...examples, ...extracts] },
+    budget,
   );
 }
 
@@ -111,7 +166,7 @@ export async function aiContextFor(
 export async function aiContextForDoc(
   cms: StudioCms,
   doc: { collection: 'pages' | 'authors'; id: number } | null | undefined,
-  options: { examples?: boolean } = {},
+  options: { examples?: boolean; query?: string } = {},
 ): Promise<AiContext | undefined> {
   if (!doc || !Number.isSafeInteger(doc.id) || doc.id <= 0) return undefined;
   if (doc.collection !== 'pages' && doc.collection !== 'authors') return undefined;

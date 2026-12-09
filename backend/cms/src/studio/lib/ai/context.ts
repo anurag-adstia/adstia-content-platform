@@ -17,6 +17,8 @@ export interface KnowledgeGuide {
   examples?: number[];
   /** The template page new AI pages on this topic start from (§5). */
   template?: number | null;
+  /** Reference documents the AI may take facts from (§3.3). */
+  documents?: number[];
 }
 
 export interface KnowledgeFolder {
@@ -88,8 +90,8 @@ export function buildContext(
       used: `Topic: ${sources.guide.name}`,
     });
   }
-  for (const block of sources.reference ?? []) {
-    if (block.text.trim()) candidates.push({ ...block, used: block.label });
+  for (const { source, ...block } of sources.reference ?? []) {
+    if (block.text.trim()) candidates.push({ ...block, used: source ?? block.label });
   }
 
   const blocks: AiContextBlock[] = [];
@@ -100,7 +102,7 @@ export function buildContext(
     const text = cut(block.text.trim(), left);
     left -= text.length;
     blocks.push({ ...block, text });
-    used.push(name);
+    if (!used.includes(name)) used.push(name);
   }
   return { blocks, used };
 }
@@ -141,4 +143,77 @@ export function topicsByFolder(
     if (guide) byFolder[String(folder.id)] = guide.id;
   }
   return byFolder;
+}
+
+// ── Document extracts (§4.4) ─────────────────────────────────────────────────────────────────
+
+const STOP = new Set(
+  'the and for are but not you your with that this from have has was were will can its into than then they them their there what when which who how why all any our out about over also more most such only some been being per'.split(
+    ' ',
+  ),
+);
+
+/** Lower-case words of 3+ letters or digits, without common words. */
+export const wordsOf = (text: string): string[] =>
+  (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter(
+    (word) => word.length > 2 && !STOP.has(word),
+  );
+
+export interface DocumentExtract {
+  /** The document's title. */
+  document: string;
+  page: number;
+  text: string;
+}
+
+/**
+ * The extracts to send, as reference blocks: every one in document order when they all fit in
+ * `budget`, else the best matches for `query` first (BM25), leaving out those that share no
+ * word with it.
+ */
+export function pickExtracts(
+  extracts: DocumentExtract[],
+  query: string,
+  budget: number,
+): AiContextBlock[] {
+  const block = (extract: DocumentExtract): AiContextBlock => ({
+    kind: 'reference',
+    label: `Document: ${extract.document}, page ${extract.page}`,
+    source: `Document: ${extract.document}`,
+    text: extract.text,
+  });
+  const total = extracts.reduce((sum, extract) => sum + extract.text.length, 0);
+  if (total <= budget) return extracts.map(block);
+
+  const terms = [...new Set(wordsOf(query))];
+  if (!terms.length) return [];
+  const docs = extracts.map((extract) => wordsOf(extract.text));
+  const average = docs.reduce((sum, words) => sum + words.length, 0) / Math.max(1, docs.length);
+  const frequency = new Map(
+    terms.map((term) => [term, docs.filter((words) => words.includes(term)).length]),
+  );
+  const k1 = 1.2;
+  const b = 0.75;
+  const scored = docs.map((words, index) => {
+    let score = 0;
+    for (const term of terms) {
+      const count = words.filter((word) => word === term).length;
+      if (!count) continue;
+      const n = frequency.get(term) ?? 0;
+      const idf = Math.log(1 + (docs.length - n + 0.5) / (n + 0.5));
+      score += (idf * count * (k1 + 1)) / (count + k1 * (1 - b + (b * words.length) / average));
+    }
+    return { index, score };
+  });
+  const picked: AiContextBlock[] = [];
+  let left = budget;
+  for (const { index } of scored
+    .filter((item) => item.score > 0)
+    .sort((x, y) => y.score - x.score || x.index - y.index)) {
+    const extract = extracts[index]!;
+    if (extract.text.length > left) continue;
+    picked.push(block(extract));
+    left -= extract.text.length;
+  }
+  return picked;
 }

@@ -15,6 +15,7 @@ import * as migration_20261208_221438_saved_sections from './20261208_221438_sav
 import * as migration_20261209_154505_ai_guides from './20261209_154505_ai_guides';
 import * as migration_20261209_155710_ai_guide_examples from './20261209_155710_ai_guide_examples';
 import * as migration_20261209_160701_ai_guide_template from './20261209_160701_ai_guide_template';
+import * as migration_20261209_161632_ai_documents from './20261209_161632_ai_documents';
 
 export const migrations = [
   {
@@ -100,6 +101,11 @@ export const migrations = [
   {
     up: migration_20261209_160701_ai_guide_template.up,
     down: migration_20261209_160701_ai_guide_template.down,
-    name: '20261209_160701_ai_guide_template'
+    name: '20261209_160701_ai_guide_template',
+  },
+  {
+    up: migration_20261209_161632_ai_documents.up,
+    down: migration_20261209_161632_ai_documents.down,
+    name: '20261209_161632_ai_documents'
   },
 ];

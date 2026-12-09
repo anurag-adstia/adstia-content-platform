@@ -72,6 +72,17 @@ export const AiGuides: CollectionConfig = {
       },
     },
     {
+      name: 'documents',
+      label: 'Documents',
+      type: 'relationship',
+      relationTo: 'ai-documents',
+      hasMany: true,
+      filterOptions: sameSite,
+      admin: {
+        description: 'PDFs and text files the AI may take facts from (Settings → AI knowledge).',
+      },
+    },
+    {
       name: 'examples',
       label: 'Example pages',
       type: 'relationship',

@@ -10,7 +10,10 @@ import {
   SettingsView,
 } from '@/studio/components/settings/SettingsView';
 import { SiteFrame } from '@/studio/components/shell/SiteFrame';
-import { AiKnowledgeSettings } from '@/studio/components/settings/AiKnowledgeSettings';
+import {
+  AiKnowledgeSettings,
+  type AiDocumentRow,
+} from '@/studio/components/settings/AiKnowledgeSettings';
 import { siteKnowledge } from '@/studio/lib/ai/knowledge-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
 import { schemaFor } from '@/studio/lib/docRef';
@@ -82,7 +85,7 @@ export async function SettingsPage(props: AdminViewServerProps) {
       })()
     ) : section === 'ai' ? (
       await (async () => {
-        const [knowledge, folders, pages] = await Promise.all([
+        const [knowledge, folders, pages, documents] = await Promise.all([
           siteKnowledge(cms, site.id),
           cms.findDocuments('folders', {
             where: { site: { equals: site.id } },
@@ -98,6 +101,13 @@ export async function SettingsPage(props: AdminViewServerProps) {
             select: ['name', 'path', 'isTemplate'],
             sort: 'name',
             limit: 2000,
+          }),
+          // Reference documents (§3.3); their extracted chunks stay on the server.
+          cms.findDocuments('ai-documents', {
+            where: { site: { equals: site.id } },
+            select: ['title', 'filename', 'status', 'pages', 'characters', 'preview'],
+            sort: 'title',
+            limit: 500,
           }),
         ]);
         return (
@@ -123,6 +133,14 @@ export async function SettingsPage(props: AdminViewServerProps) {
                 name: String(page.name ?? ''),
                 path: String(page.path ?? ''),
               }))}
+            documents={documents.map((doc) => ({
+              id: Number(doc.id),
+              title: String(doc.title || doc.filename || `Document ${doc.id}`),
+              status: (doc.status as AiDocumentRow['status']) ?? 'failed',
+              pages: Number(doc.pages ?? 0),
+              characters: Number(doc.characters ?? 0),
+              preview: String(doc.preview ?? ''),
+            }))}
           />
         );
       })()

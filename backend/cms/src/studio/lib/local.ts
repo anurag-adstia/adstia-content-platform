@@ -736,6 +736,17 @@ export function studioAs(payload: Payload, user: Editor) {
           })) as unknown as { id: number },
       ),
 
+    deleteAiDocument: (id: number) =>
+      refusable(
+        async () =>
+          (await payload.delete({
+            collection: 'ai-documents',
+            id,
+            depth: 0,
+            ...as,
+          })) as unknown as { id: number },
+      ),
+
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     async previewToken(target: DocTarget) {
       if (!env.PREVIEW_SECRET) throw new Error('Studio preview is not configured (PREVIEW_SECRET)');

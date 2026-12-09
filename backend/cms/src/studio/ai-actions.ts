@@ -11,6 +11,7 @@ import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
 import type {
   AiAssistAnswer,
   AiContext,
+  AiPageBrief,
   AiPageEdit,
   AiPagePlan,
   AiResult,
@@ -53,24 +54,41 @@ async function newPageContext(
   cms: StudioCms,
   siteId: unknown,
   guide: number | null | undefined,
-  examples = true,
+  options: { examples?: boolean; query?: string } = {},
 ): Promise<AiContext | undefined> {
   if (!positive(siteId)) return undefined;
-  return aiContextFor(cms, siteId, { guide: guide ?? null, folder: null }, { examples }).catch(
-    (error) => {
-      console.error('[studio ai] knowledge', error);
-      return undefined;
-    },
-  );
+  const { examples = true, query } = options;
+  return aiContextFor(
+    cms,
+    siteId,
+    { guide: guide ?? null, folder: null },
+    { examples, query },
+  ).catch((error) => {
+    console.error('[studio ai] knowledge', error);
+    return undefined;
+  });
 }
 
-/** ✨ gets the guides; the AI tab also the topic's example pages (§4.3). */
+/** What a new page is about, to pick the topic's document extracts by (§4.4). */
+const briefQuery = (brief: AiPageBrief, plan?: AiPagePlan) =>
+  [
+    brief.topic,
+    brief.audience,
+    brief.keywords.join(' '),
+    ...(plan?.sections.map((section) => `${section.heading} ${section.notes}`) ?? []),
+  ].join(' ');
+
+/**
+ * ✨ gets the guides; the AI tab also the topic's example pages (§4.3) and, by `query`, its
+ * document extracts (§4.4).
+ */
 async function docContext(
   cms: StudioCms,
   doc: DocInput,
   examples: boolean,
+  query?: string,
 ): Promise<AiContext | undefined> {
-  return aiContextForDoc(cms, doc, { examples }).catch((error) => {
+  return aiContextForDoc(cms, doc, { examples, query }).catch((error) => {
     console.error('[studio ai] knowledge', error);
     return undefined;
   });
@@ -89,7 +107,9 @@ export async function planPageWithAi(
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkBrief(brief);
   if (!checked.ok) return checked;
-  const context = await newPageContext(cms, place?.siteId, checked.value.guide);
+  const context = await newPageContext(cms, place?.siteId, checked.value.guide, {
+    query: briefQuery(checked.value),
+  });
   const provider = aiProvider();
   try {
     return {
@@ -119,7 +139,9 @@ export async function createPageWithAi(input: {
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
 
-  const context = await newPageContext(cms, input.siteId, brief.value.guide);
+  const context = await newPageContext(cms, input.siteId, brief.value.guide, {
+    query: briefQuery(brief.value, plan.value),
+  });
   const provider = aiProvider();
   let content;
   try {
@@ -207,7 +229,12 @@ export async function editPageWithAi(
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
-  const context = await docContext(cms, doc, true);
+  const context = await docContext(
+    cms,
+    doc,
+    true,
+    `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`,
+  );
   const provider = aiProvider();
   try {
     const answer = await provider.editPage(checked.value, context);
@@ -258,7 +285,10 @@ export async function fillTemplateWithAi(input: {
   const schema = await getSchema(cms);
   const { texts, targets } = fillTexts(schema, doc);
   // The template is the model of layout and style here: the guides, not example pages.
-  const context = await newPageContext(cms, input.siteId, brief.value.guide, false);
+  const context = await newPageContext(cms, input.siteId, brief.value.guide, {
+    examples: false,
+    query: briefQuery(brief.value),
+  });
   const provider = aiProvider();
   const batches = fillBatches(texts);
   const answers: { id: string; text: string }[] = [];

@@ -179,6 +179,8 @@ export interface AiContextBlock {
   kind: 'rules' | 'reference';
   label: string;
   text: string;
+  /** What "Used: …" names (one entry for all of a document's extracts); else `label`. */
+  source?: string;
 }
 
 export interface AiContext {
