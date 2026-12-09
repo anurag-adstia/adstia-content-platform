@@ -376,6 +376,7 @@ const ICON_PATHS = {
   up: 'M12 19V5 M6 11l6-6 6 6',
   down: 'M12 5v14 M6 13l6 6 6-6',
   duplicate: 'M9 9h11v11H9z M5 15V4h11',
+  ai: 'M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   more: 'M6 12h.01 M12 12h.01 M18 12h.01',
 } as const;
 
@@ -426,8 +427,8 @@ const MENU: {
 ];
 
 /**
- * The bar on the selected block (studio-admin.md §24): ‹ parent, its name, ↑ ↓, duplicate and
- * ⋯. A greyed-out button says why in its tooltip.
+ * The bar on the selected block (studio-admin.md §24): ‹ parent, its name, ✨ AI (its AI chat,
+ * studio-ai.md §9), ↑ ↓, duplicate and ⋯. A greyed-out button says why in its tooltip.
  */
 export function BlockBar({
   tools,
@@ -483,6 +484,7 @@ export function BlockBar({
       >
         {button('parent', 'parent', `Select ${tools.parent ?? 'parent'}`)}
         <span style={{ padding: '0 6px', color: '#fff', font: BAR_FONT }}>{tools.label}</span>
+        {button('ai', 'ai', `AI for ${tools.label}`, ' AI')}
         {button('up', 'up', 'Move up')}
         {button('down', 'down', 'Move down')}
         {button('duplicate', 'duplicate', 'Duplicate')}

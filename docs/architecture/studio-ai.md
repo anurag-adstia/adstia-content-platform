@@ -172,3 +172,14 @@ AI for Home, About, Legal, Knowledge and Archive pages; storage and render perfo
   title with its counter; switch off → no ✨.
 - Browser: switch off → no AI UI; on → brief → plan → edit plan → create → the editor opens
   the draft with the sections in the preview.
+
+## 9. AI chat for one section (built 2026-12-10)
+
+The AI tab's chat, bound to one block or row, so an editor can work on a section without leaving the Edit panel.
+
+- **Where.** In the Edit panel, **✨ AI for this section** under the block's title opens a chat box above its fields. In the preview, **✨ AI** on the selected block's bar (studio-admin.md §24, action `ai`) opens the same box. Greyed out when the block has no texts the AI can edit: the tooltip says so, and that text with links is not edited by AI yet (the AI tab skips it too, so links are never lost).
+- **Only that block.** The AI is sent only the texts inside the block (`collectTexts` with the block's path as scope), and the server keeps only changes to texts it was sent (`tidyEdit`). New sections cannot be added (`canAddSections: false`), files cannot be attached, and nothing is deleted or moved. Everything else is the AI tab's: review with ticks, questions (2 rounds), stale texts left as they are, Undo for 10 s, the draft only.
+- **Bound to its block.** The header says "AI for: Content Section 3". The chat follows its block by row id when rows move, and closes when the block is deleted (or its group moves). Selecting another block keeps the chat, with "Show Content Section 3"; ✨ on another block starts a new chat there, asking first when a review or questions are waiting. **New chat** starts over; ✕ closes it (asking the same).
+- **Quick picks:** Rewrite this section, Shorten, Add more detail, Fix grammar, Make it friendlier.
+- Code: `AiTab` with `section` (`components/editor/AiTab.tsx`), `Editor.tsx` (`sectionChat`), `studio/lib/ai/sectionChat.ts` (following the block), `BlockBar` in the web app's `StudioBridge.tsx`.
+- Not in this step: adding items inside a block (an FAQ question, a card); attaching a file.
