@@ -43,7 +43,8 @@ html[data-theme='light'] {
 }
 
 :root {
-  --font-body: var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body:
+    var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --style-radius-s: 6px;
   --style-radius-m: 8px;
   --style-radius-l: 12px;
@@ -77,7 +78,9 @@ body {
   margin-inline: -10px;
   border-radius: var(--style-radius-s);
   color: $slate-600;
-  transition: background-color 120ms, color 120ms;
+  transition:
+    background-color 120ms,
+    color 120ms;
 
   &:hover {
     background: $slate-100;
@@ -150,7 +153,9 @@ body {
   border: 1px solid $slate-200;
   border-radius: var(--style-radius-m);
   box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
-  transition: border-color 120ms, box-shadow 120ms;
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
 
   &:focus-within {
     border-color: $teal-600;

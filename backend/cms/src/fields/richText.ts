@@ -17,7 +17,21 @@ const editor = (blocks?: readonly BlockSlug[]) =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
       ...defaultFeatures.filter((feature) => feature.key !== 'link'),
-      LinkFeature({ enabledCollections: LINKABLE_COLLECTIONS }),
+      LinkFeature({
+        enabledCollections: LINKABLE_COLLECTIONS,
+        // A section of the linked page (studio-admin.md §22): the website appends "#anchor".
+        fields: ({ defaultFields }) => [
+          ...defaultFields,
+          {
+            name: 'anchor',
+            label: 'Section (anchor)',
+            type: 'text',
+            admin: {
+              condition: (_data, siblingData) => siblingData?.linkType === 'internal',
+            },
+          },
+        ],
+      }),
       ...(blocks ? [BlocksFeature({ blocks: [...blocks] })] : []),
       FixedToolbarFeature(),
     ],

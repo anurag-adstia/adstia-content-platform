@@ -1,4 +1,4 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres';
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
@@ -30,7 +30,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "head_meta_order_idx" ON "payload"."head_meta" USING btree ("_order");
   CREATE INDEX "head_meta_parent_id_idx" ON "payload"."head_meta" USING btree ("_parent_id");
   CREATE INDEX "_head_meta_v_order_idx" ON "payload"."_head_meta_v" USING btree ("_order");
-  CREATE INDEX "_head_meta_v_parent_id_idx" ON "payload"."_head_meta_v" USING btree ("_parent_id");`)
+  CREATE INDEX "_head_meta_v_parent_id_idx" ON "payload"."_head_meta_v" USING btree ("_parent_id");`);
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -40,5 +40,5 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   ALTER TABLE "payload"."site_settings" DROP COLUMN "head_custom_code";
   ALTER TABLE "payload"."_site_settings_v" DROP COLUMN "version_head_custom_code";
   DROP TYPE "payload"."enum_head_meta_attribute";
-  DROP TYPE "payload"."enum__head_meta_v_attribute";`)
+  DROP TYPE "payload"."enum__head_meta_v_attribute";`);
 }

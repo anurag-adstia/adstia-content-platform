@@ -124,6 +124,25 @@ describe('RichText', () => {
     );
   });
 
+  it('adds a page link\'s section anchor, and keeps "#anchor" addresses as they are', () => {
+    const link = (fields: Record<string, unknown>): Node => ({
+      type: 'link',
+      fields,
+      children: [text('go')],
+    });
+    const page = { relationTo: 'pages', value: { id: 1, path: '/car-insurance' } };
+    expect(html(p(link({ linkType: 'internal', doc: page, anchor: 'faq' })))).toBe(
+      '<p><a href="/car-insurance#faq">go</a></p>',
+    );
+    expect(html(p(link({ linkType: 'internal', doc: page, anchor: ' #faq ' })))).toBe(
+      '<p><a href="/car-insurance#faq">go</a></p>',
+    );
+    expect(html(p(link({ linkType: 'internal', doc: page, anchor: '' })))).toBe(
+      '<p><a href="/car-insurance">go</a></p>',
+    );
+    expect(html(p(link({ linkType: 'custom', url: '#faq' })))).toBe('<p><a href="#faq">go</a></p>');
+  });
+
   it('renders quotes, rules, line breaks and uploads', () => {
     expect(
       html(

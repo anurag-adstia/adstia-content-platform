@@ -31,6 +31,8 @@ export interface LinkFields {
   linkType: 'custom' | 'internal';
   url?: string;
   doc?: { relationTo: string; value: number | string } | null;
+  /** A section of the linked page, without "#" (studio-admin.md §22). */
+  anchor?: string;
   newTab: boolean;
   [key: string]: unknown;
 }
