@@ -681,6 +681,29 @@ export function studioAs(payload: Payload, user: Editor) {
           })) as unknown as { id: number },
       ),
 
+    /**
+     * Rename (studio-admin.md §29): a page's or folder's name and slug. A page is written to its
+     * draft when `draft`; refused (423) while someone else has it open. No lock is taken.
+     */
+    renameDocument: (
+      collection: 'pages' | 'folders',
+      id: number,
+      data: { name: string; slug: string },
+      draft: boolean,
+    ) =>
+      refusable(
+        async () =>
+          (await payload.update({
+            collection,
+            id,
+            data: data as never,
+            draft: collection === 'pages' && draft,
+            depth: 0,
+            overrideLock: false,
+            ...as,
+          })) as unknown as { id: number; path?: string | null },
+      ),
+
     renameSection: (id: number, name: string) =>
       refusable(
         async () =>

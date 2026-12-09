@@ -34,6 +34,7 @@ import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
 import { DuplicateDialog, type Duplicated, type DuplicateSource } from './DuplicateDialog';
+import { RenameDialog, type Renamed, type RenameSource } from './RenameDialog';
 import { AiPageDialog, type AiTopics } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
@@ -136,6 +137,7 @@ export function ContentView({
   const [filtersOpen, setFiltersOpen] = useState(filterCount(view) > 0);
   const [bulk, setBulk] = useState<ContentAction | null>(null);
   const [duplicating, setDuplicating] = useState<DuplicateSource | null>(null);
+  const [renaming, setRenaming] = useState<RenameSource | null>(null);
   const [summary, setSummary] = useState<ActionSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -263,6 +265,28 @@ export function ContentView({
       folder: folderOfPath(page.path),
     };
   })();
+  // Rename (§29): one page or one folder; not the home page (always at /), not authors.
+  const renameSource = ((): RenameSource | null => {
+    const source = duplicateSource;
+    if (!source) return null;
+    if (source.collection === 'folders') {
+      const folder = list.folders.find((entry) => entry.id === source.id);
+      return { ...source, path: folder?.path ?? null };
+    }
+    const page = pages.find((entry) => entry.id === source.id && !entry.collection);
+    return { ...source, path: page?.path ?? null, status: page?.status };
+  })();
+  const renamed = (source: RenameSource, result: Renamed) => {
+    setRenaming(null);
+    const moved = result.path && result.path !== source.path;
+    setSummary({
+      done: `${source.name} renamed${moved ? `: its address is now ${result.path}` : ''}.${result.note ? ` ${result.note}` : ''}`,
+      details: [],
+      failed: 0,
+    });
+    setSelected(new Set());
+    router.refresh();
+  };
   const duplicated = (source: DuplicateSource, result: Duplicated) => {
     setDuplicating(null);
     const copied = result.copied;
@@ -544,6 +568,23 @@ export function ContentView({
           {!inAuthors && (
             <button
               type="button"
+              disabled={!renameSource}
+              title={
+                renameSource
+                  ? undefined
+                  : selected.size > 1
+                    ? 'Select one page or folder to rename'
+                    : 'The home page is always at /'
+              }
+              onClick={() => setRenaming(renameSource)}
+              className="rounded-md px-3 py-1.5 font-medium hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+            >
+              Rename…
+            </button>
+          )}
+          {!inAuthors && (
+            <button
+              type="button"
               disabled={!duplicateSource}
               title={
                 duplicateSource
@@ -733,6 +774,14 @@ export function ContentView({
           folders={folders}
           parent={currentFolder?.id ?? null}
           onClose={() => setCreating(null)}
+        />
+      )}
+      {renaming && (
+        <RenameDialog
+          siteId={site.id}
+          source={renaming}
+          onDone={(result) => renamed(renaming, result)}
+          onClose={() => setRenaming(null)}
         />
       )}
       {duplicating && (
