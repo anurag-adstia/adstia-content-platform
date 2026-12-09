@@ -6,18 +6,15 @@ import type { BlockContext } from '@/components/blocks/types';
 
 import { articleBylines, articleDates, heroBreadcrumbs, relatedArticlesProps } from './article';
 import { ArticleGroups } from './ArticleGroups';
+import { blockContextFor } from './PageBody';
 import { PageHero } from './PageHero';
 
 /**
- * Page context of each article template, as the legacy templates passed it:
- * - Insurance pages set the page's state on every block (carrier cards show that state's data).
- * - Carrier pages mark their blocks as being on a carrier page (compare buttons go to the quiz)
- *   and do not pass the state.
+ * Page context of each article template, as the legacy templates passed it: insurance pages
+ * pass the page's state, carrier pages mark their blocks as being on a carrier page.
  */
 export const pageContext = (doc: Page): BlockContext =>
-  doc.template === 'carrier'
-    ? { productType: doc.productType, isCarrierPage: true }
-    : { productType: doc.productType, stateList: doc.stateList };
+  blockContextFor(doc.template === 'carrier' ? 'carrier' : 'product', doc);
 
 /**
  * Insurance guides and carrier reviews: hero, intro sections, then content groups, each with

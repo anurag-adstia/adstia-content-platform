@@ -40,21 +40,33 @@ const inner = ({ page: _page, ...context }: BlockContext): BlockContext => conte
 export function HeroBlock({ block, context }: BlockProps<'hero'>) {
   const doc = context.page?.doc;
   const bylines = doc ? articleBylines(doc) : NO_BYLINES;
-  return (
-    <header className="heroSection">
-      <HeroContent
-        hero={block}
-        context={inner(context)}
-        breadcrumbs={
-          doc ? heroBreadcrumbs({ heroSection: block, breadcrumbs: doc.breadcrumbs }) : null
-        }
-        bylines={bylines}
-        author={bylines.authors[0]}
-        dates={doc ? articleDates(doc) : {}}
-        productType={doc?.productType ?? undefined}
-      />
-    </header>
+  const content = (
+    <HeroContent
+      hero={block}
+      context={inner(context)}
+      breadcrumbs={
+        doc ? heroBreadcrumbs({ heroSection: block, breadcrumbs: doc.breadcrumbs }) : null
+      }
+      bylines={bylines}
+      author={bylines.authors[0]}
+      dates={doc ? articleDates(doc) : {}}
+      productType={doc?.productType ?? undefined}
+    />
   );
+  switch (context.page?.heroWrap) {
+    case 'none':
+      return content;
+    case 'article':
+      return (
+        <header>
+          <section className="heroSection" data-section="heroSection">
+            {content}
+          </section>
+        </header>
+      );
+    default:
+      return <header className="heroSection">{content}</header>;
+  }
 }
 
 /** An article's content groups with their tables of contents, bylines and related articles. */

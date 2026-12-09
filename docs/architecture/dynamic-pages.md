@@ -86,3 +86,18 @@ Each phase is its own branch, and the site looks the same after each.
    - add the `pageTypes` collection; the studio reads it;
    - remove the template list, the type-specific fields and the old templates. This drops columns, so ask before running it on a shared database.
 5. **AI:** generate any page type from its starter page and allowed blocks.
+
+## 5. Phase 2: the generic page (built 2026-12-09)
+
+- **`body`** ("Page sections", top of the Content tab) holds the page layout blocks and the homepage's sections (`PAGE_BODY_BLOCK_SLUGS`).
+  - A page with sections is rendered by `PageBody` (`components/templates/PageBody.tsx`), whatever its template.
+  - Pages without sections keep their template.
+- **Settings** ("Page sections: settings", shown once the body has sections):
+  - **Page style** (`pageStyle`): the wrapper. It sets the element, the class (`.legalPage` carries styles; the others are markers) and how the Hero block is wrapped, each as its old template rendered it.
+  - **Schema type** (`schemaType`): the wrapper's microdata type.
+  - **Blocks get** (`blockContext`): nothing, product and state, or product as a carrier page.
+  - Empty settings follow the page's template (`bodySettings`). This is transitional: page types bring defaults in Phase 4.
+- **Proven equal:** for every page style, a page built from its body gives exactly its template's HTML (`test/unit/rendering/pageBody.test.tsx`), the hero wrappers included.
+- **Other readers:** the fallback meta description and the legal page's JSON-LD read the body's Hero and Legal text blocks (`lib/content/pageParts.ts`). The rest of the JSON-LD still follows the template until Phase 4.
+- **`showWhen` truthy:** an empty list counts as empty.
+- **Migration** `20261209_174215_page_body`: adds the section blocks' tables (pages and versions) and the three setting columns. It drops and changes nothing.

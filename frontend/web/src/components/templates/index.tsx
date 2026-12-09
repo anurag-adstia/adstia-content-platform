@@ -2,10 +2,12 @@ import type { PageMatch } from '@adstia/sdk';
 import type { ReactNode } from 'react';
 
 import { pageParam, stringParam } from '@/lib/content/listings';
+import { hasBody } from '@/lib/content/pageParts';
 
 import { ArticleTemplate } from './ArticleTemplate';
 import { AuthorTemplate } from './AuthorTemplate';
 import { LegalTemplate } from './LegalTemplate';
+import { PageBody } from './PageBody';
 import {
   AboutTemplate,
   ArchiveTemplate,
@@ -32,6 +34,8 @@ export const renderTemplate = (
     tag: stringParam(searchParams.tag),
     page: pageParam(searchParams.page),
   };
+  // A page with sections is built from them, whatever its template (dynamic-pages.md Phase 2).
+  if (hasBody(doc)) return <PageBody doc={doc} params={params} />;
   switch (doc.template) {
     case 'home':
       return <HomeTemplate doc={doc} />;

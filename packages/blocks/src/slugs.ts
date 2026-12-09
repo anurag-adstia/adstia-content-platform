@@ -174,3 +174,11 @@ export const INNER_SECTION_BLOCK_SLUGS = [
   'logoCarousel',
   'tabs',
 ] as const satisfies readonly BlockSlug[];
+
+/** Allowed in a page's body: the page layout blocks and the homepage's sections. */
+export const PAGE_BODY_BLOCK_SLUGS = [
+  ...PAGE_LAYOUT_BLOCK_SLUGS,
+  'homeHeroSection',
+  'logoCarousel',
+  'pageSection',
+] as const satisfies readonly BlockSlug[];

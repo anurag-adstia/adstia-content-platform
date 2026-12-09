@@ -19,5 +19,6 @@ export function evaluateShowRule(rule: ShowRule, data: Data, siblingData: Data):
   const value = (rule.from === 'siblings' ? siblingData : data)?.[rule.field];
   if ('in' in rule) return rule.in.includes(value);
   if ('notIn' in rule) return !rule.notIn.includes(value);
-  return Boolean(value);
+  // A list (blocks, array rows) counts when it has something in it.
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
 }

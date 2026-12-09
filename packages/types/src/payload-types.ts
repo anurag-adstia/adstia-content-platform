@@ -394,6 +394,34 @@ export interface Page {
    */
   storyTags?: string[] | null;
   source?: ('manual' | 'ai' | 'template' | 'migration') | null;
+  /**
+   * The page, section by section: hero, article body, lists... When it has sections, the page shows them instead of the fields below.
+   */
+  body?:
+    | (
+        | HeroBlock
+        | ArticleBodyBlock
+        | ArticleHubBlock
+        | ArticleArchiveBlock
+        | LegalTextBlock
+        | ColumnSectionBlock
+        | HomeHeroSectionBlock
+        | LogoCarouselBlock
+        | PageSectionBlock
+      )[]
+    | null;
+  /**
+   * The wrapper around the sections. Default: Article.
+   */
+  pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
+  /**
+   * For search engines. Default: none.
+   */
+  schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
+  /**
+   * What carrier cards and forms read from the page. Default: product and state.
+   */
+  blockContext?: ('none' | 'product' | 'carrier') | null;
   heroSection?: {
     heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
     heroStyle?: ('dark' | 'light') | null;
@@ -762,194 +790,25 @@ export interface AiDocument {
   focalY?: number | null;
 }
 /**
- * Writers, editors and reviewers. Each one has a public profile page.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "authors".
+ * via the `definition` "ArticleBodyBlock".
  */
-export interface Author {
-  id: number;
-  site?: (number | null) | Site;
+export interface ArticleBodyBlock {
   /**
-   * Full name, as shown on the site. Also the default URL slug.
+   * Each group shares one background and has its own table of contents and related articles.
    */
-  name: string;
-  /**
-   * Last part of the URL. Filled in from the name when left empty.
-   */
-  slug?: string | null;
-  /**
-   * Generated from the folder and slug.
-   */
-  path?: string | null;
-  source?: ('manual' | 'ai' | 'template' | 'migration') | null;
-  jobTitle?: string | null;
-  profileImage?: (number | null) | Media;
-  /**
-   * One or two sentences, shown in author boxes on articles.
-   */
-  shortBio?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  /**
-   * Shown on the author's profile page.
-   */
-  fullBio?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  credentials?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  expertise?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  linkedInURL?: {
-    type?: ('reference' | 'custom') | null;
-    newTab?: boolean | null;
-    reference?:
-      | ({
-          relationTo: 'pages';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'authors';
-          value: number | Author;
-        } | null);
-    url?: string | null;
-    /**
-     * Optional anchor, without the #.
-     */
-    anchor?: string | null;
-  };
-  twitterURL?: {
-    type?: ('reference' | 'custom') | null;
-    newTab?: boolean | null;
-    reference?:
-      | ({
-          relationTo: 'pages';
-          value: number | Page;
-        } | null)
-      | ({
-          relationTo: 'authors';
-          value: number | Author;
-        } | null);
-    url?: string | null;
-    /**
-     * Optional anchor, without the #.
-     */
-    anchor?: string | null;
-  };
-  /**
-   * How the author's articles are listed on the profile page.
-   */
-  relatedArticleLayout?: ('list' | 'grid') | null;
-  /**
-   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
-   */
-  metaTitle?: string | null;
-  /**
-   * Shown under the title in search results. Aim for 120–160 characters.
-   */
-  metaDescription?: string | null;
-  /**
-   * Used when the page is shared. 1200 × 630 px works best.
-   */
-  seoImage?: (number | null) | Media;
-  preventIndex?: boolean | null;
-  firstPublishedAt?: string | null;
-  publishedAt?: string | null;
-  legacyId?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  _status?: ('draft' | 'published') | null;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "HomeHeroSectionBlock".
- */
-export interface HomeHeroSectionBlock {
-  heading?: string | null;
-  subheading?: string | null;
-  image?: (number | null) | Media;
-  /**
-   * Default: as the block always looks.
-   */
-  style?: {
-    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
-    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
-    /**
-     * Phones are screens narrower than 768px.
-     */
-    hideOn?: ('phone' | 'desktop') | null;
-    /**
-     * Lets links jump to this block, e.g. "compare-plans".
-     */
-    anchor?: string | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'homeHeroSection';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "LogoCarouselBlock".
- */
-export interface LogoCarouselBlock {
-  vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
-  logoCarouselItem?:
+  groups?:
     | {
-        image: number | Media;
+        bgColor?: ('dark' | 'medium' | 'light') | null;
+        padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
         id?: string | null;
       }[]
     | null;
+  showLastUpdatedBelowHero?: boolean | null;
+  relatedMode?: ('auto' | 'manual') | null;
+  relatedCardLayout?: ('list' | 'grid') | null;
+  manualRelatedArticles?: (number | Page)[] | null;
   /**
    * Default: as the block always looks.
    */
@@ -967,111 +826,7 @@ export interface LogoCarouselBlock {
   };
   id?: string | null;
   blockName?: string | null;
-  blockType: 'logoCarousel';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "PageSectionBlock".
- */
-export interface PageSectionBlock {
-  title?: string | null;
-  bgColor?: ('dark' | 'medium' | 'light') | null;
-  padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
-  paragraph?: {
-    root: {
-      type: string;
-      children: {
-        type: any;
-        version: number;
-        [k: string]: unknown;
-      }[];
-      direction: ('ltr' | 'rtl') | null;
-      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-      indent: number;
-      version: number;
-    };
-    [k: string]: unknown;
-  } | null;
-  innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
-  /**
-   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: one per row.
-   */
-  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
-  /**
-   * Space between items. Default: medium.
-   */
-  gap?: ('small' | 'medium' | 'large') | null;
-  /**
-   * Where a row that is not full sits. Default: left.
-   */
-  itemsAlign?: ('left' | 'center' | 'right') | null;
-  /**
-   * Default: as the block always looks.
-   */
-  style?: {
-    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
-    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
-    /**
-     * Phones are screens narrower than 768px.
-     */
-    hideOn?: ('phone' | 'desktop') | null;
-    /**
-     * Lets links jump to this block, e.g. "compare-plans".
-     */
-    anchor?: string | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'pageSection';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "TabsBlock".
- */
-export interface TabsBlock {
-  /**
-   * Which tab is open when the page loads: 1 is the first. Default: 1.
-   */
-  defaultTab?: number | null;
-  items?:
-    | {
-        label: string;
-        content?: {
-          root: {
-            type: string;
-            children: {
-              type: any;
-              version: number;
-              [k: string]: unknown;
-            }[];
-            direction: ('ltr' | 'rtl') | null;
-            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-            indent: number;
-            version: number;
-          };
-          [k: string]: unknown;
-        } | null;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Default: as the block always looks.
-   */
-  style?: {
-    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
-    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
-    /**
-     * Phones are screens narrower than 768px.
-     */
-    hideOn?: ('phone' | 'desktop') | null;
-    /**
-     * Lets links jump to this block, e.g. "compare-plans".
-     */
-    anchor?: string | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'tabs';
+  blockType: 'articleBody';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1327,6 +1082,156 @@ export interface CarrierCardSmallBlock {
   blockType: 'carrierCardSmall';
 }
 /**
+ * Writers, editors and reviewers. Each one has a public profile page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "authors".
+ */
+export interface Author {
+  id: number;
+  site?: (number | null) | Site;
+  /**
+   * Full name, as shown on the site. Also the default URL slug.
+   */
+  name: string;
+  /**
+   * Last part of the URL. Filled in from the name when left empty.
+   */
+  slug?: string | null;
+  /**
+   * Generated from the folder and slug.
+   */
+  path?: string | null;
+  source?: ('manual' | 'ai' | 'template' | 'migration') | null;
+  jobTitle?: string | null;
+  profileImage?: (number | null) | Media;
+  /**
+   * One or two sentences, shown in author boxes on articles.
+   */
+  shortBio?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Shown on the author's profile page.
+   */
+  fullBio?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  credentials?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  expertise?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  linkedInURL?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  twitterURL?: {
+    type?: ('reference' | 'custom') | null;
+    newTab?: boolean | null;
+    reference?:
+      | ({
+          relationTo: 'pages';
+          value: number | Page;
+        } | null)
+      | ({
+          relationTo: 'authors';
+          value: number | Author;
+        } | null);
+    url?: string | null;
+    /**
+     * Optional anchor, without the #.
+     */
+    anchor?: string | null;
+  };
+  /**
+   * How the author's articles are listed on the profile page.
+   */
+  relatedArticleLayout?: ('list' | 'grid') | null;
+  /**
+   * Shown in search results and browser tabs. Aim for 50–60 characters. Falls back to the name.
+   */
+  metaTitle?: string | null;
+  /**
+   * Shown under the title in search results. Aim for 120–160 characters.
+   */
+  metaDescription?: string | null;
+  /**
+   * Used when the page is shared. 1200 × 630 px works best.
+   */
+  seoImage?: (number | null) | Media;
+  preventIndex?: boolean | null;
+  firstPublishedAt?: string | null;
+  publishedAt?: string | null;
+  legacyId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ComparisonCarrierCardBlock".
  */
@@ -1548,45 +1453,6 @@ export interface SourcesBlock {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "ArticleBodyBlock".
- */
-export interface ArticleBodyBlock {
-  /**
-   * Each group shares one background and has its own table of contents and related articles.
-   */
-  groups?:
-    | {
-        bgColor?: ('dark' | 'medium' | 'light') | null;
-        padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
-        contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
-        id?: string | null;
-      }[]
-    | null;
-  showLastUpdatedBelowHero?: boolean | null;
-  relatedMode?: ('auto' | 'manual') | null;
-  relatedCardLayout?: ('list' | 'grid') | null;
-  manualRelatedArticles?: (number | Page)[] | null;
-  /**
-   * Default: as the block always looks.
-   */
-  style?: {
-    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
-    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
-    /**
-     * Phones are screens narrower than 768px.
-     */
-    hideOn?: ('phone' | 'desktop') | null;
-    /**
-     * Lets links jump to this block, e.g. "compare-plans".
-     */
-    anchor?: string | null;
-  };
-  id?: string | null;
-  blockName?: string | null;
-  blockType: 'articleBody';
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ArticleHubBlock".
  */
 export interface ArticleHubBlock {
@@ -1763,6 +1629,168 @@ export interface ColumnSectionBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'columnSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "HomeHeroSectionBlock".
+ */
+export interface HomeHeroSectionBlock {
+  heading?: string | null;
+  subheading?: string | null;
+  image?: (number | null) | Media;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'homeHeroSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LogoCarouselBlock".
+ */
+export interface LogoCarouselBlock {
+  vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
+  logoCarouselItem?:
+    | {
+        image: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'logoCarousel';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "PageSectionBlock".
+ */
+export interface PageSectionBlock {
+  title?: string | null;
+  bgColor?: ('dark' | 'medium' | 'light') | null;
+  padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+  paragraph?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
+  /**
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: one per row.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'pageSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TabsBlock".
+ */
+export interface TabsBlock {
+  /**
+   * Which tab is open when the page loads: 1 is the first. Default: 1.
+   */
+  defaultTab?: number | null;
+  items?:
+    | {
+        label: string;
+        content?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'tabs';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -3035,6 +3063,10 @@ export interface PagesSelect<T extends boolean = true> {
   path?: T;
   storyTags?: T;
   source?: T;
+  body?: T | {};
+  pageStyle?: T;
+  schemaType?: T;
+  blockContext?: T;
   heroSection?:
     | T
     | {

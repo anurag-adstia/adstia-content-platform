@@ -42,6 +42,15 @@ export const BLOCK_SPACES = ['none', 'small', 'medium', 'large'] as const;
 export const BLOCK_HIDE_ON = ['phone', 'desktop'] as const;
 export const COL_TYPES = ['row', 'col'] as const;
 export const PAGE_LAYOUTS = ['fixed-width'] as const;
+/**
+ * A page body's wrapper (dynamic-pages.md Phase 2): element, class and how the hero is wrapped,
+ * as each old template rendered them, so pages moved onto a body keep their HTML.
+ */
+export const PAGE_STYLES = ['home', 'about', 'hub', 'archive', 'article', 'legal'] as const;
+/** schema.org type of the page's wrapper (microdata). */
+export const PAGE_SCHEMA_TYPES = ['Article', 'AboutPage', 'WebPage'] as const;
+/** What the page passes to its blocks: nothing, its product and state, or "carrier page". */
+export const BLOCK_CONTEXTS = ['none', 'product', 'carrier'] as const;
 /** Carrier/calculator vertical. Car insurance is "auto" here, not "car". */
 export const VERTICALS = ['auto', 'home', 'life', 'health', 'pet', 'renters', 'medicare'] as const;
 export const LIST_ARTICLE_LAYOUTS = ['featured', 'grid', 'list'] as const;

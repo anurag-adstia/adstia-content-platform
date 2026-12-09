@@ -5,6 +5,7 @@ import { absoluteImageUrl } from '@/lib/carriers/schema';
 import { generateBreadcrumbSchema, type BreadcrumbItem } from '@/lib/schema.utils';
 
 import { linkHref, type LinkValue } from './links';
+import { legalTextOf } from './pageParts';
 import { mediaUrl } from './media';
 import { pagePath } from './paths';
 import { richTextPlainText } from './richText';
@@ -109,18 +110,20 @@ const pageSchemas = (doc: Page, { name, origin }: SchemaSite): Schema[] => {
         },
       ];
     }
-    case 'legal':
+    case 'legal': {
+      const legal = legalTextOf(doc);
       return [
         {
           ...context,
           '@type': 'WebPage',
-          name: doc.metaTitle || doc.title || doc.name,
+          name: doc.metaTitle || legal?.title || doc.name,
           description: doc.metaDescription ?? undefined,
           url,
-          dateModified: doc.lastUpdated || doc.updatedAt,
+          dateModified: legal?.lastUpdated || doc.updatedAt,
           publisher: org,
         },
       ];
+    }
     case 'about':
       return [{ ...context, '@type': 'AboutPage', mainEntity: org }];
     case 'blog':
