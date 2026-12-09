@@ -1,6 +1,7 @@
 /**
  * Section anchors a link can jump to (studio-admin.md §22): the `anchor` of every block on a
- * page that has one (Content Section and the like render it as the section's id). Pure.
+ * page that has one: Content Sections in their own field, other blocks in Style (§26). The
+ * website renders it as the block's id. Pure.
  */
 
 export interface PageAnchor {
@@ -50,7 +51,9 @@ export function anchorsIn(value: unknown): PageAnchor[] {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!isObject(node)) return;
     if (typeof node.blockType === 'string') {
-      const anchor = cleanAnchor(node.anchor);
+      // Content sections have their own anchor field; other blocks have one in Style (§26).
+      const style = isObject(node.style) ? node.style : {};
+      const anchor = cleanAnchor(node.anchor) || cleanAnchor(style.anchor);
       if (anchor && !found.has(anchor)) {
         const heading = Object.values(node).map(firstHeading).find(Boolean);
         found.set(anchor, { anchor, label: heading || anchor });

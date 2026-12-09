@@ -37,6 +37,9 @@ export const GRID_COLS = ['1', '2', '3', '4'] as const;
 export const LIST_COLUMNS = ['auto', '1', '2', '3', '4'] as const;
 export const LIST_GAPS = ['small', 'medium', 'large'] as const;
 export const LIST_ALIGNS = ['left', 'center', 'right'] as const;
+/** The Style section of every block (studio-admin.md §26): space above/below, hide on a device. */
+export const BLOCK_SPACES = ['none', 'small', 'medium', 'large'] as const;
+export const BLOCK_HIDE_ON = ['phone', 'desktop'] as const;
 export const COL_TYPES = ['row', 'col'] as const;
 export const PAGE_LAYOUTS = ['fixed-width'] as const;
 /** Carrier/calculator vertical. Car insurance is "auto" here, not "car". */

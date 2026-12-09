@@ -42,6 +42,17 @@ describe('section anchors (studio-admin.md §22)', () => {
     ]);
   });
 
+  it('also lists anchors from a block’s Style section (§26)', () => {
+    const value = {
+      layout: [
+        { blockType: 'ctaBox', style: { anchor: ' get-quotes ' } },
+        { blockType: 'contentSection', anchor: 'faq', style: { anchor: 'ignored' } },
+        { blockType: 'button', style: null },
+      ],
+    };
+    expect(anchorsIn(value).map((item) => item.anchor)).toEqual(['get-quotes', 'faq']);
+  });
+
   it('cleans and checks anchors', () => {
     expect(cleanAnchor('  ##faq ')).toBe('faq');
     expect(cleanAnchor(undefined)).toBe('');
