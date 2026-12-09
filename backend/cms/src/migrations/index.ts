@@ -13,6 +13,7 @@ import * as migration_20261208_201134_carrier_cards_auto_columns from './2026120
 import * as migration_20261208_203421_page_templates from './20261208_203421_page_templates';
 import * as migration_20261208_221438_saved_sections from './20261208_221438_saved_sections';
 import * as migration_20261209_154505_ai_guides from './20261209_154505_ai_guides';
+import * as migration_20261209_155710_ai_guide_examples from './20261209_155710_ai_guide_examples';
 
 export const migrations = [
   {
@@ -88,6 +89,11 @@ export const migrations = [
   {
     up: migration_20261209_154505_ai_guides.up,
     down: migration_20261209_154505_ai_guides.down,
-    name: '20261209_154505_ai_guides'
+    name: '20261209_154505_ai_guides',
+  },
+  {
+    up: migration_20261209_155710_ai_guide_examples.up,
+    down: migration_20261209_155710_ai_guide_examples.down,
+    name: '20261209_155710_ai_guide_examples'
   },
 ];

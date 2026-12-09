@@ -2,7 +2,7 @@
 
 import type { FieldError } from '@adstia/sdk';
 
-import { AI_GUIDE_INSTRUCTIONS_MAX } from '@/collections/AiGuides';
+import { AI_GUIDE_EXAMPLES_MAX, AI_GUIDE_INSTRUCTIONS_MAX } from '@/collections/AiGuides';
 import { actionEditor } from '@/studio/lib/cms';
 
 /**
@@ -29,7 +29,7 @@ const UNREACHABLE = 'The CMS cannot be reached. Try again.';
 export async function saveAiTopic(
   siteId: number,
   id: number | null,
-  input: { name: string; instructions: string; folders: number[] },
+  input: { name: string; instructions: string; folders: number[]; examples?: number[] },
 ): Promise<AiTopicResult> {
   if (!positive(siteId) || (id !== null && !positive(id))) return refused('Bad request.');
   const name = String(input?.name ?? '').trim();
@@ -42,10 +42,17 @@ export async function saveAiTopic(
     return refused(message, [{ path: 'instructions', message }]);
   }
   const folders = [...new Set(Array.isArray(input?.folders) ? input.folders : [])].filter(positive);
+  const examples = [...new Set(Array.isArray(input?.examples) ? input.examples : [])].filter(
+    positive,
+  );
+  if (examples.length > AI_GUIDE_EXAMPLES_MAX) {
+    const message = `Pick at most ${AI_GUIDE_EXAMPLES_MAX} example pages.`;
+    return refused(message, [{ path: 'examples', message }]);
+  }
   const cms = await actionEditor();
   if (!cms) return refused(SIGNED_OUT);
   try {
-    const result = await cms.saveAiGuide(siteId, id, { name, instructions, folders });
+    const result = await cms.saveAiGuide(siteId, id, { name, instructions, folders, examples });
     if (result.ok) return { ok: true, id: result.doc.id };
     return refused(
       result.status === 403 ? 'Only site admins can change AI topics.' : result.message,

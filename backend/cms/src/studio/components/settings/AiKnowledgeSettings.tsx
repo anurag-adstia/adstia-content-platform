@@ -24,6 +24,7 @@ export interface AiTopicRow {
   name: string;
   instructions: string;
   folders: number[];
+  examples?: number[];
 }
 
 export interface FolderRow {
@@ -33,6 +34,7 @@ export interface FolderRow {
 }
 
 const INSTRUCTIONS_MAX = 8000;
+const EXAMPLES_MAX = 3;
 
 const SECONDARY_BUTTON =
   'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
@@ -43,12 +45,15 @@ export function AiKnowledgeSettings({
   writingGuideHref,
   topics,
   folders,
+  pages,
 }: {
   siteId: number;
   writingGuide: string;
   writingGuideHref: string;
   topics: AiTopicRow[];
   folders: FolderRow[];
+  /** The site's article pages, to pick examples from. */
+  pages: FolderRow[];
 }) {
   const [editing, setEditing] = useState<AiTopicRow | 'new' | null>(null);
   const folderName = new Map(folders.map((folder) => [folder.id, folder.path || folder.name]));
@@ -113,6 +118,9 @@ export function AiKnowledgeSettings({
                       ? `Folders: ${topic.folders.map((id) => folderName.get(id) ?? `#${id}`).join(', ')}`
                       : 'No folders: only pages that pick it'}
                     {' · '}
+                    {topic.examples?.length
+                      ? `${topic.examples.length} example page${topic.examples.length === 1 ? '' : 's'} · `
+                      : ''}
                     {topic.instructions
                       ? `${topic.instructions.length.toLocaleString('en-US')} characters`
                       : 'No instructions'}
@@ -137,6 +145,7 @@ export function AiKnowledgeSettings({
           siteId={siteId}
           topic={editing === 'new' ? null : editing}
           folders={folders}
+          pages={pages}
           onClose={() => setEditing(null)}
         />
       )}
@@ -148,17 +157,21 @@ function TopicDialog({
   siteId,
   topic,
   folders,
+  pages,
   onClose,
 }: {
   siteId: number;
   topic: AiTopicRow | null;
   folders: FolderRow[];
+  pages: FolderRow[];
   onClose: () => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(topic?.name ?? '');
   const [instructions, setInstructions] = useState(topic?.instructions ?? '');
   const [chosen, setChosen] = useState<Set<number>>(new Set(topic?.folders ?? []));
+  const [examples, setExamples] = useState<number[]>(topic?.examples ?? []);
+  const [pageSearch, setPageSearch] = useState('');
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [result, setResult] = useState<AiTopicResult | null>(null);
@@ -181,7 +194,14 @@ function TopicDialog({
   };
 
   const save = () =>
-    finish(saveAiTopic(siteId, topic?.id ?? null, { name, instructions, folders: [...chosen] }));
+    finish(
+      saveAiTopic(siteId, topic?.id ?? null, {
+        name,
+        instructions,
+        folders: [...chosen],
+        examples,
+      }),
+    );
 
   const toggle = (id: number) =>
     setChosen((current) => {
@@ -236,7 +256,7 @@ function TopicDialog({
         help="What these pages must cover, key facts, wording to use or avoid, required disclaimers."
       >
         <textarea
-          rows={12}
+          rows={8}
           maxLength={INSTRUCTIONS_MAX}
           className={FORM_INPUT}
           value={instructions}
@@ -249,7 +269,7 @@ function TopicDialog({
           {instructions.length.toLocaleString('en-US')} / {INSTRUCTIONS_MAX.toLocaleString('en-US')}
         </span>
       </FormField>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="text-sm font-medium text-slate-700">Folders</legend>
         <p className="text-xs text-slate-500">
           Pages in these folders and their sub-folders use this topic.
@@ -272,6 +292,14 @@ function TopicDialog({
           </div>
         )}
       </fieldset>
+      <ExamplePicker
+        pages={pages}
+        chosen={examples}
+        search={pageSearch}
+        onSearch={setPageSearch}
+        onChange={setExamples}
+      />
+      {fieldError('examples') && <FormError message={fieldError('examples') ?? null} />}
       {confirmDelete && (
         <p className="text-sm text-red-700">
           Pages that picked this topic go back to their folder’s topic.
@@ -281,5 +309,92 @@ function TopicDialog({
         message={result && !result.ok && !result.fieldErrors.length ? result.message : null}
       />
     </Modal>
+  );
+}
+
+/** Up to three example pages (§4.3): the chosen ones, then a search over the site's pages. */
+function ExamplePicker({
+  pages,
+  chosen,
+  search,
+  onSearch,
+  onChange,
+}: {
+  pages: FolderRow[];
+  chosen: number[];
+  search: string;
+  onSearch: (search: string) => void;
+  onChange: (chosen: number[]) => void;
+}) {
+  const byId = new Map(pages.map((page) => [page.id, page]));
+  const q = search.trim().toLowerCase();
+  const found = q
+    ? pages
+        .filter(
+          (page) =>
+            !chosen.includes(page.id) &&
+            (page.name.toLowerCase().includes(q) || page.path.toLowerCase().includes(q)),
+        )
+        .slice(0, 8)
+    : [];
+  const full = chosen.length >= EXAMPLES_MAX;
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-sm font-medium text-slate-700">Example pages</legend>
+      <p className="text-xs text-slate-500">
+        Up to {EXAMPLES_MAX} of your best pages on this topic. The AI follows their tone, depth and
+        structure; it does not copy them.
+      </p>
+      {chosen.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {chosen.map((id) => (
+            <li
+              key={id}
+              className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-sm"
+            >
+              <span className="min-w-0 flex-1 truncate">
+                {byId.get(id)?.name ?? `Page ${id}`}{' '}
+                <span className="font-mono text-xs text-slate-400">{byId.get(id)?.path}</span>
+              </span>
+              <button
+                type="button"
+                className="shrink-0 text-xs font-medium text-slate-500 hover:text-red-700"
+                aria-label={`Remove example ${byId.get(id)?.name ?? id}`}
+                onClick={() => onChange(chosen.filter((other) => other !== id))}
+              >
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        type="search"
+        aria-label="Find an example page"
+        disabled={full}
+        placeholder={full ? `${EXAMPLES_MAX} chosen` : 'Find a page by name or address…'}
+        className={`mt-2 ${FORM_INPUT}`}
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      {found.length > 0 && (
+        <ul className="mt-1 max-h-48 overflow-auto rounded-md border border-slate-200">
+          {found.map((page) => (
+            <li key={page.id}>
+              <button
+                type="button"
+                className="block w-full truncate px-2 py-1.5 text-left text-sm hover:bg-teal-50"
+                onClick={() => {
+                  onChange([...chosen, page.id]);
+                  onSearch('');
+                }}
+              >
+                {page.name} <span className="font-mono text-xs text-slate-400">{page.path}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
   );
 }

@@ -4,6 +4,7 @@ import { siteAdminAccess, siteMember, studioOnly } from '../access/roles';
 import { ADMIN_GROUPS } from './groups';
 
 export const AI_GUIDE_INSTRUCTIONS_MAX = 8000;
+export const AI_GUIDE_EXAMPLES_MAX = 3;
 
 /** Only the guide's own site's documents can be picked. */
 export const sameSite: FilterOptions = ({ data }) =>
@@ -46,6 +47,19 @@ export const AiGuides: CollectionConfig = {
       filterOptions: sameSite,
       admin: {
         description: 'Pages in these folders (and their sub-folders) use this topic automatically.',
+      },
+    },
+    {
+      name: 'examples',
+      label: 'Example pages',
+      type: 'relationship',
+      relationTo: 'pages',
+      hasMany: true,
+      maxRows: AI_GUIDE_EXAMPLES_MAX,
+      filterOptions: sameSite,
+      admin: {
+        description:
+          'Up to 3 of your best pages on this topic. The AI follows their tone, depth and structure (it does not copy them).',
       },
     },
   ],

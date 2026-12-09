@@ -595,6 +595,10 @@ export interface AiGuide {
    * Pages in these folders (and their sub-folders) use this topic automatically.
    */
   folders?: (number | Folder)[] | null;
+  /**
+   * Up to 3 of your best pages on this topic. The AI follows their tone, depth and structure (it does not copy them).
+   */
+  examples?: (number | Page)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -2488,6 +2492,7 @@ export interface AiGuidesSelect<T extends boolean = true> {
   name?: T;
   instructions?: T;
   folders?: T;
+  examples?: T;
   updatedAt?: T;
   createdAt?: T;
 }

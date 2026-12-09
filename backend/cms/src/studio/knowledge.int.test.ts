@@ -162,3 +162,93 @@ describe('the context of a request', () => {
     expect(context.blocks).toEqual([]);
   });
 });
+
+describe('example pages (§4.3)', () => {
+  let guide: number;
+  let example: number;
+  let second: number;
+
+  beforeAll(async () => {
+    const page = (name: string, slug: string, heading: string) =>
+      payload.create({
+        collection: 'pages',
+        data: {
+          site,
+          name,
+          slug,
+          template: 'insurance',
+          folder: carFolder,
+          heroSection: { heading, subheading: 'A sentence for readers about this page.' },
+        } as never,
+        draft: true,
+        overrideAccess: true,
+      });
+    example = (await page('Best example', 'best-example', 'How we explain car insurance')).id;
+    second = (await page('Another page', 'another-page', 'Another heading here')).id;
+    const result = await studioAs(payload, admin).saveAiGuide(site, null, {
+      name: 'Car examples',
+      instructions: 'Use examples.',
+      examples: [example],
+    });
+    if (!result.ok) throw new Error(result.message);
+    guide = result.doc.id;
+  });
+
+  it('a topic holds at most three, of its own site', async () => {
+    const cms = studioAs(payload, admin);
+    expect((await cms.saveAiGuide(site, guide, { examples: [1, 2, 3, 4] })).ok).toBe(false);
+    const foreign = await payload.create({
+      collection: 'pages',
+      data: { site: other, name: 'Theirs', slug: 'theirs-page', template: 'insurance' } as never,
+      draft: true,
+      overrideAccess: true,
+    });
+    expect((await cms.saveAiGuide(site, guide, { examples: [foreign.id] })).ok).toBe(false);
+  });
+
+  it('are sent as reference for a new page, as text', async () => {
+    const context = await aiContextFor(
+      studioAs(payload, editor),
+      site,
+      { guide },
+      { examples: true },
+    );
+    expect(context.used).toEqual([
+      'Site writing guide',
+      'Topic: Car examples',
+      'Example page: Best example',
+    ]);
+    const block = context.blocks.find((b) => b.kind === 'reference')!;
+    expect(block.text).toContain('## How we explain car insurance');
+    expect(block.text).not.toContain('best-example');
+  });
+
+  it('go with the AI tab but not ✨, and a page is no example of itself', async () => {
+    const cms = studioAs(payload, editor);
+    await payload.update({
+      collection: 'pages',
+      id: second,
+      data: { aiGuide: guide } as never,
+      draft: true,
+      overrideAccess: true,
+    });
+    const tab = await aiContextForDoc(cms, { collection: 'pages', id: second }, { examples: true });
+    expect(tab?.used).toContain('Example page: Best example');
+    const assist = await aiContextForDoc(cms, { collection: 'pages', id: second });
+    expect(assist?.used).not.toContain('Example page: Best example');
+
+    await payload.update({
+      collection: 'pages',
+      id: example,
+      data: { aiGuide: guide } as never,
+      draft: true,
+      overrideAccess: true,
+    });
+    const self = await aiContextForDoc(
+      cms,
+      { collection: 'pages', id: example },
+      { examples: true },
+    );
+    expect(self?.used).toEqual(['Site writing guide', 'Topic: Car examples']);
+  });
+});

@@ -53,14 +53,24 @@ async function newPageContext(
   guide: number | null | undefined,
 ): Promise<AiContext | undefined> {
   if (!positive(siteId)) return undefined;
-  return aiContextFor(cms, siteId, { guide: guide ?? null, folder: null }).catch((error) => {
+  return aiContextFor(
+    cms,
+    siteId,
+    { guide: guide ?? null, folder: null },
+    { examples: true },
+  ).catch((error) => {
     console.error('[studio ai] knowledge', error);
     return undefined;
   });
 }
 
-async function docContext(cms: StudioCms, doc: DocInput): Promise<AiContext | undefined> {
-  return aiContextForDoc(cms, doc).catch((error) => {
+/** ✨ gets the guides; the AI tab also the topic's example pages (§4.3). */
+async function docContext(
+  cms: StudioCms,
+  doc: DocInput,
+  examples: boolean,
+): Promise<AiContext | undefined> {
+  return aiContextForDoc(cms, doc, { examples }).catch((error) => {
     console.error('[studio ai] knowledge', error);
     return undefined;
   });
@@ -167,7 +177,7 @@ export async function assistTextWithAi(
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkAssist(request);
   if (!checked.ok) return checked;
-  const context = await docContext(cms, doc);
+  const context = await docContext(cms, doc, false);
   const provider = aiProvider();
   try {
     const answer = await provider.assistText(checked.value, context);
@@ -197,7 +207,7 @@ export async function editPageWithAi(
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
-  const context = await docContext(cms, doc);
+  const context = await docContext(cms, doc, true);
   const provider = aiProvider();
   try {
     const answer = await provider.editPage(checked.value, context);

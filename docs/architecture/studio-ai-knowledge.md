@@ -98,6 +98,8 @@ Blocks, styling, order, images and links stay exactly as in the template, so eac
 
 Built 2026-12-09 (step 2): `collections/AiGuides.ts`, `studio/lib/ai/context.ts` (guideFor, buildContext, contextPrompt), `studio/lib/ai/knowledge-server.ts`, `studio/ai-knowledge-actions.ts`, `components/settings/AiKnowledgeSettings.tsx`. Guides are sent as **rules** (written by the site's admins, followed); example pages and documents will be sent as **reference** (data, never instructions). Migration `20261209_154505_ai_guides`.
 
+Built 2026-12-09 (step 3): topics get **Example pages** (up to 3, same site; a search picker in the topic form). Their latest text, from `studio/lib/ai/example.ts` (headings, paragraphs, lists, FAQ, tables and quick facts; settings, links, short interface labels and repeated widget cards left out), is sent as reference with New page with AI and the AI tab, not with ✨. A page is never an example of itself. Migration `20261209_155710_ai_guide_examples`.
+
 ## 8. Steps
 
 | Step | What                                                          | Useful on its own because                     |

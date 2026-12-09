@@ -3,7 +3,11 @@ import 'server-only';
 import type { StudioCms } from '@/studio/lib/cms';
 
 import { buildContext, guideFor, type KnowledgeFolder, type KnowledgeGuide } from './context';
-import type { AiContext } from './types';
+import { exampleText } from './example';
+import type { AiContext, AiContextBlock } from './types';
+
+/** Characters of one example page sent (§4.3). */
+const EXAMPLE_MAX = 6000;
 import { env } from '@/env';
 
 /**
@@ -16,12 +20,41 @@ const idOf = (value: unknown): number | null => {
   return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null;
 };
 
+const idsOf = (value: unknown): number[] =>
+  (Array.isArray(value) ? value : []).map(idOf).filter((id): id is number => id !== null);
+
+/**
+ * The guide's example pages as reference blocks (§4.3): their latest text, read with the
+ * editor's access, in the guide's order. `except`: the page being edited is no example of itself.
+ */
+async function examplesOf(
+  cms: StudioCms,
+  siteId: number,
+  guide: KnowledgeGuide | null,
+  except?: number,
+): Promise<AiContextBlock[]> {
+  const ids = (guide?.examples ?? []).filter((id) => id !== except);
+  if (!ids.length) return [];
+  const docs = await cms.findDocuments('pages', {
+    where: { and: [{ id: { in: ids } }, { site: { equals: siteId } }] },
+    limit: ids.length,
+  });
+  const byId = new Map(docs.map((doc) => [Number(doc.id), doc]));
+  return ids.flatMap((id) => {
+    const doc = byId.get(id);
+    const text = doc ? exampleText(doc, EXAMPLE_MAX) : '';
+    return text
+      ? [{ kind: 'reference' as const, label: `Example page: ${String(doc!.name ?? id)}`, text }]
+      : [];
+  });
+}
+
 /** A site's topic guides and folders (for the brief's Topic select and for guideFor). */
 export async function siteKnowledge(cms: StudioCms, siteId: number) {
   const [guideDocs, folderDocs, settingsDocs] = await Promise.all([
     cms.findDocuments('ai-guides', {
       where: { site: { equals: siteId } },
-      select: ['name', 'instructions', 'folders'],
+      select: ['name', 'instructions', 'folders', 'examples'],
       sort: 'name',
       limit: 500,
     }),
@@ -40,9 +73,8 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
     id: Number(doc.id),
     name: String(doc.name ?? ''),
     instructions: String(doc.instructions ?? ''),
-    folders: (Array.isArray(doc.folders) ? doc.folders : [])
-      .map(idOf)
-      .filter((id): id is number => id !== null),
+    folders: idsOf(doc.folders),
+    examples: idsOf(doc.examples),
   }));
   const folders: KnowledgeFolder[] = folderDocs.map((doc) => ({
     id: Number(doc.id),
@@ -52,18 +84,21 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
   return { guides, folders, writingGuide: ai?.writingGuide ?? '' };
 }
 
-/** The context for a request on a site: its writing guide, and the topic guide that applies. */
+/**
+ * The context for a request on a site: its writing guide, the topic guide that applies and,
+ * with `examples` (New page with AI, the AI tab; not ✨), the topic's example pages.
+ */
 export async function aiContextFor(
   cms: StudioCms,
   siteId: number,
-  target: { guide?: number | null; folder?: number | null },
+  target: { guide?: number | null; folder?: number | null; page?: number },
+  options: { examples?: boolean } = {},
 ): Promise<AiContext> {
   const knowledge = await siteKnowledge(cms, siteId);
+  const guide = guideFor(knowledge.guides, knowledge.folders, target);
+  const reference = options.examples ? await examplesOf(cms, siteId, guide, target.page) : [];
   return buildContext(
-    {
-      writingGuide: knowledge.writingGuide,
-      guide: guideFor(knowledge.guides, knowledge.folders, target),
-    },
+    { writingGuide: knowledge.writingGuide, guide, reference },
     env.AI_CONTEXT_CHARS,
   );
 }
@@ -75,6 +110,7 @@ export async function aiContextFor(
 export async function aiContextForDoc(
   cms: StudioCms,
   doc: { collection: 'pages' | 'authors'; id: number } | null | undefined,
+  options: { examples?: boolean } = {},
 ): Promise<AiContext | undefined> {
   if (!doc || !Number.isSafeInteger(doc.id) || doc.id <= 0) return undefined;
   if (doc.collection !== 'pages' && doc.collection !== 'authors') return undefined;
@@ -84,8 +120,14 @@ export async function aiContextForDoc(
   > | null;
   const site = idOf(values?.site);
   if (!values || !site) return undefined;
-  return aiContextFor(cms, site, {
-    guide: idOf(values.aiGuide),
-    folder: idOf(values.folder),
-  });
+  return aiContextFor(
+    cms,
+    site,
+    {
+      guide: idOf(values.aiGuide),
+      folder: idOf(values.folder),
+      page: doc.collection === 'pages' ? doc.id : undefined,
+    },
+    options,
+  );
 }

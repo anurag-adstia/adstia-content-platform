@@ -82,13 +82,22 @@ export async function SettingsPage(props: AdminViewServerProps) {
       })()
     ) : section === 'ai' ? (
       await (async () => {
-        const [knowledge, folders] = await Promise.all([
+        const [knowledge, folders, pages] = await Promise.all([
           siteKnowledge(cms, site.id),
           cms.findDocuments('folders', {
             where: { site: { equals: site.id } },
             select: ['name', 'path'],
             sort: 'path',
             limit: 1000,
+          }),
+          // Example pages (§4.3): the article pages AI writes.
+          cms.findDocuments('pages', {
+            where: {
+              and: [{ site: { equals: site.id } }, { template: { in: ['insurance', 'carrier'] } }],
+            },
+            select: ['name', 'path'],
+            sort: 'name',
+            limit: 2000,
           }),
         ]);
         return (
@@ -101,6 +110,11 @@ export async function SettingsPage(props: AdminViewServerProps) {
               id: Number(folder.id),
               name: String(folder.name),
               path: String(folder.path ?? ''),
+            }))}
+            pages={pages.map((page) => ({
+              id: Number(page.id),
+              name: String(page.name ?? ''),
+              path: String(page.path ?? ''),
             }))}
           />
         );
