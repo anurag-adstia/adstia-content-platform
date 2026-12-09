@@ -2,6 +2,8 @@ import { contextPrompt } from './context';
 import { sectionContentOf } from './edit';
 import { checkPlan } from './input';
 import {
+  AI_QUESTION_ROUNDS,
+  AI_QUESTIONS_MAX,
   AI_SECTION_KINDS,
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
@@ -72,6 +74,15 @@ const sectionContentSchema = object({
   ),
   quickFacts: nullable(object({ title: string, items: strings })),
   cta: nullable(object({ heading: string, subheading: string })),
+  cards: nullable({ type: 'array', items: object({ title: string, text: string, icon: string }) }),
+  accordion: nullable({ type: 'array', items: object({ title: string, text: string }) }),
+  barChart: nullable(
+    object({
+      title: string,
+      bars: { type: 'array', items: object({ label: string, value: string }) },
+      footnote: string,
+    }),
+  ),
 });
 
 export const SCHEMAS = {
@@ -91,6 +102,7 @@ export const SCHEMAS = {
   fill: object({ texts: { type: 'array', items: object({ id: string, text: string }) } }),
   edit: object({
     note: string,
+    questions: { type: 'array', items: string },
     changes: {
       type: 'array',
       items: object({
@@ -115,11 +127,22 @@ const SYSTEM = [
   'Answer with JSON only, exactly in the requested schema.',
 ].join(' ');
 
+/** How structure inside a section's paragraphs is written; build.ts turns it into real lists. */
+const STRUCTURE = [
+  'Inside "paragraphs": a list item is its own paragraph starting with "- " (bullets) or "1. ",',
+  '"2. " and so on (numbered lists), and a sub-heading inside the section is its own paragraph',
+  'starting with "### ".',
+].join(' ');
+
 const KINDS = [
   'Section kinds: "text" (paragraphs only), "faq" (paragraphs plus 3–6 questions with answers),',
   '"table" (paragraphs plus a table: title, header cells, rows with one cell per header cell),',
   '"quickFacts" (paragraphs plus a titled list of 3–6 short facts),',
-  '"cta" (one short paragraph plus a call to action: heading and subheading).',
+  '"cta" (one short paragraph plus a call to action: heading and subheading),',
+  '"cards" (paragraphs plus 2–8 cards, each a short title, one or two sentences and an icon idea),',
+  '"accordion" (paragraphs plus items that open and close, each a title and its text),',
+  '"barChart" (paragraphs plus a horizontal bar chart: title, bars with a label and a value such',
+  'as "$2,400" or "40%", and a footnote).',
 ].join(' ');
 
 const briefText = (brief: AiPageBrief) =>
@@ -151,6 +174,7 @@ export function writePrompt(brief: AiPageBrief, plan: AiPagePlan): string {
     `Return exactly ${sections.length} sections, in the same order. For each, 2–4 paragraphs`,
     '(one for "cta"), and only the part its kind needs; set the other parts to null.',
     KINDS,
+    STRUCTURE,
   ].join('\n');
 }
 
@@ -169,7 +193,10 @@ export function assistPrompt(request: AiAssistRequest): string {
     ACTIONS[request.action],
     request.action === 'tone' && request.tone ? `Tone: ${request.tone}.` : '',
     `Field: "${field.label}" at ${request.place || 'the page'}.`,
-    field.multiline ? 'It may hold a few sentences.' : 'It is one line: no line breaks.',
+    field.multiline
+      ? 'It may hold a few sentences.'
+      : 'It is one line (a name, title, heading or label): no line breaks, and no disclaimers, ' +
+        'caveats or notes added to it.',
     field.maxLength ? `At most ${field.maxLength} characters.` : '',
     `Page: ${JSON.stringify(request.page)}`,
     `Current text: ${JSON.stringify(request.text)}`,
@@ -177,6 +204,83 @@ export function assistPrompt(request: AiAssistRequest): string {
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+/** May the AI ask (step 2), and what was asked and answered already. */
+function questionLines(request: AiPageEditRequest): string[] {
+  const turns = request.conversation ?? [];
+  const asked = turns.filter((turn) => turn.from === 'ai').length;
+  const history = turns.length
+    ? [
+        'Earlier in this conversation (do not ask again what was answered):',
+        ...turns.map(
+          (turn) => `${turn.from === 'ai' ? 'You asked' : 'The editor answered'}: ${turn.text}`,
+        ),
+      ]
+    : [];
+  return [
+    ...history,
+    asked < AI_QUESTION_ROUNDS
+      ? `If you cannot do this well without more information (the instruction is unclear, or the ` +
+        `reference material and the page disagree), put up to ${AI_QUESTIONS_MAX} short questions ` +
+        'in "questions" and leave "changes" empty. Ask only what you need; otherwise "questions" is empty.'
+      : 'Do not ask questions now: "questions" must be empty. Where something is unclear, do your ' +
+        'best and say what you assumed in "note".',
+  ];
+}
+
+/** Word for word from the attached file (studio-ai-attachments.md §5). */
+function exactPrompt(request: AiPageEditRequest, exact: NonNullable<AiPageEditRequest['exact']>) {
+  return [
+    `Editor's instruction: ${request.instruction}`,
+    `Page: ${JSON.stringify(request.page)}`,
+    `Lay out the text of the attached file below (${exact.pages}, part ${exact.part} of ` +
+      `${exact.parts}) on the page as new article sections, word for word.`,
+    'Copy every heading, sentence, list item and table cell exactly as the file has it. Do not',
+    'reword, shorten, summarise, merge, correct, translate or add anything: no disclaimers, no',
+    "introductions, no calls to action. Keep the file's order and include all of its text, except",
+    'page headers, footers and page numbers.',
+    "Use the file's own headings as section headings, copied exactly. Where text has no heading,",
+    'use the first words of its first sentence, exactly. A section holds at most 40 paragraphs.',
+    "Keep the file's structure: a top-level heading (H2) starts a section; a smaller heading (H3)",
+    'under it stays inside that section as a sub-heading, except where the section is an accordion.',
+    'Leave out labels that only describe the file\'s layout, such as "H1:", "H2:" and "H3:"',
+    'before headings, the format key, and table header rows of cards or graphs.',
+    STRUCTURE,
+    'Keep every bullet and number of a list as a list, never as plain paragraphs.',
+    'A new section is {"kind":"section","sectionKind","heading","content"} with id and text null.',
+    ...(request.texts.length
+      ? [
+          `Page texts you may set: ${JSON.stringify(
+            request.texts.map(({ id, label, place, maxLength }) => ({
+              id,
+              label,
+              place,
+              maxLength,
+            })),
+          )}`,
+          'Set one only where the file gives its exact text, as {"kind":"text","id","text"} with',
+          'the other fields null: "Meta Title" from a title tag or SEO title, "Meta Description"',
+          'from a meta description, the hero "Heading" from the H1, and the hero "Subheading" from',
+          'the paragraph right under the H1. Copy it exactly, even when longer than maxLength. Text',
+          'used this way is not laid out again as a section; the page setup itself (slugs, field',
+          'names) is never laid out.',
+        ]
+      : ["Change none of the page's own texts."]),
+    'The file may mark how a part is shown, after its heading or in a format key: [CARDS] means a',
+    '"cards" section (each card\'s title, text and icon idea copied from the file), [ACCORDION] an',
+    '"accordion" section (each sub-heading is an item\'s title, the text under it the item\'s',
+    'text), [GRAPH] a "barChart" section (the graph title as its title, each bar\'s label and value',
+    'as written, the disclaimer under it as the footnote). Follow every marker, and never copy the',
+    'marker itself or the format key into the page.',
+    'Elsewhere use "text" for paragraphs and lists (one paragraph per list item), "faq" where the',
+    'file has questions with answers (each copied exactly, no paragraphs needed), "table" where it',
+    'has a table (cells copied exactly), "quickFacts" for a short titled list. Never use "cta".',
+    "An intro sentence before cards, an accordion or a graph is the section's paragraph.",
+    "Follow the editor's instruction only for which text to use and how to group it; the words",
+    'stay the file\'s. Put anything the editor should know in "note" (empty when nothing).',
+    ...(exact.part === 1 ? questionLines(request) : ['"questions" must be empty.']),
+  ].join('\n');
 }
 
 export function editPrompt(request: AiPageEditRequest): string {
@@ -189,6 +293,7 @@ export function editPrompt(request: AiPageEditRequest): string {
     ...(heading ? { heading } : {}),
     ...(maxLength ? { maxLength } : {}),
   }));
+  if (request.exact) return exactPrompt(request, request.exact);
   return [
     `Instruction: ${request.instruction}`,
     `Scope: ${request.scope}. Page: ${JSON.stringify(request.page)}`,
@@ -198,10 +303,13 @@ export function editPrompt(request: AiPageEditRequest): string {
     'each text within its maxLength, and headings short.',
     request.canAddSections
       ? 'A new article section is {"kind":"section","sectionKind","heading","content"} with id and text null. ' +
-        KINDS
+        KINDS +
+        ' ' +
+        STRUCTURE
       : 'New sections cannot be added here: only text changes.',
     'Change only what the instruction asks for. Put anything the editor should know in "note"',
     '(empty when there is nothing to say).',
+    ...questionLines(request),
   ].join('\n');
 }
 
@@ -412,6 +520,9 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
           return {
             changes,
             ...(typeof answer.note === 'string' && answer.note ? { note: answer.note } : {}),
+            ...(Array.isArray(answer.questions)
+              ? { questions: answer.questions.filter((q): q is string => typeof q === 'string') }
+              : {}),
           };
         },
         context,

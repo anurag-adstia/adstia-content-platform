@@ -338,7 +338,7 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 
 ### 24.1 Bar on the selected block (preview)
 
-- **Where:** the selected block in the preview carries a bar in place of its name: **‹** (select the parent; its tooltip names it), the block's name, **↑ ↓** (move), **duplicate**, and **⋯** with Copy, Paste after, Save as section… and Delete. The bar sits above the block, or inside its top when there is no room. It stays at the top of the window while a tall block scrolls under it, and hides when the block is out of view. The menu opens above the bar when there is no room below.
+- **Where:** the selected block in the preview carries a bar in place of its name: **‹** (select the parent; its tooltip names it), the block's name, **✨ AI** (the AI chat for that block, studio-ai.md §9; shown when AI is on), **↑ ↓** (move), **duplicate**, and **⋯** with Copy, Paste after, Save as section… and Delete. The bar sits above the block, or inside its top when there is no room. It stays at the top of the window while a tall block scrolls under it, and hides when the block is out of view. The menu opens above the bar when there is no room below.
 - **Same rules as the row's ⋯ menu:** `blockTools()` (`lib/blockTools.ts`) works out what is offered for the selected path. A greyed-out button gives its reason in a tooltip ("Already first", "Nothing copied yet.", "At most 4 rows").
   - **List rows** (blocks, Section groups) get all of it. Save is offered for blocks and rows of top-level lists, as in §19.2.
   - **Blocks in rich text** move among the text and have no Paste, since blocks are pasted into lists.
@@ -382,6 +382,7 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
   - `appearance: 'buttons'`, plus an optional `emptyLabel`, on a select.
 
   Payload's own form (Edit as form) ignores them and keeps its dropdowns. The column choices are labelled Auto, 1, 2, 3, 4. Code: `lib/layoutStyle.ts` (parts and header summary), `ButtonsEditor` in `fields.tsx`, `LayoutStyleSection` in `FieldsPanel.tsx`.
+
 - **No data changes:** no migration.
 
 ## 28. Page Section layout and fields the site ignored (B4 built 2026-12-09)

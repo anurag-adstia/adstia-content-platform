@@ -43,6 +43,9 @@ const shape = (doc: Record<string, unknown>) =>
       'title',
       'customHeading',
       'customSubheading',
+      'label',
+      'footnote',
+      'Title',
     ].includes(key)
       ? undefined
       : value,

@@ -1,7 +1,9 @@
 import { bare, clip, fixGrammar, mockAssist, mockSection, titleCase } from './mock';
 import {
   AI_TONES,
+  FORMAT_MARKER,
   type AiAssistAction,
+  type AiContext,
   type AiEditText,
   type AiPageBrief,
   type AiPageEdit,
@@ -48,7 +50,25 @@ const fieldName = (text: AiEditText) =>
       : text.label;
 
 export function mockEdit(request: AiPageEditRequest): AiPageEdit {
-  const ask = request.instruction.toLowerCase();
+  const turns = request.conversation ?? [];
+  // A vague instruction gets a question first (step 2), so the flow can be tried without AI.
+  if (
+    !turns.length &&
+    /^(improve|update|change|edit|fix|rewrite)( (it|this|the page|this page))?[.!]?$/i.test(
+      request.instruction.trim(),
+    )
+  ) {
+    return {
+      changes: [],
+      questions: [
+        'Which part should change: the headings, the text, or a new section?',
+        'Who is the page for, and what should they do after reading it?',
+      ],
+    };
+  }
+  const ask = [request.instruction, ...turns.filter((t) => t.from === 'editor').map((t) => t.text)]
+    .join(' ')
+    .toLowerCase();
   const { page, texts } = request;
   const changes: AiPageEditChange[] = [];
   const notes = new Set<string>();
@@ -101,6 +121,10 @@ export function mockEdit(request: AiPageEditRequest): AiPageEdit {
   if (/call to action|\bcta\b|get quotes/.test(ask)) addSection('cta', 'Compare Quotes Today');
   if (/\btable\b|compar/.test(ask)) addSection('table', `${topic}: Costs Compared`);
   if (/quick facts|key facts/.test(ask)) addSection('quickFacts', 'Key Facts at a Glance');
+  if (/\bcards?\b/.test(ask)) addSection('cards', 'What to Know');
+  if (/accordion/.test(ask)) addSection('accordion', 'Common Questions');
+  if (/\b(?:bar )?(?:chart|graph)\b/.test(ask))
+    addSection('barChart', `${topic}: Costs at a Glance`);
   const about = /section (?:about|on) (.+)$/i.exec(request.instruction.trim());
   if (about) addSection('text', titleCase(bare(about[1]!)));
 
@@ -134,4 +158,34 @@ export function mockEdit(request: AiPageEditRequest): AiPageEdit {
 
   if (changes.length === 0 && notes.size === 0) notes.add(UNDERSTOOD);
   return { changes, ...(notes.size ? { note: [...notes].join(' ') } : {}) };
+}
+
+/**
+ * Word for word from a file (studio-ai-attachments.md §5), without AI: the file part's lines
+ * as text sections of up to 10 paragraphs, each headed by its first line when that is short.
+ */
+export function mockExact(context: AiContext | undefined): AiPageEdit {
+  const text = context?.blocks.find((block) => block.kind === 'reference')?.text ?? '';
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const changes: AiPageEditChange[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const first = lines[index]!;
+    const titled = first.length <= 80 && !/[.!?:]$/.test(first);
+    const heading = (titled ? first : first.split(' ').slice(0, 6).join(' '))
+      .replace(FORMAT_MARKER, ' ')
+      .trim();
+    const start = titled ? index + 1 : index;
+    const paragraphs = lines.slice(start, start + 10);
+    index = start + Math.max(paragraphs.length, 1);
+    changes.push({
+      kind: 'section',
+      section: { kind: 'text', heading },
+      content: { paragraphs: paragraphs.length ? paragraphs : [first] },
+    });
+  }
+  return { changes: changes.slice(0, 30) };
 }

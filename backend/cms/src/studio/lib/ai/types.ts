@@ -15,7 +15,16 @@ export const AI_TONES = ['Friendly', 'Expert', 'Plain and simple', 'Persuasive']
 export type AiTone = (typeof AI_TONES)[number];
 
 /** What a section of a planned page is; decides the block embedded in its text (§4). */
-export const AI_SECTION_KINDS = ['text', 'faq', 'table', 'quickFacts', 'cta'] as const;
+export const AI_SECTION_KINDS = [
+  'text',
+  'faq',
+  'table',
+  'quickFacts',
+  'cta',
+  'cards',
+  'accordion',
+  'barChart',
+] as const;
 export type AiSectionKind = (typeof AI_SECTION_KINDS)[number];
 
 export const AI_SECTION_KIND_LABELS: Record<AiSectionKind, string> = {
@@ -24,7 +33,29 @@ export const AI_SECTION_KIND_LABELS: Record<AiSectionKind, string> = {
   table: 'Table',
   quickFacts: 'Quick facts',
   cta: 'Call to action',
+  cards: 'Cards',
+  accordion: 'Accordion',
+  barChart: 'Bar chart',
 };
+
+/**
+ * Format markers a brief may put after a heading ("Key facts [CARDS]"): the section kind it
+ * asks for. Never part of the heading itself.
+ */
+export const AI_FORMAT_MARKERS: Record<string, AiSectionKind> = {
+  CARDS: 'cards',
+  ACCORDION: 'accordion',
+  GRAPH: 'barChart',
+};
+export const FORMAT_MARKER = /\s*\[(?:CARDS|ACCORDION|GRAPH)\]\s*/gi;
+
+/** The number a bar is drawn at: "$2,400" → 2400, "40%" → 40; null when there is none. */
+export function barNumber(value: string): number | null {
+  const match = /-?\d[\d,]*(?:\.\d+)?/.exec(value);
+  if (!match) return null;
+  const number = Number(match[0].replace(/,/g, ''));
+  return Number.isFinite(number) ? number : null;
+}
 
 /** What the editor asks for. */
 export interface AiPageBrief {
@@ -65,6 +96,11 @@ export interface AiSectionContent {
   table?: { title: string; header: string[]; rows: string[][] };
   quickFacts?: { title: string; items: string[] };
   cta?: { heading: string; subheading: string };
+  /** Illustrated cards; `icon` is an idea for the editor (icons are images, picked by hand). */
+  cards?: { title: string; text: string; icon: string }[];
+  accordion?: { title: string; text: string }[];
+  /** A horizontal bar chart; `value` as written ("$2,400"), its number is what is drawn. */
+  barChart?: { title: string; bars: { label: string; value: string }[]; footnote: string };
 }
 
 export interface AiPageContent {
@@ -137,20 +173,65 @@ export interface AiPageEditRequest {
   texts: AiEditText[];
   /** Whether new article sections can be added here. */
   canAddSections: boolean;
+  /**
+   * The questions the AI asked about this instruction and the editor's answers, oldest first
+   * (studio-ai-attachments.md §4, step 2). Kept in the tab only.
+   */
+  conversation?: AiTurn[];
+  /**
+   * Set by the server only: lay the attached file's text out word for word as new sections
+   * (§5), part `part` of `parts`; the page's own texts are not sent.
+   */
+  exact?: { part: number; parts: number; pages: string };
 }
 
+/** How a word-for-word layout compares with its file. */
+export interface AiExactSummary {
+  /** Pieces (headings, paragraphs, cells…) found in the file, of all proposed. */
+  matched: number;
+  total: number;
+  /** How much of the file's text (or of the pages asked for) the proposal holds, 0–1. */
+  coverage: number;
+  /** Requests it took. */
+  parts: number;
+  /** The file's lines nowhere in the proposal (at most 12), to check what was left out. */
+  unused?: string[];
+}
+
+/** One message of an AI tab conversation. */
+export interface AiTurn {
+  from: 'ai' | 'editor';
+  text: string;
+}
+
+/** Question rounds per instruction; after them the AI must do its best. */
+export const AI_QUESTION_ROUNDS = 2;
+export const AI_QUESTIONS_MAX = 3;
+
 export type AiPageEditChange =
-  | { kind: 'text'; id: string; text: string }
+  | {
+      kind: 'text';
+      id: string;
+      text: string;
+      /** Word for word from a file: the text when it is not found in it. */
+      notInFile?: string[];
+    }
   | {
       kind: 'section';
       section: { kind: AiSectionKind; heading: string };
       content: Omit<AiSectionContent, 'id'>;
+      /** Word for word from a file: the pieces not found in it (studio-ai-attachments.md §5). */
+      notInFile?: string[];
     };
 
 export interface AiPageEdit {
   changes: AiPageEditChange[];
   /** Anything the AI wants the editor to know (shown above the changes). */
   note?: string;
+  /** Word for word from a file: how the answer compares with the file (§5). */
+  exact?: AiExactSummary;
+  /** Questions to answer first, instead of changes, when the AI is unsure. */
+  questions?: string[];
 }
 
 /**

@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { mockPlan } from './mock';
-import { AiFailure, openRouterProvider, parseAnswer, SCHEMAS } from './openrouter';
+import {
+  AiFailure,
+  assistPrompt,
+  editPrompt,
+  openRouterProvider,
+  parseAnswer,
+  SCHEMAS,
+} from './openrouter';
 import type { AiPageBrief, AiPageEditRequest } from './types';
 
 const BRIEF: AiPageBrief = {
@@ -210,5 +217,56 @@ describe('the OpenRouter provider', () => {
     expect(parseAnswer('```json\n{"a":1}\n```')).toEqual({ a: 1 });
     expect(parseAnswer('oops')).toBeUndefined();
     expect(parseAnswer(null)).toBeUndefined();
+  });
+});
+
+describe('assistPrompt', () => {
+  const request = (multiline: boolean) =>
+    assistPrompt({
+      action: 'rewrite',
+      text: 'Pet deductibles guide',
+      field: { name: 'name', label: 'Name', multiline },
+      place: 'Page',
+      page: { name: 'Pet deductibles guide', type: 'insurance', heading: '', description: '' },
+    });
+
+  it('keeps disclaimers out of one-line fields, not out of text', () => {
+    expect(request(false)).toMatch(/one line .*no disclaimers/);
+    expect(request(true)).not.toMatch(/disclaimers/);
+  });
+});
+
+describe('editPrompt and questions', () => {
+  const request: AiPageEditRequest = {
+    instruction: 'Improve it',
+    scope: 'Whole page',
+    page: { name: 'P', type: 'insurance', heading: '', description: '' },
+    texts: [],
+    canAddSections: true,
+  };
+
+  it('lets the AI ask, then tells it what was answered, then stops it asking', () => {
+    expect(editPrompt(request)).toMatch(/up to 3 short questions in "questions"/);
+    const once = editPrompt({
+      ...request,
+      conversation: [
+        { from: 'ai', text: 'Which part?' },
+        { from: 'editor', text: 'The FAQ' },
+      ],
+    });
+    expect(once).toContain('You asked: Which part?');
+    expect(once).toContain('The editor answered: The FAQ');
+    expect(once).toMatch(/up to 3 short questions/);
+    const twice = editPrompt({
+      ...request,
+      conversation: [
+        { from: 'ai', text: 'a?' },
+        { from: 'editor', text: 'b' },
+        { from: 'ai', text: 'c?' },
+        { from: 'editor', text: 'd' },
+      ],
+    });
+    expect(twice).toMatch(/Do not ask questions now/);
+    expect(SCHEMAS.edit).toMatchObject({ required: expect.arrayContaining(['questions']) });
   });
 });

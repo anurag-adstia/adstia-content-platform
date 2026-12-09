@@ -14,7 +14,7 @@ import {
   withHeadingText,
 } from './edit';
 import { mockEdit } from './mock-edit';
-import type { AiPageEditRequest } from './types';
+import { barNumber, type AiPageEditRequest } from './types';
 
 const heading = (...children: Record<string, unknown>[]) => ({
   type: 'heading',
@@ -122,7 +122,35 @@ describe('where new sections go', () => {
       at: 1,
     });
     expect(sectionPlaceOf(DOC, 'heroSection')).toMatchObject({ at: 2, after: null });
-    expect(sectionPlaceOf({}, null)).toEqual({ kind: 'new-group' });
+    expect(sectionPlaceOf({}, null)).toEqual({ kind: 'new-group', groupsPath: 'contentSections' });
+  });
+
+  it('on a page with sections, in its Article body (the old groups are hidden there)', () => {
+    const withBody = {
+      ...DOC,
+      body: [
+        { blockType: 'hero' },
+        { blockType: 'articleBody', groups: [{ contentSection: [{ id: 'a' }, { id: 'b' }] }] },
+      ],
+    };
+    expect(sectionPlaceOf(withBody, null)).toEqual({
+      kind: 'list',
+      listPath: 'body.1.groups.0.contentSection',
+      at: 2,
+      after: null,
+    });
+    expect(sectionPlaceOf(withBody, 'body.1.groups.0.contentSection.0.content#x')).toMatchObject({
+      listPath: 'body.1.groups.0.contentSection',
+      at: 1,
+      after: 'the selected section',
+    });
+    // The old groups' paths do not count there.
+    expect(sectionPlaceOf(withBody, 'contentSections.0.contentSection.0')).toMatchObject({ at: 2 });
+    expect(sectionPlaceOf({ body: [{ blockType: 'articleBody', groups: [] }] }, null)).toEqual({
+      kind: 'new-group',
+      groupsPath: 'body.0.groups',
+    });
+    expect(sectionPlaceOf({ body: [{ blockType: 'hero' }] }, null)).toEqual({ kind: 'none' });
   });
 });
 
@@ -182,6 +210,81 @@ describe('the server’s checks', () => {
   });
 });
 
+describe('cards, accordions and bar charts', () => {
+  it("keeps their parts, without the file's format marker in the heading", () => {
+    const { changes } = tidyEdit(
+      {
+        changes: [
+          {
+            kind: 'section',
+            section: { kind: 'cards', heading: 'Key facts [CARDS]' },
+            content: {
+              paragraphs: ['Here are the basics.'],
+              cards: [
+                { title: 'Usually one accident', text: 'First accident only.', icon: 'Number one' },
+                { title: '', text: '', icon: 'Empty' },
+              ],
+            },
+          },
+          {
+            kind: 'section',
+            section: { kind: 'accordion', heading: 'Frequently asked questions [ACCORDION]' },
+            content: {
+              paragraphs: [],
+              accordion: [{ title: 'Does it transfer?', text: 'No.' }, { title: 'No text' }],
+            },
+          },
+          {
+            kind: 'section',
+            section: { kind: 'barChart', heading: 'Example [graph]' },
+            content: {
+              paragraphs: [],
+              barChart: {
+                title: 'Example yearly premium',
+                bars: [
+                  { label: 'Before the accident', value: '$2,000' },
+                  { label: 'No number', value: 'n/a' },
+                ],
+                footnote: 'Not a quote.',
+              },
+            },
+          },
+        ],
+      },
+      REQUEST,
+    );
+    expect(changes.map((change) => change.kind === 'section' && change.section)).toEqual([
+      { kind: 'cards', heading: 'Key facts' },
+      { kind: 'accordion', heading: 'Frequently asked questions' },
+      { kind: 'barChart', heading: 'Example' },
+    ]);
+    expect(changes.map((change) => change.kind === 'section' && change.content)).toEqual([
+      {
+        paragraphs: ['Here are the basics.'],
+        cards: [
+          { title: 'Usually one accident', text: 'First accident only.', icon: 'Number one' },
+        ],
+      },
+      { paragraphs: [], accordion: [{ title: 'Does it transfer?', text: 'No.' }] },
+      {
+        paragraphs: [],
+        barChart: {
+          title: 'Example yearly premium',
+          bars: [{ label: 'Before the accident', value: '$2,000' }],
+          footnote: 'Not a quote.',
+        },
+      },
+    ]);
+  });
+
+  it("draws a bar at the value's number", () => {
+    expect(barNumber('$2,400')).toBe(2400);
+    expect(barNumber('40%')).toBe(40);
+    expect(barNumber('1.5 years')).toBe(1.5);
+    expect(barNumber('n/a')).toBeNull();
+  });
+});
+
 describe('applying', () => {
   it('applies chosen changes, leaves texts edited since alone, places sections', () => {
     const { targets } = collectTexts(SCHEMA, DOC, null, 'pages');
@@ -230,5 +333,51 @@ describe('the sample AI tab', () => {
     expect(mockEdit({ ...REQUEST, instruction: 'Add an FAQ', canAddSections: false }).note).toMatch(
       /cannot be added/,
     );
+  });
+});
+
+describe('questions (step 2)', () => {
+  const asked = { from: 'ai' as const, text: 'Which section?' };
+  const answered = { from: 'editor' as const, text: 'The FAQ.' };
+
+  it('checks the conversation sent', () => {
+    const base = { ...REQUEST, texts: [] };
+    expect(checkEdit({ ...base, conversation: [asked, answered] })).toMatchObject({
+      ok: true,
+      value: { conversation: [asked, answered] },
+    });
+    expect(checkEdit(base)).toMatchObject({ ok: true });
+    expect((checkEdit(base) as { value: object }).value).not.toHaveProperty('conversation');
+    expect(checkEdit({ ...base, conversation: [{ from: 'system', text: 'x' }] }).ok).toBe(false);
+    expect(checkEdit({ ...base, conversation: [{ from: 'ai', text: '' }] }).ok).toBe(false);
+    expect(checkEdit({ ...base, conversation: Array(5).fill(asked) }).ok).toBe(false);
+  });
+
+  it('takes questions instead of changes, at most 3, while rounds are left', () => {
+    const answer = {
+      questions: ['Which section?', 'Which section?', 'Who for?', 'Why?', 'When?'],
+      changes: [{ kind: 'text', id: REQUEST.texts[0]!.id, text: 'New' }],
+    };
+    expect(tidyEdit(answer, REQUEST)).toEqual({
+      changes: [],
+      dropped: 0,
+      questions: ['Which section?', 'Who for?', 'Why?'],
+    });
+    const after = { ...REQUEST, conversation: [asked, answered, asked, answered] };
+    const tidy = tidyEdit(answer, after);
+    expect(tidy.questions).toBeUndefined();
+    expect(tidy.changes).toHaveLength(1);
+    expect(tidyEdit({ ...answer, questions: ['', '  '] }, REQUEST).changes).toHaveLength(1);
+  });
+
+  it('the sample AI asks about a vague instruction, then goes by the answer', () => {
+    const vague = { ...REQUEST, instruction: 'Improve this page' };
+    expect(mockEdit(vague).questions?.length).toBeGreaterThan(0);
+    const next = mockEdit({
+      ...vague,
+      conversation: [asked, { from: 'editor', text: 'Add an FAQ section' }],
+    });
+    expect(next.questions).toBeUndefined();
+    expect(next.changes.some((change) => change.kind === 'section')).toBe(true);
   });
 });

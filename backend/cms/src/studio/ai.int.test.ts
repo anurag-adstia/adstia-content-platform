@@ -78,7 +78,15 @@ describe.each(['insurance', 'carrier'] as const)('an AI draft for a %s page', (t
             .map((node) => node.fields?.blockType)
         : [],
     );
-    expect(embedded.flat().sort()).toEqual(['ctaBox', 'faq', 'quickFacts', 'simpleTable']);
+    expect(embedded.flat().sort()).toEqual([
+      'accordian',
+      'chartBarHorizontal',
+      'ctaBox',
+      'faq',
+      'illustratedCard',
+      'quickFacts',
+      'simpleTable',
+    ]);
   });
 
   it('writes rich text exactly as Lexical stores it', () => {

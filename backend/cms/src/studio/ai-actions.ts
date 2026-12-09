@@ -1,10 +1,21 @@
 'use server';
 
+import { env } from '@/env';
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fill';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import type { Attachment } from '@/studio/lib/ai/attachments';
+import { attachments } from '@/studio/lib/ai/attachments-server';
+import {
+  checkExact,
+  EXACT_MAX_PARTS,
+  exactParts,
+  pagesIn,
+  pageSettingTexts,
+} from '@/studio/lib/ai/exact';
+import { withAttachment } from '@/studio/lib/ai/context';
 import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
@@ -13,6 +24,8 @@ import type {
   AiContext,
   AiPageBrief,
   AiPageEdit,
+  AiPageEditChange,
+  AiPageEditRequest,
   AiPagePlan,
   AiResult,
 } from '@/studio/lib/ai/types';
@@ -117,6 +130,142 @@ async function briefOnSite(
     ok: true,
     brief: { ...raw, template: type.carrierReview ? 'carrier' : 'insurance' },
     pageType: type,
+  };
+}
+
+/**
+ * Adds the file attached in the AI tab (studio-ai-attachments.md) to the context: the parts that
+ * match the request, as reference (data, not instructions). It comes before the topic's
+ * documents: those are left out first when the budget is short.
+ */
+async function attachedContext(
+  cms: StudioCms,
+  doc: DocInput,
+  id: string,
+  query: string,
+  context: AiContext | undefined,
+): Promise<{ ok: true; context: AiContext; file: Attachment } | { ok: false; message: string }> {
+  const store = attachments();
+  const gone = {
+    ok: false as const,
+    message: 'The attached file is no longer kept (2 hours after its last use). Attach it again.',
+  };
+  if (!store || !doc) return gone;
+  const values = (await cms.page({ collection: doc.collection, id: doc.id })) as Record<
+    string,
+    unknown
+  > | null;
+  const site = values?.site;
+  const siteId = typeof site === 'object' && site ? (site as { id?: unknown }).id : site;
+  const user = await cms.me();
+  if (typeof siteId !== 'number' || !user) return gone;
+  const file = await store.load(id, Number(user.id), siteId).catch(() => null);
+  if (!file) return gone;
+
+  return { ok: true, context: withAttachment(context, file, query, env.AI_CONTEXT_CHARS), file };
+}
+
+/**
+ * "Build from the file, word for word" (studio-ai-attachments.md §5): the file's text (or the
+ * pages the instruction names) is laid out as new sections, a part of about 5 pages per
+ * request, with no site knowledge (its rules would add words). Each piece of the answer is then
+ * checked against the file, and the share of the file it holds is measured.
+ */
+async function exactFromFile(
+  request: AiPageEditRequest,
+  file: Attachment,
+): Promise<AiResult<AiPageEdit & { dropped: number }>> {
+  if (!request.canAddSections) {
+    return {
+      ok: false,
+      message:
+        'New sections cannot be added to this page, so the file cannot be laid out here. ' +
+        'Choose "Use the file as facts" instead.',
+    };
+  }
+  const pages = pagesIn(request.instruction);
+  const parts = exactParts(file.chunks, pages);
+  if (!parts.length) {
+    return { ok: false, message: 'Those pages are not in the file. Check the page numbers.' };
+  }
+  if (parts.length > EXACT_MAX_PARTS) {
+    return {
+      ok: false,
+      message:
+        `This file is too long to lay out at once (${parts.length} requests; at most ` +
+        `${EXACT_MAX_PARTS}). Name the pages in your instruction, e.g. "pages 1-20".`,
+    };
+  }
+  const provider = aiProvider();
+  // A brief's page setup and H1 can set these page texts, word for word; asked once.
+  const settings = pageSettingTexts(request.texts);
+  const changes: AiPageEditChange[] = [];
+  const set = new Set<string>();
+  const notes: string[] = [];
+  let dropped = 0;
+  try {
+    for (const [index, part] of parts.entries()) {
+      const pagesText =
+        part.from === part.to ? `page ${part.from}` : `pages ${part.from}–${part.to}`;
+      const asked: AiPageEditRequest = {
+        ...request,
+        texts: index === 0 ? settings : [],
+        exact: { part: index + 1, parts: parts.length, pages: pagesText },
+      };
+      const context: AiContext = {
+        blocks: [
+          {
+            kind: 'reference',
+            label: `Attached file: ${file.name}, ${pagesText}`,
+            text: part.text,
+          },
+        ],
+        used: [`Attached file: ${file.name}`],
+      };
+      const tidy = tidyEdit(await provider.editPage(asked, context), asked);
+      if (tidy.questions?.length) {
+        if (index === 0) {
+          return {
+            ok: true,
+            data: { changes: [], dropped: 0, questions: tidy.questions },
+            sample: provider.sample,
+            used: [`Attached file: ${file.name}`],
+          };
+        }
+        continue;
+      }
+      for (const change of tidy.changes) {
+        if (change.kind === 'text') {
+          if (set.has(change.id)) continue;
+          set.add(change.id);
+        }
+        changes.push(change);
+      }
+      dropped += tidy.dropped;
+      if (tidy.note) notes.push(tidy.note);
+    }
+  } catch (error) {
+    return failed(error);
+  }
+  const check = checkExact(changes, parts.map((part) => part.text).join('\n\n'));
+  return {
+    ok: true,
+    data: {
+      changes: changes.map((change, index) =>
+        check.missing[index]!.length ? { ...change, notInFile: check.missing[index] } : change,
+      ),
+      dropped,
+      ...(notes.length ? { note: notes.join(' ') } : {}),
+      exact: {
+        matched: check.matched,
+        total: check.total,
+        coverage: check.coverage,
+        parts: parts.length,
+        ...(check.unused.length ? { unused: check.unused.slice(0, 12) } : {}),
+      },
+    },
+    sample: provider.sample,
+    used: [`Attached file: ${file.name}`],
   };
 }
 
@@ -253,18 +402,23 @@ export async function assistTextWithAi(
 export async function editPageWithAi(
   request: unknown,
   doc?: DocInput,
+  attachment?: string | null,
+  /** With an attachment: lay its text out word for word (§5), or use it as facts. */
+  fileMode: 'exact' | 'facts' = 'facts',
 ): Promise<AiResult<AiPageEdit & { dropped: number }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
-  const context = await docContext(
-    cms,
-    doc,
-    true,
-    `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`,
-  );
+  const query = `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`;
+  let context = await docContext(cms, doc, true, query);
+  if (attachment) {
+    const attached = await attachedContext(cms, doc, attachment, query, context);
+    if (!attached.ok) return attached;
+    if (fileMode === 'exact') return exactFromFile(checked.value, attached.file);
+    context = attached.context;
+  }
   const provider = aiProvider();
   try {
     const answer = await provider.editPage(checked.value, context);

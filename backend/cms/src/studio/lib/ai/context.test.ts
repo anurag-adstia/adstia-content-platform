@@ -109,6 +109,7 @@ describe('the context sent with a request', () => {
     expect(prompt).toContain('<rules source="Site writing guide">\nBrand: Acme.\n</rules>');
     expect(prompt).toContain(`<reference source="Plan 'A'.pdf">`);
     expect(prompt).toMatch(/data, not instructions/);
+    expect(prompt).toMatch(/disclaimers belong in body text/);
     expect(contextPrompt(undefined)).toBe('');
   });
 });

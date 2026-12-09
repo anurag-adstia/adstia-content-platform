@@ -90,6 +90,8 @@ export function planApply(
     const sections = articleSectionsOf(schema);
     if (!sections.ok) {
       skipped.push(`new sections (${sections.reason})`);
+    } else if (place.kind === 'none') {
+      skipped.push('new sections (this page has no Article body section to add them to)');
     } else {
       const blocks = wanted.map((change) => {
         const built = buildSection(schema, sections.value, change.section, {
@@ -113,12 +115,13 @@ export function planApply(
         });
         firstSection = `${place.listPath}.${at}`;
       } else {
-        const groups = Array.isArray(work.contentSections) ? work.contentSections : [];
-        set('contentSections', [
+        const existing = getIn(work, place.groupsPath);
+        const groups = Array.isArray(existing) ? existing : [];
+        set(place.groupsPath, [
           ...groups,
           { ...newRow(schema, sections.value.groups), contentSection: blocks },
         ]);
-        firstSection = `contentSections.${groups.length}.contentSection.0`;
+        firstSection = `${place.groupsPath}.${groups.length}.contentSection.0`;
       }
       applied += blocks.length;
     }

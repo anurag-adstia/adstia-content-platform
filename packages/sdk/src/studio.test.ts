@@ -96,6 +96,15 @@ describe('studio protocol', () => {
     expect(
       parsePreviewMessage({ source: 'adstia-preview', type: 'action', path: 2, action: 'up' }),
     ).toBeNull();
+    // ✨ on the bar: the AI chat for that block (studio-ai.md §9).
+    expect(
+      parsePreviewMessage({
+        source: 'adstia-preview',
+        type: 'action',
+        path: 'layout.2',
+        action: 'ai',
+      }),
+    ).toEqual({ source: 'adstia-preview', type: 'action', path: 'layout.2', action: 'ai' });
   });
 
   it('parses block tools: true or a reason per known action', () => {

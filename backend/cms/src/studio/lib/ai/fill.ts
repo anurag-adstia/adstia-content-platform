@@ -87,7 +87,7 @@ export function applyFill(
     doc,
     answers.map((answer) => ({ kind: 'text' as const, ...answer })),
     targets,
-    { kind: 'new-group' },
+    { kind: 'none' },
   );
   let work = doc;
   for (const step of plan.steps) {

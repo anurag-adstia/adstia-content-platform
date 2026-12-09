@@ -27,6 +27,7 @@ import {
 import { planApply } from '@/studio/lib/ai/apply';
 import { articleSectionsOf } from '@/studio/lib/ai/build';
 import { collectTexts, sectionPlaceOf, type EditTarget } from '@/studio/lib/ai/edit';
+import { numbered, rowIdAt, rowPathById } from '@/studio/lib/ai/sectionChat';
 import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
@@ -108,6 +109,7 @@ export function Editor({
   superAdmin = false,
   ai = false,
   pageTypeName,
+  aiAttach = false,
 }: {
   pageId: number;
   site: { id: number; slug: string; name: string; domain: string | null };
@@ -135,6 +137,8 @@ export function Editor({
   ai?: boolean;
   /** The page's type, as editors know it ("Insurance guide"; dynamic-pages.md §7). */
   pageTypeName?: string;
+  /** Files can be attached in the AI tab (studio-ai-attachments.md). */
+  aiAttach?: boolean;
 }) {
   const router = useRouter();
   const [live, setLive] = useState(initialLive);
@@ -286,16 +290,87 @@ export function Editor({
     chooseRow,
   });
 
+  /**
+   * The AI chat for one section (studio-ai.md §9), in the Edit panel: bound to the block it was
+   * opened for. Another block's chat replaces it, asking first when a review is waiting.
+   */
+  const [sectionChat, setSectionChat] = useState<SectionChat | null>(null);
+  const sectionPending = useRef(false);
+  const onSectionPending = useCallback((pending: boolean) => {
+    sectionPending.current = pending;
+  }, []);
+  // Read in callbacks (the preview's message handler is set up once).
+  const sectionChatRef = useRef(sectionChat);
+  useEffect(() => {
+    sectionChatRef.current = sectionChat;
+  }, [sectionChat]);
+  const openSectionChat = useCallback(
+    (opened: { path: string; label: string }) => {
+      const chat = { ...opened, id: rowIdAt(draft.current(), opened.path) };
+      setTab('edit');
+      if (selectedRef.current !== chat.path) select(chat.path);
+      const open = sectionChatRef.current;
+      if (open?.path === chat.path) return;
+      if (
+        open &&
+        sectionPending.current &&
+        !window.confirm(
+          `Close the AI chat for ${open.label}? Its proposed changes are not applied.`,
+        )
+      ) {
+        return;
+      }
+      sectionPending.current = false;
+      sectionChatRef.current = chat;
+      setSectionChat(chat);
+    },
+    [select, draft],
+  );
+  const closeSectionChat = useCallback(() => {
+    if (
+      sectionPending.current &&
+      !window.confirm('Close the AI chat? Its proposed changes are not applied.')
+    ) {
+      return;
+    }
+    sectionPending.current = false;
+    setSectionChat(null);
+  }, []);
+  // The chat follows its block when rows move; it closes when the block is gone.
+  const followed = sectionChat?.id
+    ? rowPathById(doc, sectionChat.path, sectionChat.id)
+    : (sectionChat?.path ?? null);
+  if (sectionChat && followed !== sectionChat.path) {
+    setSectionChat(followed ? { ...sectionChat, path: followed } : null);
+  }
+
   // The clipboard, as it changes in this tab or another (studio-admin.md §24).
   const copiedText = useSyncExternalStore(onCopiedChange, copiedRaw, () => null);
   const copied = useMemo(() => parseCopied(copiedText), [copiedText]);
 
   /** The bar on the selected block in the preview (§24); the clipboard decides Paste. */
+  const aiOn = Boolean(ai && (collection === 'pages' || collection === 'authors'));
   const tools = useMemo(
-    () => blockTools(schema, doc, selected, selection.crumbs, lists.pasteProblem),
+    () => {
+      const bar = blockTools(schema, doc, selected, selection.crumbs, lists.pasteProblem);
+      if (!bar || !aiOn) return bar;
+      // ✨: the AI chat for this block (studio-ai.md §9), when it has texts to work on.
+      const texts = collectTexts(schema, doc, bar.path, collection as 'pages' | 'authors', {
+        max: 1,
+      }).texts;
+      return {
+        ...bar,
+        actions: {
+          ...bar.actions,
+          ai: texts.length
+            ? (true as const)
+            : 'No text the AI can edit here (text with links is not edited by AI yet)',
+        },
+      };
+    },
     // pasteProblem reads the clipboard: copiedText makes Paste follow it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [schema, doc, selected, selection.crumbs, lists.pasteProblem, copiedText],
+    [schema, doc, selected, selection.crumbs, lists.pasteProblem, copiedText, aiOn, collection],
   );
   const toolsKey = JSON.stringify(tools);
   useEffect(() => {
@@ -315,6 +390,10 @@ export function Editor({
         return;
       }
       if (current.actions[action] !== true) return;
+      if (action === 'ai') {
+        openSectionChat({ path, label: numbered(path, current.label) });
+        return;
+      }
       const hash = path.lastIndexOf('#');
       if (hash > 0) {
         const field = path.slice(0, hash);
@@ -338,7 +417,7 @@ export function Editor({
       else if (action === 'save') lists.saveAs(list, index);
       else if (action === 'delete') lists.remove(list, index);
     },
-    [lists, select, selection.crumbs],
+    [lists, select, selection.crumbs, openSectionChat],
   );
   useEffect(() => {
     actionRef.current = runAction;
@@ -1196,6 +1275,31 @@ export function Editor({
                   )}
                 </div>
                 {tab === 'edit' &&
+                  aiCollection &&
+                  target.path !== null &&
+                  tools?.path === target.path &&
+                  tools.actions.ai !== undefined &&
+                  sectionChat?.path !== target.path && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openSectionChat({
+                          path: target.path!,
+                          label: numbered(target.path!, tools.label),
+                        })
+                      }
+                      disabled={tools.actions.ai !== true}
+                      title={
+                        tools.actions.ai === true
+                          ? 'Ask AI to change the texts of this section only'
+                          : String(tools.actions.ai)
+                      }
+                      className="mt-2 inline-flex items-center gap-1 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span aria-hidden>✨</span> AI for this section
+                    </button>
+                  )}
+                {tab === 'edit' &&
                   target.path !== null &&
                   !inPreview.has(target.path) &&
                   inPreview.size > 0 && (
@@ -1223,6 +1327,42 @@ export function Editor({
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className={`p-4 ${view === 'form' ? 'mx-auto w-full max-w-3xl' : ''}`}>
+                {aiCollection && sectionChat && (
+                  // Kept while another tab is open, like the AI tab.
+                  <div
+                    hidden={tab !== 'edit'}
+                    data-testid="ai-section-chat"
+                    className="mb-4 rounded-lg border border-teal-200 bg-teal-50/40 p-3"
+                  >
+                    {sectionChat.path !== target.path && (
+                      <p className="mb-2 text-xs text-slate-600">
+                        Not the selected block.{' '}
+                        <button
+                          type="button"
+                          onClick={() => select(sectionChat.path)}
+                          className="font-semibold text-teal-800 underline"
+                        >
+                          Show {sectionChat.label}
+                        </button>
+                      </p>
+                    )}
+                    <AiTab
+                      key={sectionChat.id ?? sectionChat.path}
+                      section={sectionChat}
+                      selection={null}
+                      collectTexts={(scope) =>
+                        collectTexts(schema, draft.current(), scope, aiCollection)
+                      }
+                      page={() => pageSummary(draft.current(), templateLabel)}
+                      canAddSections={false}
+                      sectionPlace=""
+                      onApply={applyAi}
+                      doc={{ collection: aiCollection, id: pageId }}
+                      onClose={closeSectionChat}
+                      onPending={onSectionPending}
+                    />
+                  </div>
+                )}
                 {tab === 'edit' && <FieldsPanel context={context} target={target} />}
                 {tab === 'config' && (
                   <FieldsPanel
@@ -1256,7 +1396,11 @@ export function Editor({
                         collectTexts(schema, draft.current(), scope, aiCollection)
                       }
                       page={() => pageSummary(draft.current(), templateLabel)}
-                      canAddSections={aiCollection === 'pages' && articleSectionsOf(schema).ok}
+                      canAddSections={
+                        aiCollection === 'pages' &&
+                        articleSectionsOf(schema).ok &&
+                        aiSectionPlace.kind !== 'none'
+                      }
                       sectionPlace={
                         aiSectionPlace.kind === 'list' && aiSectionPlace.after
                           ? `after the selected section`
@@ -1264,6 +1408,7 @@ export function Editor({
                       }
                       onApply={applyAi}
                       doc={{ collection: aiCollection, id: pageId }}
+                      canAttach={aiAttach}
                     />
                   </div>
                 )}
@@ -1327,6 +1472,13 @@ const STATE_CHIP = {
 } as const;
 
 type RightTab = 'edit' | 'info' | 'history' | 'config' | 'ai';
+
+/** The AI chat for one section: its block's path, label and row id (to follow it). */
+interface SectionChat {
+  path: string;
+  label: string;
+  id: string | null;
+}
 
 const RIGHT_TABS: { key: RightTab; label: string; icon: IconName }[] = [
   { key: 'edit', label: 'Edit', icon: 'pencil' },

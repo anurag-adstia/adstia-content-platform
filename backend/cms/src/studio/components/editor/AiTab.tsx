@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import { editPageWithAi } from '@/studio/ai-actions';
 import { AiUsed } from '@/studio/components/AiUsed';
 import type { ApplyPlan } from '@/studio/lib/ai/apply';
+import type { AttachmentSummary } from '@/studio/lib/ai/attachments';
+import { EXACT_MAX_PARTS, exactRequests } from '@/studio/lib/ai/exact';
 import type { EditTarget } from '@/studio/lib/ai/edit';
 import {
   AI_SECTION_KIND_LABELS,
   type AiAssistRequest,
   type AiEditText,
   type AiPageEditChange,
+  type AiExactSummary,
+  type AiTurn,
 } from '@/studio/lib/ai/types';
 
 /**
@@ -18,6 +22,15 @@ import {
  * selected block, then the proposed changes to review. Nothing changes until "Apply selected";
  * the editor applies them as edits, with one Undo.
  */
+
+/** Quick picks of the chat for one section: it only rewrites that section's texts. */
+export const SECTION_QUICK_PICKS = [
+  'Rewrite this section',
+  'Shorten',
+  'Add more detail',
+  'Fix grammar',
+  'Make it friendlier',
+] as const;
 
 const QUICK_PICKS = [
   'Add an FAQ section',
@@ -36,6 +49,10 @@ export interface AiScopeTexts {
 
 interface Proposal {
   instruction: string;
+  /** Word for word from the attached file: how it compares with the file. */
+  exact?: AiExactSummary;
+  /** The questions and answers that led here (step 2), sent again by "Try again". */
+  conversation: AiTurn[];
   changes: AiPageEditChange[];
   dropped: number;
   note?: string;
@@ -51,7 +68,15 @@ type State =
   | { kind: 'idle'; message?: string }
   | { kind: 'working' }
   | { kind: 'error'; message: string }
-  | { kind: 'review'; proposal: Proposal };
+  | { kind: 'review'; proposal: Proposal }
+  | {
+      kind: 'questions';
+      instruction: string;
+      questions: string[];
+      conversation: AiTurn[];
+      sample: boolean;
+      used?: string[];
+    };
 
 export function AiTab({
   selection,
@@ -61,6 +86,10 @@ export function AiTab({
   sectionPlace,
   onApply,
   doc,
+  canAttach = false,
+  section,
+  onClose,
+  onPending,
 }: {
   /** The selected block or row, when there is one: the other scope offered. */
   selection: { path: string; label: string } | null;
@@ -73,13 +102,94 @@ export function AiTab({
   onApply: (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => ApplyPlan;
   /** The open document: the server reads its AI topic and site (studio-ai-knowledge.md §4). */
   doc: { collection: 'pages' | 'authors'; id: number };
+  /** Files can be attached (studio-ai-attachments.md). */
+  canAttach?: boolean;
+  /**
+   * The chat for one section (studio-ai.md §9): always that block or row, never the whole page.
+   * Its texts are the only ones the AI is sent, so the only ones it can change.
+   */
+  section?: { path: string; label: string };
+  /** Closes the section chat. */
+  onClose?: () => void;
+  /** Tells whether questions or a review are waiting, not to be dropped unasked. */
+  onPending?: (pending: boolean) => void;
 }) {
-  const [scope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
+  const [chosenScope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
+  const scope = section ? 'selection' : chosenScope;
   const [instruction, setInstruction] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const request = useRef(0);
   const box = useRef<HTMLTextAreaElement>(null);
-  const scoped = scope === 'selection' && selection ? selection : null;
+  // The AI tab and a section chat can both be on the page.
+  const boxId = useId();
+  const scoped = section ?? (scope === 'selection' && selection ? selection : null);
+  const [file, setFile] = useState<AttachmentSummary | null>(null);
+  // With a file: lay its text out word for word (the default), or use it as facts.
+  const [fileMode, setFileMode] = useState<'exact' | 'facts'>('exact');
+  const [attaching, setAttaching] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileId = useRef<string | null>(null);
+  useEffect(() => {
+    fileId.current = file?.id ?? null;
+  }, [file]);
+
+  // The file is forgotten when the editor closes or the tab is closed (else 2 hours after its
+  // last use).
+  useEffect(() => {
+    const forget = () => {
+      if (fileId.current) forgetFile(fileId.current);
+    };
+    window.addEventListener('pagehide', forget);
+    return () => {
+      window.removeEventListener('pagehide', forget);
+      forget();
+    };
+  }, []);
+
+  const attach = async (picked: File | undefined) => {
+    setFileError(null);
+    if (!picked) return;
+    if (picked.size > 10 * 1024 * 1024) return setFileError('The file is larger than 10 MB.');
+    if (!/\.(pdf|txt|md)$/i.test(picked.name)) return setFileError('Use a PDF, .txt or .md file.');
+    setAttaching(true);
+    const body = new FormData();
+    body.append('file', picked, picked.name);
+    body.append('collection', doc.collection);
+    body.append('id', String(doc.id));
+    const answer = await fetch('/api/studio/ai-files', {
+      method: 'POST',
+      body,
+      credentials: 'same-origin',
+    })
+      .then(async (response) => ({
+        status: response.status,
+        body: (await response.json().catch(() => ({}))) as {
+          file?: AttachmentSummary;
+          error?: string;
+        },
+      }))
+      .catch(() => ({
+        status: 0,
+        body: { error: 'The CMS cannot be reached. Try again.' } as {
+          file?: AttachmentSummary;
+          error?: string;
+        },
+      }));
+    setAttaching(false);
+    if (!answer.body.file) {
+      setFileError(answer.body.error ?? 'The file cannot be attached. Try again.');
+      return;
+    }
+    if (fileId.current) forgetFile(fileId.current);
+    setFile(answer.body.file);
+    setFileMode('exact');
+  };
+
+  const detach = () => {
+    if (file) forgetFile(file.id);
+    setFile(null);
+    setFileError(null);
+  };
 
   // The selection changed: the scope follows it.
   const selectedPath = selection?.path ?? null;
@@ -96,7 +206,7 @@ export function AiTab({
     [],
   );
 
-  const ask = async (text = instruction) => {
+  const ask = async (text = instruction, conversation: AiTurn[] = []) => {
     const asked = text.trim();
     if (asked.length < 2) {
       box.current?.focus();
@@ -112,28 +222,48 @@ export function AiTab({
         page: page(),
         texts,
         canAddSections,
+        ...(conversation.length ? { conversation } : {}),
       },
       doc,
+      file?.id ?? null,
+      fileMode,
     ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
     if (mine !== request.current) return;
+    if (!result.ok && /no longer kept/.test(result.message)) setFile(null);
     if (!result.ok) {
       setState({ kind: 'error', message: result.message });
       return;
     }
-    const { changes, dropped, note } = result.data;
+    const { changes, dropped, note, questions } = result.data;
+    if (questions?.length) {
+      setState({
+        kind: 'questions',
+        instruction: asked,
+        questions,
+        conversation: [...conversation, { from: 'ai', text: questions.join('\n') }],
+        sample: result.sample,
+        used: result.used,
+      });
+      return;
+    }
     setState({
       kind: 'review',
       proposal: {
         instruction: asked,
+        conversation,
         changes,
         dropped,
         note,
+        exact: result.data.exact,
         sample: result.sample,
         used: result.used,
         texts: new Map(texts.map((item) => [item.id, item])),
         targets,
+        // What is not in the file is left unticked (§5).
         chosen: new Set(
-          changes.flatMap((change, index) => (blockedReason(change, targets) ? [] : [index])),
+          changes.flatMap((change, index) =>
+            blockedReason(change, targets) || notInFileOf(change).length ? [] : [index],
+          ),
         ),
       },
     });
@@ -171,36 +301,97 @@ export function AiTab({
     setState({ kind: 'review', proposal: { ...proposal, chosen } });
   };
 
+  // A fresh start: the attached file is forgotten at once, the questions and answers and the
+  // instruction are cleared. (A new instruction alone keeps the file, for the next step.)
+  const newChat = () => {
+    request.current += 1;
+    detach();
+    setFileMode('exact');
+    setInstruction('');
+    setState({ kind: 'idle' });
+    box.current?.focus();
+  };
+
+  const pending = state.kind === 'review' || state.kind === 'questions';
+  useEffect(() => {
+    onPending?.(pending);
+  }, [pending, onPending]);
+  // Closed: nothing is waiting any more.
+  useEffect(() => () => onPending?.(false), [onPending]);
+
   const working = state.kind === 'working';
+  const started =
+    Boolean(file || instruction || fileError) || state.kind !== 'idle' || Boolean(state.message);
 
   return (
     <div className="space-y-4 text-sm">
-      <fieldset>
-        <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
-        <div className="inline-flex rounded-md border border-slate-300 p-0.5">
-          <ScopeButton
-            active={!scoped}
-            onClick={() => setScope('page')}
-            disabled={working}
-            label="Whole page"
-          />
-          {selection && (
-            <ScopeButton
-              active={Boolean(scoped)}
-              onClick={() => setScope('selection')}
-              disabled={working}
-              label={selection.label}
-            />
-          )}
+      {section ? (
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 truncate text-xs font-semibold text-slate-700">
+            <span aria-hidden>✨ </span>AI for:{' '}
+            <span data-testid="ai-section-for">{section.label}</span>
+          </p>
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={newChat}
+              disabled={!started}
+              title="Start over"
+              className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              New chat
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close the AI for this section"
+                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
-      </fieldset>
+      ) : (
+        <div className="flex items-start justify-between gap-2">
+          <fieldset>
+            <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
+            <div className="inline-flex rounded-md border border-slate-300 p-0.5">
+              <ScopeButton
+                active={!scoped}
+                onClick={() => setScope('page')}
+                disabled={working}
+                label="Whole page"
+              />
+              {selection && (
+                <ScopeButton
+                  active={Boolean(scoped)}
+                  onClick={() => setScope('selection')}
+                  disabled={working}
+                  label={selection.label}
+                />
+              )}
+            </div>
+          </fieldset>
+          <button
+            type="button"
+            onClick={newChat}
+            disabled={!started}
+            title="Forget the attached file and start over"
+            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            New chat
+          </button>
+        </div>
+      )}
 
       <div>
-        <label htmlFor="ai-instruction" className="mb-1 block text-xs font-semibold text-slate-700">
+        <label htmlFor={boxId} className="mb-1 block text-xs font-semibold text-slate-700">
           What should AI do?
         </label>
         <textarea
-          id="ai-instruction"
+          id={boxId}
           ref={box}
           value={instruction}
           disabled={working}
@@ -213,9 +404,25 @@ export function AiTab({
           }}
           rows={3}
           maxLength={1000}
-          placeholder="e.g. Add a section about discounts for seniors"
+          placeholder={
+            section
+              ? 'e.g. Make this section shorter and easier to read'
+              : 'e.g. Add a section about discounts for seniors'
+          }
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50"
         />
+        {canAttach && (
+          <AttachedFile
+            file={file}
+            attaching={attaching}
+            error={fileError}
+            disabled={working}
+            onPick={(picked) => void attach(picked)}
+            onRemove={detach}
+            mode={fileMode}
+            onMode={setFileMode}
+          />
+        )}
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="text-xs text-slate-400">⌘↵ to ask</span>
           {working ? (
@@ -242,7 +449,7 @@ export function AiTab({
       <div>
         <p className="mb-1 text-xs font-semibold text-slate-700">Quick picks</p>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_PICKS.map((text) => (
+          {(section ? SECTION_QUICK_PICKS : QUICK_PICKS).map((text) => (
             <button
               key={text}
               type="button"
@@ -281,6 +488,19 @@ export function AiTab({
         </div>
       )}
 
+      {state.kind === 'questions' && (
+        <Questions
+          key={state.conversation.length}
+          questions={state.questions}
+          sample={state.sample}
+          used={state.used}
+          onAnswer={(answer) =>
+            void ask(state.instruction, [...state.conversation, { from: 'editor', text: answer }])
+          }
+          onCancel={() => setState({ kind: 'idle' })}
+        />
+      )}
+
       {state.kind === 'review' && (
         <Review
           proposal={state.proposal}
@@ -302,10 +522,246 @@ export function AiTab({
             })
           }
           onApply={() => apply(state.proposal)}
-          onAgain={() => void ask(state.proposal.instruction)}
+          onAgain={() => void ask(state.proposal.instruction, state.proposal.conversation)}
           onDiscard={() => setState({ kind: 'idle' })}
         />
       )}
+    </div>
+  );
+}
+
+/** The AI's questions (step 2), with a box to answer them, or to let it do its best. */
+function Questions({
+  questions,
+  sample,
+  used,
+  onAnswer,
+  onCancel,
+}: {
+  questions: string[];
+  sample: boolean;
+  used?: string[];
+  onAnswer: (answer: string) => void;
+  onCancel: () => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  const send = () => {
+    if (answer.trim().length >= 2) onAnswer(answer.trim());
+  };
+  return (
+    <section
+      aria-label="AI questions"
+      className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3"
+    >
+      <AiUsed used={used} />
+      <p className="text-xs font-semibold text-slate-800">
+        {questions.length === 1 ? 'The AI has a question' : 'The AI has some questions'}
+        {sample ? ' (sample)' : ''}
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-xs text-slate-800">
+        {questions.map((question) => (
+          <li key={question}>{question}</li>
+        ))}
+      </ol>
+      <label htmlFor="ai-answer" className="block text-xs font-semibold text-slate-700">
+        Your answer
+      </label>
+      <textarea
+        id="ai-answer"
+        autoFocus
+        rows={3}
+        maxLength={1000}
+        value={answer}
+        onChange={(event) => setAnswer(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault();
+            send();
+          }
+        }}
+        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={send}
+          disabled={answer.trim().length < 2}
+          className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          Send answer
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onAnswer('No more details: do your best, and say in the note what you assumed.')
+          }
+          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Skip: do your best
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-xs font-medium text-slate-500 hover:text-slate-800"
+        >
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Tells the CMS to forget an attached file; fine to call as the page closes. */
+function forgetFile(id: string) {
+  void fetch(`/api/studio/ai-files/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/** 📎: a PDF or text file the AI reads with each request, kept for this session only. */
+function AttachedFile({
+  file,
+  attaching,
+  error,
+  disabled,
+  onPick,
+  onRemove,
+  mode,
+  onMode,
+}: {
+  file: AttachmentSummary | null;
+  attaching: boolean;
+  error: string | null;
+  disabled: boolean;
+  onPick: (file: File | undefined) => void;
+  onRemove: () => void;
+  mode: 'exact' | 'facts';
+  onMode: (mode: 'exact' | 'facts') => void;
+}) {
+  const requests = file ? exactRequests(file.characters) : 0;
+  return (
+    <div className="mt-2">
+      {file ? (
+        <div className="flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-2 py-1.5 text-xs">
+          <span aria-hidden>📎</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-slate-800">{file.name}</span>
+            <span className="text-slate-500">
+              {file.pages} page{file.pages === 1 ? '' : 's'} · kept for this session only
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRemove}
+            aria-label={`Remove ${file.name}`}
+            className="shrink-0 rounded px-1 text-slate-500 hover:text-red-700 disabled:opacity-40"
+          >
+            ✕
+          </button>
+        </div>
+      ) : null}
+      {file && (
+        <fieldset className="mt-2 space-y-1 text-xs" disabled={disabled}>
+          <legend className="mb-1 font-semibold text-slate-700">How should the AI use it?</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="ai-file-mode"
+              className="mt-0.5 accent-teal-700"
+              checked={mode === 'exact'}
+              onChange={() => onMode('exact')}
+            />
+            <span>
+              <span className="font-medium text-slate-800">Build from the file, word for word</span>
+              <span className="block text-slate-500">
+                New sections with the file’s exact text; the page’s own text is not changed.{' '}
+                {requests > EXACT_MAX_PARTS
+                  ? `Long file: name the pages in your instruction (e.g. “pages 1-20”).`
+                  : `Takes ${requests} request${requests === 1 ? '' : 's'}.`}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="ai-file-mode"
+              className="mt-0.5 accent-teal-700"
+              checked={mode === 'facts'}
+              onChange={() => onMode('facts')}
+            />
+            <span>
+              <span className="font-medium text-slate-800">Use the file as facts</span>
+              <span className="block text-slate-500">The AI writes in its own words.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {file ? null : (
+        <label
+          className={`inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-teal-800 hover:underline ${
+            attaching || disabled ? 'pointer-events-none opacity-50' : ''
+          }`}
+        >
+          <span aria-hidden>📎</span> {attaching ? 'Reading the file…' : 'Attach file'}
+          <input
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            className="sr-only"
+            disabled={attaching || disabled}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = '';
+              onPick(picked);
+            }}
+          />
+          <span className="font-normal text-slate-400">PDF, .txt or .md · not saved</span>
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The pieces of a word-for-word section that are not in the file. */
+const notInFileOf = (change: AiPageEditChange): string[] => change.notInFile ?? [];
+
+/** How a word-for-word layout compares with the file (§5). */
+function ExactSummary({ exact }: { exact: AiExactSummary }) {
+  const all = exact.matched === exact.total;
+  const coverage = Math.round(exact.coverage * 100);
+  return (
+    <div
+      data-testid="ai-exact"
+      className={`rounded-md px-3 py-2 text-xs ${
+        all && coverage >= 95 ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'
+      }`}
+    >
+      <strong>
+        {exact.matched} of {exact.total} parts match the file exactly
+      </strong>{' '}
+      · they hold {coverage}% of its text
+      {coverage < 95 ? ': some of the file is missing, check before applying.' : '.'}
+      {exact.parts > 1 ? ` ${exact.parts} requests.` : ''}
+      {exact.unused?.length ? (
+        <details className="mt-1" data-testid="ai-unused">
+          <summary className="cursor-pointer font-medium">
+            Not on the page from the file ({exact.unused.length}
+            {exact.unused.length >= 12 ? '+' : ''})
+          </summary>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4">
+            {exact.unused.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -377,6 +833,7 @@ function Review({
       {proposal.note && (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">{proposal.note}</p>
       )}
+      {proposal.exact && <ExactSummary exact={proposal.exact} />}
       {changes.length > 0 && (
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-700">
@@ -427,6 +884,14 @@ function Review({
                     <SectionChange change={change} place={sectionPlace} />
                   )}
                   {blocked && <span className="mt-1 block text-xs text-red-600">{blocked}</span>}
+                  {notInFileOf(change).length > 0 && (
+                    <span className="mt-1 block text-xs text-amber-800">
+                      Not in the file:{' '}
+                      {notInFileOf(change)
+                        .map((piece) => `“${piece.length > 80 ? `${piece.slice(0, 80)}…` : piece}”`)
+                        .join(', ')}
+                    </span>
+                  )}
                 </span>
               </label>
             </li>
@@ -498,6 +963,8 @@ function TextChange({
   );
 }
 
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
 function SectionChange({
   change,
   place,
@@ -514,7 +981,15 @@ function SectionChange({
         ? `${content.quickFacts.items.length} quick facts`
         : content.cta
           ? `a call to action: “${content.cta.heading}”`
-          : null;
+          : content.cards
+            ? plural(content.cards.length, 'card')
+            : content.accordion
+              ? `an accordion, ${plural(content.accordion.length, 'item')}`
+              : content.barChart
+                ? `a bar chart, ${plural(content.barChart.bars.length, 'bar')}`
+                : null;
+  // Icons are images: the editor picks them, from the file's ideas.
+  const icons = (content.cards ?? []).filter((card) => card.icon);
   return (
     <>
       <span className="block text-[11px] text-slate-500">
@@ -527,6 +1002,12 @@ function SectionChange({
         </span>
       )}
       {holds && <span className="mt-0.5 block text-xs text-slate-500">With {holds}.</span>}
+      {icons.length > 0 && (
+        <span className="mt-0.5 block text-xs text-amber-800" data-testid="ai-icon-ideas">
+          Add the card icons in the editor. Ideas:{' '}
+          {icons.map((card) => `${card.title}: ${card.icon}`).join('; ')}.
+        </span>
+      )}
     </>
   );
 }
