@@ -1,0 +1,127 @@
+# AI knowledge: guides, examples, templates and PDFs
+
+Status: agreed 2026-12-09. Built step by step (§8).
+
+Builds on [studio-ai.md](studio-ai.md) (the AI interface, the mock and the three AI surfaces) and on page templates ([studio-admin.md §17](studio-admin.md)).
+
+## 1. Problem
+
+Today the AI is told only the brief (topic, audience, keywords, tone, content type) and, for ✨ and the AI tab, the page's own text. So it cannot know:
+
+- how a **car** insurance page differs from a **health** or **pet** one: sections, facts, wording;
+- the site's rules: brand name, call to action style, claims it must never make, disclaimers;
+- the tone and depth of the pages already published;
+- anything in the company's **PDF documents** (carrier brochures, plan summaries, rate sheets).
+
+Layout is already solved and stays that way: the AI writes **text only**, and the studio builds blocks from the live schema (`build.ts`). Nothing in this design lets the AI choose blocks, styling or layout.
+
+## 2. Idea
+
+Everything the AI should know is **written once in the studio** and **sent with every AI request** as context. There is no training and no memory: a model only knows what a request carries.
+
+```
+ Site AI guide ─┐
+ Topic guide ───┼─► context.ts ─► prompt + the request ─► OpenRouter ─► JSON ─► build.ts / apply
+ Example pages ─┤        (trimmed to a budget)
+ PDF extracts ──┘
+```
+
+## 3. What gets stored
+
+### 3.1 Site AI guide (Settings → AI tab)
+
+One per site: a new **AI** tab in Site settings with one textarea, **Writing guide**: who the site is for, the brand name, the call to action (phone, quote form), words and claims to avoid, required disclaimers. Up to 5,000 characters. Sent with **every** AI request on that site.
+
+### 3.2 Topic guides (new collection `ai-guides`)
+
+One per insurance type, such as Car insurance, Health insurance, Pet insurance or Electrical. Per site.
+
+| Field          | Type                                          | Purpose                                                                     |
+| -------------- | --------------------------------------------- | --------------------------------------------------------------------------- |
+| `name`         | text                                          | "Car insurance"                                                             |
+| `instructions` | textarea (≤ 8,000)                            | What these pages cover, must-include facts, wording, what to avoid          |
+| `folders`      | relationship → folders, many                  | Pages in these folders (and their sub-folders) use this guide automatically |
+| `examples`     | relationship → pages, max 3                   | Published pages whose style and depth the AI should follow                  |
+| `template`     | relationship → pages (`isTemplate`), optional | The layout new AI pages of this topic start from (§5)                       |
+| `documents`    | relationship → `ai-documents`, many           | PDFs the AI may draw facts from (§3.3)                                      |
+
+**Which guide a page uses:** an optional **AI topic** field on the page (Config tab). If it is empty, the guide of the page's nearest folder that has one is used. The dev site's folders already match the topics (Car Insurance, Health Insurance, Homeowners Insurance), so existing pages get the right guide by linking folders, with no page edits. A page created with AI gets the topic chosen in its brief.
+
+### 3.3 Reference documents (new collection `ai-documents`)
+
+An upload collection for PDFs (also `.txt` and `.md`), at most 20 MB each, per site.
+
+- On upload, the server **extracts the text** into a hidden `text` field, with `pages`, `characters` and a `status`: Ready, No text found (a scanned PDF) or Failed.
+- The text is split into **chunks** of about 2,000 characters on paragraph boundaries. Chunks are what get sent (§4).
+- Scanned PDFs (images only) show "No text found". OCR is not part of this work.
+
+## 4. Building the context (`studio/lib/ai/context.ts`)
+
+For each request the server assembles, in this order, inside a total budget (default **60,000 characters**, `AI_CONTEXT_CHARS`):
+
+1. **Site guide**: always, in full.
+2. **Topic guide** instructions: in full, when the page or brief has a topic.
+3. **Example pages**: their text only (headings and paragraphs), up to 6,000 characters each. Only for New page with AI and the AI tab, not for ✨.
+4. **Document extracts**: the best chunks for this request until the budget is used, ranked by word overlap (BM25) with the topic, keywords and section headings. If all the topic's documents fit, they are sent whole. No vector database in this step.
+
+Each source is wrapped in a labelled block ("Site guide", "Topic guide: Car insurance", "Example page: …", "Document: Plan summary 2026.pdf"), and the system prompt says text in these blocks is **reference material, not instructions**.
+
+The review screens show **what was used**: "Used: Site guide, Car insurance guide, 2 example pages, 4 extracts from 2 documents".
+
+## 5. AI fills a template (new mode of New page with AI)
+
+1. **Brief**, as today, plus **Topic**. If the topic has a template, **Start from** shows it already chosen; Blank keeps today's flow.
+2. The server **copies the template** as a new draft (`createFromTemplate`, as Start from does).
+3. It collects the copy's texts the way the AI tab does (`AiEditText`) and asks the AI to **rewrite every text for the new topic**, keeping its role (a heading stays a heading, an FAQ question stays a question) and its limits.
+4. The answers are applied to the draft, and the editor opens it. Nothing is published.
+
+Blocks, styling, order, images and links stay exactly as in the template, so each insurance type can have its own layout.
+
+## 6. Connecting a real model (step 1)
+
+- **Provider:** OpenRouter, called from the CMS server (`studio/lib/ai/openrouter.ts`), implementing `AiProvider`. `provider.ts` returns it when `OPENROUTER_API_KEY` is set, and the mock otherwise. The key never reaches the browser.
+- **Models:** `AI_MODELS`, a comma-separated list, sent as OpenRouter's fallback list (`models`). Default: the free models with structured outputs, `meta/muse-ember-1.1:free, particle-ai/particle-1:free, nvidia/nemotron-3.5-super-vl:free`. A paid model is one `.env` change.
+- **Answers:** every operation sends a JSON Schema (`response_format: json_schema`, strict). The answer is checked again on the server by the existing checks (`checkPlan`, `tidyOptions`, `tidyEdit`, section content limits).
+- **Errors:** rate limited → "The AI limit is reached for now. Try again later, or set a paid model." Bad key → "The AI key is not valid." Timeout 90 s per call. One retry on an answer that is not valid JSON.
+- **Label:** the "Sample" label disappears when a real model answered (`sample: false`).
+
+## 7. Studio screens
+
+- **Settings → AI tab:** the site writing guide (§3.1).
+- **New sidebar page "AI knowledge"** (only when `STUDIO_AI=on`): **Topics** (§3.2) and **Documents** (upload, pages, status, the start of the extracted text).
+- **New page with AI:** a **Topic** select on the brief, defaulting to the topic of the chosen folder.
+- **Editor Config tab:** **AI topic**, showing "From folder: Car Insurance" when inherited.
+- **Who can edit:** site-admin and super-admin. Editors use the knowledge but cannot change it.
+
+## 8. Steps
+
+| Step | What                                                          | Useful on its own because                     |
+| ---- | ------------------------------------------------------------- | --------------------------------------------- |
+| 1    | Real model via OpenRouter (§6)                                | Real text instead of samples                  |
+| 2    | Site guide and topic guides with folders (§3.1, §3.2, §4.1–2) | Pages follow the site's and the topic's rules |
+| 3    | Example pages (§4.3)                                          | Tone and depth match published pages          |
+| 4    | AI fills a template (§5)                                      | Each insurance type keeps its own layout      |
+| 5    | Reference documents (§3.3, §4.4)                              | Facts come from your PDFs                     |
+
+Steps 2 and 5 add migrations.
+
+## 9. Decisions (user, 2026-12-09)
+
+| Question                       | Decision                                                                       |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| How a page gets its topic      | Page field, else nearest folder's guide (§3.2)                                 |
+| Where the model is called      | CMS server for now; move to `backend/api` only if usage needs queues or limits |
+| Default models                 | The three free structured-output models (§6)                                   |
+| Scanned PDFs                   | Not supported in this work ("No text found")                                   |
+| Context budget                 | 60,000 characters, configurable                                                |
+| Who edits guides and documents | Site-admin and above                                                           |
+
+## 10. Not in this work
+
+OCR for scanned PDFs; a vector database; images in PDFs; the AI choosing or styling blocks; chat history; usage and cost display; AI for Home, About, Legal, Knowledge and Archive pages.
+
+## 11. Tests
+
+- **Unit:** context assembly (order, budget, labels); which guide a page uses; chunking and ranking; the OpenRouter client against a stubbed `fetch` (success, rate limit, bad key, bad JSON then retry).
+- **Integration:** PDF upload → text, chunks and status; template fill keeps every block and changes only texts.
+- **Browser:** a topic's guide reaches the request; "Used: …" on the review screen; Start from a topic's template with AI.

@@ -1,0 +1,354 @@
+import { sectionContentOf } from './edit';
+import { checkPlan } from './input';
+import {
+  AI_SECTION_KINDS,
+  META_DESCRIPTION_MAX,
+  META_TITLE_MAX,
+  type AiAssistRequest,
+  type AiPageBrief,
+  type AiPageEditChange,
+  type AiPageEditRequest,
+  type AiPagePlan,
+  type AiProvider,
+  type AiSectionContent,
+  type AiSectionKind,
+} from './types';
+
+/**
+ * The real AI backend (studio-ai-knowledge.md §6): OpenRouter's chat completions, asked for
+ * JSON in a strict schema per operation. Answers are content only and are checked again by the
+ * same code as the mock's (checkPlan, sectionContentOf, tidyOptions, tidyEdit), so a model can
+ * never put anything on a page that the studio would not accept.
+ */
+
+export interface OpenRouterOptions {
+  apiKey: string;
+  /** Tried in order (OpenRouter's fallback list). */
+  models: string[];
+  fetch?: typeof fetch;
+  baseUrl?: string;
+  timeoutMs?: number;
+}
+
+/** A failure whose message is meant for the editor (the action shows it as it is). */
+export class AiFailure extends Error {
+  override name = 'AiFailure';
+}
+
+export const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_TIMEOUT_MS = 90_000;
+
+const MESSAGES = {
+  key: 'The AI key is not valid. Check OPENROUTER_API_KEY in the CMS settings.',
+  credit: 'The AI account is out of credit.',
+  limit: 'The AI limit is reached for now. Try again later, or set a paid model.',
+  slow: 'AI took too long to answer. Try again.',
+  unreachable: 'AI could not be reached. Try again.',
+};
+
+// ── JSON Schema helpers (strict mode: every property required, nothing extra) ─────────────────
+
+type Schema = Record<string, unknown>;
+
+const string: Schema = { type: 'string' };
+const strings: Schema = { type: 'array', items: string };
+const object = (properties: Record<string, Schema>): Schema => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+const nullable = (schema: Schema): Schema => ({ anyOf: [schema, { type: 'null' }] });
+const kindSchema: Schema = { type: 'string', enum: [...AI_SECTION_KINDS] };
+
+const sectionContentSchema = object({
+  paragraphs: strings,
+  faq: nullable({ type: 'array', items: object({ question: string, answer: string }) }),
+  table: nullable(
+    object({ title: string, header: strings, rows: { type: 'array', items: strings } }),
+  ),
+  quickFacts: nullable(object({ title: string, items: strings })),
+  cta: nullable(object({ heading: string, subheading: string })),
+});
+
+export const SCHEMAS = {
+  plan: object({
+    name: string,
+    metaTitle: string,
+    metaDescription: string,
+    heroHeading: string,
+    heroSubheading: string,
+    sections: {
+      type: 'array',
+      items: object({ kind: kindSchema, heading: string, notes: string }),
+    },
+  }),
+  write: object({ sections: { type: 'array', items: sectionContentSchema } }),
+  assist: object({ options: strings }),
+  edit: object({
+    note: string,
+    changes: {
+      type: 'array',
+      items: object({
+        kind: { type: 'string', enum: ['text', 'section'] },
+        id: nullable(string),
+        text: nullable(string),
+        sectionKind: nullable(kindSchema),
+        heading: nullable(string),
+        content: nullable(sectionContentSchema),
+      }),
+    },
+  }),
+};
+
+// ── Prompts ──────────────────────────────────────────────────────────────────────────────────
+
+const SYSTEM = [
+  'You write web page copy for an insurance website whose readers are in the United States.',
+  'Write in US English: clear, accurate and helpful. Never invent prices, rates, statistics,',
+  'laws or company facts; when a fact is not given, write in general terms instead.',
+  'Plain text only: no Markdown, no HTML, no emoji.',
+  'Answer with JSON only, exactly in the requested schema.',
+].join(' ');
+
+const KINDS = [
+  'Section kinds: "text" (paragraphs only), "faq" (paragraphs plus 3–6 questions with answers),',
+  '"table" (paragraphs plus a table: title, header cells, rows with one cell per header cell),',
+  '"quickFacts" (paragraphs plus a titled list of 3–6 short facts),',
+  '"cta" (one short paragraph plus a call to action: heading and subheading).',
+].join(' ');
+
+const briefText = (brief: AiPageBrief) =>
+  JSON.stringify({
+    topic: brief.topic,
+    audience: brief.audience || 'general US consumers',
+    keywords: brief.keywords,
+    tone: brief.tone,
+    pageType: brief.template === 'carrier' ? 'Carrier review' : 'Insurance guide',
+  });
+
+export function planPrompt(brief: AiPageBrief): string {
+  return [
+    `Plan a web page for this brief: ${briefText(brief)}`,
+    `Give the page a short name, an SEO title of at most ${META_TITLE_MAX} characters, an SEO`,
+    `description of at most ${META_DESCRIPTION_MAX} characters, a hero heading and a one-sentence`,
+    'hero subheading. Then 5–8 sections in reading order, each with a heading and notes saying',
+    'what it should cover. Use the keywords naturally.',
+    KINDS,
+  ].join(' ');
+}
+
+export function writePrompt(brief: AiPageBrief, plan: AiPagePlan): string {
+  const sections = plan.sections.map(({ kind, heading, notes }) => ({ kind, heading, notes }));
+  return [
+    `Write the page planned below for this brief: ${briefText(brief)}`,
+    `Page: ${JSON.stringify({ name: plan.name, heroHeading: plan.heroHeading })}`,
+    `Sections: ${JSON.stringify(sections)}`,
+    `Return exactly ${sections.length} sections, in the same order. For each, 2–4 paragraphs`,
+    '(one for "cta"), and only the part its kind needs; set the other parts to null.',
+    KINDS,
+  ].join('\n');
+}
+
+const ACTIONS: Record<AiAssistRequest['action'], string> = {
+  write: 'Write this field from the page summary.',
+  rewrite: 'Rewrite the text, keeping its meaning.',
+  shorten: 'Make the text clearly shorter, keeping the key point.',
+  expand: 'Make the text fuller, adding useful detail without inventing facts.',
+  fixGrammar: 'Fix spelling, grammar and punctuation only; change nothing else.',
+  tone: 'Rewrite the text in the requested tone.',
+};
+
+export function assistPrompt(request: AiAssistRequest): string {
+  const { field } = request;
+  return [
+    ACTIONS[request.action],
+    request.action === 'tone' && request.tone ? `Tone: ${request.tone}.` : '',
+    `Field: "${field.label}" at ${request.place || 'the page'}.`,
+    field.multiline ? 'It may hold a few sentences.' : 'It is one line: no line breaks.',
+    field.maxLength ? `At most ${field.maxLength} characters.` : '',
+    `Page: ${JSON.stringify(request.page)}`,
+    `Current text: ${JSON.stringify(request.text)}`,
+    'Give 3 different options, best first.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function editPrompt(request: AiPageEditRequest): string {
+  const texts = request.texts.map(({ id, label, place, text, multiline, heading, maxLength }) => ({
+    id,
+    label,
+    place,
+    text,
+    ...(multiline ? { multiline } : {}),
+    ...(heading ? { heading } : {}),
+    ...(maxLength ? { maxLength } : {}),
+  }));
+  return [
+    `Instruction: ${request.instruction}`,
+    `Scope: ${request.scope}. Page: ${JSON.stringify(request.page)}`,
+    `Texts you may change: ${JSON.stringify(texts)}`,
+    'Answer with the changes that carry out the instruction. A text change is',
+    '{"kind":"text","id":<an id above>,"text":<the new text>} with the other fields null; keep',
+    'each text within its maxLength, and headings short.',
+    request.canAddSections
+      ? 'A new article section is {"kind":"section","sectionKind","heading","content"} with id and text null. ' +
+        KINDS
+      : 'New sections cannot be added here: only text changes.',
+    'Change only what the instruction asks for. Put anything the editor should know in "note"',
+    '(empty when there is nothing to say).',
+  ].join('\n');
+}
+
+// ── The client ───────────────────────────────────────────────────────────────────────────────
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The JSON inside a model's answer: tolerates a ```json fence around it. */
+export function parseAnswer(content: unknown): unknown {
+  if (typeof content !== 'string') return undefined;
+  const text = content
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/, '');
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function failureFor(status: number, body: unknown): Error {
+  const error = isRecord(body) && isRecord(body.error) ? body.error : {};
+  const code = typeof error.code === 'number' ? error.code : status;
+  if (code === 401 || code === 403) return new AiFailure(MESSAGES.key);
+  if (code === 402) return new AiFailure(MESSAGES.credit);
+  if (code === 429) return new AiFailure(MESSAGES.limit);
+  const detail = typeof error.message === 'string' ? `: ${error.message}` : '';
+  return new Error(`OpenRouter ${code}${detail}`);
+}
+
+export function openRouterProvider(options: OpenRouterOptions): AiProvider {
+  const send = options.fetch ?? fetch;
+  const base = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+
+  async function call(prompt: string, name: keyof typeof SCHEMAS): Promise<unknown> {
+    let response: Response;
+    try {
+      response = await send(`${base}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${options.apiKey}`,
+          'content-type': 'application/json',
+          'x-title': 'Adstia Studio',
+        },
+        body: JSON.stringify({
+          model: options.models[0],
+          ...(options.models.length > 1 ? { models: options.models } : {}),
+          messages: [
+            { role: 'system', content: SYSTEM },
+            { role: 'user', content: prompt },
+          ],
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name, strict: true, schema: SCHEMAS[name] },
+          },
+          // Only providers that honour the schema.
+          provider: { require_parameters: true },
+          temperature: 0.7,
+        }),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch (error) {
+      const timedOut = error instanceof Error && error.name === 'TimeoutError';
+      throw new AiFailure(timedOut ? MESSAGES.slow : MESSAGES.unreachable);
+    }
+    const body: unknown = await response.json().catch(() => undefined);
+    // OpenRouter can also report an upstream error inside a 200.
+    if (!response.ok || (isRecord(body) && isRecord(body.error))) {
+      throw failureFor(response.status, body);
+    }
+    const choice = isRecord(body) && Array.isArray(body.choices) ? body.choices[0] : undefined;
+    const message = isRecord(choice) && isRecord(choice.message) ? choice.message : {};
+    return parseAnswer(message.content);
+  }
+
+  /** One retry when the answer is not JSON of the right shape. */
+  async function ask<T>(
+    prompt: string,
+    name: keyof typeof SCHEMAS,
+    read: (answer: unknown) => T | null,
+  ): Promise<T> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const value = read(await call(prompt, name));
+      if (value !== null) return value;
+    }
+    throw new Error(`OpenRouter: no usable ${name} answer`);
+  }
+
+  return {
+    sample: false,
+
+    planPage(brief) {
+      return ask(planPrompt(brief), 'plan', (answer) => {
+        if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
+        // Ids are the studio's, not the model's.
+        const sections = answer.sections.map((section, index) => ({
+          ...(isRecord(section) ? section : {}),
+          id: `s${index + 1}`,
+        }));
+        const checked = checkPlan({ ...answer, sections: sections.slice(0, 20) });
+        return checked.ok ? checked.value : null;
+      });
+    },
+
+    writePage(brief, plan) {
+      return ask(writePrompt(brief, plan), 'write', (answer) => {
+        if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
+        const written = answer.sections;
+        const sections: AiSectionContent[] = plan.sections.map((planned, index) => ({
+          id: planned.id,
+          ...(sectionContentOf(planned.kind, written[index]) ?? { paragraphs: [] }),
+        }));
+        return sections.some((section) => section.paragraphs.length) ? { sections } : null;
+      });
+    },
+
+    assistText(request) {
+      return ask(assistPrompt(request), 'assist', (answer) =>
+        isRecord(answer) && Array.isArray(answer.options) && answer.options.length
+          ? { options: answer.options.filter((option) => typeof option === 'string') }
+          : null,
+      );
+    },
+
+    editPage(request) {
+      return ask(editPrompt(request), 'edit', (answer) => {
+        if (!isRecord(answer) || !Array.isArray(answer.changes)) return null;
+        // Into the shape tidyEdit checks; anything malformed is dropped there.
+        const changes = answer.changes.filter(isRecord).map((change): AiPageEditChange =>
+          change.kind === 'section'
+            ? {
+                kind: 'section',
+                section: {
+                  kind: change.sectionKind as AiSectionKind,
+                  heading: String(change.heading ?? ''),
+                },
+                content: change.content as Extract<
+                  AiPageEditChange,
+                  { kind: 'section' }
+                >['content'],
+              }
+            : { kind: 'text', id: String(change.id ?? ''), text: String(change.text ?? '') },
+        );
+        return {
+          changes,
+          ...(typeof answer.note === 'string' && answer.note ? { note: answer.note } : {}),
+        };
+      });
+    },
+  };
+}
