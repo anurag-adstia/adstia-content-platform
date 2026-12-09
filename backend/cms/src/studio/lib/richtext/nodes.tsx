@@ -1,3 +1,4 @@
+import { TableCellNode, TableNode, TableRowNode } from '@lexical/table';
 import {
   DecoratorBlockNode,
   type SerializedDecoratorBlockNode,
@@ -258,6 +259,9 @@ export const $isUploadNode = (node: LexicalNode | null | undefined): node is Upl
 /** Every node the studio's text editor knows; anything else fails to load (never dropped). */
 export const NODES: Klass<LexicalNode>[] = [
   HeadingNode,
+  TableNode,
+  TableRowNode,
+  TableCellNode,
   QuoteNode,
   ListNode,
   ListItemNode,

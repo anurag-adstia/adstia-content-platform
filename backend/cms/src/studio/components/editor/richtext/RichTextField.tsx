@@ -10,6 +10,7 @@ import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { HorizontalRulePlugin } from '@lexical/react/LexicalHorizontalRulePlugin';
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
+import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import { $getRoot, COMMAND_PRIORITY_HIGH, KEY_ESCAPE_COMMAND, PASTE_COMMAND } from 'lexical';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
@@ -75,6 +76,13 @@ const THEME = {
     highlight: 'bg-yellow-200',
   },
   hr: 'my-3 border-t border-slate-300',
+  table: 'my-3 w-full border-collapse text-sm',
+  tableScrollableWrapper: 'my-3 overflow-x-auto',
+  tableRow: '',
+  tableCell: 'min-w-20 border border-slate-300 px-2 py-1 text-left align-top [&>p]:mb-0',
+  tableCellHeader: 'bg-slate-100 font-semibold',
+  tableSelected: 'outline outline-2 outline-teal-600',
+  tableCellSelected: 'bg-teal-50',
 };
 
 /**
@@ -157,6 +165,8 @@ export function RichTextField({
         <HistoryPlugin />
         <ListPlugin />
         <HorizontalRulePlugin />
+        {/* Tables (studio-admin.md §23): plain cells; no merging or cell colours. */}
+        <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasHorizontalScroll />
         <MarkdownShortcutPlugin transformers={MARKDOWN} />
         <Sync value={value} onChange={onChange} />
       </LexicalComposer>

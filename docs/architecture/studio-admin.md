@@ -321,3 +321,15 @@ Sections already have anchors: the **Anchor** field of Content Section blocks be
 ### 22.1 Toolbar icons
 
 Undo, redo, full screen, link and the two lists are line icons from `shell/icons.tsx` (18 px) instead of text characters. Toolbar buttons are 32 px, greyed-out buttons use slate-400, and menu shortcuts are easier to read.
+
+## 23. Tables in rich text (T4 built 2026-12-09)
+
+- **Insert:** More → **Table…** asks for rows (1–30, default 3), columns (1–8, default 3) and a header row (on). The table goes after the cursor's words, the cursor lands in its first cell, and a paragraph follows it.
+- **Table bar:** while the cursor is in a table, a bar under the toolbar shows "row 2 of 4, column 1 of 3" and offers:
+  - - Row above / below, + Column left / right;
+  - Header row and Header column (toggles);
+  - Delete row, Delete column, Delete table. Deleting the last row or column deletes the table.
+- **Typing:** Tab and Shift+Tab move between cells (Lexical's table plugin). Undo covers every table change.
+- **In a cell:** text, formats, colours, links and lists. Not blocks, images or nested tables: + Block, Image… and Table… are greyed out there. No merged cells or cell colours.
+- **Stored as** Lexical's table nodes (`table`, `tablerow`, `tablecell` with `headerState`: 1 header row, 2 header column, 3 both). Payload's `EXPERIMENTAL_TableFeature` is on in every rich-text field, so Payload knows and validates these nodes. No migration, because rich text is JSON. The CMS now depends on `@lexical/table` 0.50.0 directly, the version Payload uses.
+- **Website** (`RichText.tsx`): styled like the Simple Table block, in a bordered, rounded box that scrolls sideways on small screens. A first row of header cells becomes `<thead>`, and a header column becomes `<th scope="row">`.
