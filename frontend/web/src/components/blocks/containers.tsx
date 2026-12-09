@@ -176,6 +176,8 @@ export function CardsWrapperBlock({ block, context }: BlockProps<'cardsWrapper'>
   return (
     <CardsWrapperView
       cardGrid={block.cardGrid}
+      gap={block.gap}
+      itemsAlign={block.itemsAlign}
       cardsStyle={block.cardsStyle}
       bgColor={block.bgColor}
       textAlign={block.textAlign}

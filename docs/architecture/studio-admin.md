@@ -349,3 +349,16 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 
 - When something is copied, a strip above the preview shows "Copied: Carrier Cards · from <page>" with **Paste after <selected block>** (greyed out with the reason when it does not fit there) and **Clear**.
 - It follows the clipboard in this tab and others (`useSyncExternalStore` on the localStorage entry). Clear empties it (`clearCopied`).
+
+## 25. Layout section on list blocks (B1 built 2026-12-09)
+
+- **What:** blocks that show a list of cards get a **Layout** section (collapsible) with three choices side by side. The field list is in `fields/layout.ts` (`listLayout()`), and the options are in `@adstia/blocks` (`LIST_COLUMNS`, `LIST_GAPS`, `LIST_ALIGNS`).
+  - **Columns:** Auto (fit to space), 1–4. A number is the most per row on wide screens. Tablets show at most 2, phones show 1. Auto fits as many items of about 18rem as there is room for.
+  - **Gap:** Small / Medium / Large (0.75 / 1.5 / 2.5rem). Empty means medium.
+  - **Align:** Left / Centre / Right. This is where a row that is not full sits. It is separate from **Text align**.
+- **Blocks:** Cards, Carrier Cards and Small Carrier Card Grid. Illustrated Card is unchanged.
+- **No data moves:** the section is an unnamed collapsible, so `cardGrid` keeps its path. The migration `20261209_154447_list_layout` only adds columns: `gap` and `items_align` on carrier cards, and those plus `card_grid` on the small grid, with their `_v` tables. Cards lives in rich text (JSON), so it needs no columns.
+- **Existing pages look the same:** the website (`components/bloks/listLayout.ts`) keeps the old classes until an editor sets a gap or an align, or picks a column value the block did not have before (`keepsOldLayout`). The new layout is a wrapping flex row:
+  - the gap is set with a CSS variable;
+  - numbered columns get widths from `--cols-md` / `--cols-lg`;
+  - Auto uses `flex: 1 1 18rem` (or `0 1 18rem` when aligned, so the alignment shows).

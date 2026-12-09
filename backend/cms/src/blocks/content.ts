@@ -1,6 +1,7 @@
-import { blockDbName } from './dbName';
+import { blockDbName, fittedEnumName } from './dbName';
 import type { Block, Field } from 'payload';
 
+import { listLayout } from '../fields/layout';
 import { linkField } from '../fields/link';
 import {
   bgColorOptions,
@@ -10,7 +11,6 @@ import {
   cardsStyleOptions,
   ctaBoxLayoutOptions,
   ctaBoxVariantOptions,
-  gridColOptions,
   illustratedCardColorOptions,
   illustratedCardLayoutOptions,
   tableColumnTypeOptions,
@@ -122,12 +122,15 @@ export const CardsWrapper: Block = {
     {
       type: 'row',
       fields: [
-        { name: 'cardGrid', type: 'select', options: gridColOptions, admin: { width: '25%' } },
-        { name: 'cardsStyle', type: 'select', options: cardsStyleOptions, admin: { width: '25%' } },
-        { name: 'bgColor', type: 'select', options: bgColorOptions, admin: { width: '25%' } },
-        { name: 'textAlign', type: 'select', options: textAlignOptions, admin: { width: '25%' } },
+        { name: 'cardsStyle', type: 'select', options: cardsStyleOptions, admin: { width: '34%' } },
+        { name: 'bgColor', type: 'select', options: bgColorOptions, admin: { width: '33%' } },
+        { name: 'textAlign', type: 'select', options: textAlignOptions, admin: { width: '33%' } },
       ],
     },
+    listLayout({
+      columnsDescription: 'Empty: 2 on tablets, 4 on wide screens.',
+      enumNames: { gap: fittedEnumName('gap'), align: fittedEnumName('items_align') },
+    }),
     {
       name: 'cards',
       type: 'array',

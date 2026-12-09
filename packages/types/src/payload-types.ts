@@ -905,9 +905,17 @@ export interface ContentSectionBlock {
  */
 export interface CarrierCardWrapperBlock {
   /**
-   * Auto fits as many cards in a row as the space allows. A number is the most per row on wide screens. Phones always show one per row. Empty: 1.
+   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: 1.
    */
   cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Empty: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Empty: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   /**
    * Of the headline and description.
    */
@@ -1131,6 +1139,18 @@ export interface ShortCarrierCardItemBlock {
  * via the `definition` "SmallCarrierCardGridBlock".
  */
 export interface SmallCarrierCardGridBlock {
+  /**
+   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: up to 3 (2 on tablets).
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Empty: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Empty: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   smallCarrierCard?: CarrierCardSmallBlock[] | null;
   id?: string | null;
   blockName?: string | null;
@@ -1167,10 +1187,21 @@ export interface SourcesBlock {
  * via the `definition` "CardsWrapperBlock".
  */
 export interface CardsWrapperBlock {
-  cardGrid?: ('1' | '2' | '3' | '4') | null;
   cardsStyle?: ('solid' | 'border') | null;
   bgColor?: ('dark' | 'medium' | 'light') | null;
   textAlign?: ('left' | 'center' | 'right') | null;
+  /**
+   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: 2 on tablets, 4 on wide screens.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Empty: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Empty: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
   cards?:
     | {
         title?: string | null;
