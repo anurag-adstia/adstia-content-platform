@@ -100,11 +100,16 @@ const alignStyle = (
   }
 };
 
+/** href of a link node; a page link with a section ends in "#anchor" (studio-admin.md §22). */
 const linkHref = (fields: Record<string, unknown> | undefined): string => {
   if (!fields) return '#';
   if (fields.linkType === 'internal') {
     const doc = (fields.doc as { value?: unknown } | undefined)?.value;
-    return docPath(doc) ?? '#';
+    const anchor =
+      typeof fields.anchor === 'string' ? fields.anchor.trim().replace(/^#+/, '').trim() : '';
+    const path = docPath(doc);
+    if (!anchor) return path ?? '#';
+    return `${path ?? ''}#${anchor}`;
   }
   return typeof fields.url === 'string' && fields.url ? fields.url : '#';
 };

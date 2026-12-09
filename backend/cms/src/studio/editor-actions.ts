@@ -2,6 +2,7 @@
 
 import type { ActivityEntry, LivePage, PageRow } from '@adstia/sdk';
 
+import { anchorsIn, type PageAnchor } from '@/studio/lib/anchors';
 import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor } from '@/studio/lib/cms';
 import { docRefOf, nounOf, type DocRef } from '@/studio/lib/docRef';
@@ -82,5 +83,21 @@ export async function drawerPages(
     return { ok: true, pages: list?.pages ?? [] };
   } catch {
     return { ok: false };
+  }
+}
+
+/**
+ * The section anchors of a page or author, for a link's "Section" (studio-admin.md §22);
+ * empty when it cannot be read.
+ */
+export async function pageAnchors(doc: DocRef): Promise<PageAnchor[]> {
+  const ref = docRefOf(doc);
+  if (!ref || ref.collection === 'site-settings') return [];
+  const cms = await actionEditor();
+  if (!cms) return [];
+  try {
+    return anchorsIn(await cms.page(ref));
+  } catch {
+    return [];
   }
 }

@@ -305,3 +305,19 @@ Emoji, cut/copy/paste buttons (the keyboard does this), and a format painter.
 - **What it aligns:** every paragraph, heading, list item and quote the selection touches. A list is aligned item by item; the list itself keeps no alignment.
 - **Stored as** Lexical's element `format` (`center`, `right`, `justify`). Left is the default and is stored as no format.
 - **Website** (`RichText.tsx`): centre, right and justify render as `style="text-align:…"` on the `p`, `h1`–`h6`, `li` or `blockquote`, and `end` renders as right. Left, or no format, renders no style, so text inside a centred section still follows the section. The few imported nodes with `format: "left"` therefore render as before.
+
+## 22. Anchor links (T3 built 2026-12-09)
+
+Sections already have anchors: the **Anchor** field of Content Section blocks becomes the section's `id`, and the table of contents links to it. T3 lets rich-text links jump to them.
+
+- **Link form** (⌘K): _A page of the site_, _A section of this page_, _An address (URL)_.
+  - **A page of the site** has an optional **Section** field, stored as `fields.anchor` (a new field on Payload's link, with no migration because rich text is JSON). The website writes `/path#anchor`.
+  - **A section of this page** is stored as an address `#anchor`, which the website already rendered. It never opens in a new tab.
+  - **Suggestions:** the Section field lists the anchors of the target page, labelled by each section's first heading. They come from `anchorsIn` (`lib/anchors.ts`): this page's from the editor, another page's from its latest draft (`pageAnchors` in `editor-actions.ts`).
+  - **Checks:** an anchor has letters, digits, `-`, `_`, `.` or `:`, with no spaces, and a leading `#` is dropped. An anchor the page doesn't have yet is allowed, with a warning.
+- **Link bar** under the toolbar shows "Page › #anchor".
+- **Not here:** anchors on headings inside rich text. Sections are the targets, as the table of contents already uses them.
+
+### 22.1 Toolbar icons
+
+Undo, redo, full screen, link and the two lists are line icons from `shell/icons.tsx` (18 px) instead of text characters. Toolbar buttons are 32 px, greyed-out buttons use slate-400, and menu shortcuts are easier to read.
