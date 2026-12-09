@@ -2,6 +2,8 @@ import { contextPrompt } from './context';
 import { sectionContentOf } from './edit';
 import { checkPlan } from './input';
 import {
+  AI_QUESTION_ROUNDS,
+  AI_QUESTIONS_MAX,
   AI_SECTION_KINDS,
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
@@ -91,6 +93,7 @@ export const SCHEMAS = {
   fill: object({ texts: { type: 'array', items: object({ id: string, text: string }) } }),
   edit: object({
     note: string,
+    questions: { type: 'array', items: string },
     changes: {
       type: 'array',
       items: object({
@@ -182,6 +185,29 @@ export function assistPrompt(request: AiAssistRequest): string {
     .join('\n');
 }
 
+/** May the AI ask (step 2), and what was asked and answered already. */
+function questionLines(request: AiPageEditRequest): string[] {
+  const turns = request.conversation ?? [];
+  const asked = turns.filter((turn) => turn.from === 'ai').length;
+  const history = turns.length
+    ? [
+        'Earlier in this conversation (do not ask again what was answered):',
+        ...turns.map(
+          (turn) => `${turn.from === 'ai' ? 'You asked' : 'The editor answered'}: ${turn.text}`,
+        ),
+      ]
+    : [];
+  return [
+    ...history,
+    asked < AI_QUESTION_ROUNDS
+      ? `If you cannot do this well without more information (the instruction is unclear, or the ` +
+        `reference material and the page disagree), put up to ${AI_QUESTIONS_MAX} short questions ` +
+        'in "questions" and leave "changes" empty. Ask only what you need; otherwise "questions" is empty.'
+      : 'Do not ask questions now: "questions" must be empty. Where something is unclear, do your ' +
+        'best and say what you assumed in "note".',
+  ];
+}
+
 export function editPrompt(request: AiPageEditRequest): string {
   const texts = request.texts.map(({ id, label, place, text, multiline, heading, maxLength }) => ({
     id,
@@ -205,6 +231,7 @@ export function editPrompt(request: AiPageEditRequest): string {
       : 'New sections cannot be added here: only text changes.',
     'Change only what the instruction asks for. Put anything the editor should know in "note"',
     '(empty when there is nothing to say).',
+    ...questionLines(request),
   ].join('\n');
 }
 
@@ -415,6 +442,9 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
           return {
             changes,
             ...(typeof answer.note === 'string' && answer.note ? { note: answer.note } : {}),
+            ...(Array.isArray(answer.questions)
+              ? { questions: answer.questions.filter((q): q is string => typeof q === 'string') }
+              : {}),
           };
         },
         context,

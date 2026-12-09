@@ -1,6 +1,6 @@
 # Studio AI: files attached in the AI tab
 
-Approved 2026-12-10. Step 1 built 2026-12-10; step 2 (the AI asks questions) is next.
+Approved 2026-12-10. Steps 1 and 2 built 2026-12-10.
 
 An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it with each request on that page. The file is never stored in PostgreSQL: only its text is kept, in a memory-only Redis, for the session.
 
@@ -30,4 +30,9 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
 ## 4. Steps
 
 1. **Built:** the Redis store, upload and delete endpoints, the chip, and using the file in the AI tab. Code: `studio/lib/ai/attachments.ts`, `attachments-server.ts`, `endpoints/aiFiles.ts`, `components/editor/AiTab.tsx`. Tests: `attachments.test.ts`, `aiFiles.int.test.ts`.
-2. **Next:** the AI may answer with up to 3 questions instead of changes when the instruction is unclear or the file and page disagree. The tab shows them with a reply box; the answers and earlier messages go with the next request. The conversation is kept only in the tab.
+2. **Built:** the AI may answer with up to 3 questions instead of changes when the instruction is unclear or the reference material and the page disagree.
+   - The tab shows them in "The AI has some questions", with **Your answer**, **Send answer**, **Skip: do your best** and **Cancel**.
+   - The questions and answers (`conversation` on the edit request: `{ from: 'ai' | 'editor', text }`) go with the next request, and the prompt lists them so nothing is asked twice. **Try again** sends them again. A new instruction starts a new conversation. It is kept only in the tab.
+   - At most 2 question rounds per instruction (`AI_QUESTION_ROUNDS`). After that the prompt forbids questions, and `tidyEdit` drops any that come anyway; the AI does its best and says what it assumed in its note.
+   - The sample AI asks about vague instructions such as "Improve this page", so the flow works without a key.
+   - Each round is one more request, and only when the AI has a question.

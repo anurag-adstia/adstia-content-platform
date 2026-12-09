@@ -7,11 +7,14 @@ import { getIn } from '@/studio/lib/values';
 
 import { assistable, isHeadingField, lengthLimitOf } from './assist';
 import {
+  AI_QUESTION_ROUNDS,
+  AI_QUESTIONS_MAX,
   AI_SECTION_KINDS,
   type AiEditText,
   type AiPageEditChange,
   type AiPageEditRequest,
   type AiSectionKind,
+  type AiTurn,
 } from './types';
 
 /**
@@ -377,6 +380,8 @@ export function checkEdit(input: unknown): Checked<AiPageEditRequest> {
   const instruction = prose(input.instruction, INSTRUCTION_MAX);
   if (instruction.length < 2) return { ok: false, message: 'Say what AI should do.' };
   if (input.texts.length > MAX_TEXTS) return { ok: false, message: 'Bad request.' };
+  const conversation = checkConversation(input.conversation);
+  if (!conversation) return { ok: false, message: 'Bad request.' };
   const texts: AiEditText[] = [];
   const ids = new Set<string>();
   for (const raw of input.texts) {
@@ -412,8 +417,23 @@ export function checkEdit(input: unknown): Checked<AiPageEditRequest> {
       },
       texts,
       canAddSections: input.canAddSections === true,
+      ...(conversation.length ? { conversation } : {}),
     },
   };
+}
+
+/** The conversation as sent: at most the allowed rounds, each message trimmed. */
+function checkConversation(input: unknown): AiTurn[] | null {
+  if (input === undefined || input === null) return [];
+  if (!Array.isArray(input) || input.length > AI_QUESTION_ROUNDS * 2) return null;
+  const turns: AiTurn[] = [];
+  for (const raw of input) {
+    if (!isRecord(raw) || (raw.from !== 'ai' && raw.from !== 'editor')) return null;
+    const text = prose(raw.text, INSTRUCTION_MAX);
+    if (!text) return null;
+    turns.push({ from: raw.from, text });
+  }
+  return turns;
 }
 
 const strings = (value: unknown, count: number, max: number) =>
@@ -476,7 +496,16 @@ export function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionCont
 export function tidyEdit(
   answer: unknown,
   request: AiPageEditRequest,
-): { changes: AiPageEditChange[]; dropped: number; note?: string } {
+): { changes: AiPageEditChange[]; dropped: number; note?: string; questions?: string[] } {
+  // Questions come instead of changes, while question rounds are left (step 2).
+  const rounds = (request.conversation ?? []).filter((turn) => turn.from === 'ai').length;
+  const questions =
+    rounds < AI_QUESTION_ROUNDS && isRecord(answer) && Array.isArray(answer.questions)
+      ? [
+          ...new Set(answer.questions.map((question) => str(question, LONG_MAX)).filter(Boolean)),
+        ].slice(0, AI_QUESTIONS_MAX)
+      : [];
+  if (questions.length) return { changes: [], dropped: 0, questions };
   const sent = new Map(request.texts.map((text) => [text.id, text]));
   const changes: AiPageEditChange[] = [];
   const seen = new Set<string>();

@@ -12,6 +12,7 @@ import {
   type AiAssistRequest,
   type AiEditText,
   type AiPageEditChange,
+  type AiTurn,
 } from '@/studio/lib/ai/types';
 
 /**
@@ -37,6 +38,8 @@ export interface AiScopeTexts {
 
 interface Proposal {
   instruction: string;
+  /** The questions and answers that led here (step 2), sent again by "Try again". */
+  conversation: AiTurn[];
   changes: AiPageEditChange[];
   dropped: number;
   note?: string;
@@ -52,7 +55,15 @@ type State =
   | { kind: 'idle'; message?: string }
   | { kind: 'working' }
   | { kind: 'error'; message: string }
-  | { kind: 'review'; proposal: Proposal };
+  | { kind: 'review'; proposal: Proposal }
+  | {
+      kind: 'questions';
+      instruction: string;
+      questions: string[];
+      conversation: AiTurn[];
+      sample: boolean;
+      used?: string[];
+    };
 
 export function AiTab({
   selection,
@@ -164,7 +175,7 @@ export function AiTab({
     [],
   );
 
-  const ask = async (text = instruction) => {
+  const ask = async (text = instruction, conversation: AiTurn[] = []) => {
     const asked = text.trim();
     if (asked.length < 2) {
       box.current?.focus();
@@ -180,6 +191,7 @@ export function AiTab({
         page: page(),
         texts,
         canAddSections,
+        ...(conversation.length ? { conversation } : {}),
       },
       doc,
       file?.id ?? null,
@@ -190,11 +202,23 @@ export function AiTab({
       setState({ kind: 'error', message: result.message });
       return;
     }
-    const { changes, dropped, note } = result.data;
+    const { changes, dropped, note, questions } = result.data;
+    if (questions?.length) {
+      setState({
+        kind: 'questions',
+        instruction: asked,
+        questions,
+        conversation: [...conversation, { from: 'ai', text: questions.join('\n') }],
+        sample: result.sample,
+        used: result.used,
+      });
+      return;
+    }
     setState({
       kind: 'review',
       proposal: {
         instruction: asked,
+        conversation,
         changes,
         dropped,
         note,
@@ -361,6 +385,19 @@ export function AiTab({
         </div>
       )}
 
+      {state.kind === 'questions' && (
+        <Questions
+          key={state.conversation.length}
+          questions={state.questions}
+          sample={state.sample}
+          used={state.used}
+          onAnswer={(answer) =>
+            void ask(state.instruction, [...state.conversation, { from: 'editor', text: answer }])
+          }
+          onCancel={() => setState({ kind: 'idle' })}
+        />
+      )}
+
       {state.kind === 'review' && (
         <Review
           proposal={state.proposal}
@@ -382,11 +419,92 @@ export function AiTab({
             })
           }
           onApply={() => apply(state.proposal)}
-          onAgain={() => void ask(state.proposal.instruction)}
+          onAgain={() => void ask(state.proposal.instruction, state.proposal.conversation)}
           onDiscard={() => setState({ kind: 'idle' })}
         />
       )}
     </div>
+  );
+}
+
+/** The AI's questions (step 2), with a box to answer them, or to let it do its best. */
+function Questions({
+  questions,
+  sample,
+  used,
+  onAnswer,
+  onCancel,
+}: {
+  questions: string[];
+  sample: boolean;
+  used?: string[];
+  onAnswer: (answer: string) => void;
+  onCancel: () => void;
+}) {
+  const [answer, setAnswer] = useState('');
+  const send = () => {
+    if (answer.trim().length >= 2) onAnswer(answer.trim());
+  };
+  return (
+    <section
+      aria-label="AI questions"
+      className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3"
+    >
+      <AiUsed used={used} />
+      <p className="text-xs font-semibold text-slate-800">
+        {questions.length === 1 ? 'The AI has a question' : 'The AI has some questions'}
+        {sample ? ' (sample)' : ''}
+      </p>
+      <ol className="list-decimal space-y-1 pl-5 text-xs text-slate-800">
+        {questions.map((question) => (
+          <li key={question}>{question}</li>
+        ))}
+      </ol>
+      <label htmlFor="ai-answer" className="block text-xs font-semibold text-slate-700">
+        Your answer
+      </label>
+      <textarea
+        id="ai-answer"
+        autoFocus
+        rows={3}
+        maxLength={1000}
+        value={answer}
+        onChange={(event) => setAnswer(event.target.value)}
+        onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault();
+            send();
+          }
+        }}
+        className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={send}
+          disabled={answer.trim().length < 2}
+          className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          Send answer
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onAnswer('No more details: do your best, and say in the note what you assumed.')
+          }
+          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+        >
+          Skip: do your best
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-xs font-medium text-slate-500 hover:text-slate-800"
+        >
+          Cancel
+        </button>
+      </div>
+    </section>
   );
 }
 
