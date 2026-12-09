@@ -48,7 +48,25 @@ const fieldName = (text: AiEditText) =>
       : text.label;
 
 export function mockEdit(request: AiPageEditRequest): AiPageEdit {
-  const ask = request.instruction.toLowerCase();
+  const turns = request.conversation ?? [];
+  // A vague instruction gets a question first (step 2), so the flow can be tried without AI.
+  if (
+    !turns.length &&
+    /^(improve|update|change|edit|fix|rewrite)( (it|this|the page|this page))?[.!]?$/i.test(
+      request.instruction.trim(),
+    )
+  ) {
+    return {
+      changes: [],
+      questions: [
+        'Which part should change: the headings, the text, or a new section?',
+        'Who is the page for, and what should they do after reading it?',
+      ],
+    };
+  }
+  const ask = [request.instruction, ...turns.filter((t) => t.from === 'editor').map((t) => t.text)]
+    .join(' ')
+    .toLowerCase();
   const { page, texts } = request;
   const changes: AiPageEditChange[] = [];
   const notes = new Set<string>();

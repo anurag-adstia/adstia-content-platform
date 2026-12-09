@@ -137,7 +137,22 @@ export interface AiPageEditRequest {
   texts: AiEditText[];
   /** Whether new article sections can be added here. */
   canAddSections: boolean;
+  /**
+   * The questions the AI asked about this instruction and the editor's answers, oldest first
+   * (studio-ai-attachments.md §4, step 2). Kept in the tab only.
+   */
+  conversation?: AiTurn[];
 }
+
+/** One message of an AI tab conversation. */
+export interface AiTurn {
+  from: 'ai' | 'editor';
+  text: string;
+}
+
+/** Question rounds per instruction; after them the AI must do its best. */
+export const AI_QUESTION_ROUNDS = 2;
+export const AI_QUESTIONS_MAX = 3;
 
 export type AiPageEditChange =
   | { kind: 'text'; id: string; text: string }
@@ -151,6 +166,8 @@ export interface AiPageEdit {
   changes: AiPageEditChange[];
   /** Anything the AI wants the editor to know (shown above the changes). */
   note?: string;
+  /** Questions to answer first, instead of changes, when the AI is unsure. */
+  questions?: string[];
 }
 
 /**

@@ -260,3 +260,49 @@ describe('the sample AI tab', () => {
     );
   });
 });
+
+describe('questions (step 2)', () => {
+  const asked = { from: 'ai' as const, text: 'Which section?' };
+  const answered = { from: 'editor' as const, text: 'The FAQ.' };
+
+  it('checks the conversation sent', () => {
+    const base = { ...REQUEST, texts: [] };
+    expect(checkEdit({ ...base, conversation: [asked, answered] })).toMatchObject({
+      ok: true,
+      value: { conversation: [asked, answered] },
+    });
+    expect(checkEdit(base)).toMatchObject({ ok: true });
+    expect((checkEdit(base) as { value: object }).value).not.toHaveProperty('conversation');
+    expect(checkEdit({ ...base, conversation: [{ from: 'system', text: 'x' }] }).ok).toBe(false);
+    expect(checkEdit({ ...base, conversation: [{ from: 'ai', text: '' }] }).ok).toBe(false);
+    expect(checkEdit({ ...base, conversation: Array(5).fill(asked) }).ok).toBe(false);
+  });
+
+  it('takes questions instead of changes, at most 3, while rounds are left', () => {
+    const answer = {
+      questions: ['Which section?', 'Which section?', 'Who for?', 'Why?', 'When?'],
+      changes: [{ kind: 'text', id: REQUEST.texts[0]!.id, text: 'New' }],
+    };
+    expect(tidyEdit(answer, REQUEST)).toEqual({
+      changes: [],
+      dropped: 0,
+      questions: ['Which section?', 'Who for?', 'Why?'],
+    });
+    const after = { ...REQUEST, conversation: [asked, answered, asked, answered] };
+    const tidy = tidyEdit(answer, after);
+    expect(tidy.questions).toBeUndefined();
+    expect(tidy.changes).toHaveLength(1);
+    expect(tidyEdit({ ...answer, questions: ['', '  '] }, REQUEST).changes).toHaveLength(1);
+  });
+
+  it('the sample AI asks about a vague instruction, then goes by the answer', () => {
+    const vague = { ...REQUEST, instruction: 'Improve this page' };
+    expect(mockEdit(vague).questions?.length).toBeGreaterThan(0);
+    const next = mockEdit({
+      ...vague,
+      conversation: [asked, { from: 'editor', text: 'Add an FAQ section' }],
+    });
+    expect(next.questions).toBeUndefined();
+    expect(next.changes.some((change) => change.kind === 'section')).toBe(true);
+  });
+});
