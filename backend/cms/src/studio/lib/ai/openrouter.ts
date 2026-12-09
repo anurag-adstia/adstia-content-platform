@@ -169,7 +169,10 @@ export function assistPrompt(request: AiAssistRequest): string {
     ACTIONS[request.action],
     request.action === 'tone' && request.tone ? `Tone: ${request.tone}.` : '',
     `Field: "${field.label}" at ${request.place || 'the page'}.`,
-    field.multiline ? 'It may hold a few sentences.' : 'It is one line: no line breaks.',
+    field.multiline
+      ? 'It may hold a few sentences.'
+      : 'It is one line (a name, title, heading or label): no line breaks, and no disclaimers, ' +
+        'caveats or notes added to it.',
     field.maxLength ? `At most ${field.maxLength} characters.` : '',
     `Page: ${JSON.stringify(request.page)}`,
     `Current text: ${JSON.stringify(request.text)}`,
