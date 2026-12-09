@@ -16,7 +16,7 @@ export const CarrierCardWrapper: Block = {
   labels: { singular: 'Carrier Cards', plural: 'Carrier Cards' },
   fields: [
     listLayout({
-      columnsDescription: 'Empty: 1.',
+      columnsDescription: 'Default: 1.',
       enumNames: {
         columns: fittedEnumName('card_grid'),
         gap: fittedEnumName('gap'),
@@ -107,7 +107,7 @@ export const SmallCarrierCardGrid: Block = {
   labels: { singular: 'Small Carrier Card Grid', plural: 'Small Carrier Card Grids' },
   fields: [
     listLayout({
-      columnsDescription: 'Empty: up to 3 (2 on tablets).',
+      columnsDescription: 'Default: up to 3 (2 on tablets).',
       enumNames: {
         columns: fittedEnumName('card_grid'),
         gap: fittedEnumName('gap'),

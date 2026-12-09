@@ -61,7 +61,13 @@ export function ValueField({ field, path, value }: EditorProps) {
       editor = <CheckboxEditor {...props} />;
       break;
     case 'select':
-      editor = field.hasMany ? <MultiSelectEditor {...props} /> : <SelectEditor {...props} />;
+      editor = field.hasMany ? (
+        <MultiSelectEditor {...props} />
+      ) : field.appearance === 'buttons' ? (
+        <ButtonsEditor {...props} />
+      ) : (
+        <SelectEditor {...props} />
+      );
       break;
     case 'radio':
       editor = <RadioEditor {...props} />;
@@ -78,7 +84,9 @@ export function ValueField({ field, path, value }: EditorProps) {
   }
 
   // Checkboxes carry their own label; groups of choices are labelled as a fieldset.
-  const grouped = field.type === 'radio' || (field.type === 'select' && field.hasMany);
+  const grouped =
+    field.type === 'radio' ||
+    (field.type === 'select' && (field.hasMany || field.appearance === 'buttons'));
   const Wrapper = grouped ? 'fieldset' : 'div';
   return (
     <Wrapper>
@@ -274,6 +282,68 @@ function SelectEditor(props: InputProps) {
         </option>
       ))}
     </select>
+  );
+}
+
+/**
+ * A short select as a row of buttons (studio-admin.md §27). The first button clears it: the
+ * block then looks as it always did ("Default", or the field's own word, e.g. "Never").
+ */
+function ButtonsEditor(props: InputProps) {
+  const { setValue } = usePanel();
+  const value = typeof props.value === 'string' ? props.value : '';
+  const options = [
+    ...(props.field.required ? [] : [{ value: '', label: props.field.emptyLabel ?? 'Default' }]),
+    ...(props.field.options ?? []),
+  ];
+  if (value && !options.some((option) => option.value === value)) {
+    options.push({ value, label: `${value} (not an option any more)` });
+  }
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const to = (index + step + options.length) % options.length;
+    const next = options[to];
+    if (!next) return;
+    setValue(props.path, next.value || null);
+    const button = event.currentTarget.parentElement?.children[to];
+    if (button instanceof HTMLButtonElement) button.focus();
+  };
+  return (
+    <div
+      role="radiogroup"
+      aria-label={fieldLabel(props.field)}
+      id={props.id}
+      aria-describedby={props.describedBy || undefined}
+      aria-invalid={props.invalid || undefined}
+      className="flex flex-wrap gap-1"
+    >
+      {options.map((option, index) => {
+        const checked = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            tabIndex={checked ? 0 : -1}
+            disabled={props.field.readOnly}
+            onClick={() => setValue(props.path, option.value || null)}
+            onKeyDown={(event) => move(event, index)}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60 ${
+              checked
+                ? 'border-teal-700 bg-teal-700 text-white'
+                : option.value
+                  ? 'border-slate-300 bg-white text-slate-700 hover:border-teal-600 hover:bg-teal-50'
+                  : 'border-dashed border-slate-300 bg-white text-slate-500 hover:border-teal-600 hover:bg-teal-50'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 

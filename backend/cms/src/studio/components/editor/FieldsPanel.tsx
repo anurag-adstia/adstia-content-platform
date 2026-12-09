@@ -5,6 +5,7 @@ import type { StudioField } from '@adstia/sdk';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { rowSummary } from '@/studio/lib/display';
+import { inLayoutStyle, layoutStyleSummary, partFields } from '@/studio/lib/layoutStyle';
 import { cannotAdd } from '@/studio/lib/lists';
 import { blockLabel, fieldLabel, type Target } from '@/studio/lib/selection';
 
@@ -70,17 +71,58 @@ export function FieldsPanel({
 }
 
 function FieldList({ fields, data, base }: { fields: StudioField[]; data: Data; base: string }) {
+  const layoutStyle = fields.filter(inLayoutStyle);
   return (
     <div className="space-y-4">
-      {fields.map((field, index) => (
-        <FieldView
-          key={field.name ?? `${field.type}-${index}`}
-          field={field}
-          data={data}
-          base={base}
-        />
-      ))}
+      {fields.map((field, index) =>
+        inLayoutStyle(field) ? null : (
+          <FieldView
+            key={field.name ?? `${field.type}-${index}`}
+            field={field}
+            data={data}
+            base={base}
+          />
+        ),
+      )}
+      {layoutStyle.length > 0 && <LayoutStyleSection parts={layoutStyle} data={data} base={base} />}
     </div>
+  );
+}
+
+/**
+ * The block's Layout (§25) and Style (§26) fields in one closed section at the end, its header
+ * saying what is set (studio-admin.md §27).
+ */
+function LayoutStyleSection({
+  parts,
+  data,
+  base,
+}: {
+  parts: StudioField[];
+  data: Data;
+  base: string;
+}) {
+  return (
+    <Section
+      title="Layout & style"
+      summary={layoutStyleSummary(parts, data) || 'Default'}
+      initiallyOpen={false}
+    >
+      <div className="space-y-5">
+        {parts.map((part, index) => {
+          const { fields, data: values } = partFields(part, data);
+          const inner = part.type === 'group' && part.name ? join(base, part.name) : base;
+          return (
+            <div key={part.name ?? `${part.type}-${index}`}>
+              <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+                {fieldLabel(part)}
+              </h3>
+              <FieldList fields={fields} data={values} base={inner} />
+            </div>
+          );
+        })}
+      </div>
+    </Section>
   );
 }
 
@@ -308,19 +350,29 @@ function RowButton({
 function Section({
   title,
   description,
+  summary,
   initiallyOpen = true,
   children,
 }: {
   title: string;
   description?: string;
+  /** Shown after the title, e.g. what is set inside. */
+  summary?: string;
   initiallyOpen?: boolean;
   children: ReactNode;
 }) {
   return (
     <details open={initiallyOpen} className="group rounded-md border border-slate-200">
-      <summary className="cursor-pointer list-none px-3 py-2 text-xs font-semibold tracking-wide text-slate-600 uppercase select-none">
-        <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
-        {title}
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 px-3 py-2 select-none">
+        <span className="shrink-0 text-xs font-semibold tracking-wide text-slate-600 uppercase">
+          <span className="mr-1 inline-block transition-transform group-open:rotate-90">›</span>
+          {title}
+        </span>
+        {summary && (
+          <span className="min-w-0 truncate text-xs text-slate-500" title={summary}>
+            {summary}
+          </span>
+        )}
       </summary>
       <div className="border-t border-slate-200 p-3">
         {description && <p className="mb-3 text-xs text-slate-500">{description}</p>}

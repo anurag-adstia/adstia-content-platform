@@ -371,4 +371,15 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
   - **Anchor id:** the id that links jump to. It is listed in "A section of this page" links (§22). Content Sections keep their own Anchor field and get no second one.
 - **Data:** a named group, `style`, so its names cannot clash with a block's fields. The migration `20261209_155514_block_style` only adds columns (`style_space_above`, `style_space_below`, `style_hide_on`, `style_anchor`) to each block's tables and their `_v` tables. Blocks inside rich text store it in their JSON.
 - **Website:** `BlockRenderer` wraps a block in a `div` only when something is set (`components/blocks/blockStyle.ts`). The div carries the id and the classes: `[&>*:first-child]:mt-*!`, `[&>*:last-child]:mb-*!`, `max-md:hidden` / `md:hidden`. Blocks with no style render exactly as before.
-- **Studio:** for now the group shows as a plain section of dropdowns at the end of the block's fields. B3 turns Layout and Style into one "Layout & style" section with button groups. A block hidden on phones is also hidden in the Mobile preview; select it from Layers.
+- **Studio:** shown in the block's "Layout & style" section (§27). A block hidden on phones is also hidden in the Mobile preview; select it from Layers.
+
+## 27. "Layout & style" section in the studio (B3 built 2026-12-09)
+
+- **One section:** a block's Layout fields (§25) and Style fields (§26) are drawn together at the end of its fields, in one **Layout & style** section with the headings Layout and Style. It starts closed. Its header says what is set, e.g. "Columns Auto · Gap Large · Hide on Phones · #compare", or "Default" when nothing is.
+- **Button groups:** short choices are a row of buttons instead of a dropdown. The first button, dashed, clears the choice so the block looks as it always did: "Default", or "Never" for Hide on. The arrow keys move between choices, as in any radio group. Help text says "Default: …" to match.
+- **How fields opt in:** Payload's `custom.studio` carries the hints, and the studio schema passes them on:
+  - `section: 'layoutStyle'` on the Layout collapsible and the Style group;
+  - `appearance: 'buttons'`, plus an optional `emptyLabel`, on a select.
+
+  Payload's own form (Edit as form) ignores them and keeps its dropdowns. The column choices are labelled Auto, 1, 2, 3, 4. Code: `lib/layoutStyle.ts` (parts and header summary), `ButtonsEditor` in `fields.tsx`, `LayoutStyleSection` in `FieldsPanel.tsx`.
+- **No data changes:** no migration.

@@ -197,7 +197,7 @@ export interface AccordionBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -242,7 +242,7 @@ export interface ButtonBlock {
   variant?: ('primary' | 'secondary') | null;
   buttonWidth?: ('auto' | 'full' | 'cta') | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -819,7 +819,7 @@ export interface HomeHeroSectionBlock {
   subheading?: string | null;
   image?: (number | null) | Media;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -850,7 +850,7 @@ export interface LogoCarouselBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -893,7 +893,7 @@ export interface PageSectionBlock {
   } | null;
   innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -942,7 +942,7 @@ export interface TabsBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -986,7 +986,7 @@ export interface ContentSectionBlock {
     [k: string]: unknown;
   } | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1006,15 +1006,15 @@ export interface ContentSectionBlock {
  */
 export interface CarrierCardWrapperBlock {
   /**
-   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: 1.
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: 1.
    */
   cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
   /**
-   * Space between items. Empty: medium.
+   * Space between items. Default: medium.
    */
   gap?: ('small' | 'medium' | 'large') | null;
   /**
-   * Where a row that is not full sits. Empty: left.
+   * Where a row that is not full sits. Default: left.
    */
   itemsAlign?: ('left' | 'center' | 'right') | null;
   /**
@@ -1035,7 +1035,7 @@ export interface CarrierCardWrapperBlock {
       )[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1091,7 +1091,7 @@ export interface DetailedCarrierCardItemBlock {
     | null;
   prosCons?: ProsConsBlock[] | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1129,7 +1129,7 @@ export interface ProsConsBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1195,7 +1195,7 @@ export interface CarrierCardSmallBlock {
     anchor?: string | null;
   };
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1226,7 +1226,7 @@ export interface ComparisonCarrierCardBlock {
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
   };
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1257,7 +1257,7 @@ export interface MapCarrierCardItemBlock {
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
   };
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1288,7 +1288,7 @@ export interface ReviewsCarrierCardItemBlock {
     vertical?: ('auto' | 'home' | 'life' | 'health' | 'pet' | 'renters' | 'medicare') | null;
   };
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1337,7 +1337,7 @@ export interface ShortCarrierCardItemBlock {
   } | null;
   prosCons?: ProsConsBlock[] | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1361,20 +1361,20 @@ export interface ShortCarrierCardItemBlock {
  */
 export interface SmallCarrierCardGridBlock {
   /**
-   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: up to 3 (2 on tablets).
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: up to 3 (2 on tablets).
    */
   cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
   /**
-   * Space between items. Empty: medium.
+   * Space between items. Default: medium.
    */
   gap?: ('small' | 'medium' | 'large') | null;
   /**
-   * Where a row that is not full sits. Empty: left.
+   * Where a row that is not full sits. Default: left.
    */
   itemsAlign?: ('left' | 'center' | 'right') | null;
   smallCarrierCard?: CarrierCardSmallBlock[] | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1415,7 +1415,7 @@ export interface SourcesBlock {
     [k: string]: unknown;
   } | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1442,15 +1442,15 @@ export interface CardsWrapperBlock {
   bgColor?: ('dark' | 'medium' | 'light') | null;
   textAlign?: ('left' | 'center' | 'right') | null;
   /**
-   * Auto fits as many as the space allows; a number is the most per row on wide screens. Phones show one per row. Empty: 2 on tablets, 4 on wide screens.
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: 2 on tablets, 4 on wide screens.
    */
   cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
   /**
-   * Space between items. Empty: medium.
+   * Space between items. Default: medium.
    */
   gap?: ('small' | 'medium' | 'large') | null;
   /**
-   * Where a row that is not full sits. Empty: left.
+   * Where a row that is not full sits. Default: left.
    */
   itemsAlign?: ('left' | 'center' | 'right') | null;
   cards?:
@@ -1477,7 +1477,7 @@ export interface CardsWrapperBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1526,7 +1526,7 @@ export interface CtaBoxBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1571,7 +1571,7 @@ export interface FaqBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1619,7 +1619,7 @@ export interface IllustratedCardBlock {
       }[]
     | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1668,7 +1668,7 @@ export interface InsuranceCalculatorBlock {
   };
   carrierLogos?: (number | Media)[] | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1712,7 +1712,7 @@ export interface NestedContentSectionBlock {
     [k: string]: unknown;
   } | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1750,7 +1750,7 @@ export interface QuickFactsBlock {
     [k: string]: unknown;
   } | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1850,7 +1850,7 @@ export interface SimpleTableBlock {
   variation?: string | null;
   footnote?: string | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1914,7 +1914,7 @@ export interface ChartBarGroupedBlock {
     | null;
   footnote?: string | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -1970,7 +1970,7 @@ export interface ChartBarHorizontalBlock {
     | null;
   footnote?: string | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
@@ -2024,7 +2024,7 @@ export interface ChartCircleBlock {
     | null;
   footnote?: string | null;
   /**
-   * Empty: as the block always looks.
+   * Default: as the block always looks.
    */
   style?: {
     spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;

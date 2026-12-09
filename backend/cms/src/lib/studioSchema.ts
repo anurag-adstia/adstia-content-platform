@@ -154,6 +154,10 @@ function serializeField(
     case 'radio':
       out.options = options(f.options ?? [], path);
       if (f.hasMany) out.hasMany = true;
+      if (f.custom?.studio?.appearance === 'buttons') out.appearance = 'buttons';
+      if (typeof f.custom?.studio?.emptyLabel === 'string') {
+        out.emptyLabel = f.custom.studio.emptyLabel;
+      }
       break;
     case 'date':
       if (admin.date?.pickerAppearance) out.pickerAppearance = admin.date.pickerAppearance;
@@ -198,10 +202,12 @@ function serializeField(
     case 'group':
     case 'row':
       out.fields = serializeFields(f.fields, f.name ? path : parent, collectBlock, siteScoped);
+      if (f.custom?.studio?.section === 'layoutStyle') out.section = 'layoutStyle';
       break;
     case 'collapsible':
       out.fields = serializeFields(f.fields, parent, collectBlock, siteScoped);
       if (admin.initCollapsed) out.initCollapsed = true;
+      if (f.custom?.studio?.section === 'layoutStyle') out.section = 'layoutStyle';
       break;
     case 'tabs':
       out.tabs = f.tabs.map((tab: any) => {
