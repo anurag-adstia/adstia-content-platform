@@ -112,6 +112,16 @@ describe('the context sent with a request', () => {
     expect(prompt).toMatch(/disclaimers belong in body text/);
     expect(contextPrompt(undefined)).toBe('');
   });
+
+  it('a file to lay out word for word is to be copied, not kept from copying', () => {
+    const prompt = contextPrompt({
+      blocks: [{ kind: 'source', label: 'Attached file: brief.pdf', text: 'H1: Gap insurance' }],
+      used: [],
+    });
+    expect(prompt).toContain('<source source="Attached file: brief.pdf">');
+    expect(prompt).toMatch(/Copying its words exactly is the task/);
+    expect(prompt).not.toMatch(/do not copy/i);
+  });
 });
 
 describe('pickExtracts', () => {
