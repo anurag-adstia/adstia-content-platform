@@ -4,6 +4,7 @@ import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import { AiFailure } from '@/studio/lib/ai/openrouter';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
 import type { AiAssistAnswer, AiPageEdit, AiPagePlan, AiResult } from '@/studio/lib/ai/types';
 import { actionEditor } from '@/studio/lib/cms';
@@ -20,7 +21,14 @@ const SIGNED_OUT = 'Your session has ended. Sign in again.';
 const FAILED = 'AI could not answer. Try again.';
 const UNREACHABLE = 'The CMS cannot be reached. Try again.';
 
-const positive = (value: unknown): value is number =>
+/** A provider error: its own message when it is meant for the editor, else a general one. */
+function failed(error: unknown): { ok: false; message: string } {
+  if (error instanceof AiFailure) return { ok: false, message: error.message };
+  console.error('[studio ai]', error);
+  return { ok: false, message: FAILED };
+}
+
+const positive =(value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** Step 1 → 2 of New page with AI: a plan to review. */
@@ -32,8 +40,8 @@ export async function planPageWithAi(brief: unknown): Promise<AiResult<AiPagePla
   const provider = aiProvider();
   try {
     return { ok: true, data: await provider.planPage(checked.value), sample: provider.sample };
-  } catch {
-    return { ok: false, message: FAILED };
+  } catch (error) {
+    return failed(error);
   }
 }
 
@@ -57,8 +65,8 @@ export async function createPageWithAi(input: {
   let content;
   try {
     content = await provider.writePage(brief.value, plan.value);
-  } catch {
-    return { ok: false, message: FAILED };
+  } catch (error) {
+    return failed(error);
   }
 
   try {
@@ -114,8 +122,8 @@ export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAss
       },
       sample: provider.sample,
     };
-  } catch {
-    return { ok: false, message: FAILED };
+  } catch (error) {
+    return failed(error);
   }
 }
 
@@ -134,7 +142,7 @@ export async function editPageWithAi(
   try {
     const answer = await provider.editPage(checked.value);
     return { ok: true, data: tidyEdit(answer, checked.value), sample: provider.sample };
-  } catch {
-    return { ok: false, message: FAILED };
+  } catch (error) {
+    return failed(error);
   }
 }

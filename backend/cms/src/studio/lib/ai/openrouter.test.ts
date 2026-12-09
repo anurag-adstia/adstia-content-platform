@@ -1,0 +1,204 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { mockPlan } from './mock';
+import { AiFailure, openRouterProvider, parseAnswer, SCHEMAS } from './openrouter';
+import type { AiPageBrief, AiPageEditRequest } from './types';
+
+const BRIEF: AiPageBrief = {
+  topic: 'pet insurance for older dogs',
+  audience: 'dog owners',
+  keywords: ['senior dog insurance'],
+  tone: 'Friendly',
+  template: 'insurance',
+};
+
+const reply = (answer: unknown, status = 200) =>
+  new Response(
+    JSON.stringify(
+      status === 200
+        ? {
+            choices: [
+              {
+                message: { content: typeof answer === 'string' ? answer : JSON.stringify(answer) },
+              },
+            ],
+          }
+        : answer,
+    ),
+    { status, headers: { 'content-type': 'application/json' } },
+  );
+
+function client(...answers: Response[]) {
+  const fetchMock = vi.fn<typeof fetch>();
+  for (const answer of answers) fetchMock.mockResolvedValueOnce(answer);
+  const provider = openRouterProvider({
+    apiKey: 'sk-test',
+    models: ['a/one:free', 'b/two:free'],
+    fetch: fetchMock,
+  });
+  const body = (call = 0) => JSON.parse(String(fetchMock.mock.calls[call]![1]!.body));
+  return { provider, fetchMock, body };
+}
+
+const PLAN_ANSWER = {
+  name: 'Pet insurance for older dogs',
+  metaTitle: 'Pet Insurance for Older Dogs',
+  metaDescription: 'What senior dog insurance covers.',
+  heroHeading: 'Cover your older dog',
+  heroSubheading: 'What to know before you buy.',
+  sections: [
+    { kind: 'text', heading: 'Why age matters', notes: 'premiums and exclusions' },
+    { kind: 'faq', heading: 'Common questions', notes: '' },
+    { kind: 'bogus', heading: 'Next steps', notes: '' },
+  ],
+};
+
+describe('the OpenRouter provider', () => {
+  it('asks with the key, the model list and a strict schema, and gives a checked plan', async () => {
+    const { provider, fetchMock, body } = client(reply(PLAN_ANSWER));
+    const plan = await provider.planPage(BRIEF);
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://openrouter.ai/api/v1/chat/completions');
+    expect((init!.headers as Record<string, string>).authorization).toBe('Bearer sk-test');
+    expect(body()).toMatchObject({
+      model: 'a/one:free',
+      models: ['a/one:free', 'b/two:free'],
+      response_format: { type: 'json_schema', json_schema: { name: 'plan', strict: true } },
+      provider: { require_parameters: true },
+    });
+    expect(body().messages[1].content).toContain('pet insurance for older dogs');
+
+    expect(provider.sample).toBe(false);
+    expect(plan.sections.map((s) => [s.id, s.kind])).toEqual([
+      ['s1', 'text'],
+      ['s2', 'faq'],
+      ['s3', 'text'], // an unknown kind becomes text
+    ]);
+  });
+
+  it('retries once when the answer is not JSON, then gives up', async () => {
+    const retried = client(
+      reply('not json'),
+      reply(`\`\`\`json\n${JSON.stringify(PLAN_ANSWER)}\n\`\`\``),
+    );
+    await expect(retried.provider.planPage(BRIEF)).resolves.toMatchObject({
+      name: PLAN_ANSWER.name,
+    });
+    expect(retried.fetchMock).toHaveBeenCalledTimes(2);
+
+    const failing = client(reply('nope'), reply({ sections: [] }));
+    await expect(failing.provider.planPage(BRIEF)).rejects.toThrow(/no usable plan/);
+    expect(failing.fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('turns rate limits, bad keys and no credit into messages for the editor', async () => {
+    const limited = client(reply({ error: { code: 429, message: 'Rate limit exceeded' } }, 429));
+    await expect(limited.provider.planPage(BRIEF)).rejects.toThrow(AiFailure);
+
+    const badKey = client(reply({ error: { code: 401, message: 'No auth' } }, 401));
+    await expect(badKey.provider.planPage(BRIEF)).rejects.toThrow(/key is not valid/);
+
+    // An upstream error reported inside a 200.
+    const credit = client(reply({ error: { code: 402, message: 'Insufficient credits' } }, 200));
+    credit.fetchMock.mockReset();
+    credit.fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { code: 402, message: 'Insufficient credits' } }), {
+        status: 200,
+      }),
+    );
+    await expect(credit.provider.planPage(BRIEF)).rejects.toThrow(/out of credit/);
+  });
+
+  it('says so when the network fails', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'));
+    const provider = openRouterProvider({ apiKey: 'k', models: ['m'], fetch: fetchMock });
+    await expect(provider.planPage(BRIEF)).rejects.toThrow(/could not be reached/);
+    // One model: no fallback list.
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).models).toBeUndefined();
+  });
+
+  it('writes the planned sections in order, with the studio’s ids and limits', async () => {
+    const plan = mockPlan(BRIEF);
+    const sections = plan.sections.map((section, index) => ({
+      paragraphs: [`Paragraph for ${section.heading}.`],
+      faq: section.kind === 'faq' ? [{ question: 'Is it worth it?', answer: 'Often.' }] : null,
+      table: null,
+      quickFacts: index === 0 ? { title: 'Ignored', items: ['not a quick facts section'] } : null,
+      cta: null,
+    }));
+    const { provider } = client(reply({ sections }));
+    const content = await provider.writePage(BRIEF, plan);
+
+    expect(content.sections.map((s) => s.id)).toEqual(plan.sections.map((s) => s.id));
+    const faq = content.sections.find((_, i) => plan.sections[i]!.kind === 'faq');
+    if (faq) expect(faq.faq).toEqual([{ question: 'Is it worth it?', answer: 'Often.' }]);
+    // Only the kind's own part is kept.
+    if (plan.sections[0]!.kind !== 'quickFacts')
+      expect(content.sections[0]!.quickFacts).toBeUndefined();
+  });
+
+  it('maps edit answers into the shape the studio checks', async () => {
+    const request: AiPageEditRequest = {
+      instruction: 'Add an FAQ',
+      scope: 'Whole page',
+      page: { name: 'P', type: 'insurance', heading: 'H', description: 'D' },
+      texts: [
+        { id: 't1', label: 'Heading', place: 'Hero', text: 'Old', multiline: false, heading: true },
+      ],
+      canAddSections: true,
+    };
+    const { provider, body } = client(
+      reply({
+        note: '',
+        changes: [
+          { kind: 'text', id: 't1', text: 'New', sectionKind: null, heading: null, content: null },
+          {
+            kind: 'section',
+            id: null,
+            text: null,
+            sectionKind: 'faq',
+            heading: 'FAQ',
+            content: {
+              paragraphs: ['Intro.'],
+              faq: [{ question: 'Q?', answer: 'A.' }],
+              table: null,
+              quickFacts: null,
+              cta: null,
+            },
+          },
+        ],
+      }),
+    );
+    const edit = await provider.editPage(request);
+    expect(body().messages[1].content).toContain('"id":"t1"');
+    expect(edit.changes[0]).toEqual({ kind: 'text', id: 't1', text: 'New' });
+    expect(edit.changes[1]).toMatchObject({
+      kind: 'section',
+      section: { kind: 'faq', heading: 'FAQ' },
+    });
+    expect(edit.note).toBeUndefined();
+  });
+
+  it('has strict schemas: every property required, nothing extra', () => {
+    const walk = (schema: unknown): void => {
+      if (!schema || typeof schema !== 'object') return;
+      const s = schema as Record<string, unknown>;
+      if (s.type === 'object') {
+        expect(s.additionalProperties).toBe(false);
+        expect(s.required).toEqual(Object.keys(s.properties as object));
+      }
+      Object.values(s).forEach((value) =>
+        Array.isArray(value) ? value.forEach(walk) : walk(value),
+      );
+    };
+    Object.values(SCHEMAS).forEach(walk);
+  });
+
+  it('reads JSON with or without a code fence', () => {
+    expect(parseAnswer('{"a":1}')).toEqual({ a: 1 });
+    expect(parseAnswer('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(parseAnswer('oops')).toBeUndefined();
+    expect(parseAnswer(null)).toBeUndefined();
+  });
+});

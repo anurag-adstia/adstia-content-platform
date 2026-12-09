@@ -300,7 +300,7 @@ const strings = (value: unknown, count: number, max: number) =>
     : [];
 
 /** A section's written content, cut to sizes a page can hold; null when it says nothing. */
-function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionContent | null {
+export function sectionContentOf(kind: AiSectionKind, raw: unknown): SectionContent | null {
   if (!isRecord(raw)) return null;
   const content: SectionContent = {
     paragraphs: strings(raw.paragraphs, 10, PARAGRAPH_MAX),

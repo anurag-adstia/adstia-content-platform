@@ -52,6 +52,20 @@ export const env = parseEnv(
         .enum(['on', 'off'])
         .default('off')
         .transform((value) => value === 'on'),
+      // The AI backend (docs/architecture/studio-ai-knowledge.md §6). Unset: the studio's AI
+      // answers with samples (the mock). Server-only: never sent to the browser.
+      OPENROUTER_API_KEY: optional,
+      // Models to ask, in order (OpenRouter falls back down the list). Default: free models
+      // that support structured outputs.
+      AI_MODELS: csv.transform((models) =>
+        models.length
+          ? models
+          : [
+              'meta/muse-ember-1.1:free',
+              'particle-ai/particle-1:free',
+              'nvidia/nemotron-3.5-super-vl:free',
+            ],
+      ),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),
