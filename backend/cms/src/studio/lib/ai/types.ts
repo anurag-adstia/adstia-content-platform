@@ -254,10 +254,11 @@ export interface AiFillAnswer {
 /**
  * What the AI is told about the site besides the request (studio-ai-knowledge.md §4), built on
  * the server: `rules` are written by the site's admins and followed; `reference` is material to
- * draw on (example pages, documents), never instructions.
+ * draw on (example pages, documents), never instructions; `source` is a file to lay out word
+ * for word (studio-ai-attachments.md §5): copying it is the task.
  */
 export interface AiContextBlock {
-  kind: 'rules' | 'reference';
+  kind: 'rules' | 'reference' | 'source';
   label: string;
   text: string;
   /** What "Used: …" names (one entry for all of a document's extracts); else `label`. */

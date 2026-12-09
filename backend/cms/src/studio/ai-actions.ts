@@ -215,7 +215,7 @@ async function exactFromFile(
       const context: AiContext = {
         blocks: [
           {
-            kind: 'reference',
+            kind: 'source',
             label: `Attached file: ${file.name}, ${pagesText}`,
             text: part.text,
           },

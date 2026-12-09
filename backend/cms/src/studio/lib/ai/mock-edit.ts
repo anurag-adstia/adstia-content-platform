@@ -165,7 +165,7 @@ export function mockEdit(request: AiPageEditRequest): AiPageEdit {
  * as text sections of up to 10 paragraphs, each headed by its first line when that is short.
  */
 export function mockExact(context: AiContext | undefined): AiPageEdit {
-  const text = context?.blocks.find((block) => block.kind === 'reference')?.text ?? '';
+  const text = context?.blocks.find((block) => block.kind === 'source')?.text ?? '';
   const lines = text
     .split(/\n+/)
     .map((line) => line.trim())

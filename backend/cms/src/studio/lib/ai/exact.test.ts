@@ -134,7 +134,7 @@ describe('the prompt and the sample AI', () => {
 
   it('the sample AI lays the file out exactly', () => {
     const answer = mockExact({
-      blocks: [{ kind: 'reference', label: 'Attached file: f.pdf, page 1', text: FILE }],
+      blocks: [{ kind: 'source', label: 'Attached file: f.pdf, page 1', text: FILE }],
       used: [],
     });
     const check = checkExact(answer.changes, FILE);
@@ -150,7 +150,7 @@ describe('the prompt and the sample AI', () => {
     expect(prompt).toMatch(/never copy the\s+marker/);
     const answer = mockExact({
       blocks: [
-        { kind: 'reference', label: 'Attached file: f.pdf', text: 'Key facts [CARDS]\nOne fact.' },
+        { kind: 'source', label: 'Attached file: f.pdf', text: 'Key facts [CARDS]\nOne fact.' },
       ],
       used: [],
     });
