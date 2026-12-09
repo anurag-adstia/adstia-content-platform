@@ -1,6 +1,6 @@
 import { mockAssist, mockContent, mockPlan } from './mock';
 import { mockFill } from './fill';
-import { mockEdit } from './mock-edit';
+import { mockEdit, mockExact } from './mock-edit';
 import type { AiProvider } from './types';
 
 /** The sample provider (studio-ai.md §3): the mocks, with a delay standing in for a model's. */
@@ -26,9 +26,9 @@ export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
       await wait(delayMs * 0.6);
       return mockAssist(request);
     },
-    async editPage(request) {
+    async editPage(request, context) {
       await wait(delayMs * 1.2);
-      return mockEdit(request);
+      return request.exact ? mockExact(context) : mockEdit(request);
     },
     async fillTemplate(request) {
       await wait(delayMs);
