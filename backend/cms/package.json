@@ -19,6 +19,7 @@
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed.ts",
     "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed-demo.ts",
     "migrate:legacy": "cross-env NODE_OPTIONS=--no-deprecation payload run src/legacy/run.ts",
+    "pages:to-body": "cross-env NODE_OPTIONS=--no-deprecation payload run src/pageBody/run.ts",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "rich-text:roundtrip": "vitest run --config vitest.roundtrip.config.ts"

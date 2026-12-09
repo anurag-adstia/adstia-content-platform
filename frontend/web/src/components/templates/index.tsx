@@ -35,7 +35,9 @@ export const renderTemplate = (
     page: pageParam(searchParams.page),
   };
   // A page with sections is built from them, whatever its template (dynamic-pages.md Phase 2).
-  if (hasBody(doc)) return <PageBody doc={doc} params={params} />;
+  // PAGE_BODY=off renders the old templates instead: the parity check, and a way back (§6).
+  if (process.env.PAGE_BODY !== 'off' && hasBody(doc))
+    return <PageBody doc={doc} params={params} />;
   switch (doc.template) {
     case 'home':
       return <HomeTemplate doc={doc} />;
