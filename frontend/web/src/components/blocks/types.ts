@@ -27,7 +27,15 @@ export type BlockContext = {
 export type ListingParams = { tag?: string; page: number };
 
 /** What a page's section blocks read of it: the document and the request's parameters. */
-export type PageContext = { doc: Page; params: ListingParams };
+export type PageContext = {
+  doc: Page;
+  params: ListingParams;
+  /**
+   * How the Hero block is wrapped, as the old templates did (dynamic-pages.md Phase 2):
+   * `<header class="heroSection">` (default), articles' `<header><section ...>`, or nothing.
+   */
+  heroWrap?: 'header' | 'article' | 'none';
+};
 
 const EMPTY_CONTEXT: BlockContext = Object.freeze({});
 

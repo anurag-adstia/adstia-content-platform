@@ -1,9 +1,11 @@
+import type { Page } from '@adstia/types';
 import type { Metadata } from 'next';
 
 import { siteMetadata, type SiteSeo } from '@/lib/seo.config';
 import { proxyImage } from '@/utils/proxyImage';
 
 import { asMedia } from './media';
+import { heroOf } from './pageParts';
 import { richTextPlain } from './richText';
 
 /** SEO fields every routable document has (the SEO tab), and the text a description falls back on. */
@@ -13,8 +15,9 @@ type SeoFields = {
   metaDescription?: string | null;
   seoImage?: unknown;
   preventIndex?: boolean | null;
-  /** Pages: the hero's subheading. */
+  /** Pages: the hero's subheading (from the body's Hero block, or the hero group). */
   heroSection?: { subheading?: string | null } | null;
+  body?: Page['body'];
   /** Authors: the short bio (rich text). */
   shortBio?: unknown;
 };
@@ -37,7 +40,7 @@ export const snippet = (text: string | null | undefined, max = DESCRIPTION_MAX):
  * short bio, so pages do not all share the site's default description.
  */
 export const fallbackDescription = (doc: SeoFields): string =>
-  snippet(doc.heroSection?.subheading) || snippet(richTextPlain(doc.shortBio));
+  snippet(heroOf(doc)?.subheading) || snippet(richTextPlain(doc.shortBio));
 
 /** "Car Insurance Quotes | Affordable Plans" ends with the site name (case and spacing ignored). */
 export const endsWithSiteName = (title: string, siteName: string): boolean => {

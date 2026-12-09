@@ -35,4 +35,10 @@ describe('evaluateShowRule', () => {
     expect(evaluateShowRule(rule, {}, { stateList: 'TX' })).toBe(true);
     expect(evaluateShowRule(rule, {}, {})).toBe(false);
   });
+  it('counts a list as truthy only when it has something in it', () => {
+    const rule = { field: 'body', truthy: true } as const;
+    expect(evaluateShowRule(rule, { body: [] }, {})).toBe(false);
+    expect(evaluateShowRule(rule, { body: [{ blockType: 'hero' }] }, {})).toBe(true);
+    expect(evaluateShowRule(rule, {}, {})).toBe(false);
+  });
 });

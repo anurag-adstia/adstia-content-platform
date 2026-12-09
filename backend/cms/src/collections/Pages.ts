@@ -13,6 +13,7 @@ import {
   sourceField,
   storyTagsField,
 } from '../fields/page';
+import { bodyField, bodySettingsField } from '../fields/pageBody';
 import {
   ARTICLE_TEMPLATES,
   articleListFields,
@@ -211,6 +212,8 @@ export const Pages: CollectionConfig = {
         {
           label: 'Content',
           fields: [
+            bodyField,
+            bodySettingsField,
             {
               ...heroSectionField,
               admin: { condition: isTemplate('about', 'blog', 'archive', ...ARTICLE) },
