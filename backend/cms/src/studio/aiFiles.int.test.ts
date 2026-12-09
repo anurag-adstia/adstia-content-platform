@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { makeSite, makeUser, testPayload } from '../../test/helpers';
 import { makePdf } from '../../test/pdf';
 import { attachFile } from '../endpoints/aiFiles';
-import { attachmentStore, type AttachmentRedis } from './lib/ai/attachments';
+import { attachmentKey, attachmentStore, type AttachmentRedis } from './lib/ai/attachments';
 
 /** Files attached in the AI tab (studio-ai-attachments.md): read, checked, kept per user. */
 
@@ -17,7 +17,7 @@ const redis: AttachmentRedis = {
   expire: async () => 1,
   del: async (key) => void values.delete(key),
 };
-const store = attachmentStore(redis);
+const store = attachmentStore(redis, attachmentKey('integration-test-secret-integration-test'));
 
 let payload: Payload;
 let site: number;

@@ -277,29 +277,53 @@ export function AiTab({
     setState({ kind: 'review', proposal: { ...proposal, chosen } });
   };
 
+  // A fresh start: the attached file is forgotten at once, the questions and answers and the
+  // instruction are cleared. (A new instruction alone keeps the file, for the next step.)
+  const newChat = () => {
+    request.current += 1;
+    detach();
+    setFileMode('exact');
+    setInstruction('');
+    setState({ kind: 'idle' });
+    box.current?.focus();
+  };
+
   const working = state.kind === 'working';
+  const started =
+    Boolean(file || instruction || fileError) || state.kind !== 'idle' || Boolean(state.message);
 
   return (
     <div className="space-y-4 text-sm">
-      <fieldset>
-        <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
-        <div className="inline-flex rounded-md border border-slate-300 p-0.5">
-          <ScopeButton
-            active={!scoped}
-            onClick={() => setScope('page')}
-            disabled={working}
-            label="Whole page"
-          />
-          {selection && (
+      <div className="flex items-start justify-between gap-2">
+        <fieldset>
+          <legend className="mb-1 text-xs font-semibold text-slate-700">Work on</legend>
+          <div className="inline-flex rounded-md border border-slate-300 p-0.5">
             <ScopeButton
-              active={Boolean(scoped)}
-              onClick={() => setScope('selection')}
+              active={!scoped}
+              onClick={() => setScope('page')}
               disabled={working}
-              label={selection.label}
+              label="Whole page"
             />
-          )}
-        </div>
-      </fieldset>
+            {selection && (
+              <ScopeButton
+                active={Boolean(scoped)}
+                onClick={() => setScope('selection')}
+                disabled={working}
+                label={selection.label}
+              />
+            )}
+          </div>
+        </fieldset>
+        <button
+          type="button"
+          onClick={newChat}
+          disabled={!started}
+          title="Forget the attached file and start over"
+          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          New chat
+        </button>
+      </div>
 
       <div>
         <label htmlFor="ai-instruction" className="mb-1 block text-xs font-semibold text-slate-700">

@@ -5,7 +5,7 @@
  *                                     { file: { id, name, pages, characters } }
  *   DELETE /api/studio/ai-files/:id  forgets the file
  *
- * The file's text is read here and kept in a memory-only Redis for a while; the file itself is
+ * The file's text is read here and kept encrypted in Redis for a while; the file itself is
  * not kept anywhere, and nothing goes to the database.
  */
 import type { Endpoint, Payload, PayloadRequest } from 'payload';
