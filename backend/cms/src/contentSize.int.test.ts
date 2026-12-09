@@ -55,12 +55,7 @@ describe('page content size', () => {
   });
 
   it('matches the saved document (bookkeeping fields aside)', async () => {
-    const doc = await payload.findByID({
-      collection: 'pages',
-      id: ids.small,
-      depth: 0,
-      ...as(editor),
-    });
+    const doc = await payload.findByID({ collection: 'pages', id: ids.small, depth: 0, ...as(editor) });
     expect(contentSizeOf(doc as never)).toBe(doc.contentSize);
   });
 
@@ -107,9 +102,7 @@ describe('folder content size', () => {
 
 describe('studio page rows', () => {
   it('carry the latest version size', async () => {
-    const parsed = parseContentQuery(
-      new URLSearchParams(`site=${site}&folder=${encodeURIComponent('/top')}`),
-    );
+    const parsed = parseContentQuery(new URLSearchParams(`site=${site}&folder=${encodeURIComponent('/top')}`));
     const rows = (await listContent(payload, parsed!))!.pages;
     const small = rows.find((row) => row.name === 'Small');
     expect(small?.size).toBe(await sizeOf(ids.small, true));

@@ -16,9 +16,7 @@ describe('blocksWholeSite', () => {
   });
 
   it('starts a new group at a user-agent after rules', () => {
-    expect(blocksWholeSite('User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /')).toBe(
-      false,
-    );
+    expect(blocksWholeSite('User-agent: *\nAllow: /\n\nUser-agent: GPTBot\nDisallow: /')).toBe(false);
   });
 });
 

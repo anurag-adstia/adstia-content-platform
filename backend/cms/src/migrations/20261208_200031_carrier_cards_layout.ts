@@ -1,4 +1,4 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres';
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
@@ -9,7 +9,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "payload"."pages_b_carrier_cards" ADD COLUMN "card_grid" "payload"."enum_pages_b_carrier_cards_card_grid";
   ALTER TABLE "payload"."pages_b_carrier_cards" ADD COLUMN "text_align" "payload"."enum_pages_b_carrier_cards_text_align";
   ALTER TABLE "payload"."__pages_v_b_carrier_cards_v" ADD COLUMN "card_grid" "payload"."enum___pages_v_b_carrier_cards_v_card_grid";
-  ALTER TABLE "payload"."__pages_v_b_carrier_cards_v" ADD COLUMN "text_align" "payload"."enum___pages_v_b_carrier_cards_v_text_align";`);
+  ALTER TABLE "payload"."__pages_v_b_carrier_cards_v" ADD COLUMN "text_align" "payload"."enum___pages_v_b_carrier_cards_v_text_align";`)
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -21,5 +21,5 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP TYPE "payload"."enum_pages_b_carrier_cards_card_grid";
   DROP TYPE "payload"."enum_pages_b_carrier_cards_text_align";
   DROP TYPE "payload"."enum___pages_v_b_carrier_cards_v_card_grid";
-  DROP TYPE "payload"."enum___pages_v_b_carrier_cards_v_text_align";`);
+  DROP TYPE "payload"."enum___pages_v_b_carrier_cards_v_text_align";`)
 }

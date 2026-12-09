@@ -82,6 +82,6 @@ export const migrations = [
   {
     up: migration_20261208_221438_saved_sections.up,
     down: migration_20261208_221438_saved_sections.down,
-    name: '20261208_221438_saved_sections',
+    name: '20261208_221438_saved_sections'
   },
 ];

@@ -81,8 +81,12 @@
           "tableFrom": "pages_hero_section_form",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -227,8 +231,12 @@
           "tableFrom": "pages_blocks_button",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -327,8 +335,12 @@
           "tableFrom": "pages_hero_section_hero_highlights",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["icon_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "icon_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -337,8 +349,12 @@
           "tableFrom": "pages_hero_section_hero_highlights",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -442,8 +458,12 @@
           "tableFrom": "pages_breadcrumbs_items",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -575,8 +595,12 @@
           "tableFrom": "pages_b_home_hero",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -585,8 +609,12 @@
           "tableFrom": "pages_b_home_hero",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -679,8 +707,12 @@
           "tableFrom": "pages_b_logos_logo_carousel_item",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -689,8 +721,12 @@
           "tableFrom": "pages_b_logos_logo_carousel_item",
           "tableTo": "pages_b_logos",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -796,8 +832,12 @@
           "tableFrom": "pages_b_logos",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -881,8 +921,12 @@
           "tableFrom": "pages_blocks_tabs_items",
           "tableTo": "pages_blocks_tabs",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -987,8 +1031,12 @@
           "tableFrom": "pages_blocks_tabs",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1113,8 +1161,12 @@
           "tableFrom": "pages_b_page_sec",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1239,8 +1291,12 @@
           "tableFrom": "about_secs_items",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1249,8 +1305,12 @@
           "tableFrom": "about_secs_items",
           "tableTo": "about_secs",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1343,8 +1403,12 @@
           "tableFrom": "about_secs",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1435,8 +1499,12 @@
           "tableFrom": "pages_article_listing",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1553,8 +1621,12 @@
           "tableFrom": "pages_b_content_sec",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1632,8 +1704,12 @@
           "tableFrom": "pages_b_detailed_card_best_for_tags",
           "tableTo": "pages_b_detailed_card",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1711,8 +1787,12 @@
           "tableFrom": "pages_b_pros_cons_pros",
           "tableTo": "pages_b_pros_cons",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1790,8 +1870,12 @@
           "tableFrom": "pages_b_pros_cons_cons",
           "tableTo": "pages_b_pros_cons",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1904,8 +1988,12 @@
           "tableFrom": "pages_b_pros_cons",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2050,8 +2138,12 @@
           "tableFrom": "pages_b_detailed_card",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["carrier_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "carrier_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2060,8 +2152,12 @@
           "tableFrom": "pages_b_detailed_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2232,8 +2328,12 @@
           "tableFrom": "pages_b_small_card",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2242,8 +2342,12 @@
           "tableFrom": "pages_b_small_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2349,8 +2453,12 @@
           "tableFrom": "pages_b_comparison_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2462,8 +2570,12 @@
           "tableFrom": "pages_b_map_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2575,8 +2687,12 @@
           "tableFrom": "pages_b_reviews_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2715,8 +2831,12 @@
           "tableFrom": "pages_b_short_card",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["carrier_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "carrier_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2725,8 +2845,12 @@
           "tableFrom": "pages_b_short_card",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2825,8 +2949,12 @@
           "tableFrom": "pages_b_small_card_grid",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2937,8 +3065,12 @@
           "tableFrom": "pages_b_carrier_cards",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3056,8 +3188,12 @@
           "tableFrom": "pages_blocks_sources",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3143,8 +3279,12 @@
           "tableFrom": "pages_content_sections",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3222,8 +3362,12 @@
           "tableFrom": "pages_tags",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3754,8 +3898,12 @@
           "tableFrom": "pages",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3764,8 +3912,12 @@
           "tableFrom": "pages",
           "tableTo": "folders",
           "schemaTo": "payload",
-          "columnsFrom": ["folder_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "folder_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3774,8 +3926,12 @@
           "tableFrom": "pages",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["hero_section_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "hero_section_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3784,8 +3940,12 @@
           "tableFrom": "pages",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["seo_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "seo_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -3860,8 +4020,12 @@
           "tableFrom": "pages_texts",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3996,8 +4160,12 @@
           "tableFrom": "pages_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4006,8 +4174,12 @@
           "tableFrom": "pages_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4016,8 +4188,12 @@
           "tableFrom": "pages_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4113,8 +4289,12 @@
           "tableFrom": "_pages_v_version_hero_section_form",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4265,8 +4445,12 @@
           "tableFrom": "_pages_v_blocks_button",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4371,8 +4555,12 @@
           "tableFrom": "_pages_v_version_hero_section_hero_highlights",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4381,8 +4569,12 @@
           "tableFrom": "_pages_v_version_hero_section_hero_highlights",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["icon_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "icon_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4492,8 +4684,12 @@
           "tableFrom": "_pages_v_version_breadcrumbs_items",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4631,8 +4827,12 @@
           "tableFrom": "__pages_v_b_home_hero_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4641,8 +4841,12 @@
           "tableFrom": "__pages_v_b_home_hero_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4741,8 +4945,12 @@
           "tableFrom": "__pages_v_b_logos_v_logo_carousel_item",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -4751,8 +4959,12 @@
           "tableFrom": "__pages_v_b_logos_v_logo_carousel_item",
           "tableTo": "__pages_v_b_logos_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4864,8 +5076,12 @@
           "tableFrom": "__pages_v_b_logos_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4955,8 +5171,12 @@
           "tableFrom": "_pages_v_blocks_tabs_items",
           "tableTo": "_pages_v_blocks_tabs",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5067,8 +5287,12 @@
           "tableFrom": "_pages_v_blocks_tabs",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5199,8 +5423,12 @@
           "tableFrom": "__pages_v_b_page_sec_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5331,8 +5559,12 @@
           "tableFrom": "_about_secs_items_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -5341,8 +5573,12 @@
           "tableFrom": "_about_secs_items_v",
           "tableTo": "_about_secs_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5441,8 +5677,12 @@
           "tableFrom": "_about_secs_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5539,8 +5779,12 @@
           "tableFrom": "_pages_v_version_article_listing",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5663,8 +5907,12 @@
           "tableFrom": "__pages_v_b_content_sec_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5748,8 +5996,12 @@
           "tableFrom": "__pages_v_b_detailed_card_v_best_for_tags",
           "tableTo": "__pages_v_b_detailed_card_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5833,8 +6085,12 @@
           "tableFrom": "__pages_v_b_pros_cons_v_pros",
           "tableTo": "__pages_v_b_pros_cons_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5918,8 +6174,12 @@
           "tableFrom": "__pages_v_b_pros_cons_v_cons",
           "tableTo": "__pages_v_b_pros_cons_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6038,8 +6298,12 @@
           "tableFrom": "__pages_v_b_pros_cons_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6190,8 +6454,12 @@
           "tableFrom": "__pages_v_b_detailed_card_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["carrier_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "carrier_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6200,8 +6468,12 @@
           "tableFrom": "__pages_v_b_detailed_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6378,8 +6650,12 @@
           "tableFrom": "__pages_v_b_small_card_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6388,8 +6664,12 @@
           "tableFrom": "__pages_v_b_small_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6501,8 +6781,12 @@
           "tableFrom": "__pages_v_b_comparison_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6620,8 +6904,12 @@
           "tableFrom": "__pages_v_b_map_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6739,8 +7027,12 @@
           "tableFrom": "__pages_v_b_reviews_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -6885,8 +7177,12 @@
           "tableFrom": "__pages_v_b_short_card_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["carrier_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "carrier_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -6895,8 +7191,12 @@
           "tableFrom": "__pages_v_b_short_card_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7001,8 +7301,12 @@
           "tableFrom": "__pages_v_b_small_card_grid_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7119,8 +7423,12 @@
           "tableFrom": "__pages_v_b_carrier_cards_v",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7244,8 +7552,12 @@
           "tableFrom": "_pages_v_blocks_sources",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7337,8 +7649,12 @@
           "tableFrom": "_pages_v_version_content_sections",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -7422,8 +7738,12 @@
           "tableFrom": "_pages_v_version_tags",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8059,8 +8379,12 @@
           "tableFrom": "_pages_v",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8069,8 +8393,12 @@
           "tableFrom": "_pages_v",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["version_site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8079,8 +8407,12 @@
           "tableFrom": "_pages_v",
           "tableTo": "folders",
           "schemaTo": "payload",
-          "columnsFrom": ["version_folder_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_folder_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8089,8 +8421,12 @@
           "tableFrom": "_pages_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_hero_section_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_hero_section_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8099,8 +8435,12 @@
           "tableFrom": "_pages_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_seo_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_seo_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -8175,8 +8515,12 @@
           "tableFrom": "_pages_v_texts",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8311,8 +8655,12 @@
           "tableFrom": "_pages_v_rels",
           "tableTo": "_pages_v",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8321,8 +8669,12 @@
           "tableFrom": "_pages_v_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -8331,8 +8683,12 @@
           "tableFrom": "_pages_v_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -8523,8 +8879,12 @@
           "tableFrom": "folders",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8533,8 +8893,12 @@
           "tableFrom": "folders",
           "tableTo": "folders",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -8912,8 +9276,12 @@
           "tableFrom": "authors",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8922,8 +9290,12 @@
           "tableFrom": "authors",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["profile_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "profile_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -8932,8 +9304,12 @@
           "tableFrom": "authors",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["seo_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "seo_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9068,8 +9444,12 @@
           "tableFrom": "authors_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9078,8 +9458,12 @@
           "tableFrom": "authors_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9088,8 +9472,12 @@
           "tableFrom": "authors_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9572,8 +9960,12 @@
           "tableFrom": "_authors_v",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9582,8 +9974,12 @@
           "tableFrom": "_authors_v",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["version_site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9592,8 +9988,12 @@
           "tableFrom": "_authors_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_profile_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_profile_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -9602,8 +10002,12 @@
           "tableFrom": "_authors_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_seo_image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_seo_image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -9738,8 +10142,12 @@
           "tableFrom": "_authors_v_rels",
           "tableTo": "_authors_v",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9748,8 +10156,12 @@
           "tableFrom": "_authors_v_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -9758,8 +10170,12 @@
           "tableFrom": "_authors_v_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -9956,8 +10372,12 @@
           "tableFrom": "media",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -10061,8 +10481,12 @@
           "tableFrom": "nav_mega_cols_links",
           "tableTo": "nav_mega_cols",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10140,8 +10564,12 @@
           "tableFrom": "nav_mega_cols",
           "tableTo": "nav_mega",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10278,8 +10706,12 @@
           "tableFrom": "nav_mega_promo",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -10288,8 +10720,12 @@
           "tableFrom": "nav_mega_promo",
           "tableTo": "nav_mega",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10361,8 +10797,12 @@
           "tableFrom": "nav_mega",
           "tableTo": "nav_menu",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10466,8 +10906,12 @@
           "tableFrom": "nav_menu",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10571,8 +11015,12 @@
           "tableFrom": "nav_footer_cols_links",
           "tableTo": "nav_footer_cols",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10650,8 +11098,12 @@
           "tableFrom": "nav_footer_cols",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10755,8 +11207,12 @@
           "tableFrom": "nav_footer_legal",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10864,8 +11320,12 @@
           "tableFrom": "org_contacts",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -10949,8 +11409,12 @@
           "tableFrom": "org_founders",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11028,8 +11492,12 @@
           "tableFrom": "org_same_as",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11312,8 +11780,12 @@
           "tableFrom": "site_settings",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11322,8 +11794,12 @@
           "tableFrom": "site_settings",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11332,8 +11808,12 @@
           "tableFrom": "site_settings",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["main_footer_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "main_footer_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11342,8 +11822,12 @@
           "tableFrom": "site_settings",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["organization_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "organization_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -11418,8 +11902,12 @@
           "tableFrom": "site_settings_texts",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11554,8 +12042,12 @@
           "tableFrom": "site_settings_rels",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11564,8 +12056,12 @@
           "tableFrom": "site_settings_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -11574,8 +12070,12 @@
           "tableFrom": "site_settings_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11685,8 +12185,12 @@
           "tableFrom": "_nav_mega_cols_links_v",
           "tableTo": "_nav_mega_cols_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11770,8 +12274,12 @@
           "tableFrom": "_nav_mega_cols_v",
           "tableTo": "_nav_mega_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -11914,8 +12422,12 @@
           "tableFrom": "_nav_mega_promo_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["image_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "image_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -11924,8 +12436,12 @@
           "tableFrom": "_nav_mega_promo_v",
           "tableTo": "_nav_mega_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12003,8 +12519,12 @@
           "tableFrom": "_nav_mega_v",
           "tableTo": "_nav_menu_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12114,8 +12634,12 @@
           "tableFrom": "_nav_menu_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12225,8 +12749,12 @@
           "tableFrom": "_nav_footer_cols_links_v",
           "tableTo": "_nav_footer_cols_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12310,8 +12838,12 @@
           "tableFrom": "_nav_footer_cols_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12421,8 +12953,12 @@
           "tableFrom": "_nav_footer_legal_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12536,8 +13072,12 @@
           "tableFrom": "_org_contacts_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12627,8 +13167,12 @@
           "tableFrom": "_org_founders_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -12712,8 +13256,12 @@
           "tableFrom": "_org_same_as_v",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13080,8 +13628,12 @@
           "tableFrom": "_site_settings_v",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -13090,8 +13642,12 @@
           "tableFrom": "_site_settings_v",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["version_site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -13100,8 +13656,12 @@
           "tableFrom": "_site_settings_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -13110,8 +13670,12 @@
           "tableFrom": "_site_settings_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_main_footer_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_main_footer_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -13120,8 +13684,12 @@
           "tableFrom": "_site_settings_v",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["version_organization_logo_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "version_organization_logo_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -13196,8 +13764,12 @@
           "tableFrom": "_site_settings_v_texts",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13332,8 +13904,12 @@
           "tableFrom": "_site_settings_v_rels",
           "tableTo": "_site_settings_v",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13342,8 +13918,12 @@
           "tableFrom": "_site_settings_v_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -13352,8 +13932,12 @@
           "tableFrom": "_site_settings_v_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13527,8 +14111,12 @@
           "tableFrom": "redirects",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -13606,8 +14194,12 @@
           "tableFrom": "sites_domains",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13807,8 +14399,12 @@
           "tableFrom": "users_sites",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -13817,8 +14413,12 @@
           "tableFrom": "users_sites",
           "tableTo": "users",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -13902,8 +14502,12 @@
           "tableFrom": "users_sessions",
           "tableTo": "users",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -14274,8 +14878,12 @@
           "tableFrom": "activity",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["site_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -14284,8 +14892,12 @@
           "tableFrom": "activity",
           "tableTo": "users",
           "schemaTo": "payload",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -14454,8 +15066,12 @@
           "tableFrom": "payload_jobs_log",
           "tableTo": "payload_jobs",
           "schemaTo": "payload",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "_parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15050,8 +15666,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "payload_locked_documents",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15060,8 +15680,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "pages",
           "schemaTo": "payload",
-          "columnsFrom": ["pages_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "pages_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15070,8 +15694,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "folders",
           "schemaTo": "payload",
-          "columnsFrom": ["folders_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "folders_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15080,8 +15708,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "authors",
           "schemaTo": "payload",
-          "columnsFrom": ["authors_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "authors_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15090,8 +15722,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "media",
           "schemaTo": "payload",
-          "columnsFrom": ["media_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15100,8 +15736,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "site_settings",
           "schemaTo": "payload",
-          "columnsFrom": ["site_settings_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "site_settings_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15110,8 +15750,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "redirects",
           "schemaTo": "payload",
-          "columnsFrom": ["redirects_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "redirects_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15120,8 +15764,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "sites",
           "schemaTo": "payload",
-          "columnsFrom": ["sites_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "sites_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15130,8 +15778,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "users",
           "schemaTo": "payload",
-          "columnsFrom": ["users_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15140,8 +15792,12 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "activity",
           "schemaTo": "payload",
-          "columnsFrom": ["activity_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "activity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15346,8 +16002,12 @@
           "tableFrom": "payload_preferences_rels",
           "tableTo": "payload_preferences",
           "schemaTo": "payload",
-          "columnsFrom": ["parent_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "parent_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -15356,8 +16016,12 @@
           "tableFrom": "payload_preferences_rels",
           "tableTo": "users",
           "schemaTo": "payload",
-          "columnsFrom": ["users_id"],
-          "columnsTo": ["id"],
+          "columnsFrom": [
+            "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -15449,492 +16113,921 @@
     "payload.enum_pages_blocks_button_button_url_type": {
       "name": "enum_pages_blocks_button_button_url_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_pages_blocks_button_variant": {
       "name": "enum_pages_blocks_button_variant",
       "schema": "payload",
-      "values": ["primary", "secondary"]
+      "values": [
+        "primary",
+        "secondary"
+      ]
     },
     "payload.enum_pages_blocks_button_button_width": {
       "name": "enum_pages_blocks_button_button_width",
       "schema": "payload",
-      "values": ["auto", "full", "cta"]
+      "values": [
+        "auto",
+        "full",
+        "cta"
+      ]
     },
     "payload.enum_pages_breadcrumbs_items_link_type": {
       "name": "enum_pages_breadcrumbs_items_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_pages_b_logos_vertical": {
       "name": "enum_pages_b_logos_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_page_sec_bg_color": {
       "name": "enum_pages_b_page_sec_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum_pages_b_page_sec_padding": {
       "name": "enum_pages_b_page_sec_padding",
       "schema": "payload",
-      "values": ["none", "small", "medium", "large", "regular"]
+      "values": [
+        "none",
+        "small",
+        "medium",
+        "large",
+        "regular"
+      ]
     },
     "payload.enum_about_secs_items_headline_size": {
       "name": "enum_about_secs_items_headline_size",
       "schema": "payload",
-      "values": ["headingXL", "headingMD"]
+      "values": [
+        "headingXL",
+        "headingMD"
+      ]
     },
     "payload.enum_about_secs_items_text_align": {
       "name": "enum_about_secs_items_text_align",
       "schema": "payload",
-      "values": ["left", "center", "right"]
+      "values": [
+        "left",
+        "center",
+        "right"
+      ]
     },
     "payload.enum_about_secs_type": {
       "name": "enum_about_secs_type",
       "schema": "payload",
-      "values": ["row", "col"]
+      "values": [
+        "row",
+        "col"
+      ]
     },
     "payload.enum_about_secs_layout": {
       "name": "enum_about_secs_layout",
       "schema": "payload",
-      "values": ["1", "2"]
+      "values": [
+        "1",
+        "2"
+      ]
     },
     "payload.enum_about_secs_bg_color": {
       "name": "enum_about_secs_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum_pages_article_listing_layout": {
       "name": "enum_pages_article_listing_layout",
       "schema": "payload",
-      "values": ["featured", "grid", "list"]
+      "values": [
+        "featured",
+        "grid",
+        "list"
+      ]
     },
     "payload.enum_pages_b_detailed_card_carrier_config_vertical": {
       "name": "enum_pages_b_detailed_card_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_small_card_carrier_name_vertical": {
       "name": "enum_pages_b_small_card_carrier_name_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_small_card_button_u_r_l_type": {
       "name": "enum_pages_b_small_card_button_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_pages_b_comparison_card_comparsion_items_vertical": {
       "name": "enum_pages_b_comparison_card_comparsion_items_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_map_card_carrier_config_vertical": {
       "name": "enum_pages_b_map_card_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_reviews_card_carrier_config_vertical": {
       "name": "enum_pages_b_reviews_card_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_b_short_card_carrier_config_vertical": {
       "name": "enum_pages_b_short_card_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum_pages_content_sections_bg_color": {
       "name": "enum_pages_content_sections_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum_pages_content_sections_padding": {
       "name": "enum_pages_content_sections_padding",
       "schema": "payload",
-      "values": ["none", "small", "medium", "large", "regular"]
+      "values": [
+        "none",
+        "small",
+        "medium",
+        "large",
+        "regular"
+      ]
     },
     "payload.enum_pages_template": {
       "name": "enum_pages_template",
       "schema": "payload",
-      "values": ["home", "about", "blog", "archive", "insurance", "carrier", "legal"]
+      "values": [
+        "home",
+        "about",
+        "blog",
+        "archive",
+        "insurance",
+        "carrier",
+        "legal"
+      ]
     },
     "payload.enum_pages_source": {
       "name": "enum_pages_source",
       "schema": "payload",
-      "values": ["manual", "ai", "template", "migration"]
+      "values": [
+        "manual",
+        "ai",
+        "template",
+        "migration"
+      ]
     },
     "payload.enum_pages_hero_section_hero_type": {
       "name": "enum_pages_hero_section_hero_type",
       "schema": "payload",
-      "values": ["hero-1", "hero-2", "hero-3", "hero-4"]
+      "values": [
+        "hero-1",
+        "hero-2",
+        "hero-3",
+        "hero-4"
+      ]
     },
     "payload.enum_pages_hero_section_hero_style": {
       "name": "enum_pages_hero_section_hero_style",
       "schema": "payload",
-      "values": ["dark", "light"]
+      "values": [
+        "dark",
+        "light"
+      ]
     },
     "payload.enum_pages_hero_section_cta_type": {
       "name": "enum_pages_hero_section_cta_type",
       "schema": "payload",
-      "values": ["zipform", "link", "none"]
+      "values": [
+        "zipform",
+        "link",
+        "none"
+      ]
     },
     "payload.enum_pages_breadcrumbs_position": {
       "name": "enum_pages_breadcrumbs_position",
       "schema": "payload",
-      "values": ["hero", "footer", "both"]
+      "values": [
+        "hero",
+        "footer",
+        "both"
+      ]
     },
     "payload.enum_pages_product_type": {
       "name": "enum_pages_product_type",
       "schema": "payload",
-      "values": ["car", "pet", "home", "health", "renters", "life", "medicare"]
+      "values": [
+        "car",
+        "pet",
+        "home",
+        "health",
+        "renters",
+        "life",
+        "medicare"
+      ]
     },
     "payload.enum_pages_layout": {
       "name": "enum_pages_layout",
       "schema": "payload",
-      "values": ["fixed-width"]
+      "values": [
+        "fixed-width"
+      ]
     },
     "payload.enum_pages_related_mode": {
       "name": "enum_pages_related_mode",
       "schema": "payload",
-      "values": ["auto", "manual"]
+      "values": [
+        "auto",
+        "manual"
+      ]
     },
     "payload.enum_pages_related_card_layout": {
       "name": "enum_pages_related_card_layout",
       "schema": "payload",
-      "values": ["list", "grid"]
+      "values": [
+        "list",
+        "grid"
+      ]
     },
     "payload.enum_pages_status": {
       "name": "enum_pages_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum__pages_v_blocks_button_button_url_type": {
       "name": "enum__pages_v_blocks_button_button_url_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__pages_v_blocks_button_variant": {
       "name": "enum__pages_v_blocks_button_variant",
       "schema": "payload",
-      "values": ["primary", "secondary"]
+      "values": [
+        "primary",
+        "secondary"
+      ]
     },
     "payload.enum__pages_v_blocks_button_button_width": {
       "name": "enum__pages_v_blocks_button_button_width",
       "schema": "payload",
-      "values": ["auto", "full", "cta"]
+      "values": [
+        "auto",
+        "full",
+        "cta"
+      ]
     },
     "payload.enum__pages_v_version_breadcrumbs_items_link_type": {
       "name": "enum__pages_v_version_breadcrumbs_items_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum___pages_v_b_logos_v_vertical": {
       "name": "enum___pages_v_b_logos_v_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_page_sec_v_bg_color": {
       "name": "enum___pages_v_b_page_sec_v_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum___pages_v_b_page_sec_v_padding": {
       "name": "enum___pages_v_b_page_sec_v_padding",
       "schema": "payload",
-      "values": ["none", "small", "medium", "large", "regular"]
+      "values": [
+        "none",
+        "small",
+        "medium",
+        "large",
+        "regular"
+      ]
     },
     "payload.enum__about_secs_items_v_headline_size": {
       "name": "enum__about_secs_items_v_headline_size",
       "schema": "payload",
-      "values": ["headingXL", "headingMD"]
+      "values": [
+        "headingXL",
+        "headingMD"
+      ]
     },
     "payload.enum__about_secs_items_v_text_align": {
       "name": "enum__about_secs_items_v_text_align",
       "schema": "payload",
-      "values": ["left", "center", "right"]
+      "values": [
+        "left",
+        "center",
+        "right"
+      ]
     },
     "payload.enum__about_secs_v_type": {
       "name": "enum__about_secs_v_type",
       "schema": "payload",
-      "values": ["row", "col"]
+      "values": [
+        "row",
+        "col"
+      ]
     },
     "payload.enum__about_secs_v_layout": {
       "name": "enum__about_secs_v_layout",
       "schema": "payload",
-      "values": ["1", "2"]
+      "values": [
+        "1",
+        "2"
+      ]
     },
     "payload.enum__about_secs_v_bg_color": {
       "name": "enum__about_secs_v_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum__pages_v_version_article_listing_layout": {
       "name": "enum__pages_v_version_article_listing_layout",
       "schema": "payload",
-      "values": ["featured", "grid", "list"]
+      "values": [
+        "featured",
+        "grid",
+        "list"
+      ]
     },
     "payload.enum___pages_v_b_detailed_card_v_carrier_config_vertical": {
       "name": "enum___pages_v_b_detailed_card_v_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_small_card_v_carrier_name_vertical": {
       "name": "enum___pages_v_b_small_card_v_carrier_name_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_small_card_v_button_u_r_l_type": {
       "name": "enum___pages_v_b_small_card_v_button_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum___pages_v_b_comparison_card_v_comparsion_items_vertical": {
       "name": "enum___pages_v_b_comparison_card_v_comparsion_items_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_map_card_v_carrier_config_vertical": {
       "name": "enum___pages_v_b_map_card_v_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_reviews_card_v_carrier_config_vertical": {
       "name": "enum___pages_v_b_reviews_card_v_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum___pages_v_b_short_card_v_carrier_config_vertical": {
       "name": "enum___pages_v_b_short_card_v_carrier_config_vertical",
       "schema": "payload",
-      "values": ["auto", "home", "life", "health", "pet", "renters", "medicare"]
+      "values": [
+        "auto",
+        "home",
+        "life",
+        "health",
+        "pet",
+        "renters",
+        "medicare"
+      ]
     },
     "payload.enum__pages_v_version_content_sections_bg_color": {
       "name": "enum__pages_v_version_content_sections_bg_color",
       "schema": "payload",
-      "values": ["dark", "medium", "light"]
+      "values": [
+        "dark",
+        "medium",
+        "light"
+      ]
     },
     "payload.enum__pages_v_version_content_sections_padding": {
       "name": "enum__pages_v_version_content_sections_padding",
       "schema": "payload",
-      "values": ["none", "small", "medium", "large", "regular"]
+      "values": [
+        "none",
+        "small",
+        "medium",
+        "large",
+        "regular"
+      ]
     },
     "payload.enum__pages_v_version_template": {
       "name": "enum__pages_v_version_template",
       "schema": "payload",
-      "values": ["home", "about", "blog", "archive", "insurance", "carrier", "legal"]
+      "values": [
+        "home",
+        "about",
+        "blog",
+        "archive",
+        "insurance",
+        "carrier",
+        "legal"
+      ]
     },
     "payload.enum__pages_v_version_source": {
       "name": "enum__pages_v_version_source",
       "schema": "payload",
-      "values": ["manual", "ai", "template", "migration"]
+      "values": [
+        "manual",
+        "ai",
+        "template",
+        "migration"
+      ]
     },
     "payload.enum__pages_v_version_hero_section_hero_type": {
       "name": "enum__pages_v_version_hero_section_hero_type",
       "schema": "payload",
-      "values": ["hero-1", "hero-2", "hero-3", "hero-4"]
+      "values": [
+        "hero-1",
+        "hero-2",
+        "hero-3",
+        "hero-4"
+      ]
     },
     "payload.enum__pages_v_version_hero_section_hero_style": {
       "name": "enum__pages_v_version_hero_section_hero_style",
       "schema": "payload",
-      "values": ["dark", "light"]
+      "values": [
+        "dark",
+        "light"
+      ]
     },
     "payload.enum__pages_v_version_hero_section_cta_type": {
       "name": "enum__pages_v_version_hero_section_cta_type",
       "schema": "payload",
-      "values": ["zipform", "link", "none"]
+      "values": [
+        "zipform",
+        "link",
+        "none"
+      ]
     },
     "payload.enum__pages_v_version_breadcrumbs_position": {
       "name": "enum__pages_v_version_breadcrumbs_position",
       "schema": "payload",
-      "values": ["hero", "footer", "both"]
+      "values": [
+        "hero",
+        "footer",
+        "both"
+      ]
     },
     "payload.enum__pages_v_version_product_type": {
       "name": "enum__pages_v_version_product_type",
       "schema": "payload",
-      "values": ["car", "pet", "home", "health", "renters", "life", "medicare"]
+      "values": [
+        "car",
+        "pet",
+        "home",
+        "health",
+        "renters",
+        "life",
+        "medicare"
+      ]
     },
     "payload.enum__pages_v_version_layout": {
       "name": "enum__pages_v_version_layout",
       "schema": "payload",
-      "values": ["fixed-width"]
+      "values": [
+        "fixed-width"
+      ]
     },
     "payload.enum__pages_v_version_related_mode": {
       "name": "enum__pages_v_version_related_mode",
       "schema": "payload",
-      "values": ["auto", "manual"]
+      "values": [
+        "auto",
+        "manual"
+      ]
     },
     "payload.enum__pages_v_version_related_card_layout": {
       "name": "enum__pages_v_version_related_card_layout",
       "schema": "payload",
-      "values": ["list", "grid"]
+      "values": [
+        "list",
+        "grid"
+      ]
     },
     "payload.enum__pages_v_version_status": {
       "name": "enum__pages_v_version_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum_authors_source": {
       "name": "enum_authors_source",
       "schema": "payload",
-      "values": ["manual", "ai", "template", "migration"]
+      "values": [
+        "manual",
+        "ai",
+        "template",
+        "migration"
+      ]
     },
     "payload.enum_authors_linked_in_u_r_l_type": {
       "name": "enum_authors_linked_in_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_authors_twitter_u_r_l_type": {
       "name": "enum_authors_twitter_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_authors_related_article_layout": {
       "name": "enum_authors_related_article_layout",
       "schema": "payload",
-      "values": ["list", "grid"]
+      "values": [
+        "list",
+        "grid"
+      ]
     },
     "payload.enum_authors_status": {
       "name": "enum_authors_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum__authors_v_version_source": {
       "name": "enum__authors_v_version_source",
       "schema": "payload",
-      "values": ["manual", "ai", "template", "migration"]
+      "values": [
+        "manual",
+        "ai",
+        "template",
+        "migration"
+      ]
     },
     "payload.enum__authors_v_version_linked_in_u_r_l_type": {
       "name": "enum__authors_v_version_linked_in_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__authors_v_version_twitter_u_r_l_type": {
       "name": "enum__authors_v_version_twitter_u_r_l_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__authors_v_version_related_article_layout": {
       "name": "enum__authors_v_version_related_article_layout",
       "schema": "payload",
-      "values": ["list", "grid"]
+      "values": [
+        "list",
+        "grid"
+      ]
     },
     "payload.enum__authors_v_version_status": {
       "name": "enum__authors_v_version_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum_nav_mega_cols_links_link_type": {
       "name": "enum_nav_mega_cols_links_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_nav_mega_promo_cta_link_type": {
       "name": "enum_nav_mega_promo_cta_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_nav_menu_link_type": {
       "name": "enum_nav_menu_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_nav_footer_cols_links_link_type": {
       "name": "enum_nav_footer_cols_links_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_nav_footer_legal_link_type": {
       "name": "enum_nav_footer_legal_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum_site_settings_status": {
       "name": "enum_site_settings_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum__nav_mega_cols_links_v_link_type": {
       "name": "enum__nav_mega_cols_links_v_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__nav_mega_promo_v_cta_link_type": {
       "name": "enum__nav_mega_promo_v_cta_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__nav_menu_v_link_type": {
       "name": "enum__nav_menu_v_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__nav_footer_cols_links_v_link_type": {
       "name": "enum__nav_footer_cols_links_v_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__nav_footer_legal_v_link_type": {
       "name": "enum__nav_footer_legal_v_link_type",
       "schema": "payload",
-      "values": ["reference", "custom"]
+      "values": [
+        "reference",
+        "custom"
+      ]
     },
     "payload.enum__site_settings_v_version_status": {
       "name": "enum__site_settings_v_version_status",
       "schema": "payload",
-      "values": ["draft", "published"]
+      "values": [
+        "draft",
+        "published"
+      ]
     },
     "payload.enum_redirects_type": {
       "name": "enum_redirects_type",
       "schema": "payload",
-      "values": ["301", "302"]
+      "values": [
+        "301",
+        "302"
+      ]
     },
     "payload.enum_redirects_source": {
       "name": "enum_redirects_source",
       "schema": "payload",
-      "values": ["manual", "auto", "migration"]
+      "values": [
+        "manual",
+        "auto",
+        "migration"
+      ]
     },
     "payload.enum_sites_status": {
       "name": "enum_sites_status",
       "schema": "payload",
-      "values": ["active", "inactive"]
+      "values": [
+        "active",
+        "inactive"
+      ]
     },
     "payload.enum_users_sites_role": {
       "name": "enum_users_sites_role",
       "schema": "payload",
-      "values": ["site-admin", "editor", "reviewer"]
+      "values": [
+        "site-admin",
+        "editor",
+        "reviewer"
+      ]
     },
     "payload.enum_users_role": {
       "name": "enum_users_role",
       "schema": "payload",
-      "values": ["super-admin", "member"]
+      "values": [
+        "super-admin",
+        "member"
+      ]
     },
     "payload.enum_activity_action": {
       "name": "enum_activity_action",
       "schema": "payload",
-      "values": ["created", "updated", "published", "unpublished", "moved", "deleted"]
+      "values": [
+        "created",
+        "updated",
+        "published",
+        "unpublished",
+        "moved",
+        "deleted"
+      ]
     },
     "payload.enum_activity_doc_collection": {
       "name": "enum_activity_doc_collection",
       "schema": "payload",
-      "values": ["pages", "authors", "folders"]
+      "values": [
+        "pages",
+        "authors",
+        "folders"
+      ]
     },
     "payload.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
       "schema": "payload",
-      "values": ["inline", "schedulePublish"]
+      "values": [
+        "inline",
+        "schedulePublish"
+      ]
     },
     "payload.enum_payload_jobs_log_state": {
       "name": "enum_payload_jobs_log_state",
       "schema": "payload",
-      "values": ["failed", "succeeded"]
+      "values": [
+        "failed",
+        "succeeded"
+      ]
     },
     "payload.enum_payload_jobs_task_slug": {
       "name": "enum_payload_jobs_task_slug",
       "schema": "payload",
-      "values": ["inline", "schedulePublish"]
+      "values": [
+        "inline",
+        "schedulePublish"
+      ]
     }
   },
   "schemas": {

@@ -1,4 +1,4 @@
-import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres';
+import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 
 export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
@@ -29,7 +29,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "user_updatedAt_idx" ON "payload"."activity" USING btree ("user_id","updated_at");
   CREATE INDEX "docCollection_docId_updatedAt_idx" ON "payload"."activity" USING btree ("doc_collection","doc_id","updated_at");
   ALTER TABLE "payload"."payload_locked_documents_rels" ADD CONSTRAINT "payload_locked_documents_rels_activity_fk" FOREIGN KEY ("activity_id") REFERENCES "payload"."activity"("id") ON DELETE cascade ON UPDATE no action;
-  CREATE INDEX "payload_locked_documents_rels_activity_id_idx" ON "payload"."payload_locked_documents_rels" USING btree ("activity_id");`);
+  CREATE INDEX "payload_locked_documents_rels_activity_id_idx" ON "payload"."payload_locked_documents_rels" USING btree ("activity_id");`)
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -41,5 +41,5 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   DROP INDEX "payload"."payload_locked_documents_rels_activity_id_idx";
   ALTER TABLE "payload"."payload_locked_documents_rels" DROP COLUMN "activity_id";
   DROP TYPE "payload"."enum_activity_action";
-  DROP TYPE "payload"."enum_activity_doc_collection";`);
+  DROP TYPE "payload"."enum_activity_doc_collection";`)
 }
