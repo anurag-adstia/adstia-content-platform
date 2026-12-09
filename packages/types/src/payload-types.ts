@@ -66,6 +66,12 @@ export interface Config {
     users: UserAuthOperations;
   };
   blocks: {
+    hero: HeroBlock;
+    articleBody: ArticleBodyBlock;
+    articleHub: ArticleHubBlock;
+    articleArchive: ArticleArchiveBlock;
+    legalText: LegalTextBlock;
+    columnSection: ColumnSectionBlock;
     accordian: AccordionBlock;
     button: ButtonBlock;
     cardsWrapper: CardsWrapperBlock;
@@ -176,30 +182,53 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "AccordionBlock".
+ * via the `definition` "HeroBlock".
  */
-export interface AccordionBlock {
-  accordianItem?:
+export interface HeroBlock {
+  heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
+  heroStyle?: ('dark' | 'light') | null;
+  ctaType?: ('zipform' | 'link' | 'none') | null;
+  heading?: string | null;
+  subheading?: string | null;
+  image?: (number | null) | Media;
+  form?:
     | {
-        Title: string;
-        answer?: {
-          root: {
-            type: string;
-            children: {
-              type: any;
-              version: number;
-              [k: string]: unknown;
-            }[];
-            direction: ('ltr' | 'rtl') | null;
-            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
-            indent: number;
-            version: number;
-          };
-          [k: string]: unknown;
-        } | null;
+        label?: string | null;
+        buttonText?: string | null;
+        /**
+         * Forward the page's query string to the quiz.
+         */
+        passQueryString?: boolean | null;
         id?: string | null;
       }[]
     | null;
+  button?: ButtonBlock[] | null;
+  heroHighlights?:
+    | {
+        icon?: (number | null) | Media;
+        text?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  disclaimer?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  heroAuthor?: boolean | null;
+  heroBreadcrumb?: boolean | null;
+  heroDisclaimer?: boolean | null;
+  heroPublish?: boolean | null;
   /**
    * Default: as the block always looks.
    */
@@ -217,7 +246,66 @@ export interface AccordionBlock {
   };
   id?: string | null;
   blockName?: string | null;
-  blockType: 'accordian';
+  blockType: 'hero';
+}
+/**
+ * Images and files used on the site.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "media".
+ */
+export interface Media {
+  id: number;
+  site?: (number | null) | Site;
+  /**
+   * What the image shows, e.g. "GEICO logo". Not "image of…".
+   */
+  alt?: string | null;
+  /**
+   * Optional tooltip text.
+   */
+  title?: string | null;
+  legacyId?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * Websites served by this CMS. The web app picks the site from the request domain.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sites".
+ */
+export interface Site {
+  id: number;
+  name: string;
+  /**
+   * Stable id used in code and cache tags. Cannot change later.
+   */
+  slug: string;
+  /**
+   * Inactive sites are hidden from the public API.
+   */
+  status: 'active' | 'inactive';
+  /**
+   * Hostnames that serve this site, without https://. The first is the primary.
+   */
+  domains?:
+    | {
+        domain: string;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -583,35 +671,6 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
- * Websites served by this CMS. The web app picks the site from the request domain.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "sites".
- */
-export interface Site {
-  id: number;
-  name: string;
-  /**
-   * Stable id used in code and cache tags. Cannot change later.
-   */
-  slug: string;
-  /**
-   * Inactive sites are hidden from the public API.
-   */
-  status: 'active' | 'inactive';
-  /**
-   * Hostnames that serve this site, without https://. The first is the primary.
-   */
-  domains?:
-    | {
-        domain: string;
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "ai-guides".
  */
@@ -690,36 +749,6 @@ export interface AiDocument {
     | number
     | boolean
     | null;
-  updatedAt: string;
-  createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
-}
-/**
- * Images and files used on the site.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
- */
-export interface Media {
-  id: number;
-  site?: (number | null) | Site;
-  /**
-   * What the image shows, e.g. "GEICO logo". Not "image of…".
-   */
-  alt?: string | null;
-  /**
-   * Optional tooltip text.
-   */
-  title?: string | null;
-  legacyId?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1516,6 +1545,269 @@ export interface SourcesBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'sources';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ArticleBodyBlock".
+ */
+export interface ArticleBodyBlock {
+  /**
+   * Each group shares one background and has its own table of contents and related articles.
+   */
+  groups?:
+    | {
+        bgColor?: ('dark' | 'medium' | 'light') | null;
+        padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  showLastUpdatedBelowHero?: boolean | null;
+  relatedMode?: ('auto' | 'manual') | null;
+  relatedCardLayout?: ('list' | 'grid') | null;
+  manualRelatedArticles?: (number | Page)[] | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'articleBody';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ArticleHubBlock".
+ */
+export interface ArticleHubBlock {
+  /**
+   * Each list shows the newest articles with its tag. With ?tag= in the address, or with no lists, all articles show, 12 a page.
+   */
+  lists?:
+    | {
+        title?: string | null;
+        /**
+         * Listing tag to show, e.g. reviews
+         */
+        tag?: string | null;
+        layout?: ('featured' | 'grid' | 'list') | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'articleHub';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ArticleArchiveBlock".
+ */
+export interface ArticleArchiveBlock {
+  perPage?: number | null;
+  /**
+   * Empty: every article.
+   */
+  onlyTemplate?: ('insurance' | 'carrier') | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'articleArchive';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "LegalTextBlock".
+ */
+export interface LegalTextBlock {
+  title?: string | null;
+  subtitle?: string | null;
+  effectiveDate?: string | null;
+  /**
+   * For search engines (structured data). The page itself shows when it was last saved.
+   */
+  lastUpdated?: string | null;
+  content?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'legalText';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ColumnSectionBlock".
+ */
+export interface ColumnSectionBlock {
+  type?: ('row' | 'col') | null;
+  layout?: ('1' | '2') | null;
+  bgColor?: ('dark' | 'medium' | 'light') | null;
+  sectionWrapper?:
+    | {
+        headline?: string | null;
+        headlineSize?: ('headingXL' | 'headingMD') | null;
+        textAlign?: ('left' | 'center' | 'right') | null;
+        subheadline?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        paragraph?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        image?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'columnSection';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "AccordionBlock".
+ */
+export interface AccordionBlock {
+  accordianItem?:
+    | {
+        Title: string;
+        answer?: {
+          root: {
+            type: string;
+            children: {
+              type: any;
+              version: number;
+              [k: string]: unknown;
+            }[];
+            direction: ('ltr' | 'rtl') | null;
+            format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+            indent: number;
+            version: number;
+          };
+          [k: string]: unknown;
+        } | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'accordian';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

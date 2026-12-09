@@ -37,12 +37,25 @@ export const BLOCK_SLUGS = [
   // Page sections
   'homeHeroSection',
   'pageSection',
+  // Page layout: the parts of a page, as section blocks (dynamic-pages.md §3)
+  'hero',
+  'articleBody',
+  'articleHub',
+  'articleArchive',
+  'legalText',
+  'columnSection',
 ] as const;
 
 export type BlockSlug = (typeof BLOCK_SLUGS)[number];
 
 /** The groups the studio's block picker lists blocks under, in this order. */
-export const BLOCK_GROUPS = ['Content', 'Charts', 'Carrier cards', 'Page sections'] as const;
+export const BLOCK_GROUPS = [
+  'Page layout',
+  'Content',
+  'Charts',
+  'Carrier cards',
+  'Page sections',
+] as const;
 export type BlockGroup = (typeof BLOCK_GROUPS)[number];
 
 /** Each block's picker group (the sections of BLOCK_SLUGS above). */
@@ -75,7 +88,23 @@ export const BLOCK_GROUP: Record<BlockSlug, BlockGroup> = {
   smallCarrierCardGrid: 'Carrier cards',
   homeHeroSection: 'Page sections',
   pageSection: 'Page sections',
+  hero: 'Page layout',
+  articleBody: 'Page layout',
+  articleHub: 'Page layout',
+  articleArchive: 'Page layout',
+  legalText: 'Page layout',
+  columnSection: 'Page layout',
 };
+
+/** The parts of a page as section blocks: a page's body holds these (dynamic-pages.md §3). */
+export const PAGE_LAYOUT_BLOCK_SLUGS = [
+  'hero',
+  'articleBody',
+  'articleHub',
+  'articleArchive',
+  'legalText',
+  'columnSection',
+] as const satisfies readonly BlockSlug[];
 
 /*
  * Blocks embedded in rich text. Lexical can't handle cycles (an editor that allows a block

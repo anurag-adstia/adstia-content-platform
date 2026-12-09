@@ -25,6 +25,14 @@ import {
   QuickFactsBlock,
   SimpleTableBlock,
 } from './containers';
+import {
+  ArticleArchiveBlock,
+  ArticleBodyBlock,
+  ArticleHubBlock,
+  ColumnSectionBlock,
+  HeroBlock,
+  LegalTextBlock,
+} from './pageLayout';
 import { HomeHeroSectionBlock, LogoCarouselBlock, PageSectionBlock, TabsBlock } from './sections';
 import type { BlockRegistry } from './types';
 
@@ -36,6 +44,12 @@ import type { BlockRegistry } from './types';
  * Storyblok converter (see coverage.ts).
  */
 export const blockRegistry: BlockRegistry = {
+  hero: HeroBlock,
+  articleBody: ArticleBodyBlock,
+  articleHub: ArticleHubBlock,
+  articleArchive: ArticleArchiveBlock,
+  legalText: LegalTextBlock,
+  columnSection: ColumnSectionBlock,
   chartBarGrouped: ChartBarGroupedBlock,
   chartBarHorizontal: ChartBarHorizontalBlock,
   chartCircle: ChartCircleBlock,

@@ -29,6 +29,14 @@ import {
   Tabs,
 } from './content';
 import { withStyle } from '../fields/style';
+import {
+  ArticleArchive,
+  ArticleBody,
+  ArticleHub,
+  ColumnSection,
+  Hero,
+  LegalText,
+} from './pageLayout';
 import { HomeHeroSection, PageSection } from './sections';
 
 /**
@@ -42,6 +50,14 @@ const inGroup = (group: string, list: Block[]): Block[] =>
   list.map((block) => withStyle({ ...block, admin: { ...block.admin, group } }));
 
 export const blocks: Block[] = [
+  ...inGroup('Page layout', [
+    Hero,
+    ArticleBody,
+    ArticleHub,
+    ArticleArchive,
+    LegalText,
+    ColumnSection,
+  ]),
   ...inGroup('Content', [
     Accordion,
     Button,

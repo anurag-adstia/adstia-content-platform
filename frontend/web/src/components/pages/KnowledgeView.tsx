@@ -23,67 +23,73 @@ export type KnowledgeViewProps = {
 const tagClass = (active: boolean) =>
   `rounded-full border px-6 py-3 transition-all ${active ? 'bg-primary-600 border-primary-600 text-white' : 'text-neutrals-600 border-neutrals-200 hover:border-primary-400 bg-white'}`;
 
-export default function KnowledgeView({
-  hero,
-  basePath,
-  activeTag,
-  tags,
-  listings,
-  gridArticles,
-}: KnowledgeViewProps) {
-  const renderListings = listings.length > 0;
-
+export default function KnowledgeView({ hero, ...body }: KnowledgeViewProps) {
   return (
     <>
       <article className="archivePage">
         {hero}
 
-        <div className="bg-neutrals-100 py-[64px]">
-          <div className="container mx-auto max-w-7xl px-4 md:px-6">
-            {!renderListings || activeTag ? (
-              <nav aria-label="Archive categories" className="mb-[48px]">
-                <ul className="flex flex-wrap justify-center gap-3" role="list">
-                  <li>
-                    <a
-                      href={listingHref(basePath)}
-                      aria-current={!activeTag ? 'page' : undefined}
-                      className={tagClass(!activeTag)}
-                    >
-                      All Blogs
-                    </a>
-                  </li>
-                  {tags.map((tag) => (
-                    <li key={tag}>
-                      <a
-                        href={listingHref(basePath, tag)}
-                        aria-current={tag === activeTag ? 'page' : undefined}
-                        className={tagClass(tag === activeTag)}
-                      >
-                        {humanizeTag(tag)}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ) : null}
-
-            {renderListings && !activeTag ? (
-              <div className="space-y-[32px]">{listings}</div>
-            ) : (
-              <section className="archiveContent">
-                <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" role="list">
-                  {gridArticles.map((article) => (
-                    <li key={article.key}>
-                      <ArticleCard article={article} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </div>
-        </div>
+        <KnowledgeBody {...body} />
       </article>
     </>
+  );
+}
+
+/** The hub without its hero: what the Article hub block renders (dynamic-pages.md §3). */
+export function KnowledgeBody({
+  basePath,
+  activeTag,
+  tags,
+  listings,
+  gridArticles,
+}: Omit<KnowledgeViewProps, 'hero'>) {
+  const renderListings = listings.length > 0;
+
+  return (
+    <div className="bg-neutrals-100 py-[64px]">
+      <div className="container mx-auto max-w-7xl px-4 md:px-6">
+        {!renderListings || activeTag ? (
+          <nav aria-label="Archive categories" className="mb-[48px]">
+            <ul className="flex flex-wrap justify-center gap-3" role="list">
+              <li>
+                <a
+                  href={listingHref(basePath)}
+                  aria-current={!activeTag ? 'page' : undefined}
+                  className={tagClass(!activeTag)}
+                >
+                  All Blogs
+                </a>
+              </li>
+              {tags.map((tag) => (
+                <li key={tag}>
+                  <a
+                    href={listingHref(basePath, tag)}
+                    aria-current={tag === activeTag ? 'page' : undefined}
+                    className={tagClass(tag === activeTag)}
+                  >
+                    {humanizeTag(tag)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
+
+        {renderListings && !activeTag ? (
+          <div className="space-y-[32px]">{listings}</div>
+        ) : (
+          <section className="archiveContent">
+            <ul className="grid gap-6 md:grid-cols-2 lg:grid-cols-3" role="list">
+              {gridArticles.map((article) => (
+                <li key={article.key}>
+                  <ArticleCard article={article} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }
 
