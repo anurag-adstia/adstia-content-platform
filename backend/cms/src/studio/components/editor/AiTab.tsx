@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { editPageWithAi } from '@/studio/ai-actions';
 import { AiUsed } from '@/studio/components/AiUsed';
 import type { ApplyPlan } from '@/studio/lib/ai/apply';
+import type { AttachmentSummary } from '@/studio/lib/ai/attachments';
 import type { EditTarget } from '@/studio/lib/ai/edit';
 import {
   AI_SECTION_KIND_LABELS,
@@ -61,6 +62,7 @@ export function AiTab({
   sectionPlace,
   onApply,
   doc,
+  canAttach = false,
 }: {
   /** The selected block or row, when there is one: the other scope offered. */
   selection: { path: string; label: string } | null;
@@ -73,6 +75,8 @@ export function AiTab({
   onApply: (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => ApplyPlan;
   /** The open document: the server reads its AI topic and site (studio-ai-knowledge.md §4). */
   doc: { collection: 'pages' | 'authors'; id: number };
+  /** Files can be attached (studio-ai-attachments.md). */
+  canAttach?: boolean;
 }) {
   const [scope, setScope] = useState<'page' | 'selection'>(selection ? 'selection' : 'page');
   const [instruction, setInstruction] = useState('');
@@ -80,6 +84,70 @@ export function AiTab({
   const request = useRef(0);
   const box = useRef<HTMLTextAreaElement>(null);
   const scoped = scope === 'selection' && selection ? selection : null;
+  const [file, setFile] = useState<AttachmentSummary | null>(null);
+  const [attaching, setAttaching] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileId = useRef<string | null>(null);
+  useEffect(() => {
+    fileId.current = file?.id ?? null;
+  }, [file]);
+
+  // The file is forgotten when the editor closes or the tab is closed (else 2 hours after its
+  // last use).
+  useEffect(() => {
+    const forget = () => {
+      if (fileId.current) forgetFile(fileId.current);
+    };
+    window.addEventListener('pagehide', forget);
+    return () => {
+      window.removeEventListener('pagehide', forget);
+      forget();
+    };
+  }, []);
+
+  const attach = async (picked: File | undefined) => {
+    setFileError(null);
+    if (!picked) return;
+    if (picked.size > 10 * 1024 * 1024) return setFileError('The file is larger than 10 MB.');
+    if (!/\.(pdf|txt|md)$/i.test(picked.name)) return setFileError('Use a PDF, .txt or .md file.');
+    setAttaching(true);
+    const body = new FormData();
+    body.append('file', picked, picked.name);
+    body.append('collection', doc.collection);
+    body.append('id', String(doc.id));
+    const answer = await fetch('/api/studio/ai-files', {
+      method: 'POST',
+      body,
+      credentials: 'same-origin',
+    })
+      .then(async (response) => ({
+        status: response.status,
+        body: (await response.json().catch(() => ({}))) as {
+          file?: AttachmentSummary;
+          error?: string;
+        },
+      }))
+      .catch(() => ({
+        status: 0,
+        body: { error: 'The CMS cannot be reached. Try again.' } as {
+          file?: AttachmentSummary;
+          error?: string;
+        },
+      }));
+    setAttaching(false);
+    if (!answer.body.file) {
+      setFileError(answer.body.error ?? 'The file cannot be attached. Try again.');
+      return;
+    }
+    if (fileId.current) forgetFile(fileId.current);
+    setFile(answer.body.file);
+  };
+
+  const detach = () => {
+    if (file) forgetFile(file.id);
+    setFile(null);
+    setFileError(null);
+  };
 
   // The selection changed: the scope follows it.
   const selectedPath = selection?.path ?? null;
@@ -114,8 +182,10 @@ export function AiTab({
         canAddSections,
       },
       doc,
+      file?.id ?? null,
     ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
     if (mine !== request.current) return;
+    if (!result.ok && /no longer kept/.test(result.message)) setFile(null);
     if (!result.ok) {
       setState({ kind: 'error', message: result.message });
       return;
@@ -216,6 +286,16 @@ export function AiTab({
           placeholder="e.g. Add a section about discounts for seniors"
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50"
         />
+        {canAttach && (
+          <AttachedFile
+            file={file}
+            attaching={attaching}
+            error={fileError}
+            disabled={working}
+            onPick={(picked) => void attach(picked)}
+            onRemove={detach}
+          />
+        )}
         <div className="mt-2 flex items-center justify-between gap-2">
           <span className="text-xs text-slate-400">⌘↵ to ask</span>
           {working ? (
@@ -305,6 +385,82 @@ export function AiTab({
           onAgain={() => void ask(state.proposal.instruction)}
           onDiscard={() => setState({ kind: 'idle' })}
         />
+      )}
+    </div>
+  );
+}
+
+/** Tells the CMS to forget an attached file; fine to call as the page closes. */
+function forgetFile(id: string) {
+  void fetch(`/api/studio/ai-files/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/** 📎: a PDF or text file the AI reads with each request, kept for this session only. */
+function AttachedFile({
+  file,
+  attaching,
+  error,
+  disabled,
+  onPick,
+  onRemove,
+}: {
+  file: AttachmentSummary | null;
+  attaching: boolean;
+  error: string | null;
+  disabled: boolean;
+  onPick: (file: File | undefined) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="mt-2">
+      {file ? (
+        <div className="flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-2 py-1.5 text-xs">
+          <span aria-hidden>📎</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium text-slate-800">{file.name}</span>
+            <span className="text-slate-500">
+              {file.pages} page{file.pages === 1 ? '' : 's'} · kept for this session only
+            </span>
+          </span>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRemove}
+            aria-label={`Remove ${file.name}`}
+            className="shrink-0 rounded px-1 text-slate-500 hover:text-red-700 disabled:opacity-40"
+          >
+            ✕
+          </button>
+        </div>
+      ) : (
+        <label
+          className={`inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-teal-800 hover:underline ${
+            attaching || disabled ? 'pointer-events-none opacity-50' : ''
+          }`}
+        >
+          <span aria-hidden>📎</span> {attaching ? 'Reading the file…' : 'Attach file'}
+          <input
+            type="file"
+            accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
+            className="sr-only"
+            disabled={attaching || disabled}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = '';
+              onPick(picked);
+            }}
+          />
+          <span className="font-normal text-slate-400">PDF, .txt or .md · not saved</span>
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-700">
+          {error}
+        </p>
       )}
     </div>
   );

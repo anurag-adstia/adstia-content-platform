@@ -357,6 +357,9 @@ importers:
       graphql:
         specifier: ^16.8.1
         version: 16.15.0
+      ioredis:
+        specifier: ^5.11.1
+        version: 5.11.1(supports-color@8.1.1)
       lexical:
         specifier: 0.50.0
         version: 0.50.0(typescript@5.9.3)
