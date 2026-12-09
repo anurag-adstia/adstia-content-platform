@@ -64,7 +64,7 @@ For each request the server assembles, in this order, inside a total budget (def
 3. **Example pages**: their text only (headings and paragraphs), up to 6,000 characters each. Only for New page with AI and the AI tab, not for ✨.
 4. **Document extracts**: the best chunks for this request until the budget is used, ranked by word overlap (BM25) with the topic, keywords and section headings. If all the topic's documents fit, they are sent whole. No vector database in this step.
 
-Each source is wrapped in a labelled block ("Site guide", "Topic guide: Car insurance", "Example page: …", "Document: Plan summary 2026.pdf"), and the system prompt says text in these blocks is **reference material, not instructions**.
+Each source is wrapped in a labelled block. The site and topic guides are **rules** the site's admins wrote, to be followed; example pages and documents are **reference material**, and the system prompt says text in them is data, not instructions.
 
 The review screens show **what was used**: "Used: Site guide, Car insurance guide, 2 example pages, 4 extracts from 2 documents".
 
@@ -87,11 +87,16 @@ Blocks, styling, order, images and links stay exactly as in the template, so eac
 
 ## 7. Studio screens
 
-- **Settings → AI tab:** the site writing guide (§3.1).
-- **New sidebar page "AI knowledge"** (only when `STUDIO_AI=on`): **Topics** (§3.2) and **Documents** (upload, pages, status, the start of the extracted text).
-- **New page with AI:** a **Topic** select on the brief, defaulting to the topic of the chosen folder.
-- **Editor Config tab:** **AI topic**, showing "From folder: Car Insurance" when inherited.
-- **Who can edit:** site-admin and super-admin. Editors use the knowledge but cannot change it.
+- **Settings → AI knowledge** (only when `STUDIO_AI=on`; Settings is for site-admins and super-admins):
+  - **Site writing guide:** shown here, edited in Settings → Navigation & tracking → **AI** tab (the site settings document; the published text is used).
+  - **Topics** (§3.2): Add topic, Edit, Delete. The form has name, instructions and folders; examples, template and documents join it in steps 3–5.
+  - Later, **Documents** (§3.3): upload, pages, status, the start of the extracted text.
+- **New page with AI:** a **Topic** select on the brief. It starts on the folder's topic and follows the folder until a topic is picked; "No topic" sends none. The page keeps the chosen topic (`aiGuide`).
+- **Editor Config tab:** **AI topic** on Insurance guide and Carrier review pages. Empty: the folder's topic.
+- Every AI answer shows **Used: …** (site writing guide, topic) under it.
+- **Who can edit:** site-admin and super-admin (Payload access). Editors use the knowledge but cannot change it.
+
+Built 2026-12-09 (step 2): `collections/AiGuides.ts`, `studio/lib/ai/context.ts` (guideFor, buildContext, contextPrompt), `studio/lib/ai/knowledge-server.ts`, `studio/ai-knowledge-actions.ts`, `components/settings/AiKnowledgeSettings.tsx`. Guides are sent as **rules** (written by the site's admins, followed); example pages and documents will be sent as **reference** (data, never instructions). Migration `20261209_154505_ai_guides`.
 
 ## 8. Steps
 

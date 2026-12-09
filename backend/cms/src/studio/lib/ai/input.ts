@@ -56,6 +56,10 @@ export function checkBrief(input: unknown): Checked<AiPageBrief> {
       keywords: keywordsOf(input.keywords),
       tone,
       template,
+      guide:
+        typeof input.guide === 'number' && Number.isSafeInteger(input.guide) && input.guide > 0
+          ? input.guide
+          : null,
     },
   };
 }

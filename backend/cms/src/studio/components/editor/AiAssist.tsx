@@ -13,6 +13,7 @@ import {
   type AiTone,
 } from '@/studio/lib/ai/types';
 import { fieldLabel } from '@/studio/lib/selection';
+import { AiUsed } from '@/studio/components/AiUsed';
 
 /**
  * ✨ on a text field (docs/architecture/studio-ai.md §5): actions, then up to three
@@ -23,6 +24,8 @@ import { fieldLabel } from '@/studio/lib/selection';
 /** What the editor gives every ✨ (PanelContext.ai). */
 export interface FieldAssist {
   collection: 'pages' | 'authors';
+  /** The document's id: the server reads its AI topic and site (studio-ai-knowledge.md §4). */
+  id: number;
   /** The page summary sent with each request, read when asked (the page changes). */
   page: () => AiAssistRequest['page'];
   /** Where the selected fields are ("Hero section"). */
@@ -42,6 +45,7 @@ type State =
       tone?: AiTone;
       options: string[];
       sample: boolean;
+      used?: string[];
     }
   | { kind: 'error'; action: AiAssistAction; tone?: AiTone; message: string };
 
@@ -121,19 +125,22 @@ export function AssistPanel({
   const run = async (action: AiAssistAction, tone?: AiTone) => {
     const mine = ++request.current;
     setState({ kind: 'working', action, tone });
-    const result = await assistTextWithAi({
-      action,
-      tone,
-      text,
-      field: {
-        name: field.name,
-        label,
-        multiline,
-        maxLength: limit?.max,
+    const result = await assistTextWithAi(
+      {
+        action,
+        tone,
+        text,
+        field: {
+          name: field.name,
+          label,
+          multiline,
+          maxLength: limit?.max,
+        },
+        place: assist.place,
+        page: assist.page(),
       },
-      place: assist.place,
-      page: assist.page(),
-    }).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
+      { collection: assist.collection, id: assist.id },
+    ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
     if (mine !== request.current) return;
     setState(
       result.ok
@@ -143,6 +150,7 @@ export function AssistPanel({
             tone,
             options: result.data.options,
             sample: result.sample,
+            used: result.used,
           }
         : { kind: 'error', action, tone, message: result.message },
     );
@@ -277,6 +285,9 @@ export function AssistPanel({
               <strong>Sample — AI is not connected.</strong> Placeholder wording.
             </p>
           )}
+          <div className="mb-2">
+            <AiUsed used={state.used} />
+          </div>
           {state.options.length === 0 ? (
             <p className="mb-2 text-xs text-slate-600">
               {state.action === 'fixGrammar'

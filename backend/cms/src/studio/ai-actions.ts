@@ -4,9 +4,17 @@ import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
-import type { AiAssistAnswer, AiPageEdit, AiPagePlan, AiResult } from '@/studio/lib/ai/types';
+import type {
+  AiAssistAnswer,
+  AiContext,
+  AiPageEdit,
+  AiPagePlan,
+  AiResult,
+} from '@/studio/lib/ai/types';
+import type { StudioCms } from '@/studio/lib/cms';
 import { actionEditor } from '@/studio/lib/cms';
 import { getSchema } from '@/studio/lib/schema-server';
 
@@ -28,18 +36,58 @@ function failed(error: unknown): { ok: false; message: string } {
   return { ok: false, message: FAILED };
 }
 
-const positive =(value: unknown): value is number =>
+const positive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-/** Step 1 → 2 of New page with AI: a plan to review. */
-export async function planPageWithAi(brief: unknown): Promise<AiResult<AiPagePlan>> {
+/** The open document a ✨ or AI tab request is about (for its topic and site). */
+type DocInput = { collection: 'pages' | 'authors'; id: number } | null | undefined;
+
+/**
+ * The site knowledge for a new page (studio-ai-knowledge.md §4): the site's writing guide and
+ * exactly the topic chosen in the brief (the dialog starts on the folder's topic, so "No topic"
+ * means none). Knowledge that cannot be loaded is left out rather than failing the request.
+ */
+async function newPageContext(
+  cms: StudioCms,
+  siteId: unknown,
+  guide: number | null | undefined,
+): Promise<AiContext | undefined> {
+  if (!positive(siteId)) return undefined;
+  return aiContextFor(cms, siteId, { guide: guide ?? null, folder: null }).catch((error) => {
+    console.error('[studio ai] knowledge', error);
+    return undefined;
+  });
+}
+
+async function docContext(cms: StudioCms, doc: DocInput): Promise<AiContext | undefined> {
+  return aiContextForDoc(cms, doc).catch((error) => {
+    console.error('[studio ai] knowledge', error);
+    return undefined;
+  });
+}
+
+const usedOf = (context: AiContext | undefined) =>
+  context?.used.length ? { used: context.used } : {};
+
+/** Step 1 → 2 of New page with AI: a plan to review. `place` is the site the page is for. */
+export async function planPageWithAi(
+  brief: unknown,
+  place?: { siteId: number },
+): Promise<AiResult<AiPagePlan>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkBrief(brief);
   if (!checked.ok) return checked;
+  const context = await newPageContext(cms, place?.siteId, checked.value.guide);
   const provider = aiProvider();
   try {
-    return { ok: true, data: await provider.planPage(checked.value), sample: provider.sample };
+    return {
+      ok: true,
+      data: await provider.planPage(checked.value, context),
+      sample: provider.sample,
+      ...usedOf(context),
+    };
   } catch (error) {
     return failed(error);
   }
@@ -61,10 +109,11 @@ export async function createPageWithAi(input: {
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
 
+  const context = await newPageContext(cms, input.siteId, brief.value.guide);
   const provider = aiProvider();
   let content;
   try {
-    content = await provider.writePage(brief.value, plan.value);
+    content = await provider.writePage(brief.value, plan.value, context);
   } catch (error) {
     return failed(error);
   }
@@ -80,6 +129,8 @@ export async function createPageWithAi(input: {
         name: plan.value.name,
         template: brief.value.template,
         folder: positive(input.folder) ? input.folder : null,
+        // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
+        ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
       },
       { draft: true },
     );
@@ -107,20 +158,26 @@ export async function createPageWithAi(input: {
  * ✨ on a text field (§5): alternatives for the field's text. Nothing is saved here: the editor
  * applies the one chosen, as if typed.
  */
-export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAssistAnswer>> {
+export async function assistTextWithAi(
+  request: unknown,
+  doc?: DocInput,
+): Promise<AiResult<AiAssistAnswer>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkAssist(request);
   if (!checked.ok) return checked;
+  const context = await docContext(cms, doc);
   const provider = aiProvider();
   try {
-    const answer = await provider.assistText(checked.value);
+    const answer = await provider.assistText(checked.value, context);
     return {
       ok: true,
       data: {
         options: tidyOptions(answer?.options, checked.value.text, checked.value.field.multiline),
       },
       sample: provider.sample,
+      ...usedOf(context),
     };
   } catch (error) {
     return failed(error);
@@ -133,15 +190,23 @@ export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAss
  */
 export async function editPageWithAi(
   request: unknown,
+  doc?: DocInput,
 ): Promise<AiResult<AiPageEdit & { dropped: number }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
+  const context = await docContext(cms, doc);
   const provider = aiProvider();
   try {
-    const answer = await provider.editPage(checked.value);
-    return { ok: true, data: tidyEdit(answer, checked.value), sample: provider.sample };
+    const answer = await provider.editPage(checked.value, context);
+    return {
+      ok: true,
+      data: tidyEdit(answer, checked.value),
+      sample: provider.sample,
+      ...usedOf(context),
+    };
   } catch (error) {
     return failed(error);
   }

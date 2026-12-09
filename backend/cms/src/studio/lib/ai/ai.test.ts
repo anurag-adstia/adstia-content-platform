@@ -60,8 +60,10 @@ describe('checking what the browser sends', () => {
     const checked = checkBrief({ ...BRIEF, keywords: 'A, b ,, a', tone: 'Nonsense' });
     expect(checked).toEqual({
       ok: true,
-      value: { ...BRIEF, keywords: ['a', 'b'], tone: 'Friendly' },
+      value: { ...BRIEF, keywords: ['a', 'b'], tone: 'Friendly', guide: null },
     });
+    expect(checkBrief({ ...BRIEF, guide: 7 })).toMatchObject({ value: { guide: 7 } });
+    expect(checkBrief({ ...BRIEF, guide: '7' })).toMatchObject({ value: { guide: null } });
     expect(keywordsOf(Array.from({ length: 20 }, (_, i) => `k${i}`))).toHaveLength(10);
   });
 

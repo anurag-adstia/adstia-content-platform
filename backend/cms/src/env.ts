@@ -66,6 +66,9 @@ export const env = parseEnv(
               'nvidia/nemotron-3.5-super-vl:free',
             ],
       ),
+      // The most characters of site knowledge (guides, examples, documents) sent with one AI
+      // request (studio-ai-knowledge.md §4).
+      AI_CONTEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
       // Media storage. Unset in local dev: files go to backend/cms/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),

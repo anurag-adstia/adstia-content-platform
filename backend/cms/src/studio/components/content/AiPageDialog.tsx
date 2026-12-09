@@ -17,6 +17,7 @@ import {
   type AiTone,
 } from '@/studio/lib/ai/types';
 import { editorHref } from '@/studio/lib/content';
+import { AiUsed } from '@/studio/components/AiUsed';
 import {
   FORM_INPUT,
   FormError,
@@ -76,11 +77,19 @@ function Working({ text }: { text: string }) {
   );
 }
 
+/** The site's AI topics (studio-ai-knowledge.md §3.2), and the topic each folder implies. */
+export interface AiTopics {
+  topics: { id: number; name: string }[];
+  /** Folder id → the topic its pages use (inherited from parent folders); top level: "0". */
+  byFolder: Record<string, number>;
+}
+
 export function AiPageDialog({
   site,
   templates,
   initial,
   folders,
+  topics,
   onClose,
   onStartBlank,
 }: {
@@ -90,6 +99,7 @@ export function AiPageDialog({
   /** What was typed in the normal dialog, carried over. */
   initial: { name: string; template: string; folder: number | null };
   folders: FolderOption[];
+  topics?: AiTopics;
   onClose: () => void;
   /** Back to the normal New page dialog, with what is typed here. */
   onStartBlank: (draft: { name: string; template: string; folder: number | null }) => void;
@@ -106,6 +116,11 @@ export function AiPageDialog({
     isAiPageTemplate(initial.template) ? initial.template : (aiTemplates[0]?.value ?? ''),
   );
   const [folder, setFolder] = useState(initial.folder);
+  const folderTopic = (id: number | null) => topics?.byFolder[String(id ?? 0)] ?? null;
+  // The folder's topic until one is picked here.
+  const [guide, setGuide] = useState<number | null>(folderTopic(initial.folder));
+  const [guidePicked, setGuidePicked] = useState(false);
+  const [used, setUsed] = useState<string[] | undefined>(undefined);
 
   const [plan, setPlan] = useState<AiPagePlan | null>(null);
   const [edited, setEdited] = useState(false);
@@ -120,7 +135,7 @@ export function AiPageDialog({
   const closed = useRef(false);
   const nextSectionId = useRef(0);
 
-  const brief = { topic, audience, keywords, tone, template };
+  const brief = { topic, audience, keywords, tone, template, guide };
 
   const close = () => {
     request.current++;
@@ -133,7 +148,7 @@ export function AiPageDialog({
     setPending(true);
     setError(null);
     setConfirmReplan(false);
-    const result = await planPageWithAi(brief).catch(() => ({
+    const result = await planPageWithAi(brief, { siteId: site.id }).catch(() => ({
       ok: false as const,
       message: 'The CMS cannot be reached. Try again.',
     }));
@@ -145,6 +160,7 @@ export function AiPageDialog({
     }
     setPlan(result.data);
     setSample(result.sample);
+    setUsed(result.used);
     setEdited(false);
     setStep('plan');
   };
@@ -319,8 +335,37 @@ export function AiPageDialog({
               </FormField>
             </div>
             <FormField label="Folder">
-              <FolderSelect folders={folders} value={folder} onChange={setFolder} />
+              <FolderSelect
+                folders={folders}
+                value={folder}
+                onChange={(next) => {
+                  setFolder(next);
+                  if (!guidePicked) setGuide(folderTopic(next));
+                }}
+              />
             </FormField>
+            {topics && topics.topics.length > 0 && (
+              <FormField
+                label="Topic"
+                help="What the AI should know (Settings → AI knowledge). Starts as the folder’s topic."
+              >
+                <select
+                  className={FORM_INPUT}
+                  value={guide ?? ''}
+                  onChange={(event) => {
+                    setGuidePicked(true);
+                    setGuide(event.target.value ? Number(event.target.value) : null);
+                  }}
+                >
+                  <option value="">No topic</option>
+                  {topics.topics.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            )}
             {pending && <Working text="Planning the page…" />}
           </>
         )}
@@ -372,6 +417,7 @@ export function AiPageDialog({
       }
     >
       {sample && <SampleNote />}
+      <AiUsed used={used} />
       {plan && (
         <fieldset disabled={writing} className="space-y-4">
           <FormField label="Page name" help="The address is made from the name.">

@@ -101,6 +101,7 @@ export interface Config {
     authors: Author;
     media: Media;
     'saved-sections': SavedSection;
+    'ai-guides': AiGuide;
     'site-settings': SiteSetting;
     redirects: Redirect;
     sites: Site;
@@ -119,6 +120,7 @@ export interface Config {
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'saved-sections': SavedSectionsSelect<false> | SavedSectionsSelect<true>;
+    'ai-guides': AiGuidesSelect<false> | AiGuidesSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
@@ -251,6 +253,10 @@ export interface Page {
    * New pages of the same content type can start as a copy of this one (Create new → Page → Start from).
    */
   isTemplate?: boolean | null;
+  /**
+   * What the AI should know when it writes on this page. Empty: the topic of the page’s folder.
+   */
+  aiGuide?: (number | null) | AiGuide;
   /**
    * The folder decides the start of the URL. Empty for top level.
    */
@@ -570,6 +576,25 @@ export interface Site {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-guides".
+ */
+export interface AiGuide {
+  id: number;
+  site?: (number | null) | Site;
+  name: string;
+  /**
+   * What pages on this topic must cover, key facts, wording to use or avoid, required disclaimers.
+   */
+  instructions?: string | null;
+  /**
+   * Pages in these folders (and their sub-folders) use this topic automatically.
+   */
+  folders?: (number | Folder)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1932,6 +1957,12 @@ export interface SiteSetting {
      */
     customCode?: string | null;
   };
+  ai?: {
+    /**
+     * Who the site is for, the brand name, the call to action, words and claims to avoid, required disclaimers.
+     */
+    writingGuide?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2126,6 +2157,10 @@ export interface PayloadLockedDocument {
         value: number | SavedSection;
       } | null)
     | ({
+        relationTo: 'ai-guides';
+        value: number | AiGuide;
+      } | null)
+    | ({
         relationTo: 'site-settings';
         value: number | SiteSetting;
       } | null)
@@ -2196,6 +2231,7 @@ export interface PagesSelect<T extends boolean = true> {
   name?: T;
   template?: T;
   isTemplate?: T;
+  aiGuide?: T;
   folder?: T;
   slug?: T;
   path?: T;
@@ -2445,6 +2481,18 @@ export interface SavedSectionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-guides_select".
+ */
+export interface AiGuidesSelect<T extends boolean = true> {
+  site?: T;
+  name?: T;
+  instructions?: T;
+  folders?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -2618,6 +2666,11 @@ export interface SiteSettingsSelect<T extends boolean = true> {
               id?: T;
             };
         customCode?: T;
+      };
+  ai?:
+    | T
+    | {
+        writingGuide?: T;
       };
   updatedAt?: T;
   createdAt?: T;

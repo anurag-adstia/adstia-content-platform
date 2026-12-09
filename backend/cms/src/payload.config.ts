@@ -17,6 +17,7 @@ import { Media } from './collections/Media';
 import { Pages } from './collections/Pages';
 import { Redirects } from './collections/Redirects';
 import { SavedSections } from './collections/SavedSections';
+import { AiGuides } from './collections/AiGuides';
 import { Sites } from './collections/Sites';
 import { SiteSettings } from './collections/SiteSettings';
 import { Users } from './collections/Users';
@@ -101,6 +102,7 @@ export default withStatusBadges(
       Authors,
       Media,
       SavedSections,
+      AiGuides,
       SiteSettings,
       Redirects,
       Sites,
@@ -167,6 +169,7 @@ export default withStatusBadges(
           redirects: {},
           activity: {},
           'saved-sections': {},
+          'ai-guides': {},
           'site-settings': { isGlobal: true },
         },
         i18n: {

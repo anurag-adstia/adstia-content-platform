@@ -706,6 +706,36 @@ export function studioAs(payload: Payload, user: Editor) {
           },
       ),
 
+    /** Saves an AI topic guide (studio-ai-knowledge.md §3.2): new without `id`; refusals are results. */
+    saveAiGuide: (siteId: number, id: number | null, data: Record<string, unknown>) =>
+      refusable(async () =>
+        id
+          ? ((await payload.update({
+              collection: 'ai-guides',
+              id,
+              data: data as never,
+              depth: 0,
+              ...as,
+            })) as unknown as { id: number })
+          : ((await payload.create({
+              collection: 'ai-guides',
+              data: { ...data, site: siteId } as never,
+              depth: 0,
+              ...as,
+            })) as unknown as { id: number }),
+      ),
+
+    deleteAiGuide: (id: number) =>
+      refusable(
+        async () =>
+          (await payload.delete({
+            collection: 'ai-guides',
+            id,
+            depth: 0,
+            ...as,
+          })) as unknown as { id: number },
+      ),
+
     /** A token that lets the web app show this page's draft; null if the page cannot be read. */
     async previewToken(target: DocTarget) {
       if (!env.PREVIEW_SECRET) throw new Error('Studio preview is not configured (PREVIEW_SECRET)');

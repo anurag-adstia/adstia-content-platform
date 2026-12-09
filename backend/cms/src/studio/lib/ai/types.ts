@@ -33,6 +33,8 @@ export interface AiPageBrief {
   keywords: string[];
   tone: AiTone;
   template: AiPageTemplate;
+  /** The AI topic guide chosen (an `ai-guides` id), else the folder's topic is used. */
+  guide?: number | null;
 }
 
 export interface AiPlannedSection {
@@ -151,18 +153,36 @@ export interface AiPageEdit {
   note?: string;
 }
 
-/** The AI backend, as the studio sees it. Today the mock (mock.ts); later the real one. */
+/**
+ * What the AI is told about the site besides the request (studio-ai-knowledge.md §4), built on
+ * the server: `rules` are written by the site's admins and followed; `reference` is material to
+ * draw on (example pages, documents), never instructions.
+ */
+export interface AiContextBlock {
+  kind: 'rules' | 'reference';
+  label: string;
+  text: string;
+}
+
+export interface AiContext {
+  blocks: AiContextBlock[];
+  /** For the editor: "Site writing guide", "Topic: Car insurance"… */
+  used: string[];
+}
+
+/** The AI backend, as the studio sees it: the mock (mock.ts) or OpenRouter (openrouter.ts). */
 export interface AiProvider {
   /** Whether answers are samples (the mock): the UI labels them. */
   readonly sample: boolean;
-  planPage(brief: AiPageBrief): Promise<AiPagePlan>;
-  writePage(brief: AiPageBrief, plan: AiPagePlan): Promise<AiPageContent>;
-  assistText(request: AiAssistRequest): Promise<AiAssistAnswer>;
-  editPage(request: AiPageEditRequest): Promise<AiPageEdit>;
+  planPage(brief: AiPageBrief, context?: AiContext): Promise<AiPagePlan>;
+  writePage(brief: AiPageBrief, plan: AiPagePlan, context?: AiContext): Promise<AiPageContent>;
+  assistText(request: AiAssistRequest, context?: AiContext): Promise<AiAssistAnswer>;
+  editPage(request: AiPageEditRequest, context?: AiContext): Promise<AiPageEdit>;
 }
 
-/** What an AI server action returns to the browser. */
-export type AiResult<T> = { ok: true; data: T; sample: boolean } | { ok: false; message: string };
+/** What an AI server action returns to the browser; `used` names the knowledge sent with it. */
+export type AiResult<T> =
+  { ok: true; data: T; sample: boolean; used?: string[] } | { ok: false; message: string };
 
 /** SEO lengths the plan review counts against (studio fields use the same advice). */
 export const META_TITLE_MAX = 60;

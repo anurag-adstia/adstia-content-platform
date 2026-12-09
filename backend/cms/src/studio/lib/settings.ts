@@ -5,7 +5,7 @@
 
 import type { SiteRole } from '@/studio/lib/sites';
 
-export const SETTINGS_SECTIONS = ['general', 'site', 'members', 'redirects'] as const;
+export const SETTINGS_SECTIONS = ['general', 'site', 'members', 'redirects', 'ai'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const SECTION_LABELS: Record<SettingsSection, string> = {
@@ -13,6 +13,7 @@ export const SECTION_LABELS: Record<SettingsSection, string> = {
   site: 'Navigation & tracking',
   members: 'Members',
   redirects: 'Redirects',
+  ai: 'AI knowledge',
 };
 
 /** The address of a section; General is Settings itself. */

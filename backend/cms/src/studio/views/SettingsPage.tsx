@@ -10,6 +10,9 @@ import {
   SettingsView,
 } from '@/studio/components/settings/SettingsView';
 import { SiteFrame } from '@/studio/components/shell/SiteFrame';
+import { AiKnowledgeSettings } from '@/studio/components/settings/AiKnowledgeSettings';
+import { siteKnowledge } from '@/studio/lib/ai/knowledge-server';
+import { aiEnabled } from '@/studio/lib/ai/provider';
 import { schemaFor } from '@/studio/lib/docRef';
 import type { PreviewResult } from '@/studio/lib/preview';
 import { collectReferences } from '@/studio/lib/references';
@@ -28,6 +31,8 @@ export async function SettingsPage(props: AdminViewServerProps) {
   if (!slug || !section) notFound();
   const { cms, site, user } = await requireSite(slug, settingsHref(slug, section));
   if (!mayOpenSettings(site.role)) notFound();
+  // AI knowledge (studio-ai-knowledge.md §7): only while the studio's AI is on.
+  if (section === 'ai' && !aiEnabled()) notFound();
   const superAdmin = site.role === 'super-admin';
   const title = `${site.name} · ${SECTION_LABELS[section]}`;
 
@@ -75,6 +80,31 @@ export async function SettingsPage(props: AdminViewServerProps) {
         if (!record) notFound();
         return <GeneralSettings key={record.slug} site={record} superAdmin={superAdmin} />;
       })()
+    ) : section === 'ai' ? (
+      await (async () => {
+        const [knowledge, folders] = await Promise.all([
+          siteKnowledge(cms, site.id),
+          cms.findDocuments('folders', {
+            where: { site: { equals: site.id } },
+            select: ['name', 'path'],
+            sort: 'path',
+            limit: 1000,
+          }),
+        ]);
+        return (
+          <AiKnowledgeSettings
+            siteId={site.id}
+            writingGuide={knowledge.writingGuide}
+            writingGuideHref={settingsHref(site.slug, 'site')}
+            topics={knowledge.guides}
+            folders={folders.map((folder) => ({
+              id: Number(folder.id),
+              name: String(folder.name),
+              path: String(folder.path ?? ''),
+            }))}
+          />
+        );
+      })()
     ) : section === 'members' ? (
       await (async () => {
         const members = await cms.members(site.id);
@@ -88,7 +118,7 @@ export async function SettingsPage(props: AdminViewServerProps) {
   return (
     <SiteFrame site={site} user={user}>
       <DocumentTitle title={title} />
-      <SettingsView siteSlug={site.slug} section={section}>
+      <SettingsView siteSlug={site.slug} section={section} hidden={aiEnabled() ? [] : ['ai']}>
         {content}
       </SettingsView>
     </SiteFrame>
