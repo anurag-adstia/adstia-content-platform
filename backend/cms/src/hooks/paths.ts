@@ -312,8 +312,13 @@ export const moveFolderContents: CollectionAfterChangeHook = async ({
     const newPath = rebasePath(page.path, oldPrefix, newPrefix);
     if (!newPath) continue;
     await db.execute(sql`update "payload"."pages" set path = ${newPath} where id = ${page.id}`);
+    // Each version keeps its own slug (a newer draft may have another): only the folder part of
+    // its path changes.
     await db.execute(
-      sql`update "payload"."_pages_v" set version_path = ${newPath} where parent_id = ${page.id}`,
+      sql`update "payload"."_pages_v"
+          set version_path = ${newPrefix} || substr(version_path, ${oldPrefix.length + 1})
+          where parent_id = ${page.id}
+            and left(version_path, ${oldPrefix.length + 1}) = ${`${oldPrefix}/`}`,
     );
     if (page.status === 'published' && site !== null) {
       await recordMove(req, site, page.path, newPath);

@@ -16,6 +16,7 @@ import {
   duplicatePage,
   type DuplicateResult,
 } from '@/studio/lib/duplicate';
+import { renameFolder, renamePage, type RenameResult } from '@/studio/lib/rename';
 
 /**
  * Server actions of the content list (studio-admin.md §5, §12). Each one runs with the editor's
@@ -217,6 +218,40 @@ export async function duplicateItem(input: {
   const copy = collection === 'pages' ? duplicatePage : duplicateFolder;
   try {
     return await copy(cms, input.siteId, input.item.id, { name, slug, folder: input.folder });
+  } catch {
+    return { ok: false, message: UNREACHABLE, fieldErrors: [] };
+  }
+}
+
+/**
+ * Rename (studio-admin.md §29): one page's or folder's name and slug. A new slug moves it, and
+ * what is inside a folder, to a new address.
+ */
+export async function renameItem(input: {
+  siteId: number;
+  item: { collection: 'pages' | 'folders'; id: number };
+  name: string;
+  slug: string;
+}): Promise<RenameResult> {
+  const name = String(input.name ?? '').trim();
+  const slug = String(input.slug ?? '').trim();
+  if (!name) {
+    const message = 'Give it a name.';
+    return { ok: false, message, fieldErrors: [{ path: 'name', message }] };
+  }
+  const collection = input.item?.collection;
+  if (
+    !positive(input.siteId) ||
+    !positive(input.item?.id) ||
+    (collection !== 'pages' && collection !== 'folders')
+  ) {
+    return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  }
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
+  const rename = collection === 'pages' ? renamePage : renameFolder;
+  try {
+    return await rename(cms, input.siteId, input.item.id, { name, slug });
   } catch {
     return { ok: false, message: UNREACHABLE, fieldErrors: [] };
   }

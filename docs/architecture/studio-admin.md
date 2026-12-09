@@ -395,3 +395,12 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
   - the Table's `highlightEven` (rows are always striped), `variation` and "Comparison columns & rows" (3 imported tables hold some; the site never showed them);
   - the page `layout` (one option, `fixed-width`).
 - **Migration** `20261209_161851_page_section_layout`: adds `card_grid`, `gap` and `items_align` to Page Sections (and `_v`), then clears the imported default tabs. down() only removes the columns; the cleared values are not restored.
+
+## 29. Rename (built 2026-12-10)
+
+- **Where:** the selection bar's **Rename…**, next to Duplicate…, enabled with exactly one page or folder selected. Not for the home page (always at `/`) or authors; with several selected it is greyed out and says why.
+- **Dialog:** Name and Slug. The slug stays as it is unless it is edited or **Update the slug from the name** is ticked, so a live address never changes by accident; left empty, it is made from the name. When the slug changes, the dialog shows the old and new address, and warns when something live moves: a published page leaves a redirect; a folder takes everything inside it along.
+- **A page** is renamed like Move moves it: a live page without newer changes is renamed on the site at once (the `redirectOnMove` hook adds the redirect); a page with a newer draft is renamed in that draft only ("Renamed in the draft: the live page changes when it is published"), so a rename never publishes someone's draft. A page someone else has open is refused (its lock), with no lock taken by the rename itself.
+- **A folder** is saved with its new name and slug; `moveFolderContents` moves its subfolders and pages and adds redirects for published ones. Each saved version of a page now keeps its own slug when its folder moves (before, every version got the live row's path, which could drop a newer draft's slug).
+- A taken address is refused on the Slug field. Access is the editor's own: anyone who may edit the page or folder may rename it.
+- Code: `studio/lib/rename.ts` (tested in `studio/rename.int.test.ts`), the `renameItem` action, `RenameDialog`.
