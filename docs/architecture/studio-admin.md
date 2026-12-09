@@ -298,3 +298,10 @@ The ⋯ menus on rows and on blocks in rich text, and the toolbar popovers, open
 ### 20.3 Left out
 
 Emoji, cut/copy/paste buttons (the keyboard does this), and a format painter.
+
+## 21. Text alignment (T2 built 2026-12-09)
+
+- **Toolbar:** an **Alignment** button after Text colour. Its icon shows the alignment at the cursor, and its menu offers Align left (⌘⇧L), Align centre (⌘⇧E), Align right (⌘⇧R) and Justify (⌘⇧J).
+- **What it aligns:** every paragraph, heading, list item and quote the selection touches. A list is aligned item by item; the list itself keeps no alignment.
+- **Stored as** Lexical's element `format` (`center`, `right`, `justify`). Left is the default and is stored as no format.
+- **Website** (`RichText.tsx`): centre, right and justify render as `style="text-align:…"` on the `p`, `h1`–`h6`, `li` or `blockquote`, and `end` renders as right. Left, or no format, renders no style, so text inside a centred section still follows the section. The few imported nodes with `format: "left"` therefore render as before.

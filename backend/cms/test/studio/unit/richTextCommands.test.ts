@@ -10,11 +10,13 @@ import { describe, expect, it } from 'vitest';
 import {
   $applyLink,
   $clearFormatting,
+  $currentAlignment,
   $currentBlockType,
   $insertPlainText,
   $isBrandBlue,
   $removeLink,
   $selectionColor,
+  $setAlignment,
   $setBlockType,
   $setColor,
   $toggleBrandBlue,
@@ -25,7 +27,7 @@ import {
 import { headlessEditor } from '@/studio/lib/richtext/serialize';
 import { getIn } from '@/studio/lib/values';
 
-import { heading, paragraph, root, text } from '../fixtures/richText';
+import { heading, list, listItem, paragraph, root, text } from '../fixtures/richText';
 
 /** An editor holding `value`, with `from`…`to` of the first text of block `at` selected. */
 function editorWith(value: object, at = 0, from = 0, to?: number) {
@@ -202,5 +204,47 @@ describe('text tools (studio-admin.md §20)', () => {
   it('counts words', () => {
     expect(wordCount('')).toBe(0);
     expect(wordCount('  How much does SR-22 cost?  $15 to $35 — fees. ')).toBe(9);
+  });
+});
+
+describe('alignment (studio-admin.md §21)', () => {
+  it('aligns the block at the cursor and reads it back; left is stored as no format', () => {
+    const editor = editorWith(root(paragraph(text('One')), heading('h2', text('Two'))), 1, 1, 1);
+    expect(run(editor, () => $currentAlignment())).toBe('left');
+    run(editor, () => $setAlignment('center'));
+    expect(at(editor, 'root.children.1.format')).toBe('center');
+    expect(at(editor, 'root.children.0.format')).toBe('');
+    expect(run(editor, () => $currentAlignment())).toBe('center');
+    run(editor, () => $setAlignment('left'));
+    expect(at(editor, 'root.children.1.format')).toBe('');
+  });
+
+  it('aligns every block the selection spans, list items one by one', () => {
+    const editor = editorWith(
+      root(
+        paragraph(text('One')),
+        list('bullet', listItem(1, text('Two')), listItem(2, text('Three'))),
+      ),
+    );
+    run(editor, () => {
+      const first = $getRoot().getFirstDescendant() as TextNode;
+      const last = $getRoot().getLastDescendant() as TextNode;
+      const selection = $createRangeSelection();
+      selection.anchor.set(first.getKey(), 0, 'text');
+      selection.focus.set(last.getKey(), 2, 'text');
+      $setSelection(selection);
+      $setAlignment('justify');
+    });
+    expect(at(editor, 'root.children.0.format')).toBe('justify');
+    expect(at(editor, 'root.children.1.children.0.format')).toBe('justify');
+    expect(at(editor, 'root.children.1.children.1.format')).toBe('justify');
+    // The list itself is not a block of text: it keeps its format.
+    expect(at(editor, 'root.children.1.format')).toBe('');
+  });
+
+  it('reads right and end as right', () => {
+    const value = root(paragraph(text('One')));
+    (value.root.children[0] as Record<string, unknown>).format = 'end';
+    expect(run(editorWith(value), () => $currentAlignment())).toBe('right');
   });
 });

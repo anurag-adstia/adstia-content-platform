@@ -31,14 +31,18 @@ import { newId, newRow } from '@/studio/lib/lists';
 import {
   $applyLink,
   $clearFormatting,
+  $currentAlignment,
   $currentBlockType,
   $insertPlainText,
   $removeLink,
   $selectedLink,
   $selectionColor,
+  $setAlignment,
   $setBlockType,
   $setColor,
+  ALIGNMENTS,
   TEXT_COLORS,
+  type Alignment,
   type BlockType,
 } from '@/studio/lib/richtext/commands';
 import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
@@ -66,6 +70,7 @@ type Format = (typeof FORMATS)[number];
 
 interface State {
   block: BlockType | null;
+  align: Alignment;
   formats: Record<Format, boolean>;
   /** The selection's colour (upper case), '' for none, null when mixed. */
   color: string | null;
@@ -86,6 +91,13 @@ const MORE_FORMATS: { format: Format; label: string; keys?: string }[] = [
   { format: 'highlight', label: 'Highlight' },
 ];
 
+const ALIGN_KEYS: Record<string, Alignment | undefined> = {
+  l: 'left',
+  e: 'center',
+  r: 'right',
+  j: 'justify',
+};
+
 const BLOCK_TYPES: { value: Exclude<BlockType, 'bullet' | 'number'>; label: string }[] = [
   { value: 'paragraph', label: 'Paragraph' },
   { value: 'h2', label: 'Heading 2' },
@@ -102,13 +114,14 @@ export function Toolbar() {
   const { fullScreen, setFullScreen } = useRichText();
   const [state, setState] = useState<State>({
     block: null,
+    align: 'left',
     formats: NO_FORMATS,
     color: '',
     link: null,
   });
   const [history, setHistory] = useState({ undo: false, redo: false });
   const [open, setOpen] = useState<'link' | 'image' | null>(null);
-  const [menu, setMenu] = useState<'color' | 'more' | null>(null);
+  const [menu, setMenu] = useState<'color' | 'align' | 'more' | null>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -121,6 +134,7 @@ export function Toolbar() {
           if (!$isRangeSelection(selection)) return;
           setState({
             block: $currentBlockType(),
+            align: $currentAlignment() ?? 'left',
             formats: Object.fromEntries(
               FORMATS.map((format) => [format, selection.hasFormat(format)]),
             ) as Record<Format, boolean>,
@@ -154,16 +168,19 @@ export function Toolbar() {
       redo();
     };
   }, [editor]);
-  // ⌘⇧X / Ctrl+Shift+X: strikethrough (B, I and U are Lexical's own).
+  // ⌘⇧X / Ctrl+Shift+X: strikethrough (B, I and U are Lexical's own); ⌘⇧L/E/R/J: alignment.
   useEffect(
     () =>
       editor.registerCommand(
         KEY_MODIFIER_COMMAND,
         (event) => {
-          if (!(event.metaKey || event.ctrlKey) || !event.shiftKey) return false;
-          if (event.key.toLowerCase() !== 'x') return false;
+          if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return false;
+          const key = event.key.toLowerCase();
+          const align = ALIGN_KEYS[key];
+          if (key !== 'x' && !align) return false;
           event.preventDefault();
-          editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough');
+          if (align) editor.update(() => $setAlignment(align));
+          else editor.dispatchCommand(FORMAT_TEXT_COMMAND, 'strikethrough');
           return true;
         },
         COMMAND_PRIORITY_NORMAL,
@@ -358,6 +375,33 @@ export function Toolbar() {
             >
               ⌀
             </button>
+          </div>
+        </Popover>
+        <Popover
+          label="Alignment"
+          open={menu === 'align'}
+          onToggle={(on) => setMenu(on ? 'align' : null)}
+          pressed={state.align !== 'left'}
+          button={<AlignIcon align={state.align} />}
+        >
+          <div role="menu" aria-label="Alignment" className="w-48 py-1">
+            {ALIGNMENTS.map(({ value, label, keys }) => (
+              <MenuItem
+                key={value}
+                radio
+                checked={state.align === value}
+                keys={keys}
+                onClick={() => {
+                  editor.update(() => $setAlignment(value));
+                  setMenu(null);
+                }}
+              >
+                <span className="flex items-center gap-2">
+                  <AlignIcon align={value} />
+                  {label}
+                </span>
+              </MenuItem>
+            ))}
           </div>
         </Popover>
         <Tool label="Link (⌘K)" pressed={state.link !== null || open === 'link'} onClick={openLink}>
@@ -616,11 +660,14 @@ function Popover({
 
 function MenuItem({
   checked,
+  radio,
   keys,
   onClick,
   children,
 }: {
   checked?: boolean;
+  /** One of a set (the alignments), rather than on or off. */
+  radio?: boolean;
   keys?: string;
   onClick: () => void;
   children: ReactNode;
@@ -628,7 +675,7 @@ function MenuItem({
   return (
     <button
       type="button"
-      role={checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+      role={checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}
       aria-checked={checked}
       // Keep the text's selection, as the toolbar's buttons do.
       onMouseDown={(event) => event.preventDefault()}
@@ -639,6 +686,20 @@ function MenuItem({
       <span className="flex-1">{children}</span>
       {keys && <kbd className="text-[11px] text-slate-400">{keys}</kbd>}
     </button>
+  );
+}
+
+/** Four lines, lined up as the text would be. */
+function AlignIcon({ align }: { align: Alignment }) {
+  const lines = [14, 10, 14, 8];
+  return (
+    <svg aria-hidden viewBox="0 0 16 14" className="size-4" fill="currentColor">
+      {lines.map((length, row) => {
+        const width = align === 'justify' ? 14 : length;
+        const x = align === 'center' ? (16 - width) / 2 : align === 'right' ? 15 - width : 1;
+        return <rect key={row} x={x} y={1 + row * 3.4} width={width} height={1.6} rx={0.8} />;
+      })}
+    </svg>
   );
 }
 

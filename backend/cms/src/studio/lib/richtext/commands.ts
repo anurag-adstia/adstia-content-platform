@@ -18,6 +18,7 @@ import {
   $isRangeSelection,
   $isRootOrShadowRoot,
   $isTextNode,
+  type ElementNode,
   type LexicalNode,
 } from 'lexical';
 
@@ -215,4 +216,50 @@ export function $insertPlainText(text: string) {
 /** How many words a text has (the field's footer). */
 export function wordCount(text: string): number {
   return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+}
+
+/** Text alignment (studio-admin.md §21). Left is the default and is stored as no format. */
+export type Alignment = 'left' | 'center' | 'right' | 'justify';
+
+export const ALIGNMENTS: { value: Alignment; label: string; keys: string }[] = [
+  { value: 'left', label: 'Align left', keys: '⌘⇧L' },
+  { value: 'center', label: 'Align centre', keys: '⌘⇧E' },
+  { value: 'right', label: 'Align right', keys: '⌘⇧R' },
+  { value: 'justify', label: 'Justify', keys: '⌘⇧J' },
+];
+
+const $isBlock = (node: LexicalNode): node is ElementNode =>
+  $isElementNode(node) && !node.isInline() && !$isRootOrShadowRoot(node);
+
+/** The paragraph, heading, list item or quote a node sits in. */
+const $blockOf = (node: LexicalNode): ElementNode | null =>
+  $findMatchingParent(node, $isBlock) as ElementNode | null;
+
+const alignmentOf = (format: string): Alignment =>
+  format === 'center' || format === 'justify'
+    ? format
+    : format === 'right' || format === 'end'
+      ? 'right'
+      : 'left';
+
+/** The alignment where the cursor is, or null without a text selection. */
+export function $currentAlignment(): Alignment | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return null;
+  const block = $blockOf(selection.anchor.getNode());
+  return block ? alignmentOf(block.getFormatType()) : 'left';
+}
+
+/** Aligns every block the selection touches. */
+export function $setAlignment(alignment: Alignment) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  const blocks = new Map<string, ElementNode>();
+  for (const node of [selection.anchor.getNode(), ...selection.getNodes()]) {
+    // A list is selected along with its items: align the items, not the list.
+    if ($isElementNode(node) && node.getChildren().some($isBlock)) continue;
+    const block = $blockOf(node);
+    if (block) blocks.set(block.getKey(), block);
+  }
+  for (const block of blocks.values()) block.setFormat(alignment === 'left' ? '' : alignment);
 }
