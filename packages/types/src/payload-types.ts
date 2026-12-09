@@ -893,6 +893,18 @@ export interface PageSectionBlock {
   } | null;
   innerSection?: (LogoCarouselBlock | TabsBlock)[] | null;
   /**
+   * Auto fits as many as there is room for; a number is the most per row on wide screens. Phones show one per row. Default: one per row.
+   */
+  cardGrid?: ('auto' | '1' | '2' | '3' | '4') | null;
+  /**
+   * Space between items. Default: medium.
+   */
+  gap?: ('small' | 'medium' | 'large') | null;
+  /**
+   * Where a row that is not full sits. Default: left.
+   */
+  itemsAlign?: ('left' | 'center' | 'right') | null;
+  /**
    * Default: as the block always looks.
    */
   style?: {
@@ -917,7 +929,7 @@ export interface PageSectionBlock {
  */
 export interface TabsBlock {
   /**
-   * 1-based index of the tab open by default.
+   * Which tab is open when the page loads: 1 is the first. Default: 1.
    */
   defaultTab?: number | null;
   items?:

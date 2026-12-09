@@ -197,6 +197,27 @@ describe('content', () => {
     expect(nodes[1].fields).toMatchObject({ cardsStyle: 'border', cardGrid: '3' });
   });
 
+  it('does not import the Tabs default tab, which Storyblok never read (§28)', () => {
+    const { data } = run(
+      {
+        content: {
+          component: 'insurancePage',
+          sections: [
+            {
+              _uid: 't1',
+              component: 'tabs',
+              defaultTab: '2',
+              items: [{ _uid: 'i1', component: 'tabsItem', label: 'One' }],
+            },
+          ],
+        },
+      },
+      [{ name: 'sections', type: 'blocks', blocks: [], blockReferences: ['tabs'] }],
+    );
+    expect(data.sections[0]).toMatchObject({ blockType: 'tabs', defaultTab: null });
+    expect(data.sections[0].items[0]).toMatchObject({ label: 'One' });
+  });
+
   it("reads the about page's sections into aboutSections", () => {
     const { data, warnings } = run(
       {
