@@ -1,3 +1,4 @@
+import { contextPrompt } from './context';
 import { sectionContentOf } from './edit';
 import { checkPlan } from './input';
 import {
@@ -5,6 +6,8 @@ import {
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
   type AiAssistRequest,
+  type AiContext,
+  type AiFillRequest,
   type AiPageBrief,
   type AiPageEditChange,
   type AiPageEditRequest,
@@ -85,6 +88,7 @@ export const SCHEMAS = {
   }),
   write: object({ sections: { type: 'array', items: sectionContentSchema } }),
   assist: object({ options: strings }),
+  fill: object({ texts: { type: 'array', items: object({ id: string, text: string }) } }),
   edit: object({
     note: string,
     changes: {
@@ -201,6 +205,32 @@ export function editPrompt(request: AiPageEditRequest): string {
   ].join('\n');
 }
 
+export function fillPrompt(request: AiFillRequest): string {
+  const texts = request.texts.map(({ id, label, place, text, heading, maxLength }) => ({
+    id,
+    label,
+    place,
+    text,
+    ...(heading ? { heading } : {}),
+    ...(maxLength ? { maxLength } : {}),
+  }));
+  return [
+    `This new page starts as a copy of the template page "${request.template}". Rewrite its`,
+    `texts so the page is about this brief instead: ${briefText(request.brief)}`,
+    'Keep each text’s role and about its length: a heading stays a short heading, a question',
+    'stays a question, a list item stays one short point, a button label stays a label. Keep',
+    'the brand, phone numbers and calls to action as they are unless they are about the old',
+    'subject. Stay within maxLength.',
+    request.part.of > 1
+      ? `These are texts ${request.part.index} of ${request.part.of} batches of the page.`
+      : '',
+    `Texts: ${JSON.stringify(texts)}`,
+    'Answer with every id and its new text.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 // ── The client ───────────────────────────────────────────────────────────────────────────────
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -235,7 +265,12 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
   const base = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-  async function call(prompt: string, name: keyof typeof SCHEMAS): Promise<unknown> {
+  async function call(
+    prompt: string,
+    name: keyof typeof SCHEMAS,
+    context?: AiContext,
+  ): Promise<unknown> {
+    const knowledge = contextPrompt(context);
     let response: Response;
     try {
       response = await send(`${base}/chat/completions`, {
@@ -249,7 +284,7 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
           model: options.models[0],
           ...(options.models.length > 1 ? { models: options.models } : {}),
           messages: [
-            { role: 'system', content: SYSTEM },
+            { role: 'system', content: knowledge ? `${SYSTEM}\n\n${knowledge}` : SYSTEM },
             { role: 'user', content: prompt },
           ],
           response_format: {
@@ -281,9 +316,10 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
     prompt: string,
     name: keyof typeof SCHEMAS,
     read: (answer: unknown) => T | null,
+    context?: AiContext,
   ): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const value = read(await call(prompt, name));
+      const value = read(await call(prompt, name, context));
       if (value !== null) return value;
     }
     throw new Error(`OpenRouter: no usable ${name} answer`);
@@ -292,63 +328,94 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
   return {
     sample: false,
 
-    planPage(brief) {
-      return ask(planPrompt(brief), 'plan', (answer) => {
-        if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
-        // Ids are the studio's, not the model's.
-        const sections = answer.sections.map((section, index) => ({
-          ...(isRecord(section) ? section : {}),
-          id: `s${index + 1}`,
-        }));
-        const checked = checkPlan({ ...answer, sections: sections.slice(0, 20) });
-        return checked.ok ? checked.value : null;
-      });
-    },
-
-    writePage(brief, plan) {
-      return ask(writePrompt(brief, plan), 'write', (answer) => {
-        if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
-        const written = answer.sections;
-        const sections: AiSectionContent[] = plan.sections.map((planned, index) => ({
-          id: planned.id,
-          ...(sectionContentOf(planned.kind, written[index]) ?? { paragraphs: [] }),
-        }));
-        return sections.some((section) => section.paragraphs.length) ? { sections } : null;
-      });
-    },
-
-    assistText(request) {
-      return ask(assistPrompt(request), 'assist', (answer) =>
-        isRecord(answer) && Array.isArray(answer.options) && answer.options.length
-          ? { options: answer.options.filter((option) => typeof option === 'string') }
-          : null,
+    planPage(brief, context) {
+      return ask(
+        planPrompt(brief),
+        'plan',
+        (answer) => {
+          if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
+          // Ids are the studio's, not the model's.
+          const sections = answer.sections.map((section, index) => ({
+            ...(isRecord(section) ? section : {}),
+            id: `s${index + 1}`,
+          }));
+          const checked = checkPlan({ ...answer, sections: sections.slice(0, 20) });
+          return checked.ok ? checked.value : null;
+        },
+        context,
       );
     },
 
-    editPage(request) {
-      return ask(editPrompt(request), 'edit', (answer) => {
-        if (!isRecord(answer) || !Array.isArray(answer.changes)) return null;
-        // Into the shape tidyEdit checks; anything malformed is dropped there.
-        const changes = answer.changes.filter(isRecord).map((change): AiPageEditChange =>
-          change.kind === 'section'
-            ? {
-                kind: 'section',
-                section: {
-                  kind: change.sectionKind as AiSectionKind,
-                  heading: String(change.heading ?? ''),
-                },
-                content: change.content as Extract<
-                  AiPageEditChange,
-                  { kind: 'section' }
-                >['content'],
-              }
-            : { kind: 'text', id: String(change.id ?? ''), text: String(change.text ?? '') },
-        );
-        return {
-          changes,
-          ...(typeof answer.note === 'string' && answer.note ? { note: answer.note } : {}),
-        };
-      });
+    writePage(brief, plan, context) {
+      return ask(
+        writePrompt(brief, plan),
+        'write',
+        (answer) => {
+          if (!isRecord(answer) || !Array.isArray(answer.sections)) return null;
+          const written = answer.sections;
+          const sections: AiSectionContent[] = plan.sections.map((planned, index) => ({
+            id: planned.id,
+            ...(sectionContentOf(planned.kind, written[index]) ?? { paragraphs: [] }),
+          }));
+          return sections.some((section) => section.paragraphs.length) ? { sections } : null;
+        },
+        context,
+      );
+    },
+
+    assistText(request, context) {
+      return ask(
+        assistPrompt(request),
+        'assist',
+        (answer) =>
+          isRecord(answer) && Array.isArray(answer.options) && answer.options.length
+            ? { options: answer.options.filter((option) => typeof option === 'string') }
+            : null,
+        context,
+      );
+    },
+
+    fillTemplate(request, context) {
+      return ask(
+        fillPrompt(request),
+        'fill',
+        (answer) =>
+          isRecord(answer) && Array.isArray(answer.texts) && answer.texts.length
+            ? { texts: answer.texts.filter(isRecord) as { id: string; text: string }[] }
+            : null,
+        context,
+      );
+    },
+
+    editPage(request, context) {
+      return ask(
+        editPrompt(request),
+        'edit',
+        (answer) => {
+          if (!isRecord(answer) || !Array.isArray(answer.changes)) return null;
+          // Into the shape tidyEdit checks; anything malformed is dropped there.
+          const changes = answer.changes.filter(isRecord).map((change): AiPageEditChange =>
+            change.kind === 'section'
+              ? {
+                  kind: 'section',
+                  section: {
+                    kind: change.sectionKind as AiSectionKind,
+                    heading: String(change.heading ?? ''),
+                  },
+                  content: change.content as Extract<
+                    AiPageEditChange,
+                    { kind: 'section' }
+                  >['content'],
+                }
+              : { kind: 'text', id: String(change.id ?? ''), text: String(change.text ?? '') },
+          );
+          return {
+            changes,
+            ...(typeof answer.note === 'string' && answer.note ? { note: answer.note } : {}),
+          };
+        },
+        context,
+      );
     },
   };
 }

@@ -311,6 +311,27 @@ export const SiteSettings: CollectionConfig = {
             },
           ],
         },
+        {
+          name: 'ai',
+          label: 'AI',
+          description:
+            'What the studio’s AI should know about this site. Sent with every AI request on the site (docs/architecture/studio-ai-knowledge.md).',
+          fields: [
+            {
+              name: 'writingGuide',
+              label: 'Writing guide',
+              type: 'textarea',
+              maxLength: 5000,
+              admin: {
+                rows: 12,
+                placeholder:
+                  'Brand: Affordable Plans. Readers: US consumers comparing insurance.\nCall to action: call the licensed agent line or get a free quote.\nNever promise exact prices or guaranteed savings.',
+                description:
+                  'Who the site is for, the brand name, the call to action, words and claims to avoid, required disclaimers.',
+              },
+            },
+          ],
+        },
       ],
     },
   ],

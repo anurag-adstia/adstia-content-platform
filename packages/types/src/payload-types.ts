@@ -107,6 +107,8 @@ export interface Config {
     authors: Author;
     media: Media;
     'saved-sections': SavedSection;
+    'ai-guides': AiGuide;
+    'ai-documents': AiDocument;
     'site-settings': SiteSetting;
     redirects: Redirect;
     sites: Site;
@@ -125,6 +127,8 @@ export interface Config {
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'saved-sections': SavedSectionsSelect<false> | SavedSectionsSelect<true>;
+    'ai-guides': AiGuidesSelect<false> | AiGuidesSelect<true>;
+    'ai-documents': AiDocumentsSelect<false> | AiDocumentsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     sites: SitesSelect<false> | SitesSelect<true>;
@@ -369,6 +373,10 @@ export interface Page {
    * New pages of the same content type can start as a copy of this one (Create new → Page → Start from).
    */
   isTemplate?: boolean | null;
+  /**
+   * What the AI should know when it writes on this page. Empty: the topic of the page’s folder.
+   */
+  aiGuide?: (number | null) | AiGuide;
   /**
    * The folder decides the start of the URL. Empty for top level.
    */
@@ -663,6 +671,37 @@ export interface Page {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-guides".
+ */
+export interface AiGuide {
+  id: number;
+  site?: (number | null) | Site;
+  name: string;
+  /**
+   * What pages on this topic must cover, key facts, wording to use or avoid, required disclaimers.
+   */
+  instructions?: string | null;
+  /**
+   * Pages in these folders (and their sub-folders) use this topic automatically.
+   */
+  folders?: (number | Folder)[] | null;
+  /**
+   * New AI pages on this topic start as a copy of this template: same blocks and layout, with the text rewritten for the new page.
+   */
+  template?: (number | null) | Page;
+  /**
+   * PDFs and text files the AI may take facts from (Settings → AI knowledge).
+   */
+  documents?: (number | AiDocument)[] | null;
+  /**
+   * Up to 3 of your best pages on this topic. The AI follows their tone, depth and structure (it does not copy them).
+   */
+  examples?: (number | Page)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Folders decide URLs: a page in /car-insurance gets /car-insurance/<slug>.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -688,6 +727,39 @@ export interface Folder {
   contentSize?: number | null;
   updatedAt: string;
   createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-documents".
+ */
+export interface AiDocument {
+  id: number;
+  site?: (number | null) | Site;
+  title?: string | null;
+  status?: ('ready' | 'no-text' | 'failed') | null;
+  pages?: number | null;
+  characters?: number | null;
+  preview?: string | null;
+  chunks?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
 }
 /**
  * Writers, editors and reviewers. Each one has a public profile page.
@@ -2679,6 +2751,12 @@ export interface SiteSetting {
      */
     customCode?: string | null;
   };
+  ai?: {
+    /**
+     * Who the site is for, the brand name, the call to action, words and claims to avoid, required disclaimers.
+     */
+    writingGuide?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
@@ -2873,6 +2951,14 @@ export interface PayloadLockedDocument {
         value: number | SavedSection;
       } | null)
     | ({
+        relationTo: 'ai-guides';
+        value: number | AiGuide;
+      } | null)
+    | ({
+        relationTo: 'ai-documents';
+        value: number | AiDocument;
+      } | null)
+    | ({
         relationTo: 'site-settings';
         value: number | SiteSetting;
       } | null)
@@ -2943,6 +3029,7 @@ export interface PagesSelect<T extends boolean = true> {
   name?: T;
   template?: T;
   isTemplate?: T;
+  aiGuide?: T;
   folder?: T;
   slug?: T;
   path?: T;
@@ -3192,6 +3279,45 @@ export interface SavedSectionsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-guides_select".
+ */
+export interface AiGuidesSelect<T extends boolean = true> {
+  site?: T;
+  name?: T;
+  instructions?: T;
+  folders?: T;
+  template?: T;
+  documents?: T;
+  examples?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "ai-documents_select".
+ */
+export interface AiDocumentsSelect<T extends boolean = true> {
+  site?: T;
+  title?: T;
+  status?: T;
+  pages?: T;
+  characters?: T;
+  preview?: T;
+  chunks?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
@@ -3365,6 +3491,11 @@ export interface SiteSettingsSelect<T extends boolean = true> {
               id?: T;
             };
         customCode?: T;
+      };
+  ai?:
+    | T
+    | {
+        writingGuide?: T;
       };
   updatedAt?: T;
   createdAt?: T;

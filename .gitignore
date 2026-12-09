@@ -17,6 +17,7 @@ yarn.lock
 
 # Local media uploads (S3 in deployed environments)
 backend/cms/media/
+backend/cms/ai-documents/
 
 # Legacy migration snapshots and reports (content copies, not code)
 backend/cms/.migration/

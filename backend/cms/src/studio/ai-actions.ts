@@ -3,11 +3,22 @@
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
+import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fill';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
+import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
 import { aiEnabled, aiProvider } from '@/studio/lib/ai/provider';
-import type { AiAssistAnswer, AiPageEdit, AiPagePlan, AiResult } from '@/studio/lib/ai/types';
+import type {
+  AiAssistAnswer,
+  AiContext,
+  AiPageBrief,
+  AiPageEdit,
+  AiPagePlan,
+  AiResult,
+} from '@/studio/lib/ai/types';
+import type { StudioCms } from '@/studio/lib/cms';
 import { actionEditor } from '@/studio/lib/cms';
+import { createFromTemplate } from '@/studio/lib/duplicate';
 import { getSchema } from '@/studio/lib/schema-server';
 
 /**
@@ -28,18 +39,85 @@ function failed(error: unknown): { ok: false; message: string } {
   return { ok: false, message: FAILED };
 }
 
-const positive =(value: unknown): value is number =>
+const positive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
-/** Step 1 → 2 of New page with AI: a plan to review. */
-export async function planPageWithAi(brief: unknown): Promise<AiResult<AiPagePlan>> {
+/** The open document a ✨ or AI tab request is about (for its topic and site). */
+type DocInput = { collection: 'pages' | 'authors'; id: number } | null | undefined;
+
+/**
+ * The site knowledge for a new page (studio-ai-knowledge.md §4): the site's writing guide and
+ * exactly the topic chosen in the brief (the dialog starts on the folder's topic, so "No topic"
+ * means none). Knowledge that cannot be loaded is left out rather than failing the request.
+ */
+async function newPageContext(
+  cms: StudioCms,
+  siteId: unknown,
+  guide: number | null | undefined,
+  options: { examples?: boolean; query?: string } = {},
+): Promise<AiContext | undefined> {
+  if (!positive(siteId)) return undefined;
+  const { examples = true, query } = options;
+  return aiContextFor(
+    cms,
+    siteId,
+    { guide: guide ?? null, folder: null },
+    { examples, query },
+  ).catch((error) => {
+    console.error('[studio ai] knowledge', error);
+    return undefined;
+  });
+}
+
+/** What a new page is about, to pick the topic's document extracts by (§4.4). */
+const briefQuery = (brief: AiPageBrief, plan?: AiPagePlan) =>
+  [
+    brief.topic,
+    brief.audience,
+    brief.keywords.join(' '),
+    ...(plan?.sections.map((section) => `${section.heading} ${section.notes}`) ?? []),
+  ].join(' ');
+
+/**
+ * ✨ gets the guides; the AI tab also the topic's example pages (§4.3) and, by `query`, its
+ * document extracts (§4.4).
+ */
+async function docContext(
+  cms: StudioCms,
+  doc: DocInput,
+  examples: boolean,
+  query?: string,
+): Promise<AiContext | undefined> {
+  return aiContextForDoc(cms, doc, { examples, query }).catch((error) => {
+    console.error('[studio ai] knowledge', error);
+    return undefined;
+  });
+}
+
+const usedOf = (context: AiContext | undefined) =>
+  context?.used.length ? { used: context.used } : {};
+
+/** Step 1 → 2 of New page with AI: a plan to review. `place` is the site the page is for. */
+export async function planPageWithAi(
+  brief: unknown,
+  place?: { siteId: number },
+): Promise<AiResult<AiPagePlan>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkBrief(brief);
   if (!checked.ok) return checked;
+  const context = await newPageContext(cms, place?.siteId, checked.value.guide, {
+    query: briefQuery(checked.value),
+  });
   const provider = aiProvider();
   try {
-    return { ok: true, data: await provider.planPage(checked.value), sample: provider.sample };
+    return {
+      ok: true,
+      data: await provider.planPage(checked.value, context),
+      sample: provider.sample,
+      ...usedOf(context),
+    };
   } catch (error) {
     return failed(error);
   }
@@ -61,10 +139,13 @@ export async function createPageWithAi(input: {
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
 
+  const context = await newPageContext(cms, input.siteId, brief.value.guide, {
+    query: briefQuery(brief.value, plan.value),
+  });
   const provider = aiProvider();
   let content;
   try {
-    content = await provider.writePage(brief.value, plan.value);
+    content = await provider.writePage(brief.value, plan.value, context);
   } catch (error) {
     return failed(error);
   }
@@ -80,6 +161,8 @@ export async function createPageWithAi(input: {
         name: plan.value.name,
         template: brief.value.template,
         folder: positive(input.folder) ? input.folder : null,
+        // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
+        ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
       },
       { draft: true },
     );
@@ -107,20 +190,26 @@ export async function createPageWithAi(input: {
  * ✨ on a text field (§5): alternatives for the field's text. Nothing is saved here: the editor
  * applies the one chosen, as if typed.
  */
-export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAssistAnswer>> {
+export async function assistTextWithAi(
+  request: unknown,
+  doc?: DocInput,
+): Promise<AiResult<AiAssistAnswer>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkAssist(request);
   if (!checked.ok) return checked;
+  const context = await docContext(cms, doc, false);
   const provider = aiProvider();
   try {
-    const answer = await provider.assistText(checked.value);
+    const answer = await provider.assistText(checked.value, context);
     return {
       ok: true,
       data: {
         options: tidyOptions(answer?.options, checked.value.text, checked.value.field.multiline),
       },
       sample: provider.sample,
+      ...usedOf(context),
     };
   } catch (error) {
     return failed(error);
@@ -133,16 +222,124 @@ export async function assistTextWithAi(request: unknown): Promise<AiResult<AiAss
  */
 export async function editPageWithAi(
   request: unknown,
+  doc?: DocInput,
 ): Promise<AiResult<AiPageEdit & { dropped: number }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!(await actionEditor())) return { ok: false, message: SIGNED_OUT };
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   const checked = checkEdit(request);
   if (!checked.ok) return checked;
+  const context = await docContext(
+    cms,
+    doc,
+    true,
+    `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`,
+  );
   const provider = aiProvider();
   try {
-    const answer = await provider.editPage(checked.value);
-    return { ok: true, data: tidyEdit(answer, checked.value), sample: provider.sample };
+    const answer = await provider.editPage(checked.value, context);
+    return {
+      ok: true,
+      data: tidyEdit(answer, checked.value),
+      sample: provider.sample,
+      ...usedOf(context),
+    };
   } catch (error) {
     return failed(error);
+  }
+}
+
+/**
+ * New page with AI from a template (studio-ai-knowledge.md §5): the template's texts are
+ * rewritten for the brief first, then the page is created as a draft copy of the template with
+ * those texts, so a failed answer leaves nothing behind. Blocks, layout, images and links are
+ * the template's.
+ */
+export async function fillTemplateWithAi(input: {
+  siteId: number;
+  folder: number | null;
+  from: number;
+  brief: unknown;
+}): Promise<AiResult<{ id: number; rewritten: number; total: number }>> {
+  if (!aiEnabled()) return { ok: false, message: OFF };
+  if (!positive(input?.siteId) || !positive(input?.from)) {
+    return { ok: false, message: 'Bad request.' };
+  }
+  const brief = checkBrief(input.brief);
+  if (!brief.ok) return brief;
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
+
+  const doc = (await cms.page({ collection: 'pages', id: input.from })) as Record<
+    string,
+    unknown
+  > | null;
+  const siteOfDoc = typeof doc?.site === 'object' ? (doc.site as { id?: unknown })?.id : doc?.site;
+  if (!doc || doc.isTemplate !== true || siteOfDoc !== input.siteId) {
+    return { ok: false, message: 'This template can no longer be found. Pick another.' };
+  }
+  if (String(doc.template) !== brief.value.template) {
+    return { ok: false, message: 'This template is of another content type.' };
+  }
+
+  const schema = await getSchema(cms);
+  const { texts, targets } = fillTexts(schema, doc);
+  // The template is the model of layout and style here: the guides, not example pages.
+  const context = await newPageContext(cms, input.siteId, brief.value.guide, {
+    examples: false,
+    query: briefQuery(brief.value),
+  });
+  const provider = aiProvider();
+  const batches = fillBatches(texts);
+  const answers: { id: string; text: string }[] = [];
+  try {
+    for (const [index, batch] of batches.entries()) {
+      const answer = await provider.fillTemplate(
+        {
+          brief: brief.value,
+          template: String(doc.name ?? ''),
+          texts: batch,
+          part: { index: index + 1, of: batches.length },
+        },
+        context,
+      );
+      answers.push(...tidyFill(answer, batch));
+    }
+  } catch (error) {
+    return failed(error);
+  }
+
+  const filled = applyFill(schema, doc, answers, targets);
+  // The AI's name for the page, unless it kept the template's (its address is taken).
+  const proposed = typeof filled.fields.name === 'string' ? filled.fields.name.trim() : '';
+  const name =
+    proposed &&
+    proposed.toLowerCase() !==
+      String(doc.name ?? '')
+        .trim()
+        .toLowerCase()
+      ? proposed
+      : brief.value.topic.charAt(0).toUpperCase() + brief.value.topic.slice(1);
+  try {
+    const result = await createFromTemplate(cms, {
+      siteId: input.siteId,
+      from: input.from,
+      name,
+      template: brief.value.template,
+      folder: positive(input.folder) ? input.folder : null,
+      data: {
+        ...filled.fields,
+        ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
+      },
+    });
+    if (!result.ok) return { ok: false, message: result.fieldErrors[0]?.message ?? result.message };
+    return {
+      ok: true,
+      data: { id: result.id, rewritten: filled.rewritten, total: texts.length },
+      sample: provider.sample,
+      ...usedOf(context),
+    };
+  } catch {
+    return { ok: false, message: UNREACHABLE };
   }
 }

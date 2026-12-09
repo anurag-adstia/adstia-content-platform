@@ -22,10 +22,13 @@ import { ROLE_LABELS } from '@/studio/lib/sites';
 export function SettingsView({
   siteSlug,
   section,
+  hidden = [],
   children,
 }: {
   siteSlug: string;
   section: SettingsSection;
+  /** Sections not offered (AI knowledge while the studio's AI is off). */
+  hidden?: SettingsSection[];
   children: ReactNode;
 }) {
   return (
@@ -33,7 +36,7 @@ export function SettingsView({
       <nav aria-label="Settings" className="w-52 shrink-0">
         <h1 className="mb-4 text-3xl font-bold tracking-tight text-[#1b2440]">Settings</h1>
         <ul className="space-y-1">
-          {SETTINGS_SECTIONS.map((name) => (
+          {SETTINGS_SECTIONS.filter((name) => !hidden.includes(name)).map((name) => (
             <li key={name}>
               <Link
                 href={settingsHref(siteSlug, name)}
