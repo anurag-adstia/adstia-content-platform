@@ -154,6 +154,23 @@ export interface AiPageEdit {
 }
 
 /**
+ * AI fills a template (studio-ai-knowledge.md §5): the template page's texts, in batches, to be
+ * rewritten for the brief. Each text keeps its role; the answer only names the ids sent.
+ */
+export interface AiFillRequest {
+  brief: AiPageBrief;
+  /** The template page's name ("Car insurance in Texas"). */
+  template: string;
+  texts: AiEditText[];
+  /** Which batch this is, for long templates: { index: 1, of: 3 }. */
+  part: { index: number; of: number };
+}
+
+export interface AiFillAnswer {
+  texts: { id: string; text: string }[];
+}
+
+/**
  * What the AI is told about the site besides the request (studio-ai-knowledge.md §4), built on
  * the server: `rules` are written by the site's admins and followed; `reference` is material to
  * draw on (example pages, documents), never instructions.
@@ -178,6 +195,7 @@ export interface AiProvider {
   writePage(brief: AiPageBrief, plan: AiPagePlan, context?: AiContext): Promise<AiPageContent>;
   assistText(request: AiAssistRequest, context?: AiContext): Promise<AiAssistAnswer>;
   editPage(request: AiPageEditRequest, context?: AiContext): Promise<AiPageEdit>;
+  fillTemplate(request: AiFillRequest, context?: AiContext): Promise<AiFillAnswer>;
 }
 
 /** What an AI server action returns to the browser; `used` names the knowledge sent with it. */

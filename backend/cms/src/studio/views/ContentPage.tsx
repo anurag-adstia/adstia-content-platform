@@ -79,7 +79,11 @@ export async function ContentPage(props: AdminViewServerProps) {
   const knowledge = aiEnabled() ? await siteKnowledge(cms, site.id).catch(() => null) : null;
   const aiTopics = knowledge
     ? {
-        topics: knowledge.guides.map(({ id, name }) => ({ id, name })),
+        topics: knowledge.guides.map(({ id, name, template }) => ({
+          id,
+          name,
+          template: template ?? null,
+        })),
         byFolder: topicsByFolder(knowledge.guides, knowledge.folders),
       }
     : undefined;

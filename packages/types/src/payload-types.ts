@@ -596,6 +596,10 @@ export interface AiGuide {
    */
   folders?: (number | Folder)[] | null;
   /**
+   * New AI pages on this topic start as a copy of this template: same blocks and layout, with the text rewritten for the new page.
+   */
+  template?: (number | null) | Page;
+  /**
    * Up to 3 of your best pages on this topic. The AI follows their tone, depth and structure (it does not copy them).
    */
   examples?: (number | Page)[] | null;
@@ -2492,6 +2496,7 @@ export interface AiGuidesSelect<T extends boolean = true> {
   name?: T;
   instructions?: T;
   folders?: T;
+  template?: T;
   examples?: T;
   updatedAt?: T;
   createdAt?: T;

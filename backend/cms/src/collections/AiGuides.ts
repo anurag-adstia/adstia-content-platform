@@ -1,4 +1,4 @@
-import type { CollectionConfig, FilterOptions } from 'payload';
+import type { CollectionConfig, FilterOptions, Where } from 'payload';
 
 import { siteAdminAccess, siteMember, studioOnly } from '../access/roles';
 import { ADMIN_GROUPS } from './groups';
@@ -6,11 +6,22 @@ import { ADMIN_GROUPS } from './groups';
 export const AI_GUIDE_INSTRUCTIONS_MAX = 8000;
 export const AI_GUIDE_EXAMPLES_MAX = 3;
 
+/** The site id a document is being edited for, if known. */
+const siteOf = (data: { site?: unknown } | undefined): unknown =>
+  data?.site && typeof data.site === 'object' ? (data.site as { id?: unknown }).id : data?.site;
+
 /** Only the guide's own site's documents can be picked. */
-export const sameSite: FilterOptions = ({ data }) =>
-  data?.site
-    ? { site: { equals: typeof data.site === 'object' ? data.site.id : data.site } }
-    : true;
+export const sameSite: FilterOptions = ({ data }) => {
+  const site = siteOf(data);
+  return site ? { site: { equals: site } } : true;
+};
+
+/** A page marked "Use as a template", of the guide's site. */
+const siteTemplate: FilterOptions = ({ data }) => {
+  const site = siteOf(data);
+  const isTemplate: Where = { isTemplate: { equals: true } };
+  return site ? { and: [{ site: { equals: site } }, isTemplate] } : isTemplate;
+};
 
 /**
  * AI topic guides (studio-ai-knowledge.md §3.2): what the AI should know when it writes a page
@@ -47,6 +58,17 @@ export const AiGuides: CollectionConfig = {
       filterOptions: sameSite,
       admin: {
         description: 'Pages in these folders (and their sub-folders) use this topic automatically.',
+      },
+    },
+    {
+      name: 'template',
+      label: 'Template',
+      type: 'relationship',
+      relationTo: 'pages',
+      filterOptions: siteTemplate,
+      admin: {
+        description:
+          'New AI pages on this topic start as a copy of this template: same blocks and layout, with the text rewritten for the new page.',
       },
     },
     {

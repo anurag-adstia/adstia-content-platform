@@ -4,7 +4,7 @@ import { newRow, type IndexMap } from '@/studio/lib/lists';
 import { getIn, setIn, topKeyOf } from '@/studio/lib/values';
 
 import { articleSectionsOf, buildSection } from './build';
-import { withHeadingText, type EditTarget, type SectionPlace } from './edit';
+import { withHeadingText, withParagraphText, type EditTarget, type SectionPlace } from './edit';
 import type { AiPageEditChange } from './types';
 
 /**
@@ -64,12 +64,16 @@ export function planApply(
       }
       set(target.path, change.text);
     } else {
-      const next = withHeadingText(
-        getIn(work, target.path),
-        target.index,
-        target.before,
-        change.text,
-      );
+      const next =
+        target.kind === 'heading'
+          ? withHeadingText(getIn(work, target.path), target.index, target.before, change.text)
+          : withParagraphText(
+              getIn(work, target.path),
+              target.index,
+              target.item,
+              target.before,
+              change.text,
+            );
       if (!next) {
         stale += 1;
         continue;

@@ -105,6 +105,16 @@ function renewIn(schema: StudioSchema, fields: StudioField[], data: Data): Data 
   return copy;
 }
 
+/**
+ * A copy of a page's fields (some top-level keys of it) with fresh ids on every row inside:
+ * for a new page made from another's data (AI template fill), as Payload's duplicate does.
+ */
+export function copyPageFields(schema: StudioSchema, data: Data): Data {
+  const copy = renewIn(schema, schema.pages, structuredClone(data));
+  // Only the keys given: renewIn visits every page field.
+  return Object.fromEntries(Object.keys(data).map((key) => [key, copy[key]]));
+}
+
 /** A copy of a block's data with fresh ids on it and on every row inside it. */
 export function copyBlock(schema: StudioSchema, block: Data): Data {
   const fields = schema.blocks[String(block.blockType)]?.fields ?? [];

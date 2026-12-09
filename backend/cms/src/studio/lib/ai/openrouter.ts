@@ -7,6 +7,7 @@ import {
   META_TITLE_MAX,
   type AiAssistRequest,
   type AiContext,
+  type AiFillRequest,
   type AiPageBrief,
   type AiPageEditChange,
   type AiPageEditRequest,
@@ -87,6 +88,7 @@ export const SCHEMAS = {
   }),
   write: object({ sections: { type: 'array', items: sectionContentSchema } }),
   assist: object({ options: strings }),
+  fill: object({ texts: { type: 'array', items: object({ id: string, text: string }) } }),
   edit: object({
     note: string,
     changes: {
@@ -201,6 +203,32 @@ export function editPrompt(request: AiPageEditRequest): string {
     'Change only what the instruction asks for. Put anything the editor should know in "note"',
     '(empty when there is nothing to say).',
   ].join('\n');
+}
+
+export function fillPrompt(request: AiFillRequest): string {
+  const texts = request.texts.map(({ id, label, place, text, heading, maxLength }) => ({
+    id,
+    label,
+    place,
+    text,
+    ...(heading ? { heading } : {}),
+    ...(maxLength ? { maxLength } : {}),
+  }));
+  return [
+    `This new page starts as a copy of the template page "${request.template}". Rewrite its`,
+    `texts so the page is about this brief instead: ${briefText(request.brief)}`,
+    'Keep each text’s role and about its length: a heading stays a short heading, a question',
+    'stays a question, a list item stays one short point, a button label stays a label. Keep',
+    'the brand, phone numbers and calls to action as they are unless they are about the old',
+    'subject. Stay within maxLength.',
+    request.part.of > 1
+      ? `These are texts ${request.part.index} of ${request.part.of} batches of the page.`
+      : '',
+    `Texts: ${JSON.stringify(texts)}`,
+    'Answer with every id and its new text.',
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 // ── The client ───────────────────────────────────────────────────────────────────────────────
@@ -342,6 +370,18 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
         (answer) =>
           isRecord(answer) && Array.isArray(answer.options) && answer.options.length
             ? { options: answer.options.filter((option) => typeof option === 'string') }
+            : null,
+        context,
+      );
+    },
+
+    fillTemplate(request, context) {
+      return ask(
+        fillPrompt(request),
+        'fill',
+        (answer) =>
+          isRecord(answer) && Array.isArray(answer.texts) && answer.texts.length
+            ? { texts: answer.texts.filter(isRecord) as { id: string; text: string }[] }
             : null,
         context,
       );

@@ -225,7 +225,15 @@ export async function duplicateFolder(
  */
 export async function createFromTemplate(
   cms: StudioCms,
-  input: { siteId: number; from: number; name: string; template: string; folder: number | null },
+  input: {
+    siteId: number;
+    from: number;
+    name: string;
+    template: string;
+    folder: number | null;
+    /** Fields to set in the copy instead of the template's (AI fill: the rewritten texts). */
+    data?: Record<string, unknown>;
+  },
 ): Promise<{ ok: true; id: number } | { ok: false; message: string; fieldErrors: FieldError[] }> {
   const [page] = await cms.findDocuments('pages', {
     where: { and: [{ id: { equals: input.from } }, { site: { equals: input.siteId } }] },
@@ -241,6 +249,7 @@ export async function createFromTemplate(
     return { ok: false, message, fieldErrors: [{ path: 'from', message }] };
   }
   const result = await cms.duplicate<{ id: number }>('pages', input.from, {
+    ...input.data,
     name: input.name,
     // Empty: the path hook makes it from the name, as for a blank page.
     slug: null,

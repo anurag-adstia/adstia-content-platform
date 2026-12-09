@@ -3,6 +3,7 @@
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
 import { buildArticlePage } from '@/studio/lib/ai/build';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
+import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fill';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
 import { aiContextFor, aiContextForDoc } from '@/studio/lib/ai/knowledge-server';
 import { AiFailure } from '@/studio/lib/ai/openrouter';
@@ -16,6 +17,7 @@ import type {
 } from '@/studio/lib/ai/types';
 import type { StudioCms } from '@/studio/lib/cms';
 import { actionEditor } from '@/studio/lib/cms';
+import { createFromTemplate } from '@/studio/lib/duplicate';
 import { getSchema } from '@/studio/lib/schema-server';
 
 /**
@@ -51,17 +53,15 @@ async function newPageContext(
   cms: StudioCms,
   siteId: unknown,
   guide: number | null | undefined,
+  examples = true,
 ): Promise<AiContext | undefined> {
   if (!positive(siteId)) return undefined;
-  return aiContextFor(
-    cms,
-    siteId,
-    { guide: guide ?? null, folder: null },
-    { examples: true },
-  ).catch((error) => {
-    console.error('[studio ai] knowledge', error);
-    return undefined;
-  });
+  return aiContextFor(cms, siteId, { guide: guide ?? null, folder: null }, { examples }).catch(
+    (error) => {
+      console.error('[studio ai] knowledge', error);
+      return undefined;
+    },
+  );
 }
 
 /** ✨ gets the guides; the AI tab also the topic's example pages (§4.3). */
@@ -219,5 +219,97 @@ export async function editPageWithAi(
     };
   } catch (error) {
     return failed(error);
+  }
+}
+
+/**
+ * New page with AI from a template (studio-ai-knowledge.md §5): the template's texts are
+ * rewritten for the brief first, then the page is created as a draft copy of the template with
+ * those texts, so a failed answer leaves nothing behind. Blocks, layout, images and links are
+ * the template's.
+ */
+export async function fillTemplateWithAi(input: {
+  siteId: number;
+  folder: number | null;
+  from: number;
+  brief: unknown;
+}): Promise<AiResult<{ id: number; rewritten: number; total: number }>> {
+  if (!aiEnabled()) return { ok: false, message: OFF };
+  if (!positive(input?.siteId) || !positive(input?.from)) {
+    return { ok: false, message: 'Bad request.' };
+  }
+  const brief = checkBrief(input.brief);
+  if (!brief.ok) return brief;
+  const cms = await actionEditor();
+  if (!cms) return { ok: false, message: SIGNED_OUT };
+
+  const doc = (await cms.page({ collection: 'pages', id: input.from })) as Record<
+    string,
+    unknown
+  > | null;
+  const siteOfDoc = typeof doc?.site === 'object' ? (doc.site as { id?: unknown })?.id : doc?.site;
+  if (!doc || doc.isTemplate !== true || siteOfDoc !== input.siteId) {
+    return { ok: false, message: 'This template can no longer be found. Pick another.' };
+  }
+  if (String(doc.template) !== brief.value.template) {
+    return { ok: false, message: 'This template is of another content type.' };
+  }
+
+  const schema = await getSchema(cms);
+  const { texts, targets } = fillTexts(schema, doc);
+  // The template is the model of layout and style here: the guides, not example pages.
+  const context = await newPageContext(cms, input.siteId, brief.value.guide, false);
+  const provider = aiProvider();
+  const batches = fillBatches(texts);
+  const answers: { id: string; text: string }[] = [];
+  try {
+    for (const [index, batch] of batches.entries()) {
+      const answer = await provider.fillTemplate(
+        {
+          brief: brief.value,
+          template: String(doc.name ?? ''),
+          texts: batch,
+          part: { index: index + 1, of: batches.length },
+        },
+        context,
+      );
+      answers.push(...tidyFill(answer, batch));
+    }
+  } catch (error) {
+    return failed(error);
+  }
+
+  const filled = applyFill(schema, doc, answers, targets);
+  // The AI's name for the page, unless it kept the template's (its address is taken).
+  const proposed = typeof filled.fields.name === 'string' ? filled.fields.name.trim() : '';
+  const name =
+    proposed &&
+    proposed.toLowerCase() !==
+      String(doc.name ?? '')
+        .trim()
+        .toLowerCase()
+      ? proposed
+      : brief.value.topic.charAt(0).toUpperCase() + brief.value.topic.slice(1);
+  try {
+    const result = await createFromTemplate(cms, {
+      siteId: input.siteId,
+      from: input.from,
+      name,
+      template: brief.value.template,
+      folder: positive(input.folder) ? input.folder : null,
+      data: {
+        ...filled.fields,
+        ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
+      },
+    });
+    if (!result.ok) return { ok: false, message: result.fieldErrors[0]?.message ?? result.message };
+    return {
+      ok: true,
+      data: { id: result.id, rewritten: filled.rewritten, total: texts.length },
+      sample: provider.sample,
+      ...usedOf(context),
+    };
+  } catch {
+    return { ok: false, message: UNREACHABLE };
   }
 }

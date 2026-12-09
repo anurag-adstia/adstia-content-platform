@@ -100,6 +100,8 @@ Built 2026-12-09 (step 2): `collections/AiGuides.ts`, `studio/lib/ai/context.ts`
 
 Built 2026-12-09 (step 3): topics get **Example pages** (up to 3, same site; a search picker in the topic form). Their latest text, from `studio/lib/ai/example.ts` (headings, paragraphs, lists, FAQ, tables and quick facts; settings, links, short interface labels and repeated widget cards left out), is sent as reference with New page with AI and the AI tab, not with ✨. A page is never an example of itself. Migration `20261209_155710_ai_guide_examples`.
 
+Built 2026-12-09 (step 4): topics get a **Template** (a page marked "Use as a template", same site). New page with AI has **Start from**: "AI plans the sections" (the plan flow) or a template of the chosen content type, starting on the topic's template. From a template, `fillTemplateWithAi` reads the template, collects its texts (fields, rich-text headings, and plain paragraphs and list items, which only template fill rewrites: mixed formatting or links stay as they are), sends them in batches of at most 60 texts / 12,000 characters (`fillTemplate` on the provider; guides as context, no example pages), and only then creates the draft copy with the rewritten texts (rows get fresh ids). A failed answer leaves no page behind; texts without an answer keep the template's wording. If the AI keeps the template's name, the page is named after the brief's topic. Code: `studio/lib/ai/fill.ts`; migration `20261209_160701_ai_guide_template`.
+
 ## 8. Steps
 
 | Step | What                                                          | Useful on its own because                     |

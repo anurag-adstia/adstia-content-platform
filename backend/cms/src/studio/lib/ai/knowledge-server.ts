@@ -54,7 +54,7 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
   const [guideDocs, folderDocs, settingsDocs] = await Promise.all([
     cms.findDocuments('ai-guides', {
       where: { site: { equals: siteId } },
-      select: ['name', 'instructions', 'folders', 'examples'],
+      select: ['name', 'instructions', 'folders', 'examples', 'template'],
       sort: 'name',
       limit: 500,
     }),
@@ -75,6 +75,7 @@ export async function siteKnowledge(cms: StudioCms, siteId: number) {
     instructions: String(doc.instructions ?? ''),
     folders: idsOf(doc.folders),
     examples: idsOf(doc.examples),
+    template: idOf(doc.template),
   }));
   const folders: KnowledgeFolder[] = folderDocs.map((doc) => ({
     id: Number(doc.id),

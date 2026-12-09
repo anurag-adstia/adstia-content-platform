@@ -95,7 +95,7 @@ export async function SettingsPage(props: AdminViewServerProps) {
             where: {
               and: [{ site: { equals: site.id } }, { template: { in: ['insurance', 'carrier'] } }],
             },
-            select: ['name', 'path'],
+            select: ['name', 'path', 'isTemplate'],
             sort: 'name',
             limit: 2000,
           }),
@@ -116,6 +116,13 @@ export async function SettingsPage(props: AdminViewServerProps) {
               name: String(page.name ?? ''),
               path: String(page.path ?? ''),
             }))}
+            templates={pages
+              .filter((page) => page.isTemplate === true)
+              .map((page) => ({
+                id: Number(page.id),
+                name: String(page.name ?? ''),
+                path: String(page.path ?? ''),
+              }))}
           />
         );
       })()

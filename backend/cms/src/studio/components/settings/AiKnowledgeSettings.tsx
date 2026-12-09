@@ -25,6 +25,7 @@ export interface AiTopicRow {
   instructions: string;
   folders: number[];
   examples?: number[];
+  template?: number | null;
 }
 
 export interface FolderRow {
@@ -46,6 +47,7 @@ export function AiKnowledgeSettings({
   topics,
   folders,
   pages,
+  templates,
 }: {
   siteId: number;
   writingGuide: string;
@@ -54,6 +56,8 @@ export function AiKnowledgeSettings({
   folders: FolderRow[];
   /** The site's article pages, to pick examples from. */
   pages: FolderRow[];
+  /** Its pages marked "Use as a template" (§5). */
+  templates: FolderRow[];
 }) {
   const [editing, setEditing] = useState<AiTopicRow | 'new' | null>(null);
   const folderName = new Map(folders.map((folder) => [folder.id, folder.path || folder.name]));
@@ -118,6 +122,7 @@ export function AiKnowledgeSettings({
                       ? `Folders: ${topic.folders.map((id) => folderName.get(id) ?? `#${id}`).join(', ')}`
                       : 'No folders: only pages that pick it'}
                     {' · '}
+                    {topic.template ? 'Template · ' : ''}
                     {topic.examples?.length
                       ? `${topic.examples.length} example page${topic.examples.length === 1 ? '' : 's'} · `
                       : ''}
@@ -146,6 +151,7 @@ export function AiKnowledgeSettings({
           topic={editing === 'new' ? null : editing}
           folders={folders}
           pages={pages}
+          templates={templates}
           onClose={() => setEditing(null)}
         />
       )}
@@ -158,12 +164,14 @@ function TopicDialog({
   topic,
   folders,
   pages,
+  templates,
   onClose,
 }: {
   siteId: number;
   topic: AiTopicRow | null;
   folders: FolderRow[];
   pages: FolderRow[];
+  templates: FolderRow[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -172,6 +180,7 @@ function TopicDialog({
   const [chosen, setChosen] = useState<Set<number>>(new Set(topic?.folders ?? []));
   const [examples, setExamples] = useState<number[]>(topic?.examples ?? []);
   const [pageSearch, setPageSearch] = useState('');
+  const [template, setTemplate] = useState<number | null>(topic?.template ?? null);
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [result, setResult] = useState<AiTopicResult | null>(null);
@@ -200,6 +209,7 @@ function TopicDialog({
         instructions,
         folders: [...chosen],
         examples,
+        template,
       }),
     );
 
@@ -292,6 +302,28 @@ function TopicDialog({
           </div>
         )}
       </fieldset>
+      <FormField
+        label="Template"
+        help={
+          templates.length
+            ? 'New AI pages on this topic start as a copy of it: same blocks and layout, text rewritten.'
+            : 'No pages are marked “Use as a template” yet (a page’s Config tab).'
+        }
+      >
+        <select
+          className={FORM_INPUT}
+          value={template ?? ''}
+          disabled={!templates.length}
+          onChange={(event) => setTemplate(event.target.value ? Number(event.target.value) : null)}
+        >
+          <option value="">None: AI plans the sections</option>
+          {templates.map((page) => (
+            <option key={page.id} value={page.id}>
+              {page.name}
+            </option>
+          ))}
+        </select>
+      </FormField>
       <ExamplePicker
         pages={pages}
         chosen={examples}

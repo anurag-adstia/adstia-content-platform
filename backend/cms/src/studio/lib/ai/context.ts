@@ -15,6 +15,8 @@ export interface KnowledgeGuide {
   folders: number[];
   /** Pages whose tone and structure the AI should follow (at most 3). */
   examples?: number[];
+  /** The template page new AI pages on this topic start from (§5). */
+  template?: number | null;
 }
 
 export interface KnowledgeFolder {
