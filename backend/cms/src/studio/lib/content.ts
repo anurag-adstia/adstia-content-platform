@@ -6,6 +6,8 @@ import type {
   ContentStatus,
 } from '@adstia/sdk';
 
+import { contentTypeOf, typeOptions, type StudioPageType } from './pageTypes';
+
 /** The content list's own query string (studio-admin.md §5: the URL keeps the view). */
 export interface ContentView {
   q: string;
@@ -182,30 +184,18 @@ export function folderCrumbs(
   });
 }
 
-/** The content type New page starts on: the most common one, not Home. */
-export const DEFAULT_NEW_PAGE_TEMPLATE = 'insurance';
-
-/** A site has one home page: once it has one, New page does not offer Home again. */
-export const SINGLE_PAGE_TEMPLATES = ['home'] as const;
-
 /**
- * The content types New page offers, and the one it starts on: one-per-site types the site
- * already has are left out.
+ * The content types New page offers (the site's page types, dynamic-pages.md §7) and the one it
+ * starts on: a homepage type is left out once the site has its homepage; it starts on the first
+ * article type (the most common pages), else the first type. Pure.
  */
-export function newPageTemplates<T extends { value: string }>(
-  options: T[],
+export function newPageTemplates(
+  types: readonly StudioPageType[],
   existing: readonly string[],
-): { templates: T[]; initial: string } {
-  const templates = options.filter(
-    (option) =>
-      !(SINGLE_PAGE_TEMPLATES as readonly string[]).includes(option.value) ||
-      !existing.includes(option.value),
-  );
-  const initial =
-    templates.find((option) => option.value === DEFAULT_NEW_PAGE_TEMPLATE)?.value ??
-    templates[0]?.value ??
-    '';
-  return { templates, initial };
+): { templates: { value: string; label: string }[]; initial: string } {
+  const offered = types.filter((type) => !type.homepage || !existing.includes(String(type.id)));
+  const initial = offered.find((type) => type.article) ?? offered[0];
+  return { templates: typeOptions(offered), initial: initial ? String(initial.id) : '' };
 }
 
 /** The most page templates New page lists for a site (§17). */
@@ -215,7 +205,7 @@ export const MAX_PAGE_TEMPLATES = 500;
 export interface PageStarter {
   id: number;
   name: string;
-  /** Its content type: a new page can start from it only with the same type. */
+  /** Its content type (page type id): a new page can start from it only with the same type. */
   template: string;
   path: string | null;
 }
@@ -223,7 +213,7 @@ export interface PageStarter {
 export const starterOf = (doc: Record<string, unknown>): PageStarter => ({
   id: Number(doc.id),
   name: String(doc.name ?? ''),
-  template: String(doc.template ?? ''),
+  template: contentTypeOf(doc.pageType),
   path: typeof doc.path === 'string' ? doc.path : null,
 });
 

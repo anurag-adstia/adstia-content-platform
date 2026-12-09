@@ -7,6 +7,7 @@ import type { Byline, Bylines } from '@/components/ui/byline';
 import type { TocItem } from '@/components/ui/TableOfContentsView';
 import { linkHref, type LinkValue } from '@/lib/content/links';
 import { asMedia } from '@/lib/content/media';
+import { pageTypeKey } from '@/lib/content/pageType';
 import { pagePath } from '@/lib/content/paths';
 import { richTextHeading } from '@/lib/content/richText';
 import { getRelatedArticles, type Article } from '@/types/relatedArticles';
@@ -77,14 +78,14 @@ const toArticle = (summary: ArticleSummary): Article => {
     featuredImage: imageUrl ? { filename: imageUrl } : undefined,
     lastUpdated:
       summary.lastEditorialUpdate ?? summary.firstPublishedAt ?? summary.publishedAt ?? undefined,
-    component: summary.template,
+    component: pageTypeKey(summary),
     productType: summary.productType ?? '',
   };
 };
 
 /**
  * The related articles of a page, chosen here on the server: up to six articles of the same
- * template (an insurance page picks from insurance pages, a carrier page from carriers), the
+ * page type (an insurance page picks from insurance pages, a carrier page from carriers), the
  * manual picks first in manual mode. Only those six go to the page, not every candidate
  * (docs/architecture/performance.md).
  */
@@ -127,7 +128,7 @@ export const relatedCandidates = (
     uuid: articleKey(doc),
     title: doc.metaTitle || doc.name,
     path: pagePath(doc.path) ?? '/',
-    component: doc.template,
+    component: pageTypeKey(doc),
     productType: doc.productType ?? '',
     relatedMode: settings.relatedMode ?? undefined,
     manualRelatedArticles: (settings.manualRelatedArticles ?? []).flatMap((ref) =>
@@ -136,5 +137,7 @@ export const relatedCandidates = (
     relatedCardLayout: settings.relatedCardLayout ?? undefined,
     lastUpdated: doc.lastEditorialUpdate ?? undefined,
   },
-  allArticles: summaries.filter((summary) => summary.template === doc.template).map(toArticle),
+  allArticles: summaries
+    .filter((summary) => pageTypeKey(summary) === pageTypeKey(doc))
+    .map(toArticle),
 });

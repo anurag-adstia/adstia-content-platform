@@ -9,7 +9,6 @@ import {
   folderPathOf,
   MAX_PAGE_TEMPLATES,
   newPageTemplates,
-  SINGLE_PAGE_TEMPLATES,
   starterOf,
   viewOf,
 } from '@/studio/lib/content';
@@ -17,8 +16,7 @@ import { topicsByFolder } from '@/studio/lib/ai/context';
 import { siteKnowledge } from '@/studio/lib/ai/knowledge-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
 import { requestTime } from '@/studio/lib/request-time';
-import { getSchema } from '@/studio/lib/schema-server';
-import { findField } from '@/studio/lib/selection';
+import { contentTypeOf, sitePageTypes, typeOptions } from '@/studio/lib/pageTypes';
 import { requireSite } from '@/studio/lib/site-server';
 import { favoritesOf } from '@/studio/lib/sites';
 import { EditorInContent } from '@/studio/views/EditorPage';
@@ -47,28 +45,28 @@ export async function ContentPage(props: AdminViewServerProps) {
   const view = viewOf(searchParamsOf(props));
   const favorites = favoritesOf(user).pages;
   const query = contentParams(view, folderPath, favorites);
-  const [list, filters, schema, folders, singles, starters] = await Promise.all([
+  const [list, filters, types, folders, singles, starters] = await Promise.all([
     cms.content(site.id, query),
     cms.contentFilters(site.id),
-    getSchema(cms),
+    sitePageTypes(cms, site.id),
     cms.findDocuments('folders', {
       where: { site: { equals: site.id } },
       select: ['name', 'path'],
       sort: 'path',
       limit: 1000,
     }),
-    // One-per-site pages the site already has (drafts included), left out of New page.
+    // The homepage, once the site has one (drafts included): New page leaves its type out.
     cms.findDocuments('pages', {
       where: {
-        and: [{ site: { equals: site.id } }, { template: { in: [...SINGLE_PAGE_TEMPLATES] } }],
+        and: [{ site: { equals: site.id } }, { 'pageType.homepage': { equals: true } }],
       },
-      select: ['template'],
-      limit: SINGLE_PAGE_TEMPLATES.length * 2,
+      select: ['pageType'],
+      limit: 10,
     }),
     // Pages marked "Use as a template": New page can start as a copy of one (§17).
     cms.findDocuments('pages', {
       where: { and: [{ site: { equals: site.id } }, { isTemplate: { equals: true } }] },
-      select: ['name', 'template', 'path'],
+      select: ['name', 'pageType', 'path'],
       sort: 'name',
       limit: MAX_PAGE_TEMPLATES,
     }),
@@ -88,16 +86,19 @@ export async function ContentPage(props: AdminViewServerProps) {
       }
     : undefined;
 
-  const templates = (findField(schema.pages, 'template')?.options ?? []).map((option) => ({
-    value: option.value,
-    label: option.label,
-  }));
+  // Content types are the site's page types (dynamic-pages.md §7).
+  const templates = typeOptions(types);
   const newPage = {
     ...newPageTemplates(
-      templates,
-      singles.map((page) => String(page.template)),
+      types,
+      singles.map((page) => contentTypeOf(page.pageType)),
     ),
     starters: starters.map(starterOf),
+    // AI writes pages of article types; a type can name the page New page copies by default.
+    aiTemplates: typeOptions(types.filter((type) => type.article)),
+    defaultStarters: Object.fromEntries(
+      types.flatMap((type) => (type.starterPage ? [[String(type.id), type.starterPage]] : [])),
+    ),
   };
 
   return (

@@ -15,6 +15,7 @@ import { Authors } from './collections/Authors';
 import { Folders } from './collections/Folders';
 import { Media } from './collections/Media';
 import { Pages } from './collections/Pages';
+import { PageTypes } from './collections/PageTypes';
 import { Redirects } from './collections/Redirects';
 import { SavedSections } from './collections/SavedSections';
 import { AiDocuments } from './collections/AiDocuments';
@@ -100,6 +101,7 @@ export default withStatusBadges(
     },
     collections: [
       Pages,
+      PageTypes,
       Folders,
       Authors,
       Media,
@@ -166,6 +168,7 @@ export default withStatusBadges(
         userHasAccessToAllTenants: (user) => isSuperAdminUser(user),
         collections: {
           pages: {},
+          'page-types': {},
           folders: {},
           authors: {},
           media: {},

@@ -39,6 +39,7 @@ export interface ContentQuery {
   /** The folder's path ("/car-insurance"); null for the top level. */
   folderPath: string | null;
   search: string | null;
+  /** Content type: a page type id (dynamic-pages.md §7). */
   template: string | null;
   status: ContentStatus | null;
   author: number | null;
@@ -418,7 +419,7 @@ async function listPages(
                case when v.id is null then p.name else v.version_name end as name,
                case when v.id is null then p.slug else v.version_slug end as slug,
                case when v.id is null then p.path else v.version_path end as path,
-               case when v.id is null then p.template::text else v.version_template::text end as template,
+               case when v.id is null then p.page_type_id::text else v.version_page_type_id::text end as template,
                case when v.id is null then p._status::text else v.version__status::text end as latest,
                case when v.id is null then p.folder_id else v.version_folder_id end as folder_id,
                case when v.id is null then p.content_size else v.version_content_size end as size,
@@ -426,7 +427,7 @@ async function listPages(
                v.id as version_id
           from "payload"."pages" p
           left join lateral (
-            select id, version_name, version_slug, version_path, version_template,
+            select id, version_name, version_slug, version_path, version_page_type_id,
                    version__status, version_folder_id, version_content_size, updated_at
               from "payload"."_pages_v"
              where parent_id = p.id and latest = true

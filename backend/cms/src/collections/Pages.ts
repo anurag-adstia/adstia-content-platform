@@ -1,4 +1,4 @@
-import { HOME_SECTION_BLOCK_SLUGS } from '@adstia/blocks';
+import { HOME_SECTION_BLOCK_SLUGS, PAGE_TYPE_FEATURES } from '@adstia/blocks';
 import type { CollectionConfig, Condition, Field, RelationshipField } from 'payload';
 
 import { contentAccess, studioOnly, publishedOrMember } from '../access/roles';
@@ -30,11 +30,13 @@ import { showWhen } from '../lib/showWhen';
 import { sameSite } from './AiGuides';
 import { ADMIN_GROUPS } from './groups';
 import { activityHooks } from '../hooks/activity';
+import { syncPageType, typeFeaturesOf } from '../hooks/pageType';
 import { setContentSize } from '../hooks/contentSize';
 import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/outbox';
 
 /**
- * One collection for every page on a site. `template` picks the layout and which fields show.
+ * One collection for every page on a site. Its page type (a document, dynamic-pages.md §7) gives
+ * its defaults and decides which fields show; its body holds its sections.
  * Replaces the legacy Pages (home/about/blog/archive), InsurancePages, CarrierPages and LegalPages.
  */
 export const PAGE_TEMPLATES = [
@@ -65,7 +67,12 @@ const isOldPart = (...templates: Template[]): Condition =>
   });
 
 const ARTICLE: Template[] = [...ARTICLE_TEMPLATES];
-const isArticle = isTemplate(...ARTICLE);
+
+/** Fields for pages whose type has a feature (`typeFeatures`, from the page type). */
+const hasFeature = (feature: (typeof PAGE_TYPE_FEATURES)[number]): Condition =>
+  showWhen({ field: 'typeFeatures', includes: feature });
+const isArticle = hasFeature('article');
+const notHomepage = showWhen({ not: { field: 'typeFeatures', includes: 'homepage' } });
 
 /** Legacy `contentSectionWrapper`: groups of blocks sharing one background. */
 const contentSectionsField: Field = {
@@ -118,6 +125,7 @@ export const Pages: CollectionConfig = {
     slug: true,
     path: true,
     template: true,
+    pageType: true,
     legacyId: true,
     metaDescription: true,
     widgetContent: true,
@@ -126,8 +134,9 @@ export const Pages: CollectionConfig = {
     useAsTitle: 'name',
     group: ADMIN_GROUPS.content,
     hidden: studioOnly,
-    description: 'Every page on the site. The template decides the layout and which fields show.',
-    defaultColumns: ['name', 'path', 'template', '_status', 'contentSize', 'updatedAt'],
+    description:
+      'Every page on the site. Its page type decides its defaults and which fields show.',
+    defaultColumns: ['name', 'path', 'pageType', '_status', 'contentSize', 'updatedAt'],
     listSearchableFields: ['name', 'path'],
     pagination: { defaultLimit: 50 },
   },
@@ -139,7 +148,7 @@ export const Pages: CollectionConfig = {
   versions: { drafts: { autosave: { interval: 800 }, schedulePublish: true }, maxPerDoc: 50 },
   indexes: [{ fields: ['site', 'path'], unique: true }],
   hooks: {
-    beforeValidate: [resolvePath('pages')],
+    beforeValidate: [syncPageType, resolvePath('pages')],
     beforeChange: [
       snapshotLiveRow('pages'),
       requirePathOnPublish('pages'),
@@ -153,15 +162,34 @@ export const Pages: CollectionConfig = {
   fields: [
     nameField,
     {
-      name: 'template',
-      type: 'select',
-      required: true,
-      defaultValue: 'insurance',
-      options: [...PAGE_TEMPLATES],
+      name: 'pageType',
+      label: 'Page type',
+      type: 'relationship',
+      relationTo: 'page-types',
+      // Required, checked after syncPageType fills it in from an old template (Phase 4b: required).
+      validate: (value: unknown) => (value ? true : 'Pick a page type.'),
+      filterOptions: sameSite,
       admin: {
         position: 'sidebar',
-        description: 'Decides the page layout and which content fields are shown.',
+        description: 'What kind of page this is: its defaults and which fields it has.',
       },
+    },
+    {
+      // What the page's type does, for show rules. Not stored: read from the type.
+      name: 'typeFeatures',
+      type: 'select',
+      hasMany: true,
+      virtual: true,
+      options: PAGE_TYPE_FEATURES.map((value) => ({ label: value, value })),
+      admin: { hidden: true, readOnly: true },
+      hooks: { afterRead: [typeFeaturesOf] },
+    },
+    {
+      // Kept in step with the page type (hooks/pageType.ts) until dynamic-pages.md Phase 4b.
+      name: 'template',
+      type: 'select',
+      options: [...PAGE_TEMPLATES],
+      admin: { hidden: true },
     },
     {
       name: 'isTemplate',
@@ -173,7 +201,7 @@ export const Pages: CollectionConfig = {
         position: 'sidebar',
         description:
           'New pages of the same content type can start as a copy of this one (Create new → Page → Start from).',
-        condition: showWhen({ field: 'template', notIn: ['home'] }),
+        condition: notHomepage,
       },
       // A page made from a template (or a duplicate of one) is an ordinary page.
       hooks: { beforeDuplicate: [() => false] },
@@ -189,7 +217,7 @@ export const Pages: CollectionConfig = {
         position: 'sidebar',
         description:
           'What the AI should know when it writes on this page. Empty: the topic of the page’s folder.',
-        condition: showWhen({ field: 'template', in: ['insurance', 'carrier'] }),
+        condition: isArticle,
       },
     },
     {
@@ -203,14 +231,14 @@ export const Pages: CollectionConfig = {
           relationTo: 'folders',
           admin: {
             description: 'The folder decides the start of the URL. Empty for top level.',
-            condition: showWhen({ field: 'template', notIn: ['home'] }),
+            condition: notHomepage,
           },
         },
         {
           ...slugField,
           admin: {
             ...slugField.admin,
-            condition: showWhen({ field: 'template', notIn: ['home'] }),
+            condition: notHomepage,
           },
         },
         pathField,
@@ -232,7 +260,7 @@ export const Pages: CollectionConfig = {
             },
             {
               ...breadcrumbsField,
-              admin: { condition: isTemplate('about', 'blog', 'archive', ...ARTICLE) },
+              admin: { condition: notHomepage },
             },
             {
               name: 'sections',
@@ -293,7 +321,7 @@ export const Pages: CollectionConfig = {
           label: 'Carrier review',
           description:
             'The "How drivers feel" widget: description, editorial review, pros and cons.',
-          admin: { condition: isTemplate('carrier') },
+          admin: { condition: hasFeature('carrierReview') },
           fields: [
             {
               name: 'widgetContent',
@@ -338,7 +366,6 @@ export const Pages: CollectionConfig = {
         },
         {
           label: 'Page settings',
-          admin: { condition: showWhen({ field: 'template', notIn: ['legal'] }) },
           fields: [
             {
               type: 'row',
@@ -435,7 +462,7 @@ export const Pages: CollectionConfig = {
               label: 'Related articles',
               // On a page with sections: the Article body's own settings.
               admin: { initCollapsed: true, condition: isOldPart(...ARTICLE) },
-              fields: [...relatedArticlesFields(ARTICLE)],
+              fields: [...relatedArticlesFields()],
             },
             {
               type: 'collapsible',

@@ -27,7 +27,9 @@ const ids = {} as Record<
   | 'gamma'
   | 'car'
   | 'literal'
-  | 'other',
+  | 'other'
+  | 'aboutType'
+  | 'legalType',
   number
 >;
 const asSuper = { overrideAccess: true } as const;
@@ -77,6 +79,19 @@ beforeAll(async () => {
       .then((doc) => doc.id);
   ids.ann = await author('Ann Writer');
 
+  // Content types are page types: a new site has the starter ones (dynamic-pages.md §7).
+  const typeId = async (key: string) =>
+    (
+      await payload.find({
+        collection: 'page-types',
+        where: { and: [{ site: { equals: site } }, { key: { equals: key } }] },
+        limit: 1,
+        ...asSuper,
+      })
+    ).docs[0]!.id;
+  ids.aboutType = await typeId('about');
+  ids.legalType = await typeId('legal');
+
   ids.root = await page('Root page');
   ids.alpha = await page('Alpha', { folder: ids.guides, author: [ids.ann] });
   ids.beta = await page('Beta', { folder: ids.guides }, false);
@@ -116,9 +131,9 @@ describe('content list', () => {
     expect(result.folder).toMatchObject({ id: ids.guides, name: 'Guides' });
     expect(names(result.folders)).toEqual(['Cars']);
     expect(result.pages.map((row) => [row.name, row.status, row.template])).toEqual([
-      ['Alpha', 'published', 'about'],
-      ['Beta', 'draft', 'about'],
-      ['Gamma renamed', 'changed', 'legal'],
+      ['Alpha', 'published', String(ids.aboutType)],
+      ['Beta', 'draft', String(ids.aboutType)],
+      ['Gamma renamed', 'changed', String(ids.legalType)],
     ]);
     expect(result.pages[0]!.lastEditor).toEqual({
       id: editor.id,
@@ -152,7 +167,7 @@ describe('content list', () => {
     expect(names((await list('status=changed'))!.pages)).toEqual(['Gamma renamed']);
     expect(names((await list('status=draft'))!.pages)).toEqual(['Beta', 'Under_score 100%']);
     expect((await list('status=published'))!.pages).toHaveLength(3);
-    expect(names((await list('template=legal'))!.pages)).toEqual(['Gamma renamed']);
+    expect(names((await list(`template=${ids.legalType}`))!.pages)).toEqual(['Gamma renamed']);
     expect(names((await list(`author=${ids.ann}`))!.pages)).toEqual(['Alpha']);
     expect((await list(`editor=${editor.id}`))!.totalPages).toBe(6);
     expect((await list(`editor=${siteAdmin.id}`))!.pages).toEqual([]);

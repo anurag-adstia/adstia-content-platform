@@ -1,6 +1,6 @@
 import type { FieldError } from '@adstia/sdk';
 
-import { SINGLE_PAGE_TEMPLATES } from './content';
+import { contentTypeOf, resolveContentType } from './pageTypes';
 import type { StudioCms } from './local';
 
 /**
@@ -86,11 +86,11 @@ export async function duplicatePage(
 ): Promise<DuplicateResult> {
   const [page] = await cms.findDocuments('pages', {
     where: { and: [{ id: { equals: id } }, { site: { equals: siteId } }] },
-    select: ['template'],
+    select: ['pageType'],
     limit: 1,
   });
   if (!page) return refused('This page can no longer be found.');
-  if ((SINGLE_PAGE_TEMPLATES as readonly string[]).includes(String(page.template))) {
+  if ((await resolveContentType(cms, siteId, contentTypeOf(page.pageType)))?.homepage) {
     return refused('A site has one home page, so it cannot be duplicated.');
   }
   const result = await cms.duplicate<{ id: number; path: string | null }>('pages', id, {
@@ -237,14 +237,15 @@ export async function createFromTemplate(
 ): Promise<{ ok: true; id: number } | { ok: false; message: string; fieldErrors: FieldError[] }> {
   const [page] = await cms.findDocuments('pages', {
     where: { and: [{ id: { equals: input.from } }, { site: { equals: input.siteId } }] },
-    select: ['template', 'isTemplate'],
+    select: ['pageType', 'isTemplate'],
     limit: 1,
   });
   if (!page || page.isTemplate !== true) {
     const message = 'This template can no longer be found. Pick another, or start blank.';
     return { ok: false, message, fieldErrors: [{ path: 'from', message }] };
   }
-  if (String(page.template) !== input.template) {
+  const type = await resolveContentType(cms, input.siteId, input.template);
+  if (!type || contentTypeOf(page.pageType) !== String(type.id)) {
     const message = 'This template is of another content type.';
     return { ok: false, message, fieldErrors: [{ path: 'from', message }] };
   }

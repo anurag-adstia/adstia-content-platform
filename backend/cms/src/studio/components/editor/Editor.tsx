@@ -50,13 +50,7 @@ import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { listSavedSections, savedSectionThing } from '@/studio/saved-actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
 import type { References } from '@/studio/lib/references';
-import {
-  blockLabel,
-  fieldLabel,
-  findField,
-  pageSelection,
-  resolveSelection,
-} from '@/studio/lib/selection';
+import { blockLabel, fieldLabel, pageSelection, resolveSelection } from '@/studio/lib/selection';
 import { blockLists, buildTree, insertPointFor, listFieldAt } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
 
@@ -114,6 +108,7 @@ export function Editor({
   place,
   superAdmin = false,
   ai = false,
+  pageTypeName,
   aiAttach = false,
 }: {
   pageId: number;
@@ -140,6 +135,8 @@ export function Editor({
   superAdmin?: boolean;
   /** STUDIO_AI is on: ✨ on text fields of pages and authors (studio-ai.md §5). */
   ai?: boolean;
+  /** The page's type, as editors know it ("Insurance guide"; dynamic-pages.md §7). */
+  pageTypeName?: string;
   /** Files can be attached in the AI tab (studio-ai-attachments.md). */
   aiAttach?: boolean;
 }) {
@@ -638,7 +635,7 @@ export function Editor({
       ? 'Author'
       : collection === 'site-settings'
         ? 'Site settings'
-        : (findTemplateLabel(schema, doc.template) ?? String(doc.template ?? 'Page'));
+        : (pageTypeName ?? 'Page');
   const title =
     target.kind === 'page'
       ? templateLabel
@@ -1519,11 +1516,6 @@ function pageSummary(values: Data, type: string) {
     heading: heroOf('heading'),
     description: text(values.metaDescription) || heroOf('subheading'),
   };
-}
-
-function findTemplateLabel(schema: StudioSchema, value: unknown): string | null {
-  const field = findField(schema.pages, 'template');
-  return field?.options?.find((option) => option.value === value)?.label ?? null;
 }
 
 function RailButton({

@@ -41,6 +41,7 @@ export function CreatePageDialog({
   templates,
   initialTemplate,
   starters = [],
+  defaultStarters = {},
   folders,
   folder: initialFolder,
   initialName = '',
@@ -53,6 +54,8 @@ export function CreatePageDialog({
   initialTemplate: string;
   /** Pages marked "Use as a template"; those of the chosen content type are offered. */
   starters?: PageStarter[];
+  /** Per content type, the template picked at first (the page type's starter page). */
+  defaultStarters?: Record<string, number>;
   folders: FolderOption[];
   folder: number | null;
   /** Typed in the AI dialog before "Start blank instead". */
@@ -65,8 +68,15 @@ export function CreatePageDialog({
   const [name, setName] = useState(initialName);
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
-  // The template page to copy; null for a blank page. Reset when the content type changes.
-  const [from, setFrom] = useState<number | null>(null);
+  // The template page to copy; null for a blank page. On a change of content type, the new
+  // type's starter page (when it is still a template), else blank.
+  const starterFor = (type: string) => {
+    const id = defaultStarters[type];
+    return id !== undefined && startersFor(starters, type).some((starter) => starter.id === id)
+      ? id
+      : null;
+  };
+  const [from, setFrom] = useState<number | null>(() => starterFor(initialTemplate));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const fields = fieldsOf(failure);
@@ -128,7 +138,7 @@ export function CreatePageDialog({
           value={template}
           onChange={(event) => {
             setTemplate(event.target.value);
-            setFrom(null);
+            setFrom(starterFor(event.target.value));
           }}
         >
           {templates.map((option) => (

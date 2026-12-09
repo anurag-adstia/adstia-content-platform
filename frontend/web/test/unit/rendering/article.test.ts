@@ -1,4 +1,5 @@
 import type { ArticleSummary } from '@adstia/sdk';
+import type { PageType } from '@adstia/types';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -14,11 +15,14 @@ vi.mock('@/cms', () => ({
   articleKey: (doc: { id: number; legacyId?: string | null }) => doc.legacyId || `page-${doc.id}`,
 }));
 
+const INSURANCE = { id: 1, key: 'insurance', name: 'Insurance guide', article: true } as PageType;
+const CARRIER = { id: 2, key: 'carrier', name: 'Carrier review', article: true } as PageType;
+
 const page = (data: Partial<ArticleDoc>): ArticleDoc =>
   ({
     id: 7,
     name: 'Gap insurance',
-    template: 'insurance',
+    pageType: INSURANCE,
     path: '/car-insurance/gap',
     createdAt: '2025-01-01T00:00:00.000Z',
     updatedAt: '2026-02-02T00:00:00.000Z',
@@ -112,7 +116,7 @@ describe('tocItems', () => {
 });
 
 const summary = (data: Partial<ArticleSummary>): ArticleSummary =>
-  ({ id: 1, name: 'Article', template: 'insurance', path: '/p', ...data }) as ArticleSummary;
+  ({ id: 1, name: 'Article', pageType: INSURANCE, path: '/p', ...data }) as ArticleSummary;
 
 describe('relatedCandidates', () => {
   it('keys articles by legacy id when migrated, so manual picks match', () => {
@@ -144,14 +148,14 @@ describe('relatedCandidates', () => {
   });
 
   it('matches carrier pages against carrier pages only', () => {
-    const props = relatedCandidates(page({ id: 4, template: 'carrier' }), [
+    const props = relatedCandidates(page({ id: 4, pageType: CARRIER }), [
       summary({
         id: 5,
-        template: 'carrier',
+        pageType: CARRIER,
         name: 'Allstate',
         path: '/car-insurance/companies/allstate',
       }),
-      summary({ id: 6, template: 'insurance' }),
+      summary({ id: 6, pageType: INSURANCE }),
     ]);
     expect(props.current).toMatchObject({ uuid: 'page-4', component: 'carrier' });
     expect(props.allArticles).toEqual([
@@ -192,10 +196,10 @@ describe('relatedArticlesProps', () => {
   });
 
   it('never offers the page itself, and keeps carriers with carriers', () => {
-    const props = relatedArticlesProps(page({ id: 4, template: 'carrier' }), [
-      summary({ id: 4, template: 'carrier' }),
-      summary({ id: 5, template: 'carrier' }),
-      summary({ id: 6, template: 'insurance' }),
+    const props = relatedArticlesProps(page({ id: 4, pageType: CARRIER }), [
+      summary({ id: 4, pageType: CARRIER }),
+      summary({ id: 5, pageType: CARRIER }),
+      summary({ id: 6, pageType: INSURANCE }),
     ]);
     expect(props.related.map((article) => article.uuid)).toEqual(['page-5']);
   });

@@ -103,6 +103,7 @@ export interface Config {
   };
   collections: {
     pages: Page;
+    'page-types': PageType;
     folders: Folder;
     authors: Author;
     media: Media;
@@ -123,6 +124,7 @@ export interface Config {
   collectionsJoins: {};
   collectionsSelect: {
     pages: PagesSelect<false> | PagesSelect<true>;
+    'page-types': PageTypesSelect<false> | PageTypesSelect<true>;
     folders: FoldersSelect<false> | FoldersSelect<true>;
     authors: AuthorsSelect<false> | AuthorsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
@@ -353,7 +355,7 @@ export interface ButtonBlock {
   blockType: 'button';
 }
 /**
- * Every page on the site. The template decides the layout and which fields show.
+ * Every page on the site. Its page type decides its defaults and which fields show.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -366,9 +368,11 @@ export interface Page {
    */
   name: string;
   /**
-   * Decides the page layout and which content fields are shown.
+   * What kind of page this is: its defaults and which fields it has.
    */
-  template: 'home' | 'about' | 'blog' | 'archive' | 'insurance' | 'carrier' | 'legal';
+  pageType?: (number | null) | PageType;
+  typeFeatures?: ('article' | 'carrierReview' | 'homepage')[] | null;
+  template?: ('home' | 'about' | 'blog' | 'archive' | 'insurance' | 'carrier' | 'legal') | null;
   /**
    * New pages of the same content type can start as a copy of this one (Create new → Page → Start from).
    */
@@ -411,17 +415,21 @@ export interface Page {
       )[]
     | null;
   /**
-   * The wrapper around the sections. Default: as the page's template.
+   * The wrapper around the sections. Default: from the page type.
    */
   pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
   /**
-   * For search engines. Default: as the page's template.
+   * Microdata type of the wrapper. Default: from the page type.
    */
   schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
   /**
-   * What carrier cards and forms read from the page. Default: as the page's template.
+   * What carrier cards and forms read from the page. Default: from the page type.
    */
   blockContext?: ('none' | 'product' | 'carrier') | null;
+  /**
+   * The JSON-LD search engines get. Default: from the page type.
+   */
+  structuredData?: ('article' | 'webPage' | 'aboutPage' | 'collectionPage' | 'none') | null;
   heroSection?: {
     heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
     heroStyle?: ('dark' | 'light') | null;
@@ -697,6 +705,74 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * The kinds of page a site has. New page lists them as content types.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "page-types".
+ */
+export interface PageType {
+  id: number;
+  site?: (number | null) | Site;
+  name: string;
+  /**
+   * A short name for code and filters, e.g. insurance. Not shown to readers.
+   */
+  key: string;
+  description?: string | null;
+  /**
+   * Listed in article hubs, archives and related articles, with bylines and dates. AI can write them.
+   */
+  article?: boolean | null;
+  /**
+   * Have the carrier widget fields; carrier cards pick from these pages.
+   */
+  carrierReview?: boolean | null;
+  /**
+   * The one page of this type is the site’s homepage, at /.
+   */
+  homepage?: boolean | null;
+  defaults?: {
+    /**
+     * The wrapper around the sections.
+     */
+    pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
+    /**
+     * Microdata type of the wrapper.
+     */
+    schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
+    /**
+     * What carrier cards and forms read from the page.
+     */
+    blockContext?: ('none' | 'product' | 'carrier') | null;
+    /**
+     * The JSON-LD search engines get.
+     */
+    structuredData?: ('article' | 'webPage' | 'aboutPage' | 'collectionPage' | 'none') | null;
+  };
+  /**
+   * What "Add block" offers on its pages. Empty: every section.
+   */
+  allowedBlocks?:
+    | (
+        | 'hero'
+        | 'articleBody'
+        | 'articleHub'
+        | 'articleArchive'
+        | 'legalText'
+        | 'columnSection'
+        | 'homeHeroSection'
+        | 'logoCarousel'
+        | 'pageSection'
+      )[]
+    | null;
+  /**
+   * New pages of this type start as a copy of this page (marked "Use as a template"). Empty: blank.
+   */
+  starterPage?: (number | null) | Page;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1498,6 +1574,7 @@ export interface ArticleArchiveBlock {
   /**
    * Empty: every article.
    */
+  onlyType?: (number | null) | PageType;
   onlyTemplate?: ('insurance' | 'carrier') | null;
   /**
    * Default: as the block always looks.
@@ -2963,6 +3040,10 @@ export interface PayloadLockedDocument {
         value: number | Page;
       } | null)
     | ({
+        relationTo: 'page-types';
+        value: number | PageType;
+      } | null)
+    | ({
         relationTo: 'folders';
         value: number | Folder;
       } | null)
@@ -3055,6 +3136,8 @@ export interface PayloadMigration {
 export interface PagesSelect<T extends boolean = true> {
   site?: T;
   name?: T;
+  pageType?: T;
+  typeFeatures?: T;
   template?: T;
   isTemplate?: T;
   aiGuide?: T;
@@ -3067,6 +3150,7 @@ export interface PagesSelect<T extends boolean = true> {
   pageStyle?: T;
   schemaType?: T;
   blockContext?: T;
+  structuredData?: T;
   heroSection?:
     | T
     | {
@@ -3209,6 +3293,31 @@ export interface PagesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "page-types_select".
+ */
+export interface PageTypesSelect<T extends boolean = true> {
+  site?: T;
+  name?: T;
+  key?: T;
+  description?: T;
+  article?: T;
+  carrierReview?: T;
+  homepage?: T;
+  defaults?:
+    | T
+    | {
+        pageStyle?: T;
+        schemaType?: T;
+        blockContext?: T;
+        structuredData?: T;
+      };
+  allowedBlocks?: T;
+  starterPage?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

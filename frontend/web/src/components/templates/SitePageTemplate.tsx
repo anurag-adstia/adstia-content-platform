@@ -157,7 +157,7 @@ export async function ArchiveTemplate({ doc, params }: { doc: Page; params: List
       {...await archiveBodyProps({
         basePath: pagePath(doc.path) ?? '/',
         params,
-        templates: ['insurance'],
+        types: ['insurance'],
         perPage: 10,
       })}
     />
@@ -166,17 +166,17 @@ export async function ArchiveTemplate({ doc, params }: { doc: Page; params: List
 
 /**
  * What the archive shows under its hero (the template and the Article archive block): articles
- * of `templates` (all when absent), `perPage` a page, optionally filtered by ?tag=.
+ * of the `types` (page type keys; all when absent), `perPage` a page, optionally filtered by ?tag=.
  */
 export async function archiveBodyProps({
   basePath,
   params,
-  templates,
+  types,
   perPage,
 }: {
   basePath: string;
   params: ListingParams;
-  templates?: string[];
+  types?: string[];
   perPage: number;
 }) {
   const sources = await getListingSources();
@@ -186,7 +186,7 @@ export async function archiveBodyProps({
     tags: visibleTags(sources),
     articles: selectListing(sources, {
       tag: params.tag,
-      ...(templates && { collections: templates }),
+      ...(types && { collections: types }),
       excludePath: basePath,
       page: params.page,
       perPage,

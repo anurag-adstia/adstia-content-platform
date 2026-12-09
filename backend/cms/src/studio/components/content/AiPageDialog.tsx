@@ -10,7 +10,6 @@ import {
   AI_TONES,
   META_DESCRIPTION_MAX,
   META_TITLE_MAX,
-  isAiPageTemplate,
   type AiPagePlan,
   type AiPlannedSection,
   type AiSectionKind,
@@ -96,7 +95,7 @@ export function AiPageDialog({
   onStartBlank,
 }: {
   site: { id: number; slug: string };
-  /** New page's content types; AI offers those it can draft (Insurance guide, Carrier review). */
+  /** The content types AI can draft: the site's article page types. */
   templates: { value: string; label: string }[];
   /** What was typed in the normal dialog, carried over. */
   initial: { name: string; template: string; folder: number | null };
@@ -109,7 +108,8 @@ export function AiPageDialog({
   onStartBlank: (draft: { name: string; template: string; folder: number | null }) => void;
 }) {
   const router = useRouter();
-  const aiTemplates = templates.filter((option) => isAiPageTemplate(option.value));
+  // The content types AI can write (article page types, dynamic-pages.md §7).
+  const aiTemplates = templates;
 
   const [step, setStep] = useState<Step>('brief');
   const [topic, setTopic] = useState(initial.name);
@@ -117,7 +117,9 @@ export function AiPageDialog({
   const [keywords, setKeywords] = useState('');
   const [tone, setTone] = useState<AiTone>(AI_TONES[0]);
   const [template, setTemplate] = useState(
-    isAiPageTemplate(initial.template) ? initial.template : (aiTemplates[0]?.value ?? ''),
+    aiTemplates.some((option) => option.value === initial.template)
+      ? initial.template
+      : (aiTemplates[0]?.value ?? ''),
   );
   const [folder, setFolder] = useState(initial.folder);
   const folderTopic = (id: number | null) => topics?.byFolder[String(id ?? 0)] ?? null;

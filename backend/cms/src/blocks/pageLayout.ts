@@ -2,7 +2,6 @@ import { blockDbName } from './dbName';
 import type { Block } from 'payload';
 
 import {
-  ARTICLE_TEMPLATES,
   articleListFields,
   columnSectionFields,
   contentGroupFields,
@@ -53,7 +52,7 @@ export const ArticleBody: Block = {
       type: 'collapsible',
       label: 'Related articles',
       admin: { initCollapsed: true },
-      fields: relatedArticlesFields(ARTICLE_TEMPLATES),
+      fields: relatedArticlesFields(),
     },
   ],
 };
@@ -97,15 +96,21 @@ export const ArticleArchive: Block = {
           admin: { width: '50%' },
         },
         {
-          // Temporary: a page type in dynamic-pages.md Phase 4.
+          name: 'onlyType',
+          label: 'Only pages of type',
+          type: 'relationship',
+          relationTo: 'page-types',
+          admin: { width: '50%', description: 'Empty: every article.' },
+        },
+        {
+          // Replaced by onlyType; removed in dynamic-pages.md Phase 4b.
           name: 'onlyTemplate',
-          label: 'Only articles of type',
           type: 'select',
           options: [
             { label: 'Insurance guide', value: 'insurance' },
             { label: 'Carrier review', value: 'carrier' },
           ],
-          admin: { width: '50%', description: 'Empty: every article.' },
+          admin: { hidden: true },
         },
       ],
     },

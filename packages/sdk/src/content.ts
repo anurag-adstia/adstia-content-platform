@@ -34,7 +34,7 @@ export type ArticleSummary = Pick<
   | 'id'
   | 'name'
   | 'path'
-  | 'template'
+  | 'pageType'
   | 'legacyId'
   | 'productType'
   | 'seoImage'
@@ -49,11 +49,13 @@ export type ArticleSummary = Pick<
 export interface SitemapEntry {
   collection: RoutableCollection;
   path: string;
-  template?: Page['template'];
+  /** A page of an article type (dynamic-pages.md §7). */
+  article?: boolean;
   updatedAt: string;
 }
 
-const ARTICLE_TEMPLATES: Page['template'][] = ['insurance', 'carrier'];
+/** Pages of a type whose pages are articles (dynamic-pages.md §7). */
+const ofArticleType = { 'pageType.article': { equals: true } };
 
 const published = { _status: { equals: 'published' } };
 
@@ -118,9 +120,12 @@ export function createContentApi(request: Request) {
       collection: PreviewCollection = 'pages',
     ): Promise<PageMatch | null> {
       try {
-        const doc = await request<Page | Author>(`/api/studio/preview-page?${toQueryString({ token })}`, {
-          cache: 'no-store',
-        });
+        const doc = await request<Page | Author>(
+          `/api/studio/preview-page?${toQueryString({ token })}`,
+          {
+            cache: 'no-store',
+          },
+        );
         // The CMS reads the token's own document; the caller has verified which collection.
         return { collection, doc } as PageMatch;
       } catch (error) {
@@ -144,18 +149,18 @@ export function createContentApi(request: Request) {
       return docs[0] ?? null;
     },
 
-    /** Every published article page (insurance and carrier) on a site, newest first. */
+    /** Every published page of an article type on a site, newest first. */
     async articles(siteId: number, options?: CacheOptions): Promise<ArticleSummary[]> {
       const { docs } = await find<ArticleSummary>(
         'pages',
         {
           where: {
-            and: [{ site: { equals: siteId } }, { template: { in: ARTICLE_TEMPLATES } }, published],
+            and: [{ site: { equals: siteId } }, ofArticleType, published],
           },
           select: {
             name: true,
             path: true,
-            template: true,
+            pageType: true,
             legacyId: true,
             productType: true,
             seoImage: true,
@@ -166,7 +171,11 @@ export function createContentApi(request: Request) {
             publishedAt: true,
           },
           // Payload derives a media url from its filename, so the filename must be selected too.
-          populate: { media: { url: true, filename: true, alt: true }, authors: { name: true } },
+          populate: {
+            media: { url: true, filename: true, alt: true },
+            authors: { name: true },
+            'page-types': { key: true },
+          },
           depth: 1,
           pagination: false,
           sort: '-firstPublishedAt',
@@ -182,12 +191,13 @@ export function createContentApi(request: Request) {
         and: [{ site: { equals: siteId } }, published, { preventIndex: { not_equals: true } }],
       };
       const [pages, authors] = await Promise.all([
-        find<Pick<Page, 'path' | 'template' | 'updatedAt'>>(
+        find<Pick<Page, 'path' | 'pageType' | 'updatedAt'>>(
           'pages',
           {
             where,
-            select: { path: true, template: true, updatedAt: true },
-            depth: 0,
+            select: { path: true, pageType: true, updatedAt: true },
+            populate: { 'page-types': { article: true } },
+            depth: 1,
             pagination: false,
           },
           options,
@@ -205,7 +215,7 @@ export function createContentApi(request: Request) {
                 {
                   collection: 'pages' as const,
                   path: doc.path,
-                  template: doc.template,
+                  article: typeof doc.pageType === 'object' && doc.pageType?.article === true,
                   updatedAt: doc.updatedAt,
                 },
               ]

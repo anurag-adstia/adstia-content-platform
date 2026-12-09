@@ -55,4 +55,17 @@ describe('evaluateShowRule', () => {
     );
     expect(evaluateShowRule(rule, { template: 'home' }, {})).toBe(false);
   });
+
+  it('tests for a list holding a value', () => {
+    const rule: ShowRule = { field: 'typeFeatures', includes: 'article' };
+    expect(evaluateShowRule(rule, { typeFeatures: ['article', 'carrierReview'] }, {})).toBe(true);
+    expect(evaluateShowRule(rule, { typeFeatures: ['homepage'] }, {})).toBe(false);
+    expect(evaluateShowRule(rule, {}, {})).toBe(false);
+  });
+
+  it('inverts a rule with not', () => {
+    const rule: ShowRule = { not: { field: 'typeFeatures', includes: 'homepage' } };
+    expect(evaluateShowRule(rule, { typeFeatures: ['homepage'] }, {})).toBe(false);
+    expect(evaluateShowRule(rule, { typeFeatures: [] }, {})).toBe(true);
+  });
 });

@@ -165,10 +165,9 @@ export const legalTextFields = (titleValidate?: TextFieldSingleValidation): Fiel
 ];
 
 /**
- * How related articles are chosen. `pickFrom` limits the manual picks (for now: the article
- * templates; page types in dynamic-pages.md Phase 4).
+ * How related articles are chosen. Manual picks are pages of an article type (dynamic-pages.md §7).
  */
-export const relatedArticlesFields = (pickFrom: readonly string[]): Field[] => [
+export const relatedArticlesFields = (): Field[] => [
   {
     type: 'row',
     fields: [
@@ -195,7 +194,7 @@ export const relatedArticlesFields = (pickFrom: readonly string[]): Field[] => [
     type: 'relationship',
     relationTo: 'pages',
     hasMany: true,
-    ...studioFilter({ template: { in: [...pickFrom] } }),
+    ...studioFilter({ 'pageType.article': { equals: true } }),
     admin: { condition: showWhen({ field: 'relatedMode', from: 'siblings', in: ['manual'] }) },
   },
 ];

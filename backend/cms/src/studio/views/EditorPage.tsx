@@ -12,6 +12,7 @@ import { openPreview } from '@/studio/lib/preview-server';
 import { collectReferences } from '@/studio/lib/references';
 import { lookupReferences } from '@/studio/lib/references-server';
 import { getSchema } from '@/studio/lib/schema-server';
+import { sitePageTypes, typeById, withAllowedSections } from '@/studio/lib/pageTypes';
 import { requireSite } from '@/studio/lib/site-server';
 import { attachmentsEnabled } from '@/studio/lib/ai/attachments-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
@@ -58,9 +59,17 @@ export async function EditorInContent({
     const path = typeof doc.path === 'string' ? doc.path : null;
     if (folderOfPath(path) !== folderPath) redirect(editorHref(site.slug, pageId, path));
   }
-  const schema = schemaFor(fullSchema, collection);
-
   const values = doc as unknown as Record<string, unknown>;
+  // A page's type: its name in the editor, and the sections it may add (dynamic-pages.md §7).
+  const pageType =
+    collection === 'pages'
+      ? typeById(await sitePageTypes(cms, site.id), values.pageType)
+      : undefined;
+  const rootSchema = schemaFor(fullSchema, collection);
+  const schema = {
+    ...rootSchema,
+    pages: withAllowedSections(rootSchema.pages, pageType, values.body),
+  };
   const [preview, references, live, folders] = await Promise.all([
     openPreview(cms, ref),
     lookupReferences(cms, schema, collectReferences(schema, values)),
@@ -94,6 +103,7 @@ export async function EditorInContent({
         doc={values}
         live={{ status: String(live?._status ?? 'draft'), path: live?.path ?? null }}
         schema={schema}
+        pageTypeName={pageType?.name}
         preview={preview}
         references={references}
         folders={[

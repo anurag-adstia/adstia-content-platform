@@ -88,9 +88,9 @@ Each phase is its own branch, and the site looks the same after each.
    - add `body` and the page settings (wrapper, block context, schema);
    - a page with a `body` renders through the generic path, the others through their old template.
 3. **Move the content:** a script converts the pages to `body`. The parity crawler must show no differences, or only reviewed wrapper differences (§6).
-4. **Page types as data:**
-   - add the `pageTypes` collection; the studio reads it;
-   - remove the template list, the type-specific fields and the old templates. This drops columns, so ask before running it on a shared database.
+4. **Page types as data** (§7):
+   - 4a: add the `page-types` collection and the page's `pageType`; code reads types, not template names; `template` stays, kept in step;
+   - 4b: remove the template list, the type-specific fields and the old templates. This drops columns, so ask before running it on a shared database.
 5. **AI:** generate any page type from its starter page and allowed blocks.
 
 ## 5. Phase 2: the generic page (built 2026-12-09)
@@ -148,3 +148,61 @@ Each phase is its own branch, and the site looks the same after each.
   - **Dates:** every page's and version's dates, statuses and latest flags were byte-identical after `write` and after `undo write`.
   - **Saving:** a moved page of each template saves through Payload as before.
 - **Query cost:** until Phase 4 removes the old fields, a moved page holds its content twice. Its API response is about twice the size (the largest article grows from 203 KB to 398 KB) and its query takes 2-6 ms longer (24-37 ms in all). The website caches these responses.
+
+## 7. Phase 4a: page types as data (built 2026-12-10)
+
+**The collection** (`page-types`, per site; `collections/PageTypes.ts`). Anyone can read it, because the website reads a page's type with the page. Only super-admins can change it, in Payload's admin screen for now.
+
+- **Name and key.** The key (`insurance`) is unique per site and stands in for a template name in code and filters.
+- **What its pages do** (switches, `PAGE_TYPE_FEATURES`):
+  - **Articles:** listed in hubs, archives and related articles; sitemap article priority; AI writes them; the Authors, state, last-updated, story tags and AI topic fields.
+  - **Carrier reviews:** the Carrier review tab; carrier cards pick from them.
+  - **Homepage:** the page lives at `/`, can't be duplicated, and New page leaves the type out once the site has one.
+- **Defaults** for the page settings a page leaves empty: page style, schema type, block context and structured data.
+- **Sections it can use:** what "Add block" offers in the studio. Empty means every section. Sections already on a page stay editable.
+- **Starts from:** the page New page copies by default (a page marked "Use as a template").
+- **New sites** get the starter types (`STARTER_PAGE_TYPES`, `hooks/pageType.ts`).
+
+**Pages:**
+
+- **`pageType`** is a relationship, checked as required. It is required in the schema in 4b.
+- **`typeFeatures`** is virtual: the type's switches, read with the page. Show rules test it with the new `includes` and `not` rules, so the studio, its AI helpers and Payload's admin all work the same way, live.
+- **`template`** is hidden and kept in step by `syncPageType`: a page saved with a type gets the template of the same key, and one saved with only a template (older code, imports, tests) gets the type of that key. A custom type has no template.
+- **Structured data** (`structuredData`) is a new page setting: Article (with its research Dataset), Web page, About page, Collection page or None. It reproduces each old template's JSON-LD exactly.
+
+**Website:**
+
+- **Settings:** each one comes from the page, then its type's defaults (`bodySettings`, `structuredDataOf`), then for an unpopulated type the old template.
+- **"Of the same type"** compares type keys (`pageTypeKey`): related articles, listings, and the Article archive's new "Only pages of type" (`onlyType`, replacing `onlyTemplate`).
+- **The SDK** lists articles and marks sitemap entries by the type's Articles switch (`pageType.article`). Carrier card pickers use `pageType.carrierReview`.
+- **A page of a type without an old template** is built from its sections, even with none.
+
+**Studio:**
+
+- **Content types are the site's page types**, by name. A content type value is the page type's id: in the list, its filter, New page, Duplicate and AI.
+- **AI** writes pages of article types, as a carrier review for a carrier review type. Older callers may still name a type by its key (`resolveContentType`).
+
+**Migration** `20261209_185702_page_types`:
+
+- adds the collection, `pageType`, `structuredData` and the archive's `onlyType`;
+- gives every site the seven types with its templates' behaviour and defaults;
+- points every page, version and archive block at its type.
+
+It drops nothing; the generated SQL also removes `template`'s default.
+
+**Checked on a copy of the dev database after the Phase 3 move:**
+
+- **Parity:** 100 of 100 URLs match the crawl taken before Phase 3 (`<main>`, title, meta, canonical, JSON-LD), with no accepted differences. The `<main>` of `/knowledge` and `/archive` with `?tag=` and `?page=` matches, and the sitemap is the same.
+- **Studio** (browser):
+  - New page lists the types and starts on Insurance guide;
+  - a custom "Landing page" type with two allowed sections creates a page whose editor shows its type, has no Authors or Carrier tab, and offers only those two sections;
+  - a carrier review shows its Carrier review and Authors tabs, and a legal page neither.
+- **Tests:** integration tests for the starter types, keeping type and template in step, features, queries by switch, the homepage path, a custom type, a page without a type, and access.
+
+**Left for 4b:**
+
+- Remove `template`, the old content fields, the old templates and `TEMPLATE_BODY_SETTINGS`, and make `pageType` required.
+- The AI page builder still fills the old article fields (it should write a body).
+- Author pages list insurance guides by key, the old Storyblok rule; carrier reviews have authors too, so widening it would change those pages.
+
+**Note on `pages:to-body undo`:** after an undo, running `write` again gives the body the old fields' new row ids, so anchors made from ids change. Restore from a backup instead when anchors matter.

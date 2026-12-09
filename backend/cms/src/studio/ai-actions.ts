@@ -33,6 +33,7 @@ import type { StudioCms } from '@/studio/lib/cms';
 import { actionEditor } from '@/studio/lib/cms';
 import { createFromTemplate } from '@/studio/lib/duplicate';
 import { getSchema } from '@/studio/lib/schema-server';
+import { contentTypeOf, resolveContentType, type StudioPageType } from '@/studio/lib/pageTypes';
 
 /**
  * AI server actions (docs/architecture/studio-ai.md §3–§6). Each checks the STUDIO_AI switch
@@ -105,6 +106,31 @@ async function docContext(
     console.error('[studio ai] knowledge', error);
     return undefined;
   });
+}
+
+/**
+ * The brief with its content type (a page type id, or an older page type key) resolved on the
+ * site: AI writes pages of article types (dynamic-pages.md §7), as an insurance guide or, for a
+ * carrier review type, a carrier review. Without a site the brief is checked as it is.
+ */
+async function briefOnSite(
+  cms: NonNullable<Awaited<ReturnType<typeof actionEditor>>>,
+  siteId: number | undefined,
+  brief: unknown,
+): Promise<
+  { ok: true; brief: unknown; pageType: StudioPageType | null } | { ok: false; message: string }
+> {
+  if (!siteId || !brief || typeof brief !== 'object') return { ok: true, brief, pageType: null };
+  const raw = brief as Record<string, unknown>;
+  const type = await resolveContentType(cms, siteId, raw.template);
+  if (!type?.article) {
+    return { ok: false, message: 'AI can draft pages of article types, such as Insurance guide.' };
+  }
+  return {
+    ok: true,
+    brief: { ...raw, template: type.carrierReview ? 'carrier' : 'insurance' },
+    pageType: type,
+  };
 }
 
 /**
@@ -254,7 +280,9 @@ export async function planPageWithAi(
   if (!aiEnabled()) return { ok: false, message: OFF };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
-  const checked = checkBrief(brief);
+  const onSite = await briefOnSite(cms, place?.siteId, brief);
+  if (!onSite.ok) return onSite;
+  const checked = checkBrief(onSite.brief);
   if (!checked.ok) return checked;
   const context = await newPageContext(cms, place?.siteId, checked.value.guide, {
     query: briefQuery(checked.value),
@@ -281,12 +309,14 @@ export async function createPageWithAi(input: {
 }): Promise<AiResult<{ id: number; skipped: string[] }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
   if (!positive(input?.siteId)) return { ok: false, message: 'Bad request.' };
-  const brief = checkBrief(input.brief);
-  if (!brief.ok) return brief;
   const plan = checkPlan(input.plan);
   if (!plan.ok) return plan;
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
+  const onSite = await briefOnSite(cms, input.siteId, input.brief);
+  if (!onSite.ok) return onSite;
+  const brief = checkBrief(onSite.brief);
+  if (!brief.ok) return brief;
 
   const context = await newPageContext(cms, input.siteId, brief.value.guide, {
     query: briefQuery(brief.value, plan.value),
@@ -308,7 +338,7 @@ export async function createPageWithAi(input: {
         // After the built fields: these are never the AI's to set.
         site: input.siteId,
         name: plan.value.name,
-        template: brief.value.template,
+        pageType: onSite.pageType?.id,
         folder: positive(input.folder) ? input.folder : null,
         // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
         ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
@@ -419,10 +449,12 @@ export async function fillTemplateWithAi(input: {
   if (!positive(input?.siteId) || !positive(input?.from)) {
     return { ok: false, message: 'Bad request.' };
   }
-  const brief = checkBrief(input.brief);
-  if (!brief.ok) return brief;
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
+  const onSite = await briefOnSite(cms, input.siteId, input.brief);
+  if (!onSite.ok) return onSite;
+  const brief = checkBrief(onSite.brief);
+  if (!brief.ok) return brief;
 
   const doc = (await cms.page({ collection: 'pages', id: input.from })) as Record<
     string,
@@ -432,7 +464,7 @@ export async function fillTemplateWithAi(input: {
   if (!doc || doc.isTemplate !== true || siteOfDoc !== input.siteId) {
     return { ok: false, message: 'This template can no longer be found. Pick another.' };
   }
-  if (String(doc.template) !== brief.value.template) {
+  if (contentTypeOf(doc.pageType) !== String(onSite.pageType?.id)) {
     return { ok: false, message: 'This template is of another content type.' };
   }
 
@@ -479,7 +511,7 @@ export async function fillTemplateWithAi(input: {
       siteId: input.siteId,
       from: input.from,
       name,
-      template: brief.value.template,
+      template: String(onSite.pageType?.id),
       folder: positive(input.folder) ? input.folder : null,
       data: {
         ...filled.fields,
