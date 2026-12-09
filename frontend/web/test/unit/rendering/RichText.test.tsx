@@ -47,6 +47,29 @@ describe('RichText', () => {
     ).toBe('<blockquote><h2>Quick Answer</h2><p>a</p><p>b</p></blockquote>');
   });
 
+  it('renders centre, right and justify alignment; left and none add nothing', () => {
+    const at = (format: string, node: Node = p(text('A'))) => html({ ...node, format });
+    expect(at('center')).toBe('<p style="text-align:center">A</p>');
+    expect(at('right')).toBe('<p style="text-align:right">A</p>');
+    expect(at('end')).toBe('<p style="text-align:right">A</p>');
+    expect(at('justify')).toBe('<p style="text-align:justify">A</p>');
+    expect(at('left')).toBe('<p>A</p>');
+    expect(at('')).toBe('<p>A</p>');
+    expect(at('center', { type: 'heading', tag: 'h2', children: [text('A')] })).toBe(
+      '<h2 style="text-align:center">A</h2>',
+    );
+    expect(
+      html({
+        type: 'list',
+        listType: 'bullet',
+        children: [{ type: 'listitem', format: 'right', children: [text('A')] }],
+      }),
+    ).toBe('<ul><li style="text-align:right"><p>A</p></li></ul>');
+    expect(at('center', { type: 'quote', children: [text('A')] })).toBe(
+      '<blockquote style="text-align:center"><p>A</p></blockquote>',
+    );
+  });
+
   it('renders text colour as a span around the formatting, as Storyblok did', () => {
     expect(html(p({ ...text('x', 1), style: 'color: #077DFF;' }))).toBe(
       '<p><span style="color:#077DFF"><b>x</b></span></p>',

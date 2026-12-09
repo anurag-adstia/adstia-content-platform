@@ -9,17 +9,25 @@ import { describe, expect, it } from 'vitest';
 
 import {
   $applyLink,
+  $clearFormatting,
+  $currentAlignment,
   $currentBlockType,
+  $insertPlainText,
   $isBrandBlue,
   $removeLink,
+  $selectionColor,
+  $setAlignment,
   $setBlockType,
+  $setColor,
   $toggleBrandBlue,
   BRAND_BLUE,
+  TEXT_COLORS,
+  wordCount,
 } from '@/studio/lib/richtext/commands';
 import { headlessEditor } from '@/studio/lib/richtext/serialize';
 import { getIn } from '@/studio/lib/values';
 
-import { heading, paragraph, root, text } from '../fixtures/richText';
+import { heading, list, listItem, paragraph, root, text } from '../fixtures/richText';
 
 /** An editor holding `value`, with `from`…`to` of the first text of block `at` selected. */
 function editorWith(value: object, at = 0, from = 0, to?: number) {
@@ -142,5 +150,101 @@ describe('text commands', () => {
         $currentBlockType(),
       ),
     ).toBe('h5');
+  });
+});
+
+describe('text tools (studio-admin.md §20)', () => {
+  it('colours the selected words from the palette, and takes the colour off', () => {
+    const editor = editorWith(root(paragraph(text('Make this green'))), 0, 10, 15);
+    const green = TEXT_COLORS.find((color) => color.label === 'Green')!.value;
+    run(editor, () => $setColor(green));
+    expect(at(editor, 'root.children.0.children.1')).toMatchObject({
+      text: 'green',
+      style: `color: ${green};`,
+    });
+    expect(run(editor, () => $selectionColor())).toBe(green);
+    run(editor, () => $setColor(null));
+    expect(run(editor, () => $selectionColor())).toBe('');
+  });
+
+  it('palette colours are distinct hex values, brand blue first', () => {
+    expect(TEXT_COLORS[0].value).toBe(BRAND_BLUE);
+    const values = TEXT_COLORS.map((color) => color.value);
+    expect(new Set(values).size).toBe(values.length);
+    for (const value of values) expect(value).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it('clears formatting of the selected words only', () => {
+    // bold + italic + strikethrough (1 + 2 + 4), in brand blue
+    const editor = editorWith(
+      root(paragraph(text('Very loud words', 7, `color: ${BRAND_BLUE};`))),
+      0,
+      5,
+      9,
+    );
+    run(editor, () => $clearFormatting());
+    expect(at(editor, 'root.children.0.children')).toMatchObject([
+      { text: 'Very ', format: 7 },
+      { text: 'loud', format: 0, style: '' },
+      { text: ' words', format: 7 },
+    ]);
+  });
+
+  it('pastes plain text without formatting, keeping line breaks', () => {
+    const editor = editorWith(root(paragraph(text('Start ', 1))), 0, 6, 6);
+    run(editor, () => $insertPlainText('one\r\ntwo'));
+    const children = at(editor, 'root.children.0.children') as { type: string; format?: number }[];
+    expect(children.map((node) => node.type)).toEqual(['text', 'text', 'linebreak', 'text']);
+    expect(children.filter((node) => node.type === 'text').slice(1)).toMatchObject([
+      { format: 0 },
+      { format: 0 },
+    ]);
+  });
+
+  it('counts words', () => {
+    expect(wordCount('')).toBe(0);
+    expect(wordCount('  How much does SR-22 cost?  $15 to $35 — fees. ')).toBe(9);
+  });
+});
+
+describe('alignment (studio-admin.md §21)', () => {
+  it('aligns the block at the cursor and reads it back; left is stored as no format', () => {
+    const editor = editorWith(root(paragraph(text('One')), heading('h2', text('Two'))), 1, 1, 1);
+    expect(run(editor, () => $currentAlignment())).toBe('left');
+    run(editor, () => $setAlignment('center'));
+    expect(at(editor, 'root.children.1.format')).toBe('center');
+    expect(at(editor, 'root.children.0.format')).toBe('');
+    expect(run(editor, () => $currentAlignment())).toBe('center');
+    run(editor, () => $setAlignment('left'));
+    expect(at(editor, 'root.children.1.format')).toBe('');
+  });
+
+  it('aligns every block the selection spans, list items one by one', () => {
+    const editor = editorWith(
+      root(
+        paragraph(text('One')),
+        list('bullet', listItem(1, text('Two')), listItem(2, text('Three'))),
+      ),
+    );
+    run(editor, () => {
+      const first = $getRoot().getFirstDescendant() as TextNode;
+      const last = $getRoot().getLastDescendant() as TextNode;
+      const selection = $createRangeSelection();
+      selection.anchor.set(first.getKey(), 0, 'text');
+      selection.focus.set(last.getKey(), 2, 'text');
+      $setSelection(selection);
+      $setAlignment('justify');
+    });
+    expect(at(editor, 'root.children.0.format')).toBe('justify');
+    expect(at(editor, 'root.children.1.children.0.format')).toBe('justify');
+    expect(at(editor, 'root.children.1.children.1.format')).toBe('justify');
+    // The list itself is not a block of text: it keeps its format.
+    expect(at(editor, 'root.children.1.format')).toBe('');
+  });
+
+  it('reads right and end as right', () => {
+    const value = root(paragraph(text('One')));
+    (value.root.children[0] as Record<string, unknown>).format = 'end';
+    expect(run(editorWith(value), () => $currentAlignment())).toBe('right');
   });
 });

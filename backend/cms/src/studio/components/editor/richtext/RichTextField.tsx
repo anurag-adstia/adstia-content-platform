@@ -10,9 +10,11 @@ import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { HorizontalRulePlugin } from '@lexical/react/LexicalHorizontalRulePlugin';
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
-import { createContext, useContext, useEffect, useRef } from 'react';
+import { $getRoot, COMMAND_PRIORITY_HIGH, KEY_ESCAPE_COMMAND, PASTE_COMMAND } from 'lexical';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { stable } from '@/studio/lib/backup';
+import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 
 import { BlockCard, UploadCard } from './cards';
@@ -29,6 +31,9 @@ export interface RichTextContextValue {
   /** The rich-text field's Payload path ("content", "sections.1.paragraph"). */
   path: string;
   field: StudioField;
+  /** Full-screen editing of this text (studio-admin.md §20); the toolbar's button. */
+  fullScreen?: boolean;
+  setFullScreen?: (on: boolean) => void;
 }
 
 export const RichTextContext = createContext<RichTextContextValue | null>(null);
@@ -58,7 +63,17 @@ const THEME = {
     nested: { listitem: 'list-none' },
   },
   link: 'text-teal-700 underline decoration-teal-600/50',
-  text: { bold: 'font-bold', italic: 'italic', underline: 'underline' },
+  text: {
+    bold: 'font-bold',
+    italic: 'italic',
+    underline: 'underline',
+    strikethrough: 'line-through',
+    underlineStrikethrough: '[text-decoration:underline_line-through]',
+    code: 'rounded bg-slate-100 px-1 font-mono text-[0.9em]',
+    subscript: 'align-sub text-[0.75em]',
+    superscript: 'align-super text-[0.75em]',
+    highlight: 'bg-yellow-200',
+  },
   hr: 'my-3 border-t border-slate-300',
 };
 
@@ -83,8 +98,9 @@ export function RichTextField({
   id: string;
 }) {
   const initial = isRichText(value) ? JSON.stringify(value) : undefined;
+  const [fullScreen, setFullScreen] = useState(false);
   return (
-    <RichTextContext.Provider value={{ path, field }}>
+    <RichTextContext.Provider value={{ path, field, fullScreen, setFullScreen }}>
       <LexicalComposer
         initialConfig={{
           namespace: `studio:${path}`,
@@ -97,16 +113,33 @@ export function RichTextField({
           },
         }}
       >
-        <div className="rounded-md border border-slate-300 focus-within:border-teal-600">
+        {fullScreen && (
+          <div
+            aria-hidden
+            className="fixed inset-0 z-40 bg-slate-900/40"
+            onClick={() => setFullScreen(false)}
+          />
+        )}
+        <div
+          role={fullScreen ? 'dialog' : undefined}
+          aria-label={fullScreen ? `${field.label ?? field.name} (full screen)` : undefined}
+          className={
+            fullScreen
+              ? 'fixed inset-6 z-50 mx-auto flex max-w-5xl flex-col rounded-lg border border-slate-300 bg-white shadow-2xl'
+              : 'rounded-md border border-slate-300 focus-within:border-teal-600'
+          }
+        >
           {!field.readOnly && <Toolbar />}
-          <div className="relative">
+          <div className={fullScreen ? 'relative min-h-0 flex-1 overflow-y-auto' : 'relative'}>
             <RichTextPlugin
               contentEditable={
                 <ContentEditable
                   id={id}
                   aria-describedby={describedBy || undefined}
                   aria-label={field.label ? String(field.label) : field.name}
-                  className="min-h-24 px-3 py-2 text-sm leading-relaxed text-slate-800 outline-none"
+                  className={`min-h-24 px-3 py-2 leading-relaxed text-slate-800 outline-none ${
+                    fullScreen ? 'mx-auto max-w-3xl px-6 py-4 text-base' : 'text-sm'
+                  }`}
                 />
               }
               placeholder={
@@ -117,7 +150,10 @@ export function RichTextField({
               ErrorBoundary={LexicalErrorBoundary}
             />
           </div>
+          <WordCount />
         </div>
+        <FullScreenKeys on={fullScreen} off={() => setFullScreen(false)} />
+        <PlainPaste />
         <HistoryPlugin />
         <ListPlugin />
         <HorizontalRulePlugin />
@@ -126,6 +162,83 @@ export function RichTextField({
       </LexicalComposer>
     </RichTextContext.Provider>
   );
+}
+
+/** "312 words" under the text: long content is written to a length. */
+function WordCount() {
+  const [editor] = useLexicalComposerContext();
+  const [words, setWords] = useState(() =>
+    editor.getEditorState().read(() => wordCount($getRoot().getTextContent())),
+  );
+  useEffect(
+    () =>
+      editor.registerUpdateListener(({ editorState }) =>
+        setWords(editorState.read(() => wordCount($getRoot().getTextContent()))),
+      ),
+    [editor],
+  );
+  return (
+    <p className="border-t border-slate-100 px-3 py-1 text-right text-[11px] text-slate-400">
+      {words} {words === 1 ? 'word' : 'words'}
+    </p>
+  );
+}
+
+/** Escape in the text leaves full screen (the editor's own Escape ignores text fields). */
+function FullScreenKeys({ on, off }: { on: boolean; off: () => void }) {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    if (!on) return;
+    return editor.registerCommand(
+      KEY_ESCAPE_COMMAND,
+      () => {
+        off();
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    );
+  }, [editor, on, off]);
+  return null;
+}
+
+/**
+ * ⌘⇧V / Ctrl+Shift+V pastes as plain text: none of the source's formatting (Word, Google Docs)
+ * comes along. The paste event does not say whether Shift was down, so the key press is noted.
+ */
+function PlainPaste() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(() => {
+    let plain = false;
+    const onKey = (event: KeyboardEvent) => {
+      plain = (event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'v';
+    };
+    let current: HTMLElement | null = null;
+    const removeRoot = editor.registerRootListener((root, previous) => {
+      previous?.removeEventListener('keydown', onKey, true);
+      root?.addEventListener('keydown', onKey, true);
+      current = root;
+    });
+    const removePaste = editor.registerCommand(
+      PASTE_COMMAND,
+      (event) => {
+        if (!plain) return false;
+        plain = false;
+        const text =
+          event instanceof ClipboardEvent ? event.clipboardData?.getData('text/plain') : null;
+        if (!text) return false;
+        event.preventDefault();
+        editor.update(() => $insertPlainText(text));
+        return true;
+      },
+      COMMAND_PRIORITY_HIGH,
+    );
+    return () => {
+      removeRoot();
+      removePaste();
+      current?.removeEventListener('keydown', onKey, true);
+    };
+  }, [editor]);
+  return null;
 }
 
 const isRichText = (value: unknown): value is Data =>

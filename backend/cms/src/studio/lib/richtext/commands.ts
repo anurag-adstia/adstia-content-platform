@@ -17,6 +17,8 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isRootOrShadowRoot,
+  $isTextNode,
+  type ElementNode,
   type LexicalNode,
 } from 'lexical';
 
@@ -152,3 +154,112 @@ export const $inList = () => {
     $isListNode($getNearestNodeOfType(selection.anchor.getNode(), ListNode))
   );
 };
+
+/**
+ * Text colours editors may use (studio-admin.md §20): the site's own colour tokens, readable on
+ * white. Presets only, as agreed for styling. Brand blue first: the content uses it most.
+ */
+export const TEXT_COLORS = [
+  { label: 'Brand blue', value: BRAND_BLUE },
+  { label: 'Navy', value: '#09306A' },
+  { label: 'Dark blue', value: '#0660C4' },
+  { label: 'Green', value: '#0D944B' },
+  { label: 'Dark green', value: '#044120' },
+  { label: 'Grey', value: '#4F4F4F' },
+  { label: 'Red', value: '#C01818' },
+] as const;
+
+/** The colour of all the selected text (upper case), '' when it has none, null when mixed. */
+export function $selectionColor(): string | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return '';
+  const color = $getSelectionStyleValueForProperty(selection, 'color', '');
+  return color === '' ? '' : color.trim().toUpperCase() || null;
+}
+
+/** Colours the selected text, or (null) takes its colour off. */
+export function $setColor(color: string | null) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  $patchStyleText(selection, { color });
+}
+
+/**
+ * Clear formatting: the selected text loses bold, italic, colour and the rest (links and the
+ * paragraph's type stay). With nothing selected, what is typed next starts plain.
+ */
+export function $clearFormatting() {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  if (selection.isCollapsed()) {
+    selection.format = 0;
+    selection.style = '';
+    return;
+  }
+  for (const node of selection.extract()) {
+    if ($isTextNode(node)) {
+      node.setFormat(0);
+      node.setStyle('');
+    }
+  }
+}
+
+/** Puts `text` at the cursor as plain text (Paste as plain text): no formatting comes along. */
+export function $insertPlainText(text: string) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  selection.format = 0;
+  selection.style = '';
+  selection.insertRawText(text.replace(/\r\n?/g, '\n'));
+}
+
+/** How many words a text has (the field's footer). */
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+}
+
+/** Text alignment (studio-admin.md §21). Left is the default and is stored as no format. */
+export type Alignment = 'left' | 'center' | 'right' | 'justify';
+
+export const ALIGNMENTS: { value: Alignment; label: string; keys: string }[] = [
+  { value: 'left', label: 'Align left', keys: '⌘⇧L' },
+  { value: 'center', label: 'Align centre', keys: '⌘⇧E' },
+  { value: 'right', label: 'Align right', keys: '⌘⇧R' },
+  { value: 'justify', label: 'Justify', keys: '⌘⇧J' },
+];
+
+const $isBlock = (node: LexicalNode): node is ElementNode =>
+  $isElementNode(node) && !node.isInline() && !$isRootOrShadowRoot(node);
+
+/** The paragraph, heading, list item or quote a node sits in. */
+const $blockOf = (node: LexicalNode): ElementNode | null =>
+  $findMatchingParent(node, $isBlock) as ElementNode | null;
+
+const alignmentOf = (format: string): Alignment =>
+  format === 'center' || format === 'justify'
+    ? format
+    : format === 'right' || format === 'end'
+      ? 'right'
+      : 'left';
+
+/** The alignment where the cursor is, or null without a text selection. */
+export function $currentAlignment(): Alignment | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return null;
+  const block = $blockOf(selection.anchor.getNode());
+  return block ? alignmentOf(block.getFormatType()) : 'left';
+}
+
+/** Aligns every block the selection touches. */
+export function $setAlignment(alignment: Alignment) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  const blocks = new Map<string, ElementNode>();
+  for (const node of [selection.anchor.getNode(), ...selection.getNodes()]) {
+    // A list is selected along with its items: align the items, not the list.
+    if ($isElementNode(node) && node.getChildren().some($isBlock)) continue;
+    const block = $blockOf(node);
+    if (block) blocks.set(block.getKey(), block);
+  }
+  for (const block of blocks.values()) block.setFormat(alignment === 'left' ? '' : alignment);
+}

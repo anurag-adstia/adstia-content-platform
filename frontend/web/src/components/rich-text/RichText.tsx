@@ -13,7 +13,8 @@ import { fluidImage } from '@/utils/responsiveImage';
  * The HTML matches what the Storyblok renderer (storyblok-rich-text-react-renderer) produced,
  * so existing CSS keeps working: plain p, h1–h6, ul/ol with each li's text in a <p>, blockquote
  * with a <p>, hr, br, img, b/i/s/u/code/sub/sup, and a with href and target. No wrapper element
- * and no classes. Empty paragraphs render nothing. Embedded blocks render with BlockRenderer.
+ * and no classes. Centred, right-aligned and justified text gets a text-align style; left is the
+ * default and gets none, so text inside a centred section still follows the section. Empty paragraphs render nothing. Embedded blocks render with BlockRenderer.
  *
  * A server component: rich text was previously rendered on the client too, which caused
  * hydration mismatches (known issue K2).
@@ -83,6 +84,22 @@ const renderText = (node: LexicalNode): ReactNode => {
   return color ? <span style={{ color }}>{text}</span> : text;
 };
 
+/** text-align for a paragraph, heading, list item or quote with a non-default alignment. */
+const alignStyle = (
+  node: LexicalNode,
+): { textAlign: 'center' | 'right' | 'justify' } | undefined => {
+  switch (node.format) {
+    case 'center':
+    case 'justify':
+      return { textAlign: node.format };
+    case 'right':
+    case 'end':
+      return { textAlign: 'right' };
+    default:
+      return undefined;
+  }
+};
+
 const linkHref = (fields: Record<string, unknown> | undefined): string => {
   if (!fields) return '#';
   if (fields.linkType === 'internal') {
@@ -119,7 +136,7 @@ const renderParagraphs = (node: LexicalNode, ctx: BlockContext): ReactNode[] => 
 
 const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
   const parts = renderParagraphs(node, ctx);
-  return <li>{parts.length ? parts : null}</li>;
+  return <li style={alignStyle(node)}>{parts.length ? parts : null}</li>;
 };
 
 function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
@@ -141,14 +158,14 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
     }
     case 'paragraph': {
       const children = renderNodes(node.children, ctx);
-      return children ? <p>{children}</p> : null;
+      return children ? <p style={alignStyle(node)}>{children}</p> : null;
     }
     case 'heading': {
       const children = renderNodes(node.children, ctx);
       const tag = typeof node.tag === 'string' && /^h[1-6]$/.test(node.tag) ? node.tag : 'h2';
       const Heading = tag as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
       // Empty headings render too, as the Storyblok renderer did (they keep their margins).
-      return <Heading>{children}</Heading>;
+      return <Heading style={alignStyle(node)}>{children}</Heading>;
     }
     case 'list': {
       const List = node.listType === 'number' ? 'ol' : 'ul';
@@ -158,7 +175,7 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
       return renderListItem(node, ctx);
     case 'quote': {
       const parts = renderParagraphs(node, ctx);
-      return parts.length ? <blockquote>{parts}</blockquote> : null;
+      return parts.length ? <blockquote style={alignStyle(node)}>{parts}</blockquote> : null;
     }
     case 'horizontalrule':
       return <hr />;

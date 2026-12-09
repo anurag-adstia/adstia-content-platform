@@ -220,7 +220,7 @@ User decisions: one item at a time; a folder copies with everything inside; copi
 Goal: faster page publishing, so new pages stop starting empty. This is step A1 of the editor speed plan: A1 page templates, A2 copy/paste blocks between pages, A3 saved sections (copies, not linked), then B shared Layout & Style presets.
 
 - **Marking a template:** any page (not the home page) has **Use as a template** in its Config tab (`isTemplate`, a sidebar checkbox). A template is an ordinary page: it can be live or never published. A "Templates" folder that is never published keeps them out of the way.
-- **Using one:** Create new → Page has **Start from**: *Blank page*, or the site's templates of the chosen content type (by name, with their address). Changing the content type goes back to Blank, because content fields differ between types. *Start with AI* is offered only for a blank page.
+- **Using one:** Create new → Page has **Start from**: _Blank page_, or the site's templates of the chosen content type (by name, with their address). Changing the content type goes back to Blank, because content fields differ between types. _Start with AI_ is offered only for a blank page.
 - **The new page** is Payload's duplicate of the template's latest version (unpublished changes included), saved as a draft under the typed name, in the chosen folder. Its slug is made from the name, as for a blank page. The same `beforeDuplicate` hooks as Duplicate (§16) reset the path, publish dates and so on, and `isTemplate` resets too, so neither a page made from a template nor a duplicate of one is a template.
 - **Checks:** the template must still be marked, on the same site, and of the same content type; otherwise the dialog says so on Start from. A taken address shows like any other. Everything runs with the editor's own access.
 - Code: `createFromTemplate` in `studio/lib/duplicate.ts` (tested in `studio/templates.int.test.ts`), `createPage({ from })`, the Start from field in `CreateDialogs.tsx`, and the list loaded in `views/ContentPage.tsx` (at most 500 per site). Migration `20261208_203421_page_templates`.
@@ -240,6 +240,7 @@ Step A2 of the editor speed plan (§17): reuse a block from any page without reb
 ## 19. Saved sections, and copying Section groups (built 2026-12-09)
 
 Step A3 of the editor speed plan (§17). User decisions:
+
 - A "complete section" is a **Section group** (a Content sections row: background, padding and every block inside).
 - Both blocks and Section groups can be saved.
 - Saved sections are managed on the Block library page.
@@ -264,15 +265,43 @@ Step A3 of the editor speed plan (§17). User decisions:
 - **Access:** site members read; editors and site-admins create and rename; delete is for site-admins, or for the person who saved it. A section's data is limited to 1 MB.
 - **Save:** "Save as section…" in the ⋯ menu of a block (in lists and in rich text), and of a top-level page row such as a Section group or an About section. A dialog asks for a name, starting from the block or row's label and summary.
 - **Insert a block:** the Add-a-block picker lists **Saved sections** above the block groups, only those whose block type the list accepts, and search matches their names. Picking one inserts a copy with fresh ids at the picker's place. The picker loads the site's list each time it opens.
-- **Insert a Section group (or another row):** "+" / Add on a list of rows still adds a blank row at once, unless there is something to choose. When a copied row or a saved section matches the list, it opens a chooser: *Blank <row>*, *Paste <row>*, and the matching saved sections.
+- **Insert a Section group (or another row):** "+" / Add on a list of rows still adds a blank row at once, unless there is something to choose. When a copied row or a saved section matches the list, it opens a chooser: _Blank <row>_, _Paste <row>_, and the matching saved sections.
 - **Not here:** inserting saved blocks into rich text (the text picker makes new blocks at the cursor), and linked or synced sections.
 - **Stale entries:** a saved block whose type was removed from the code, or a saved row whose list changed shape, shows as "can no longer be inserted" in the Block library and is not offered in the editor.
 
 ### 19.3 Block library: Saved sections tab
 
-- **Tabs** at the top: *Blocks* and *Saved sections (n)*.
+- **Tabs** at the top: _Blocks_ and _Saved sections (n)_.
 - **Table:** name, what it is (a block's label, or "Section group"), contents (the blocks inside, counted by type), saved by, and last change. Search by name.
 - **Details** on click:
   - The contents, and where it can be inserted.
   - **Rename** inline.
   - **Delete** after a confirmation, greyed out with the reason when the user may not delete it.
+
+## 20. Rich-text tools (T1 built 2026-12-09)
+
+Goal: the text toolbar covers what editors reach for in Storyblok, without crowding it. The common tools stay in view and the rest go under **More**. Later steps: T2 alignment, T3 anchor links, T4 tables, T5 the bar on the selected block in the preview, and the clipboard bar.
+
+### 20.1 Toolbar
+
+- **In view:** Style (Paragraph, headings), **B** / _I_ / U, **Text colour**, Link, bullet and numbered lists, **+ Block**, **⋯ More**. Undo, redo and full screen are on the right.
+- **Text colour:** the brand palette (Brand blue #077DFF, Navy #09306A, Dark blue #0660C4, Green #0D944B, Dark green #044120, Grey #4F4F4F, Red #C01818) and _No colour_. There is no free colour picker, so pages stay on-brand. It is stored as `color` in the text style, which the website already renders.
+- **More:** Strikethrough (⌘⇧X), Superscript, Subscript, Inline code, Highlight; Horizontal line, Image…; Clear formatting; Paste as plain text (⌘⇧V).
+- **Clear formatting** removes the text formats and colour from the selection; headings, lists and links stay.
+- **Full screen** opens the text in a large overlay for long copy. Esc or the button closes it.
+- **Word count** shows under the text.
+
+### 20.2 Menus over panels
+
+The ⋯ menus on rows and on blocks in rich text, and the toolbar popovers, open in a floating layer at the end of the page (`components/shell/Floating.tsx`). Before this, the edge of a scrolling panel cut them off. The layer carries the studio root's classes, because the studio's styles apply only inside `.studio`. A menu is placed fixed by its button, kept on screen (it flips above the button when there is no room below), and follows the button when a panel scrolls.
+
+### 20.3 Left out
+
+Emoji, cut/copy/paste buttons (the keyboard does this), and a format painter.
+
+## 21. Text alignment (T2 built 2026-12-09)
+
+- **Toolbar:** an **Alignment** button after Text colour. Its icon shows the alignment at the cursor, and its menu offers Align left (⌘⇧L), Align centre (⌘⇧E), Align right (⌘⇧R) and Justify (⌘⇧J).
+- **What it aligns:** every paragraph, heading, list item and quote the selection touches. A list is aligned item by item; the list itself keeps no alignment.
+- **Stored as** Lexical's element `format` (`center`, `right`, `justify`). Left is the default and is stored as no format.
+- **Website** (`RichText.tsx`): centre, right and justify render as `style="text-align:…"` on the `p`, `h1`–`h6`, `li` or `blockquote`, and `end` renders as right. Left, or no format, renders no style, so text inside a centred section still follows the section. The few imported nodes with `format: "left"` therefore render as before.
