@@ -208,6 +208,30 @@ function questionLines(request: AiPageEditRequest): string[] {
   ];
 }
 
+/** Word for word from the attached file (studio-ai-attachments.md §5). */
+function exactPrompt(request: AiPageEditRequest, exact: NonNullable<AiPageEditRequest['exact']>) {
+  return [
+    `Editor's instruction: ${request.instruction}`,
+    `Page: ${JSON.stringify(request.page)}`,
+    `Lay out the text of the attached file below (${exact.pages}, part ${exact.part} of ` +
+      `${exact.parts}) on the page as new article sections, word for word.`,
+    'Copy every heading, sentence, list item and table cell exactly as the file has it. Do not',
+    'reword, shorten, summarise, merge, correct, translate or add anything: no disclaimers, no',
+    "introductions, no calls to action. Keep the file's order and include all of its text, except",
+    'page headers, footers and page numbers.',
+    "Use the file's own headings as section headings, copied exactly. Where text has no heading,",
+    'use the first words of its first sentence, exactly. A section holds at most 10 paragraphs: split',
+    "longer parts at the file's own headings.",
+    'A new section is {"kind":"section","sectionKind","heading","content"} with id and text null.',
+    'Use "text" for paragraphs and lists (one paragraph per list item), "faq" where the file has',
+    'questions with answers (each copied exactly, no paragraphs needed), "table" where it has a',
+    'table (cells copied exactly), "quickFacts" for a short titled list. Never use "cta".',
+    "Follow the editor's instruction only for which text to use and how to group it; the words",
+    'stay the file\'s. Put anything the editor should know in "note" (empty when nothing).',
+    ...(exact.part === 1 ? questionLines(request) : ['"questions" must be empty.']),
+  ].join('\n');
+}
+
 export function editPrompt(request: AiPageEditRequest): string {
   const texts = request.texts.map(({ id, label, place, text, multiline, heading, maxLength }) => ({
     id,
@@ -218,6 +242,7 @@ export function editPrompt(request: AiPageEditRequest): string {
     ...(heading ? { heading } : {}),
     ...(maxLength ? { maxLength } : {}),
   }));
+  if (request.exact) return exactPrompt(request, request.exact);
   return [
     `Instruction: ${request.instruction}`,
     `Scope: ${request.scope}. Page: ${JSON.stringify(request.page)}`,

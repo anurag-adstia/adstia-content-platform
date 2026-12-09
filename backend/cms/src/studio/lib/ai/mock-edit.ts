@@ -2,6 +2,7 @@ import { bare, clip, fixGrammar, mockAssist, mockSection, titleCase } from './mo
 import {
   AI_TONES,
   type AiAssistAction,
+  type AiContext,
   type AiEditText,
   type AiPageBrief,
   type AiPageEdit,
@@ -152,4 +153,32 @@ export function mockEdit(request: AiPageEditRequest): AiPageEdit {
 
   if (changes.length === 0 && notes.size === 0) notes.add(UNDERSTOOD);
   return { changes, ...(notes.size ? { note: [...notes].join(' ') } : {}) };
+}
+
+/**
+ * Word for word from a file (studio-ai-attachments.md §5), without AI: the file part's lines
+ * as text sections of up to 10 paragraphs, each headed by its first line when that is short.
+ */
+export function mockExact(context: AiContext | undefined): AiPageEdit {
+  const text = context?.blocks.find((block) => block.kind === 'reference')?.text ?? '';
+  const lines = text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const changes: AiPageEditChange[] = [];
+  let index = 0;
+  while (index < lines.length) {
+    const first = lines[index]!;
+    const titled = first.length <= 80 && !/[.!?:]$/.test(first);
+    const heading = titled ? first : first.split(' ').slice(0, 6).join(' ');
+    const start = titled ? index + 1 : index;
+    const paragraphs = lines.slice(start, start + 10);
+    index = start + Math.max(paragraphs.length, 1);
+    changes.push({
+      kind: 'section',
+      section: { kind: 'text', heading },
+      content: { paragraphs: paragraphs.length ? paragraphs : [first] },
+    });
+  }
+  return { changes: changes.slice(0, 30) };
 }

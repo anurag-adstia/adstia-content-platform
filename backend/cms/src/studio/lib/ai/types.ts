@@ -142,6 +142,22 @@ export interface AiPageEditRequest {
    * (studio-ai-attachments.md §4, step 2). Kept in the tab only.
    */
   conversation?: AiTurn[];
+  /**
+   * Set by the server only: lay the attached file's text out word for word as new sections
+   * (§5), part `part` of `parts`; the page's own texts are not sent.
+   */
+  exact?: { part: number; parts: number; pages: string };
+}
+
+/** How a word-for-word layout compares with its file. */
+export interface AiExactSummary {
+  /** Pieces (headings, paragraphs, cells…) found in the file, of all proposed. */
+  matched: number;
+  total: number;
+  /** How much of the file's text (or of the pages asked for) the proposal holds, 0–1. */
+  coverage: number;
+  /** Requests it took. */
+  parts: number;
 }
 
 /** One message of an AI tab conversation. */
@@ -160,12 +176,16 @@ export type AiPageEditChange =
       kind: 'section';
       section: { kind: AiSectionKind; heading: string };
       content: Omit<AiSectionContent, 'id'>;
+      /** Word for word from a file: the pieces not found in it (studio-ai-attachments.md §5). */
+      notInFile?: string[];
     };
 
 export interface AiPageEdit {
   changes: AiPageEditChange[];
   /** Anything the AI wants the editor to know (shown above the changes). */
   note?: string;
+  /** Word for word from a file: how the answer compares with the file (§5). */
+  exact?: AiExactSummary;
   /** Questions to answer first, instead of changes, when the AI is unsure. */
   questions?: string[];
 }

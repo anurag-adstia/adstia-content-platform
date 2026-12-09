@@ -6,12 +6,14 @@ import { editPageWithAi } from '@/studio/ai-actions';
 import { AiUsed } from '@/studio/components/AiUsed';
 import type { ApplyPlan } from '@/studio/lib/ai/apply';
 import type { AttachmentSummary } from '@/studio/lib/ai/attachments';
+import { EXACT_MAX_PARTS, exactRequests } from '@/studio/lib/ai/exact';
 import type { EditTarget } from '@/studio/lib/ai/edit';
 import {
   AI_SECTION_KIND_LABELS,
   type AiAssistRequest,
   type AiEditText,
   type AiPageEditChange,
+  type AiExactSummary,
   type AiTurn,
 } from '@/studio/lib/ai/types';
 
@@ -38,6 +40,8 @@ export interface AiScopeTexts {
 
 interface Proposal {
   instruction: string;
+  /** Word for word from the attached file: how it compares with the file. */
+  exact?: AiExactSummary;
   /** The questions and answers that led here (step 2), sent again by "Try again". */
   conversation: AiTurn[];
   changes: AiPageEditChange[];
@@ -96,6 +100,8 @@ export function AiTab({
   const box = useRef<HTMLTextAreaElement>(null);
   const scoped = scope === 'selection' && selection ? selection : null;
   const [file, setFile] = useState<AttachmentSummary | null>(null);
+  // With a file: lay its text out word for word (the default), or use it as facts.
+  const [fileMode, setFileMode] = useState<'exact' | 'facts'>('exact');
   const [attaching, setAttaching] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileId = useRef<string | null>(null);
@@ -152,6 +158,7 @@ export function AiTab({
     }
     if (fileId.current) forgetFile(fileId.current);
     setFile(answer.body.file);
+    setFileMode('exact');
   };
 
   const detach = () => {
@@ -195,6 +202,7 @@ export function AiTab({
       },
       doc,
       file?.id ?? null,
+      fileMode,
     ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
     if (mine !== request.current) return;
     if (!result.ok && /no longer kept/.test(result.message)) setFile(null);
@@ -222,12 +230,16 @@ export function AiTab({
         changes,
         dropped,
         note,
+        exact: result.data.exact,
         sample: result.sample,
         used: result.used,
         texts: new Map(texts.map((item) => [item.id, item])),
         targets,
+        // What is not in the file is left unticked (§5).
         chosen: new Set(
-          changes.flatMap((change, index) => (blockedReason(change, targets) ? [] : [index])),
+          changes.flatMap((change, index) =>
+            blockedReason(change, targets) || notInFileOf(change).length ? [] : [index],
+          ),
         ),
       },
     });
@@ -318,6 +330,8 @@ export function AiTab({
             disabled={working}
             onPick={(picked) => void attach(picked)}
             onRemove={detach}
+            mode={fileMode}
+            onMode={setFileMode}
           />
         )}
         <div className="mt-2 flex items-center justify-between gap-2">
@@ -525,6 +539,8 @@ function AttachedFile({
   disabled,
   onPick,
   onRemove,
+  mode,
+  onMode,
 }: {
   file: AttachmentSummary | null;
   attaching: boolean;
@@ -532,7 +548,10 @@ function AttachedFile({
   disabled: boolean;
   onPick: (file: File | undefined) => void;
   onRemove: () => void;
+  mode: 'exact' | 'facts';
+  onMode: (mode: 'exact' | 'facts') => void;
 }) {
+  const requests = file ? exactRequests(file.characters) : 0;
   return (
     <div className="mt-2">
       {file ? (
@@ -554,7 +573,44 @@ function AttachedFile({
             ✕
           </button>
         </div>
-      ) : (
+      ) : null}
+      {file && (
+        <fieldset className="mt-2 space-y-1 text-xs" disabled={disabled}>
+          <legend className="mb-1 font-semibold text-slate-700">How should the AI use it?</legend>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="ai-file-mode"
+              className="mt-0.5 accent-teal-700"
+              checked={mode === 'exact'}
+              onChange={() => onMode('exact')}
+            />
+            <span>
+              <span className="font-medium text-slate-800">Build from the file, word for word</span>
+              <span className="block text-slate-500">
+                New sections with the file’s exact text; the page’s own text is not changed.{' '}
+                {requests > EXACT_MAX_PARTS
+                  ? `Long file: name the pages in your instruction (e.g. “pages 1-20”).`
+                  : `Takes ${requests} request${requests === 1 ? '' : 's'}.`}
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input
+              type="radio"
+              name="ai-file-mode"
+              className="mt-0.5 accent-teal-700"
+              checked={mode === 'facts'}
+              onChange={() => onMode('facts')}
+            />
+            <span>
+              <span className="font-medium text-slate-800">Use the file as facts</span>
+              <span className="block text-slate-500">The AI writes in its own words.</span>
+            </span>
+          </label>
+        </fieldset>
+      )}
+      {file ? null : (
         <label
           className={`inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-teal-800 hover:underline ${
             attaching || disabled ? 'pointer-events-none opacity-50' : ''
@@ -581,6 +637,31 @@ function AttachedFile({
         </p>
       )}
     </div>
+  );
+}
+
+/** The pieces of a word-for-word section that are not in the file. */
+const notInFileOf = (change: AiPageEditChange): string[] =>
+  change.kind === 'section' ? (change.notInFile ?? []) : [];
+
+/** How a word-for-word layout compares with the file (§5). */
+function ExactSummary({ exact }: { exact: AiExactSummary }) {
+  const all = exact.matched === exact.total;
+  const coverage = Math.round(exact.coverage * 100);
+  return (
+    <p
+      data-testid="ai-exact"
+      className={`rounded-md px-3 py-2 text-xs ${
+        all && coverage >= 95 ? 'bg-emerald-50 text-emerald-900' : 'bg-amber-50 text-amber-900'
+      }`}
+    >
+      <strong>
+        {exact.matched} of {exact.total} parts match the file exactly
+      </strong>{' '}
+      · they hold {coverage}% of its text
+      {coverage < 95 ? ': some of the file is missing, check before applying.' : '.'}
+      {exact.parts > 1 ? ` ${exact.parts} requests.` : ''}
+    </p>
   );
 }
 
@@ -651,6 +732,7 @@ function Review({
       {proposal.note && (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">{proposal.note}</p>
       )}
+      {proposal.exact && <ExactSummary exact={proposal.exact} />}
       {changes.length > 0 && (
         <div className="flex items-center justify-between text-xs">
           <span className="font-semibold text-slate-700">
@@ -701,6 +783,14 @@ function Review({
                     <SectionChange change={change} place={sectionPlace} />
                   )}
                   {blocked && <span className="mt-1 block text-xs text-red-600">{blocked}</span>}
+                  {notInFileOf(change).length > 0 && (
+                    <span className="mt-1 block text-xs text-amber-800">
+                      Not in the file:{' '}
+                      {notInFileOf(change)
+                        .map((piece) => `“${piece.length > 80 ? `${piece.slice(0, 80)}…` : piece}”`)
+                        .join(', ')}
+                    </span>
+                  )}
                 </span>
               </label>
             </li>

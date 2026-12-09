@@ -1,6 +1,6 @@
 # Studio AI: files attached in the AI tab
 
-Approved 2026-12-10. Steps 1 and 2 built 2026-12-10.
+Approved 2026-12-10. Steps 1–3 built 2026-12-10.
 
 An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it with each request on that page. The file is never stored in PostgreSQL: only its text is kept, in a memory-only Redis, for the session.
 
@@ -36,3 +36,16 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
    - At most 2 question rounds per instruction (`AI_QUESTION_ROUNDS`). After that the prompt forbids questions, and `tidyEdit` drops any that come anyway; the AI does its best and says what it assumed in its note.
    - The sample AI asks about vague instructions such as "Improve this page", so the flow works without a key.
    - Each round is one more request, and only when the AI has a question.
+3. **Built:** word for word from the file (§5). Code: `studio/lib/ai/exact.ts`, `exactFromFile` in `studio/ai-actions.ts`, `mockExact`. Tests: `exact.test.ts`.
+
+## 5. Word for word (step 3)
+
+The editor wants the file's exact text on the page, laid out, not rewritten.
+
+- With a file attached, the tab asks **How should the AI use it?**: **Build from the file, word for word** (the default) or **Use the file as facts** (§3).
+- Word for word, the AI only lays the file's text out as new sections (text, FAQ, table, quick facts; never a call to action), in the file's order. It is told to reword, shorten, summarise or add nothing. The page's own texts are not sent, so they cannot change. The instruction only says which text to use and how to group it ("pages 2-4", "make the Q&A an FAQ").
+- No site knowledge is sent: its rules (disclaimers and so on) would add words.
+- The file goes in parts of about 5 pages (`EXACT_PART_CHARS`, 12,000 characters), one request each, at most 5 (`EXACT_MAX_PARTS`). The tab says how many requests it takes. A longer file needs page numbers in the instruction. Questions are allowed on the first part only.
+- **The CMS checks the answer** (`checkExact` in `studio/lib/ai/exact.ts`). Each heading, paragraph, list item, FAQ entry and table cell must appear in the file. Spacing, line wrapping, curly quotes, dashes and a list marker before an item are ignored; the words must match. A section with a piece not found shows "Not in the file: …" and starts unticked.
+- It also measures how much of the file's text (or of the pages asked for) the matched pieces hold. The review shows "9 of 9 parts match the file exactly · they hold 98% of its text", in amber when something does not match or less than 95% is held.
+- The sample AI lays the file out line by line, so the flow works without a key.
