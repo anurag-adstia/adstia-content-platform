@@ -33,6 +33,10 @@ export const CARDS_STYLES = ['solid', 'border'] as const;
 export const BG_COLORS = ['dark', 'medium', 'light'] as const;
 export const TEXT_ALIGNS = ['left', 'center', 'right'] as const;
 export const GRID_COLS = ['1', '2', '3', '4'] as const;
+/** The Layout section of list blocks (studio-admin.md §25): columns, gap, where a short row sits. */
+export const LIST_COLUMNS = ['auto', '1', '2', '3', '4'] as const;
+export const LIST_GAPS = ['small', 'medium', 'large'] as const;
+export const LIST_ALIGNS = ['left', 'center', 'right'] as const;
 export const COL_TYPES = ['row', 'col'] as const;
 export const PAGE_LAYOUTS = ['fixed-width'] as const;
 /** Carrier/calculator vertical. Car insurance is "auto" here, not "car". */

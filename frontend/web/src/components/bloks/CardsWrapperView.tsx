@@ -4,6 +4,8 @@ import Image from 'next/image';
 import type { cardsStyle, bgColor, textAlign, gridCol } from '@/types/select';
 import { proxyImage } from '@/utils/proxyImage';
 
+import { keepsOldLayout, listLayout, type ListAlign, type ListGap } from './listLayout';
+
 export type CardViewData = {
   key: string;
   /** Unproxied icon URL. */
@@ -136,16 +138,23 @@ export function CardItemView({
   );
 }
 
-/** Grid of cards. Neutral props, shared by Storyblok and the CMS. */
+/**
+ * Grid of cards. Neutral props, shared by Storyblok and the CMS. With a gap, an alignment or
+ * Auto set (studio-admin.md §25), the shared list layout.
+ */
 export default function CardsWrapperView({
   cardGrid,
+  gap,
+  itemsAlign,
   cardsStyle,
   bgColor,
   textAlign,
   cards,
   editable = {},
 }: {
-  cardGrid?: gridCol | null;
+  cardGrid?: gridCol | 'auto' | null;
+  gap?: ListGap | null;
+  itemsAlign?: ListAlign | null;
   cardsStyle?: cardsStyle | null;
   bgColor?: bgColor | null;
   textAlign?: textAlign | null;
@@ -160,19 +169,34 @@ export default function CardsWrapperView({
   };
 
   const gridClass = gridCols[cardGrid as keyof typeof gridCols] || 'md:grid-cols-2 lg:grid-cols-4';
+  const item = (card: CardViewData) => (
+    <CardItemView
+      key={card.key}
+      card={card}
+      editable={card.editable}
+      cardsStyle={cardsStyle ?? undefined}
+      bgColor={bgColor ?? undefined}
+      textAlign={textAlign ?? undefined}
+    />
+  );
+
+  const layout = { columns: cardGrid, gap, align: itemsAlign };
+  if (!keepsOldLayout(layout, [null, '1', '2', '3', '4'])) {
+    const row = listLayout(layout, '4');
+    return (
+      <div {...editable} className={`rounded-[14px] ${row.container}`} style={row.style}>
+        {cards.map((card) => (
+          <div key={card.key} className={row.item}>
+            {item(card)}
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div {...editable} className={`grid gap-6 rounded-[14px] ${gridClass}`}>
-      {cards.map((card) => (
-        <CardItemView
-          key={card.key}
-          card={card}
-          editable={card.editable}
-          cardsStyle={cardsStyle ?? undefined}
-          bgColor={bgColor ?? undefined}
-          textAlign={textAlign ?? undefined}
-        />
-      ))}
+      {cards.map(item)}
     </div>
   );
 }

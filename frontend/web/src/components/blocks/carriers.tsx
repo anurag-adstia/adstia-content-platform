@@ -51,6 +51,8 @@ export function CarrierCardWrapperBlock({ block, context }: BlockProps<'carrierC
       headline={block.headline}
       description={block.description}
       cardGrid={block.cardGrid}
+      gap={block.gap}
+      itemsAlign={block.itemsAlign}
       textAlign={block.textAlign}
       cards={(block.carrierCard ?? []).map((card, index) => ({
         key: card.id ?? String(index),
@@ -63,6 +65,7 @@ export function CarrierCardWrapperBlock({ block, context }: BlockProps<'carrierC
 export function SmallCarrierCardGridBlock({ block, context }: BlockProps<'smallCarrierCardGrid'>) {
   return (
     <SmallCarrierCardGridView
+      layout={{ columns: block.cardGrid, gap: block.gap, align: block.itemsAlign }}
       cards={(block.smallCarrierCard ?? []).map((card, index) => ({
         key: card.id ?? String(index),
         node: <BlockRenderer block={card} context={context} />,
