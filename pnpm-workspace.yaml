@@ -1,5 +1,5 @@
 packages:
-  - cms
+  - backend/*
   - frontend/*
   - packages/*
 

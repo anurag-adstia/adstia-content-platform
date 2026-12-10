@@ -1,31 +1,28 @@
 #!/usr/bin/env node
 // Enforces the import rules from docs/architecture/design.md §3:
-//   frontend/* must not depend on cms, and the reverse;
+//   frontend/* must not depend on backend/*, and the reverse;
 //   packages/* must not depend on any app;
 //   no relative import may reach into another workspace folder.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-// `cms` is one app at the root; `frontend` and `packages` hold one workspace per folder.
-const groups = { cms: 'app', frontend: 'folder', packages: 'folder' };
-const workspace = (group, dir) => {
-  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-  return { group, dir, name: pkg.name, pkg };
-};
-const workspaces = Object.entries(groups).flatMap(([group, kind]) =>
-  kind === 'app'
-    ? [workspace(group, join(root, group))]
-    : readdirSync(join(root, group), { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => workspace(group, join(root, group, entry.name))),
+const groups = ['backend', 'frontend', 'packages'];
+const workspaces = groups.flatMap((group) =>
+  readdirSync(join(root, group), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => {
+      const dir = join(root, group, entry.name);
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      return { group, dir, name: pkg.name, pkg };
+    }),
 );
 const groupOf = new Map(workspaces.map((w) => [w.name, w.group]));
 
 const forbidden = {
-  frontend: ['cms'],
-  cms: ['frontend'],
-  packages: ['cms', 'frontend'],
+  frontend: ['backend'],
+  backend: ['frontend'],
+  packages: ['backend', 'frontend'],
 };
 
 const errors = [];
