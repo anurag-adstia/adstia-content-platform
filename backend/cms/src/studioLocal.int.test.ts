@@ -338,7 +338,7 @@ describe('assets', () => {
     ).id;
   });
 
-  // Deleting the document removes its file from cms/media too.
+  // Deleting the document removes its file from backend/cms/media too.
   afterAll(() => payload.delete({ collection: 'media', id: mediaId, ...asSuper }));
 
   it('list a site’s files for its members only, with search and type', async () => {

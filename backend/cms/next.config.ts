@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   serverExternalPackages: ['pg'],
   // The outbox's SQL migrations, applied at startup (src/background/run.ts).
-  outputFileTracingIncludes: { '/*': ['../packages/ops/migrations/**'] },
+  outputFileTracingIncludes: { '/*': ['../../packages/ops/migrations/**'] },
   // The studio's Server Actions keep Next's 1 MB body limit: autosave sends only the changed
   // top-level fields (the largest migrated one is ~150 KB), and uploads go to Payload's own
   // /api/media.
