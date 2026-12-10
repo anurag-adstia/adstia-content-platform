@@ -1,0 +1,9 @@
+# Netlify settings shared by the sites built from this repo (the CMS and the website).
+# Each site's build command, base and publish directory are set in Netlify's UI.
+
+[build.environment]
+  # Netlify's secret scan fails a build when a variable marked secret has a value found in
+  # the code. These three are plain settings, not secrets, and their values (a model name,
+  # 1000, 60000) are the code's own defaults (backend/cms/src/env.ts), so the scan skips them.
+  # Real secrets (PAYLOAD_SECRET, DATABASE_URL, API keys) are still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "AI_MODELS,AI_CONTEXT_CHARS,OUTBOX_POLL_MS"
