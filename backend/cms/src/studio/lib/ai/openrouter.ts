@@ -33,6 +33,11 @@ export interface OpenRouterOptions {
   fetch?: typeof fetch;
   baseUrl?: string;
   timeoutMs?: number;
+  /**
+   * Waits before asking again when the model is busy (rate limited, overloaded) or cannot be
+   * reached: one retry per entry. Free models are often busy for a moment.
+   */
+  retryDelaysMs?: number[];
 }
 
 /** A failure whose message is meant for the editor (the action shows it as it is). */
@@ -42,11 +47,21 @@ export class AiFailure extends Error {
 
 export const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_TIMEOUT_MS = 90_000;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const DEFAULT_RETRY_DELAYS_MS = [3_000, 8_000];
+/** Busy or briefly down: worth asking again after a pause. */
+const RETRYABLE = new Set([408, 429, 502, 503, 504]);
+/** Copying a file word for word: no randomness, so a brief gives the same layout each time. */
+export const EXACT_TEMPERATURE = 0;
+const WRITING_TEMPERATURE = 0.7;
 
 const MESSAGES = {
   key: 'The AI key is not valid. Check OPENROUTER_API_KEY in the CMS settings.',
   credit: 'The AI account is out of credit.',
-  limit: 'The AI limit is reached for now. Try again later, or set a paid model.',
+  limit:
+    'The AI model is busy (rate limited) and did not answer after 3 tries. Try again in a ' +
+    'minute, or set a paid model in AI_MODELS.',
+  busy: 'The AI model is busy and did not answer after 3 tries. Try again in a minute.',
   slow: 'AI took too long to answer. Try again.',
   unreachable: 'AI could not be reached. Try again.',
 };
@@ -307,7 +322,9 @@ export function editPrompt(request: AiPageEditRequest): string {
         KINDS +
         ' ' +
         STRUCTURE
-      : 'New sections cannot be added here: only text changes.',
+      : 'New sections cannot be added here: only text changes. If the instruction asks for a ' +
+        'new section (cards, a table, an accordion, a chart…), change what text you can and ' +
+        'say in "note" that such a section cannot be added here.',
     'Change only what the instruction asks for. Put anything the editor should know in "note"',
     '(empty when there is nothing to say).',
     ...questionLines(request),
@@ -365,6 +382,7 @@ function failureFor(status: number, body: unknown): Error {
   if (code === 401 || code === 403) return new AiFailure(MESSAGES.key);
   if (code === 402) return new AiFailure(MESSAGES.credit);
   if (code === 429) return new AiFailure(MESSAGES.limit);
+  if (RETRYABLE.has(code)) return new AiFailure(MESSAGES.busy);
   const detail = typeof error.message === 'string' ? `: ${error.message}` : '';
   return new Error(`OpenRouter ${code}${detail}`);
 }
@@ -374,50 +392,75 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
   const base = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
+  const retryDelays = options.retryDelaysMs ?? DEFAULT_RETRY_DELAYS_MS;
+  /** The models that answered this provider's requests (OpenRouter names the one it used). */
+  const answeredBy = new Set<string>();
+
+  /** One request; a busy or unreachable model is asked again after a pause. */
   async function call(
     prompt: string,
     name: keyof typeof SCHEMAS,
-    context?: AiContext,
+    context: AiContext | undefined,
+    temperature: number,
   ): Promise<unknown> {
     const knowledge = contextPrompt(context);
-    let response: Response;
-    try {
-      response = await send(`${base}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          authorization: `Bearer ${options.apiKey}`,
-          'content-type': 'application/json',
-          'x-title': 'Adstia Studio',
-        },
-        body: JSON.stringify({
-          model: options.models[0],
-          ...(options.models.length > 1 ? { models: options.models } : {}),
-          messages: [
-            { role: 'system', content: knowledge ? `${SYSTEM}\n\n${knowledge}` : SYSTEM },
-            { role: 'user', content: prompt },
-          ],
-          response_format: {
-            type: 'json_schema',
-            json_schema: { name, strict: true, schema: SCHEMAS[name] },
+    const request = JSON.stringify({
+      model: options.models[0],
+      ...(options.models.length > 1 ? { models: options.models } : {}),
+      messages: [
+        { role: 'system', content: knowledge ? `${SYSTEM}\n\n${knowledge}` : SYSTEM },
+        { role: 'user', content: prompt },
+      ],
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name, strict: true, schema: SCHEMAS[name] },
+      },
+      // Only providers that honour the schema.
+      provider: { require_parameters: true },
+      temperature,
+    });
+    for (let attempt = 0; ; attempt += 1) {
+      const retry = attempt < retryDelays.length;
+      let response: Response;
+      try {
+        response = await send(`${base}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${options.apiKey}`,
+            'content-type': 'application/json',
+            'x-title': 'Adstia Studio',
           },
-          // Only providers that honour the schema.
-          provider: { require_parameters: true },
-          temperature: 0.7,
-        }),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      const timedOut = error instanceof Error && error.name === 'TimeoutError';
-      throw new AiFailure(timedOut ? MESSAGES.slow : MESSAGES.unreachable);
+          body: request,
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        const timedOut = error instanceof Error && error.name === 'TimeoutError';
+        // A model too slow for this request stays too slow: only a failed connection is retried.
+        if (timedOut) throw new AiFailure(MESSAGES.slow);
+        if (retry) {
+          await wait(retryDelays[attempt]!);
+          continue;
+        }
+        throw new AiFailure(MESSAGES.unreachable);
+      }
+      const body: unknown = await response.json().catch(() => undefined);
+      // OpenRouter can also report an upstream error inside a 200.
+      if (!response.ok || (isRecord(body) && isRecord(body.error))) {
+        const error = isRecord(body) && isRecord(body.error) ? body.error : {};
+        const code = typeof error.code === 'number' ? error.code : response.status;
+        if (retry && RETRYABLE.has(code)) {
+          await wait(retryDelays[attempt]!);
+          continue;
+        }
+        throw failureFor(response.status, body);
+      }
+      if (isRecord(body) && typeof body.model === 'string' && body.model) {
+        answeredBy.add(body.model);
+      }
+      const choice = isRecord(body) && Array.isArray(body.choices) ? body.choices[0] : undefined;
+      const message = isRecord(choice) && isRecord(choice.message) ? choice.message : {};
+      return parseAnswer(message.content);
     }
-    const body: unknown = await response.json().catch(() => undefined);
-    // OpenRouter can also report an upstream error inside a 200.
-    if (!response.ok || (isRecord(body) && isRecord(body.error))) {
-      throw failureFor(response.status, body);
-    }
-    const choice = isRecord(body) && Array.isArray(body.choices) ? body.choices[0] : undefined;
-    const message = isRecord(choice) && isRecord(choice.message) ? choice.message : {};
-    return parseAnswer(message.content);
   }
 
   /** One retry when the answer is not JSON of the right shape. */
@@ -426,9 +469,10 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
     name: keyof typeof SCHEMAS,
     read: (answer: unknown) => T | null,
     context?: AiContext,
+    temperature = WRITING_TEMPERATURE,
   ): Promise<T> {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const value = read(await call(prompt, name, context));
+      const value = read(await call(prompt, name, context, temperature));
       if (value !== null) return value;
     }
     throw new Error(`OpenRouter: no usable ${name} answer`);
@@ -436,6 +480,7 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
 
   return {
     sample: false,
+    models: () => [...answeredBy],
 
     planPage(brief, context) {
       return ask(
@@ -527,6 +572,7 @@ export function openRouterProvider(options: OpenRouterOptions): AiProvider {
           };
         },
         context,
+        request.exact ? EXACT_TEMPERATURE : WRITING_TEMPERATURE,
       );
     },
   };

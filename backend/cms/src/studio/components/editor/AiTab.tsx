@@ -58,6 +58,7 @@ interface Proposal {
   note?: string;
   sample: boolean;
   used?: string[];
+  models?: string[];
   texts: Map<string, AiEditText>;
   targets: Map<string, EditTarget>;
   /** Indexes of the changes ticked. */
@@ -76,6 +77,7 @@ type State =
       conversation: AiTurn[];
       sample: boolean;
       used?: string[];
+      models?: string[];
     };
 
 export function AiTab({
@@ -243,6 +245,7 @@ export function AiTab({
         conversation: [...conversation, { from: 'ai', text: questions.join('\n') }],
         sample: result.sample,
         used: result.used,
+        models: result.models,
       });
       return;
     }
@@ -257,6 +260,7 @@ export function AiTab({
         exact: result.data.exact,
         sample: result.sample,
         used: result.used,
+        models: result.models,
         texts: new Map(texts.map((item) => [item.id, item])),
         targets,
         // What is not in the file is left unticked (§5).
@@ -411,6 +415,13 @@ export function AiTab({
           }
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50"
         />
+        {!canAddSections && (
+          <p className="mt-1 text-xs text-slate-500" data-testid="ai-text-only">
+            {section
+              ? 'This chat changes the text of this section only. To add cards, an accordion, a chart or another section, use the AI tab.'
+              : 'Here the AI can change text only: it cannot add new sections (cards, an accordion, a chart…) to this page.'}
+          </p>
+        )}
         {canAttach && (
           <AttachedFile
             file={file}
@@ -494,6 +505,7 @@ export function AiTab({
           questions={state.questions}
           sample={state.sample}
           used={state.used}
+          models={state.models}
           onAnswer={(answer) =>
             void ask(state.instruction, [...state.conversation, { from: 'editor', text: answer }])
           }
@@ -505,6 +517,7 @@ export function AiTab({
         <Review
           proposal={state.proposal}
           sectionPlace={sectionPlace}
+          canAddSections={canAddSections}
           onToggle={(index) => toggle(state.proposal, index)}
           onAll={(on) =>
             setState({
@@ -535,12 +548,14 @@ function Questions({
   questions,
   sample,
   used,
+  models,
   onAnswer,
   onCancel,
 }: {
   questions: string[];
   sample: boolean;
   used?: string[];
+  models?: string[];
   onAnswer: (answer: string) => void;
   onCancel: () => void;
 }) {
@@ -553,7 +568,7 @@ function Questions({
       aria-label="AI questions"
       className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3"
     >
-      <AiUsed used={used} />
+      <AiUsed used={used} models={models} />
       <p className="text-xs font-semibold text-slate-800">
         {questions.length === 1 ? 'The AI has a question' : 'The AI has some questions'}
         {sample ? ' (sample)' : ''}
@@ -806,6 +821,7 @@ function ScopeButton({
 function Review({
   proposal,
   sectionPlace,
+  canAddSections,
   onToggle,
   onAll,
   onApply,
@@ -814,6 +830,7 @@ function Review({
 }: {
   proposal: Proposal;
   sectionPlace: string;
+  canAddSections: boolean;
   onToggle: (index: number) => void;
   onAll: (on: boolean) => void;
   onApply: () => void;
@@ -829,7 +846,7 @@ function Review({
           how the flow works. Check every word before publishing.
         </p>
       )}
-      <AiUsed used={proposal.used} />
+      <AiUsed used={proposal.used} models={proposal.models} />
       {proposal.note && (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-xs text-slate-700">{proposal.note}</p>
       )}
@@ -902,6 +919,7 @@ function Review({
         <p className="text-xs text-slate-500">
           {proposal.dropped} suggestion{proposal.dropped === 1 ? ' was' : 's were'} left out (not
           for a text on this page, or not a change).
+          {!canAddSections && ' New sections, such as cards, cannot be added here.'}
         </p>
       )}
       <div className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white pt-3">

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { mockPlan } from './mock';
 import {
-  AiFailure,
   assistPrompt,
   editPrompt,
   openRouterProvider,
@@ -42,6 +41,7 @@ function client(...answers: Response[]) {
     apiKey: 'sk-test',
     models: ['a/one:free', 'b/two:free'],
     fetch: fetchMock,
+    retryDelaysMs: [0, 0],
   });
   const body = (call = 0) => JSON.parse(String(fetchMock.mock.calls[call]![1]!.body));
   return { provider, fetchMock, body };
@@ -110,8 +110,11 @@ describe('the OpenRouter provider', () => {
   });
 
   it('turns rate limits, bad keys and no credit into messages for the editor', async () => {
-    const limited = client(reply({ error: { code: 429, message: 'Rate limit exceeded' } }, 429));
-    await expect(limited.provider.planPage(BRIEF)).rejects.toThrow(AiFailure);
+    const rateLimited = () => reply({ error: { code: 429, message: 'Rate limit exceeded' } }, 429);
+    const limited = client(rateLimited(), rateLimited(), rateLimited());
+    await expect(limited.provider.planPage(BRIEF)).rejects.toThrow(/busy \(rate limited\)/);
+    // Asked 3 times (2 retries) before giving up.
+    expect(limited.fetchMock).toHaveBeenCalledTimes(3);
 
     const badKey = client(reply({ error: { code: 401, message: 'No auth' } }, 401));
     await expect(badKey.provider.planPage(BRIEF)).rejects.toThrow(/key is not valid/);
@@ -129,10 +132,60 @@ describe('the OpenRouter provider', () => {
 
   it('says so when the network fails', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('fetch failed'));
-    const provider = openRouterProvider({ apiKey: 'k', models: ['m'], fetch: fetchMock });
+    const provider = openRouterProvider({
+      apiKey: 'k',
+      models: ['m'],
+      fetch: fetchMock,
+      retryDelaysMs: [0, 0],
+    });
     await expect(provider.planPage(BRIEF)).rejects.toThrow(/could not be reached/);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     // One model: no fallback list.
     expect(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)).models).toBeUndefined();
+  });
+
+  it('asks again when the model is busy, and names the model that answered', async () => {
+    const busy = reply({ error: { code: 503, message: 'Overloaded' } }, 503);
+    const insideOk = reply({ error: { code: 429, message: 'Upstream rate limit' } }, 200);
+    const answered = new Response(
+      JSON.stringify({
+        model: 'a/one:free',
+        choices: [{ message: { content: JSON.stringify(PLAN_ANSWER) } }],
+      }),
+      { status: 200 },
+    );
+    const { provider, fetchMock } = client(busy, insideOk, answered);
+    await expect(provider.planPage(BRIEF)).resolves.toMatchObject({ name: PLAN_ANSWER.name });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(provider.models()).toEqual(['a/one:free']);
+  });
+
+  it('does not retry a bad key or a timeout', async () => {
+    const badKey = client(reply({ error: { code: 401, message: 'No auth' } }, 401));
+    await expect(badKey.provider.planPage(BRIEF)).rejects.toThrow(/key is not valid/);
+    expect(badKey.fetchMock).toHaveBeenCalledTimes(1);
+
+    const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    const fetchMock = vi.fn<typeof fetch>().mockRejectedValue(timeout);
+    const provider = openRouterProvider({ apiKey: 'k', models: ['m'], fetch: fetchMock });
+    await expect(provider.planPage(BRIEF)).rejects.toThrow(/took too long/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies word for word without randomness, and writes with some', async () => {
+    const request: AiPageEditRequest = {
+      instruction: 'Lay out the file',
+      scope: 'Whole page',
+      page: { name: 'P', type: 'insurance', heading: 'H', description: 'D' },
+      texts: [],
+      canAddSections: true,
+    };
+    const answer = () => reply({ note: '', questions: [], changes: [] });
+    const { provider, body } = client(answer(), answer());
+    await provider.editPage({ ...request, exact: { part: 1, parts: 1, pages: 'page 1' } });
+    await provider.editPage(request);
+    expect(body(0).temperature).toBe(0);
+    expect(body(1).temperature).toBe(0.7);
   });
 
   it('writes the planned sections in order, with the studio’s ids and limits', async () => {
