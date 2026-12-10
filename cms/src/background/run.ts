@@ -43,10 +43,10 @@ const DAY_RETENTION = 14;
 
 /**
  * packages/ops/migrations, from the CMS folder: the working folder in dev, in `payload run`
- * scripts, and in the standalone build (whose server.js runs from its backend/cms copy, with the
+ * scripts, and in the standalone build (whose server.js runs from its cms copy, with the
  * folder traced in by next.config.ts). Next bundles @adstia/ops, so it cannot find it itself.
  */
-export const OPS_MIGRATIONS = path.resolve(process.cwd(), '../../packages/ops/migrations');
+export const OPS_MIGRATIONS = path.resolve(process.cwd(), '../packages/ops/migrations');
 
 /** Applies pending "ops" migrations, one instance at a time. */
 export async function migrateOpsLocked(pool: Pool): Promise<void> {

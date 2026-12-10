@@ -17,7 +17,7 @@ export const createOpsDb = (pool: Pool): OpsDatabase => drizzle(pool, { schema }
 
 /**
  * Folder of the committed SQL migrations (generated with `pnpm db:generate`), found next to this
- * file. Bundlers move this file, so a bundled app (backend/cms) passes the folder to migrateOps.
+ * file. Bundlers move this file, so a bundled app (cms) passes the folder to migrateOps.
  */
 export const OPS_MIGRATIONS_FOLDER = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

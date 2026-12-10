@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain JS PostCSS plugin, loaded by Next from postcss.config.mjs
 import studioScope from '../postcss-studio-scope.js';
 
-const run = (css: string, from = '/repo/backend/cms/src/studio/components/studio.css') =>
+const run = (css: string, from = '/repo/cms/src/studio/components/studio.css') =>
   postcss([studioScope()]).process(css, { from }).css;
 
 describe('postcss-studio-scope', () => {
@@ -34,6 +34,6 @@ describe('postcss-studio-scope', () => {
 
   it('leaves every other stylesheet alone', () => {
     const css = '@layer theme { :root { --x: 1rem } } @layer base { html { margin: 0 } }';
-    expect(run(css, '/repo/backend/cms/src/app/(payload)/custom.scss')).toBe(css);
+    expect(run(css, '/repo/cms/src/app/(payload)/custom.scss')).toBe(css);
   });
 });
