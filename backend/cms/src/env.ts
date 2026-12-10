@@ -25,13 +25,24 @@ export const env = parseEnv(
       PAYLOAD_SECRET: z.string().min(32, 'must be at least 32 characters'),
       CMS_PUBLIC_URL: z.url().default('http://localhost:3001'),
       CORS_ORIGINS: csv,
-      // Shared with the api worker, which runs due scheduled-publish jobs. Unset: only
-      // super-admins can run jobs (scheduled publishing then needs a manual run).
-      JOBS_RUN_SECRET: z
+      // The background work this server runs (src/background): it delivers the outbox to the web
+      // app's revalidate endpoint (design §8.1) and runs due scheduled publishes (§8.2).
+      WEB_REVALIDATE_URL: z.url().default('http://localhost:3000/api/revalidate'),
+      // Shared with the web app: signs revalidate calls. Unset: outbox events stay pending, so
+      // published changes do not reach the site until it is set.
+      REVALIDATE_SECRET: z
         .string()
         .min(32)
         .optional()
         .or(z.literal('').transform(() => undefined)),
+      // How often the outbox is checked when idle.
+      OUTBOX_POLL_MS: z.coerce.number().int().min(100).default(1000),
+      // off: this server runs no background work (e.g. an extra instance that only serves the
+      // admin). At least one instance must keep it on.
+      BACKGROUND_JOBS: z
+        .enum(['on', 'off'])
+        .default('on')
+        .transform((value) => value === 'on'),
       // Shared with the web app: signs studio preview tokens. Unset: no studio preview.
       PREVIEW_SECRET: z
         .string()
@@ -60,13 +71,11 @@ export const env = parseEnv(
       // reliably (tested 2026-12-10). The other free models with structured outputs were too
       // slow (over 90 s), too small, or no longer free, so they are not fallbacks: a busy model
       // is retried instead (openrouter.ts).
-      AI_MODELS: csv.transform((models) =>
-        models.length ? models : ['meta/muse-ember-1.1:free'],
-      ),
+      AI_MODELS: csv.transform((models) => (models.length ? models : ['meta/muse-ember-1.1:free'])),
       // The most characters of site knowledge (guides, examples, documents) sent with one AI
       // request (studio-ai-knowledge.md §4).
       AI_CONTEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
-      // The API's Redis. Files attached in the AI tab are kept there, encrypted, in database 1,
+      // Redis. Files attached in the AI tab are kept there, encrypted, in database 1,
       // for hours only (studio-ai-attachments.md). Unset: no attaching. Never PostgreSQL.
       REDIS_URL: z
         .url()

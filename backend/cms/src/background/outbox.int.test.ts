@@ -1,13 +1,11 @@
 import { Pool } from 'pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_API_TEST_DATABASE_URL } from '../test/global-setup';
-import { MAX_ATTEMPTS, OutboxService, type Revalidator } from './outbox.service';
 
-/** OutboxService against a real Postgres (see src/test/global-setup.ts). */
+import { MAX_ATTEMPTS, OutboxService, type Revalidator } from './outbox';
 
-const pool = new Pool({
-  connectionString: process.env.API_TEST_DATABASE_URL ?? DEFAULT_API_TEST_DATABASE_URL,
-});
+/** OutboxService against the integration test database (test/global-setup.ts). */
+
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 afterAll(() => pool.end());
 
 beforeEach(async () => {

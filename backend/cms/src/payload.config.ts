@@ -119,23 +119,18 @@ export default withStatusBadges(
     blocks,
     editor: lexicalEditor(),
     endpoints: [...studioEndpoints, ...aiFileEndpoints],
-    // Scheduled publish (design §8.2): Payload queues a job per schedule; the api worker calls
-    // GET /api/payload-jobs/run every minute with JOBS_RUN_SECRET to run due jobs. Publishing then
-    // goes through the normal hooks, so the outbox revalidates the site.
+    // Scheduled publish (design §8.2): Payload queues a job per schedule, and this server's
+    // background loop (src/background) runs due jobs every minute. Publishing then goes through
+    // the normal hooks, so the outbox revalidates the site. The REST runner stays super-admin only.
     jobs: {
-      access: {
-        run: ({ req }) =>
-          isSuperAdminUser(req.user) ||
-          (Boolean(env.JOBS_RUN_SECRET) &&
-            req.headers.get('authorization') === `Bearer ${env.JOBS_RUN_SECRET}`),
-      },
+      access: { run: ({ req }) => isSuperAdminUser(req.user) },
       tasks: [],
     },
     // REST only (design decision D8).
     graphQL: { disable: true },
     db: postgresAdapter({
       pool: { connectionString: env.DATABASE_URL },
-      // Payload owns schema "payload"; NestJS owns schema "ops".
+      // Payload owns schema "payload"; the outbox (@adstia/ops) owns schema "ops".
       schemaName: 'payload',
       // Schema changes go through committed migrations only, never dev auto-push.
       push: false,

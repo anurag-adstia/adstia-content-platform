@@ -5,8 +5,8 @@ import pg from 'pg';
  * Integration tests run against their own database (TEST_DATABASE_URL, default
  * adstia_platform_test on the docker-compose Postgres). It is created if missing and its
  * "payload" and "ops" schemas are dropped, so every run starts from the committed migrations.
- * The "ops" schema (owned by backend/api) is migrated here because Payload hooks write outbox
- * rows into it.
+ * The "ops" schema (the outbox) is migrated here because Payload hooks write outbox rows into it
+ * and src/background delivers them.
  */
 export default async function setup() {
   const url = new URL(

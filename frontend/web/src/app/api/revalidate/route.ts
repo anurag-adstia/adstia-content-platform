@@ -7,7 +7,7 @@ import { getEnv } from '@/env';
 import { forgetTag } from '@/lib/memo';
 
 /**
- * Cache revalidation, called by the api worker after content changes (design §8.1). Only
+ * Cache revalidation, called by the CMS's outbox delivery after content changes (design §8.1). Only
  * HMAC-signed requests younger than five minutes are accepted (§10).
  */
 const bodySchema = z.object({

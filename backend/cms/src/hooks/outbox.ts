@@ -14,7 +14,7 @@ import { drizzleFor } from '../lib/db';
 /**
  * Transactional outbox writers (design D7, §8.1). Every hook here inserts its event with the
  * request's open transaction, so an event exists only if the content change committed. The
- * worker (backend/api) delivers events as cache revalidations.
+ * CMS's background loop (src/background) delivers events as cache revalidations.
  *
  * Set `req.context.disableOutbox` to skip events, e.g. in a bulk import that revalidates once.
  */
