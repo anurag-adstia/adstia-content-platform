@@ -38,9 +38,9 @@ Replaces: the single-app setup in `affordableplans-payload` (that repo stays unt
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | **Payload stays the CMS.** It owns content, admin UI, auth, drafts, versions and media.                                                                                                                                                                                                                                        | Rebuilding these would take months and add nothing new.                                                                                                                                                                                               |
 | D2  | **No separate backend service.** _Revised 2026-12-10: was "NestJS sits beside Payload" (`backend/api`); it only ran the outbox worker and scheduled publish, which now run inside the CMS (§4.1), and AI runs in the CMS server (studio-ai.md)._                                                                               | One fewer service to deploy and keep in sync. Postgres locks make it safe to run several CMS instances.                                                                                                                                               |
-| D3  | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo).                                                                                                                                                                                                                              | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own.                                                                                                                    |
+| D3  | **One repo, with `backend/`, `frontend/` and `packages/` folders** (pnpm workspaces + Turborepo). _Revised 2026-12-10: `backend/` is the CMS app itself (was `backend/cms/`, beside the removed `backend/api`)._                                                                                                               | Block schemas and types must be shared. One repo keeps them in sync with no package publishing. Each app still deploys on its own.                                                                                                                    |
 | D4  | **Multi-site through a `site` field on every document,** using Payload's official multi-tenant plugin (`sites` is the tenant collection), not a separate database per site.                                                                                                                                                    | One editor login works across sites, the admin gets a site switcher, and access rules isolate the data.                                                                                                                                               |
-| D5  | **Payload block configs are the source of truth** (`backend/cms/src/blocks`). `packages/blocks` holds the Payload-free shared parts: slugs, nesting tiers and select values. Types come from `payload generate:types` into `packages/types`.                                                                                   | Blocks use Payload-only features (block references, rich text with embedded blocks, conditional fields, short table names) that a Zod schema can't express. _Revised in phase 1; the AI output schema is derived from the Payload fields in phase 6._ |
+| D5  | **Payload block configs are the source of truth** (`backend/src/blocks`). `packages/blocks` holds the Payload-free shared parts: slugs, nesting tiers and select values. Types come from `payload generate:types` into `packages/types`.                                                                                       | Blocks use Payload-only features (block references, rich text with embedded blocks, conditional fields, short table names) that a Zod schema can't express. _Revised in phase 1; the AI output schema is derived from the Payload fields in phase 6._ |
 | D6  | **The page editor is a separate app, `frontend/studio`** (Storyblok-like visual editor), on top of Payload's API. _Revised 2026-12-06; was a custom view inside Payload's admin._ _Revised again 2026-12-06: the studio moves into Payload's admin as full-screen custom views; see [studio-in-admin.md](studio-in-admin.md)._ | Editors get a Storyblok-like workflow (click a block in the live preview to edit it) that Payload's admin layout can't give. Payload still owns content, auth, drafts, versions and access. See [studio.md](studio.md).                               |
 | D7  | **Publishing uses an outbox.** A Payload hook writes an event in the same database transaction, and the CMS's background loop delivers it.                                                                                                                                                                                     | Revalidation gets retries. A publish never ends up half-done.                                                                                                                                                                                         |
 | D8  | **REST + OpenAPI, no GraphQL.**                                                                                                                                                                                                                                                                                                | One API style. Typed clients are generated for the frontend.                                                                                                                                                                                          |
@@ -91,9 +91,9 @@ flowchart TB
 
 ```
 adstia-content-platform/
-├─ backend/
-│  └─ cms/            Payload 3 hosted in Next.js: admin, studio, content REST API,
-│                     background loop (src/background: outbox delivery, scheduled publish)
+├─ backend/          the CMS: Payload 3 hosted in Next.js (package @adstia/cms): admin, studio,
+│                     content REST API, background loop (src/background: outbox delivery,
+│                     scheduled publish)
 ├─ frontend/
 │  └─ web/            Next.js 16: all public sites, chosen by domain
 ├─ packages/
@@ -111,11 +111,11 @@ adstia-content-platform/
 
 Allowed import directions. A lint rule (`eslint-plugin-boundaries`) enforces them:
 
-| From          | May import                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `frontend/*`  | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only)                                                                     |
-| `backend/cms` | `packages/blocks`, `packages/ui` (for the preview and builder thumbnails), `packages/types`, `packages/sdk` (revalidate client), `packages/ops` (the outbox) |
-| `packages/*`  | other `packages/*` only, never an app                                                                                                                        |
+| From         | May import                                                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frontend/*` | `packages/ui`, `packages/sdk`, `packages/types`, `packages/blocks` (types/registry only)                                                                     |
+| `backend`    | `packages/blocks`, `packages/ui` (for the preview and builder thumbnails), `packages/types`, `packages/sdk` (revalidate client), `packages/ops` (the outbox) |
+| `packages/*` | other `packages/*` only, never an app                                                                                                                        |
 
 `frontend/` never imports anything from `backend/`, and the reverse is also forbidden.
 
@@ -123,12 +123,12 @@ Allowed import directions. A lint rule (`eslint-plugin-boundaries`) enforces the
 
 ## 4. What each app does
 
-### 4.1 `backend/cms`: Payload
+### 4.1 `backend`: Payload
 
 - Collections, globals, access control, hooks (§5).
 - The admin UI with custom views: the **Page Builder** (§7) and **AI Generate** (a form that calls `api`).
 - Content REST API at `/api/*`. The frontend calls it through the sdk.
-- Media uploads to S3 through `@payloadcms/storage-s3` when `S3_BUCKET` is set; to `backend/cms/media` in local dev.
+- Media uploads to S3 through `@payloadcms/storage-s3` when `S3_BUCKET` is set; to `backend/media` in local dev.
 - Authentication for editors (Payload auth).
 - Database migrations for schema `payload`, and for schema `ops` (the outbox, `packages/ops`), which the server also applies at startup.
 - **Background loop** (`src/background`, started from `src/instrumentation.ts` when the server starts; never during `next build`). _Added 2026-12-10; this was the `backend/api` worker._
@@ -209,15 +209,15 @@ Payload globals are single documents, so they can't be per site. `SiteNavigation
 
 ## 6. Block system
 
-_Revised in phase 1 (see D5)._ Each block is a Payload `Block` config in `backend/cms/src/blocks`, registered once on the Payload config (`config.blocks`) and used by slug from `blocks` fields (`blockReferences`) and from rich text (`BlocksFeature`). Registering once keeps the admin fast and lets blocks nest.
+_Revised in phase 1 (see D5)._ Each block is a Payload `Block` config in `backend/src/blocks`, registered once on the Payload config (`config.blocks`) and used by slug from `blocks` fields (`blockReferences`) and from rich text (`BlocksFeature`). Registering once keeps the admin fast and lets blocks nest.
 
-| Where                           | What                                                                                                                          |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `backend/cms/src/blocks`        | Payload block configs (fields, labels, admin UI, short `dbName`s for Postgres' 63-character identifier limit)                 |
-| `packages/blocks`               | Slugs, where each block may be used, rich-text nesting tiers, select option values. No Payload runtime, safe for the frontend |
-| `packages/types`                | Generated types for every block and collection (`pnpm --filter @adstia/cms generate:types`)                                   |
-| `packages/ui` + `frontend/web`  | Block components typed with the generated types, mapped by slug in `<BlockRenderer>` (phase 2)                                |
-| `backend/cms/src/studio/lib/ai` | JSON schema for structured LLM output and validation of what the LLM returns, derived from the Payload fields                 |
+| Where                          | What                                                                                                                          |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `backend/src/blocks`           | Payload block configs (fields, labels, admin UI, short `dbName`s for Postgres' 63-character identifier limit)                 |
+| `packages/blocks`              | Slugs, where each block may be used, rich-text nesting tiers, select option values. No Payload runtime, safe for the frontend |
+| `packages/types`               | Generated types for every block and collection (`pnpm --filter @adstia/cms generate:types`)                                   |
+| `packages/ui` + `frontend/web` | Block components typed with the generated types, mapped by slug in `<BlockRenderer>` (phase 2)                                |
+| `backend/src/studio/lib/ai`    | JSON schema for structured LLM output and validation of what the LLM returns, derived from the Payload fields                 |
 
 Rich text can embed blocks, but Lexical can't handle cycles, so rich-text editors come in three tiers (FULL ⊃ MID ⊃ LEAF; see `packages/blocks/src/slugs.ts`). A unit test keeps blocks that embed blocks out of the LEAF tier.
 
@@ -343,7 +343,7 @@ sequenceDiagram
 | `web` → `cms` | Read-only API key | Published content; drafts only in draft mode |
 | CMS → `web` | HMAC signature + timestamp (5-minute window) | Revalidate only |
 
-Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin` (content, site settings, redirects, deletes), `editor` (create, edit, publish if the workflow allows; no deletes), `reviewer` (read; approve/reject from phase 5). Only super-admins manage users in phase 1. The first account created becomes a super-admin. The multi-tenant plugin limits members to their own sites; on top of that, update and delete rules always filter on the stored document's site, never on incoming data. Access functions live in `backend/cms/src/access/`, with unit tests, and integration tests cover them against Postgres.
+Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin` (content, site settings, redirects, deletes), `editor` (create, edit, publish if the workflow allows; no deletes), `reviewer` (read; approve/reject from phase 5). Only super-admins manage users in phase 1. The first account created becomes a super-admin. The multi-tenant plugin limits members to their own sites; on top of that, update and delete rules always filter on the stored document's site, never on incoming data. Access functions live in `backend/src/access/`, with unit tests, and integration tests cover them against Postgres.
 
 ---
 
@@ -352,7 +352,7 @@ Roles: `super-admin` (all sites, sites, users, API keys). Per site: `site-admin`
 The live site reads its content from **Storyblok** (drafts included); the legacy Payload database was never filled. So Storyblok is the source.
 
 1. Create site `affordableplans` with domain `affordableplans.net` (`pnpm --filter @adstia/cms seed`).
-2. `backend/cms/src/legacy/` (`pnpm --filter @adstia/cms migrate:legacy <command>`):
+2. `backend/src/legacy/` (`pnpm --filter @adstia/cms migrate:legacy <command>`):
    - `extract` downloads every story (draft and published) and the asset list into `.migration/snapshot.json`. Needs `STORYBLOK_CONTENT_TOKEN` (read-only content token).
    - `dry-run` transforms the snapshot, writes nothing, and writes `.migration/report.md` (errors, warnings, never-published stories).
    - `load` writes the snapshot into the site through Payload's Local API, in passes: media → folders (one per parent path) → a stub per story → full content (the published version, or the draft if never published) → site settings (`siteNavigation`, `site-schema`) → the live site's redirects (`redirects.json`, taken from its `next.config.ts`, plus `/home → /`). It refuses a non-local database without `--allow-remote-database`.
@@ -360,7 +360,7 @@ The live site reads its content from **Storyblok** (drafts included); the legacy
    - Re-runnable: every document keeps `legacyId` (`storyblok:<uuid>`, `storyblok-asset:<id>`, `storyblok-folder:<path>`) and is updated, never duplicated. Redirects someone changed in the CMS are kept.
    - Storyblok's created/published/updated times are kept. The load runs with the outbox off and ends with one `site.changed` event.
    - Storyblok has no users to migrate: editors are invited in the new admin.
-3. **Parity check** (`pnpm --filter @adstia/web parity --old=<live> --new=<staging> --paths-file=../../backend/cms/src/legacy/redirects.json`): crawls the union of both sitemaps plus the old redirects, and compares per URL: status and redirect target (301 = 308), `<title>`, every named meta tag, canonical, JSON-LD, and the normalized `<main>` HTML (after resolving React's streamed Suspense segments, as a browser does). It also compares sitemap membership, robots.txt rules and `--extra` files. Report: `.parity/report.md`; exit code 1 on any unexplained difference.
+3. **Parity check** (`pnpm --filter @adstia/web parity --old=<live> --new=<staging> --paths-file=../../backend/src/legacy/redirects.json`): crawls the union of both sitemaps plus the old redirects, and compares per URL: status and redirect target (301 = 308), `<title>`, every named meta tag, canonical, JSON-LD, and the normalized `<main>` HTML (after resolving React's streamed Suspense segments, as a browser does). It also compares sitemap membership, robots.txt rules and `--extra` files. Report: `.parity/report.md`; exit code 1 on any unexplained difference.
    - Known differences are listed in `scripts/parity.ts`: `ACCEPTED` (a field on matching pages) and `REWRITES` (a known string in the old page, replaced before comparing, so everything else is still compared). Each has a reason that the report prints. Current ones: legacy bugs the new site fixes (og:url, relative and redirected links, settings stories rendered as pages, the sitemap's 100-story cap, the `/home` duplicate) and content drift between the live pages and Storyblok, which the migration follows.
    - The web app must run with `TZ=UTC`: dates are formatted on the server, as on the old host.
 4. Cutover: freeze edits in Storyblok → `extract` → `load` → parity check on staging → switch DNS → keep the old app for 2 weeks for rollback.
@@ -372,7 +372,7 @@ The live site reads its content from **Storyblok** (drafts included); the legacy
 | Unit           | Runs as                                                                              | Scales on                  |
 | -------------- | ------------------------------------------------------------------------------------ | -------------------------- |
 | `frontend/web` | Vercel (or Node container behind CDN)                                                | Traffic, mostly CDN-cached |
-| `backend/cms`  | Always-on Node container (Next.js standalone), 1+ replicas; runs the background loop | Editor count (small)       |
+| `backend`      | Always-on Node container (Next.js standalone), 1+ replicas; runs the background loop | Editor count (small)       |
 
 | Postgres | Managed (RDS / Neon) | — |
 | Redis (optional) | Managed (ElastiCache / Upstash) | — |
@@ -405,17 +405,17 @@ The live site reads its content from **Storyblok** (drafts included); the legacy
 
 Each phase is one or more PRs and ends in something that works.
 
-| Phase                         | Delivers                                                                                                                                                                                                                                                             | Done when                                                                                                    |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **0. Foundations**            | Monorepo scaffold, docker-compose, `packages/config`, CI, empty apps that boot                                                                                                                                                                                       | `pnpm dev` starts cms, api, worker and web locally; CI green                                                 |
-| **1. Content core**           | `sites`, `users` with site access, `folders`, `pages`, `media`, `authors`, `redirects`; block system with the existing blocks ported                                                                                                                                 | Editors can create a page in a folder on a chosen site in Payload's default editor                           |
-| **2. Public rendering**       | `web` with host → site, path → page, all ported block components, SEO, sitemap, tracking                                                                                                                                                                             | A page created in phase 1 renders on `affordableplans.localhost`                                             |
-| **3. Publish pipeline**       | Outbox, worker, revalidation, scheduled publish                                                                                                                                                                                                                      | A publish shows on web in < 5s; a killed worker catches up when restarted                                    |
-| **4. Migration + parity**     | Legacy migration script, parity crawler                                                                                                                                                                                                                              | 100% parity on all affordableplans.net URLs on staging                                                       |
-| **5. Studio (visual editor)** | In `backend/cms` at `/admin/studio` (first built as `frontend/studio`; see [studio-in-admin.md](studio-in-admin.md)): live preview with click-to-edit, fields from the Payload schema, block tree, rich text, autosave, publish, history ([studio.md](studio.md) §8) | An editor changes a page in the preview and publishes it without opening Payload admin; parity still 127/127 |
-| **6. AI generation**          | `api` AI endpoints, worker job, admin AI view, cost tracking                                                                                                                                                                                                         | AI produces a valid draft from a brief; invalid output never reaches Payload                                 |
-| **7. Cutover**                | Production deploy, DNS switch, old app read-only                                                                                                                                                                                                                     | affordableplans.net served by the new platform                                                               |
-| **8. Second site**            | Onboard the next Adstia site                                                                                                                                                                                                                                         | A new site goes live with config + content only, no code fork                                                |
+| Phase                         | Delivers                                                                                                                                                                                                                                                         | Done when                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **0. Foundations**            | Monorepo scaffold, docker-compose, `packages/config`, CI, empty apps that boot                                                                                                                                                                                   | `pnpm dev` starts cms, api, worker and web locally; CI green                                                 |
+| **1. Content core**           | `sites`, `users` with site access, `folders`, `pages`, `media`, `authors`, `redirects`; block system with the existing blocks ported                                                                                                                             | Editors can create a page in a folder on a chosen site in Payload's default editor                           |
+| **2. Public rendering**       | `web` with host → site, path → page, all ported block components, SEO, sitemap, tracking                                                                                                                                                                         | A page created in phase 1 renders on `affordableplans.localhost`                                             |
+| **3. Publish pipeline**       | Outbox, worker, revalidation, scheduled publish                                                                                                                                                                                                                  | A publish shows on web in < 5s; a killed worker catches up when restarted                                    |
+| **4. Migration + parity**     | Legacy migration script, parity crawler                                                                                                                                                                                                                          | 100% parity on all affordableplans.net URLs on staging                                                       |
+| **5. Studio (visual editor)** | In `backend` at `/admin/studio` (first built as `frontend/studio`; see [studio-in-admin.md](studio-in-admin.md)): live preview with click-to-edit, fields from the Payload schema, block tree, rich text, autosave, publish, history ([studio.md](studio.md) §8) | An editor changes a page in the preview and publishes it without opening Payload admin; parity still 127/127 |
+| **6. AI generation**          | `api` AI endpoints, worker job, admin AI view, cost tracking                                                                                                                                                                                                     | AI produces a valid draft from a brief; invalid output never reaches Payload                                 |
+| **7. Cutover**                | Production deploy, DNS switch, old app read-only                                                                                                                                                                                                                 | affordableplans.net served by the new platform                                                               |
+| **8. Second site**            | Onboard the next Adstia site                                                                                                                                                                                                                                     | A new site goes live with config + content only, no code fork                                                |
 
 Forms/quizzes (`forms` collection replacing the 8 hard-coded quiz routes) fit after phase 5, or before cutover if the quiz pages must move at the same time.
 

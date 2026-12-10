@@ -3,7 +3,7 @@ dist
 .next
 .turbo
 coverage
-backend/cms/src/migrations
+backend/src/migrations
 packages/ops/migrations
-backend/cms/src/app/(payload)/admin/importMap.js
+backend/src/app/(payload)/admin/importMap.js
 packages/types/src/payload-types.ts

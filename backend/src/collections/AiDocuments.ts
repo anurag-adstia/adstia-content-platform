@@ -46,7 +46,7 @@ export const AiDocuments: CollectionConfig = {
     defaultColumns: ['title', 'status', 'pages', 'updatedAt'],
   },
   access: { read: siteMember, ...siteAdminAccess },
-  // Stored like media: S3 when configured, else backend/cms/ai-documents.
+  // Stored like media: S3 when configured, else backend/ai-documents.
   upload: { mimeTypes: [...DOCUMENT_TYPES] },
   hooks: { beforeChange: [readText] },
   fields: [

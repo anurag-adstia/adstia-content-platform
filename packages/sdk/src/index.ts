@@ -69,7 +69,7 @@ export type {
   SitemapEntry,
 } from './content.js';
 
-/** Client for backend/cms (Payload REST API). The only way frontend code reads content. */
+/** Client for backend (Payload REST API). The only way frontend code reads content. */
 export function createCmsClient(options: ClientOptions) {
   const request = createHttp(options);
   return {

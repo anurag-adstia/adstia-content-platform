@@ -1,9 +1,9 @@
 import type { Activity, Page } from '@adstia/types';
 
 /**
- * Shapes the studio (inside backend/cms) shows: the dashboard's counts, activity entries, a
+ * Shapes the studio (inside backend) shows: the dashboard's counts, activity entries, a
  * page's live row and the fields Payload refuses. The studio reads them in the CMS's own
- * process (backend/cms/src/studio/lib/local.ts); they live here with the studio's other types.
+ * process (backend/src/studio/lib/local.ts); they live here with the studio's other types.
  */
 
 /** The site dashboard's counts. */

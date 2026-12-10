@@ -20,7 +20,7 @@ the decisions below.
   overwrites one draft version rather than adding one per keystroke.
 - Saving the largest page takes about 100 ms.
 - Media files that look duplicated locally are the dev and parity databases sharing one
-  `backend/cms/media` folder, not something production does.
+  `backend/media` folder, not something production does.
 
 ## Results
 
