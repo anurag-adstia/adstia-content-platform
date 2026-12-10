@@ -7,14 +7,16 @@
  *                                                         come back
  *
  * Options, as plain words (`payload run` drops arguments starting with --): only=<page id>,
+ * all (every version, not only the latest ones: needed before Phase 4b drops the old fields),
  * allow-remote-database (writing refuses a database not on this machine without it).
  *
  * It writes through the database adapter, not Payload's update: an update would stamp every
  * page as saved now (legal pages and articles show that date), run the publish hooks, and
  * publish any unpublished draft. Each page's main document, its latest version and its latest
  * published version get a body, each from its own content, with their dates as they were.
- * Older versions keep none: restoring one brings back the template page. Pages with a body
- * already are skipped, so it can run again. Undo empties those same documents the same way.
+ * With `all`, every older version gets one too. Documents with a body already are left as they
+ * are, so it can run again. Undo empties the main document and latest versions the same way
+ * (never with `all`: it would empty versions saved with sections).
  */
 import config from '@payload-config';
 import { getPayload, type Payload, type PayloadRequest, type TypeWithVersion } from 'payload';
@@ -29,6 +31,7 @@ const verb = undo
   ? { now: 'empty', past: 'Emptied', would: 'Would empty' }
   : { now: 'move', past: 'Moved', would: 'Would move' };
 const only = args.find((arg) => arg.startsWith('only='))?.slice('only='.length);
+const all = args.includes('all');
 
 type Data = Record<string, unknown>;
 
@@ -40,8 +43,23 @@ const targetDatabase = () => {
   };
 };
 
-/** The versions to give a body: the latest, and the latest published when that is another. */
+/**
+ * The versions to give a body: the latest, and the latest published when that is another; with
+ * `all`, every version.
+ */
 async function versionsToMove(payload: Payload, id: number | string, req: Partial<PayloadRequest>) {
+  if (all) {
+    return (
+      await payload.db.findVersions<Data>({
+        collection: 'pages',
+        limit: 0,
+        pagination: false,
+        sort: 'createdAt',
+        req,
+        where: { parent: { equals: id } },
+      })
+    ).docs as TypeWithVersion<Data>[];
+  }
   const find = async (status?: 'published') =>
     (
       await payload.db.findVersions<Data>({
@@ -72,6 +90,7 @@ async function run() {
       `Refusing to write to ${database.label}: add allow-remote-database to write to a database that is not on this machine.`,
     );
   }
+  if (undo && all) throw new Error('undo cannot be used with all: see the comment at the top.');
   const payload = await getPayload({ config });
   const { docs: pages } = await payload.db.find<Data>({
     collection: 'pages',
@@ -85,40 +104,46 @@ async function run() {
   const byTemplate = new Map<string, number>();
   for (const page of pages) {
     const id = page.id as number;
-    const update = change(page);
-    if (!update) {
-      counts.skipped += 1;
-      const why = undo ? 'no body' : 'has a body, or unknown template';
-      console.log(`skip  ${id} ${String(page.path)} (${String(page.template)}: ${why})`);
-      continue;
-    }
     const template = String(page.template);
-    byTemplate.set(template, (byTemplate.get(template) ?? 0) + 1);
-    counts.moved += 1;
-    if (!write) {
-      console.log(`${verb.now} ${id} ${String(page.path)} (${template})`);
-      continue;
-    }
+    const update = change(page);
 
-    const transactionID = (await payload.db.beginTransaction()) ?? undefined;
+    // Reading first, in the transaction a write uses, so the report and the write agree.
+    const transactionID = write ? ((await payload.db.beginTransaction()) ?? undefined) : undefined;
     const req = { transactionID } as Partial<PayloadRequest>;
     try {
+      const versions = (await versionsToMove(payload, id, req))
+        .map((version) => ({ version, versionUpdate: change(version.version) }))
+        .filter((item) => item.versionUpdate);
+      if (!update && !versions.length) {
+        if (transactionID) await payload.db.rollbackTransaction(transactionID);
+        counts.skipped += 1;
+        const why = undo ? 'no body' : 'has a body, or unknown template';
+        console.log(`skip  ${id} ${String(page.path)} (${template}: ${why})`);
+        continue;
+      }
+      byTemplate.set(template, (byTemplate.get(template) ?? 0) + 1);
+      counts.moved += 1;
+      counts.versions += versions.length;
+      const what = `${update ? 'page' : 'page has a body'}, ${versions.length} versions`;
+      if (!write) {
+        console.log(`${verb.now} ${id} ${String(page.path)} (${template}: ${what})`);
+        continue;
+      }
+
       // updatedAt is passed back as it was, so the adapter keeps it.
-      await payload.db.updateOne({ collection: 'pages', id, data: { ...page, ...update }, req });
-      const versions = await versionsToMove(payload, id, req);
-      for (const version of versions) {
-        const versionUpdate = change(version.version);
-        if (!versionUpdate) continue;
+      if (update) {
+        await payload.db.updateOne({ collection: 'pages', id, data: { ...page, ...update }, req });
+      }
+      for (const { version, versionUpdate } of versions) {
         await payload.db.updateVersion({
           collection: 'pages',
           id: version.id,
           versionData: { ...version, version: { ...version.version, ...versionUpdate } },
           req,
         });
-        counts.versions += 1;
       }
       if (transactionID) await payload.db.commitTransaction(transactionID);
-      console.log(`done  ${id} ${String(page.path)} (${template}, ${versions.length} versions)`);
+      console.log(`done  ${id} ${String(page.path)} (${template}: ${what})`);
     } catch (error) {
       if (transactionID) await payload.db.rollbackTransaction(transactionID);
       throw error;
@@ -127,7 +152,7 @@ async function run() {
 
   console.log(
     `\n${write ? verb.past : verb.would} ${counts.moved} pages (${[...byTemplate].map(([t, n]) => `${t} ${n}`).join(', ')})` +
-      `${write ? `, ${counts.versions} versions` : ''}; skipped ${counts.skipped}. Database: ${database.label}.`,
+      `, ${counts.versions} versions; skipped ${counts.skipped}. Database: ${database.label}.`,
   );
   if (!write) console.log(`Nothing written. Add write to ${verb.now} them.`);
 }
