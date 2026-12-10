@@ -1,6 +1,6 @@
 /**
- * The `ops` schema (the outbox). backend/cms inserts outbox rows inside its content
- * transactions and delivers them from its background loop (backend/cms/src/background). Database access is in `@adstia/ops/db`.
+ * The `ops` schema (the outbox). cms inserts outbox rows inside its content
+ * transactions and delivers them from its background loop (cms/src/background). Database access is in `@adstia/ops/db`.
  */
 export {
   OUTBOX_EVENT_TYPES,

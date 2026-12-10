@@ -2,7 +2,7 @@
 
 Status: **draft for review**. Decided with the product owner on 2026-12-06:
 
-- The studio stops being a separate app (`frontend/studio`). It moves into Payload's admin in `backend/cms`, so editing has one place, one login and one less app to deploy. This revises decision D6 again ([design.md](design.md)); the editor itself ([studio.md](studio.md), [studio-admin.md](studio-admin.md)) does not change.
+- The studio stops being a separate app (`frontend/studio`). It moves into Payload's admin in `cms`, so editing has one place, one login and one less app to deploy. This revises decision D6 again ([design.md](design.md)); the editor itself ([studio.md](studio.md), [studio-admin.md](studio-admin.md)) does not change.
 - **Everything moves:** the sites list, the site dashboard, the content list (folders, filters, bulk actions) and the visual editor. Payload's own collection lists stay as they are for everything else.
 - **Opening a page goes to the visual editor.** Payload's form stays one click away ("Edit as form").
 - **Studio screens are full screen:** the studio's own top bar and rails, no Payload sidebar, and a link back to the rest of the admin.
@@ -35,7 +35,7 @@ Everything inside the studio screens stays exactly as built in A1–A4 and miles
 
 ## 3. Opening a page goes to the studio
 
-A redirect in the CMS's Next proxy (`backend/cms/src/proxy.ts`, rules in `src/studio/lib/entry.ts`): `GET /admin/collections/pages/:id` goes to `/admin/studio/pages/:id`, which finds the page's site and goes on to the editor. It does **not** redirect:
+A redirect in the CMS's Next proxy (`cms/src/proxy.ts`, rules in `src/studio/lib/entry.ts`): `GET /admin/collections/pages/:id` goes to `/admin/studio/pages/:id`, which finds the page's site and goes on to the editor. It does **not** redirect:
 
 - `?form` (the "Edit as form" link in the editor's top bar, which saves first);
 - any sub-view (`/versions`, `/api`, `/preview`), `/admin/collections/pages/create`, lists and other collections;
@@ -64,7 +64,7 @@ The studio is styled with Tailwind 4; Payload's admin has its own global styles 
 
 - **Preview:** the web app allows framing by the studio's origin (`STUDIO_ORIGIN`); this becomes the CMS's public address. The preview tokens are already signed with `PREVIEW_SECRET`, which the CMS has. The studio's `WEB_URL` setting (where the preview loads pages from) moves to the CMS's environment as `STUDIO_WEB_URL`.
 - **Lexical:** the CMS already uses Lexical 0.50 through Payload. The studio's rich text uses the same copy, which removes the risk of two Lexical copies on one page.
-- **Code layout:** `backend/cms/src/studio/` holds the moved code (`views/`, `components/`, `lib/`, `actions/`). Its unit tests move to `backend/cms/test/studio/` and run with the CMS's tests; the rich-text round-trip script moves with them.
+- **Code layout:** `cms/src/studio/` holds the moved code (`views/`, `components/`, `lib/`, `actions/`). Its unit tests move to `cms/test/studio/` and run with the CMS's tests; the rich-text round-trip script moves with them.
 - **Removed:** `frontend/studio` (and its port 3002), its login, session and proxy code, its place in the workspace and the boundary check (10 workspaces become 9).
 - **Docs:** design.md D6, studio.md and studio-admin.md point here for where the studio lives; their editor designs stay valid.
 
@@ -94,7 +94,7 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 
 ## 10. Progress
 
-**Step 1 done** (2026-12-06): `/admin/studio` (the sites list) runs inside Payload's admin, full screen, from `backend/cms/src/studio/` (copied from `frontend/studio`; step 2 moves the rest with `git mv` and replaces the copies).
+**Step 1 done** (2026-12-06): `/admin/studio` (the sites list) runs inside Payload's admin, full screen, from `cms/src/studio/` (copied from `frontend/studio`; step 2 moves the rest with `git mv` and replaces the copies).
 
 - **Signed out:** `/admin/studio` goes to `/admin/login?redirect=%2Fadmin%2Fstudio` and back after sign-in. Sign out uses Payload's `/admin/logout`. Unit tests cover the redirect and the editor's client; an integration test checks every studio view is under `/studio` and in the import map.
 - **Styles, as built:** Payload bundles every admin component's CSS into one stylesheet for all admin pages, so the studio's CSS is loaded on Payload's pages too. That is why it must be scoped. A PostCSS plugin (`@adstia/config/postcss-studio-scope`, unit-tested), applied to `src/studio/**/*.css` only:
@@ -111,11 +111,11 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 **Step 2 done** (2026-12-06): every studio screen runs inside Payload's admin, and `frontend/studio` is gone.
 
 - **Moved with `git mv`:**
-  - `components/` and `lib/` into `backend/cms/src/studio/`, replacing step 1's copies;
+  - `components/` and `lib/` into `cms/src/studio/`, replacing step 1's copies;
   - the Server Actions (`actions.ts`, `content-actions.ts`, `editor-actions.ts`);
   - the app routes, which became the views `DashboardPage`, `ContentPage`, `EditorPage` and `PageAddress`;
   - the site layout, which became `SiteFrame`;
-  - the tests, into `backend/cms/test/studio/` (163 unit tests run with the CMS's).
+  - the tests, into `cms/test/studio/` (163 unit tests run with the CMS's).
 - **Removed:** the login page, `studio_session` and the token refresh proxy. The rich-text round trip is now `pnpm --filter @adstia/cms rich-text:roundtrip`.
 - **Views** are registered under `/studio`. The content list uses `/studio/sites/:slug/content/:folder*` with `exact` (Payload's matcher is path-to-regexp 6). Views read the address from `params.segments` (`lib/route.ts`).
 - **Titles:** Payload gives a custom view one fixed title and Next streams it in after the page renders. `DocumentTitle` puts the studio's title back ("Car Insurance · Editor · Adstia Studio").
@@ -157,5 +157,5 @@ Each step is a commit on `refactor/studio-into-payload-admin`, checked in the br
 **Step 5 done** (2026-12-07): docs and run instructions.
 
 - **README:** the studio's address and how to open it. The first-run script now also writes a shared `PREVIEW_SECRET` into the cms and web env files.
-- **Env examples:** `backend/cms/.env.example` gains `PREVIEW_SECRET` (it was missing, so a fresh setup had no preview). `frontend/web/.env.example` loses a duplicate `PREVIEW_SECRET`.
+- **Env examples:** `cms/.env.example` gains `PREVIEW_SECRET` (it was missing, so a fresh setup had no preview). `frontend/web/.env.example` loses a duplicate `PREVIEW_SECRET`.
 - **CI** is unchanged: the studio's unit and integration tests run with the CMS's in `pnpm turbo run lint typecheck test build`. The rich-text round trip needs a running CMS with content, so it stays a manual command.

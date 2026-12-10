@@ -184,7 +184,7 @@ export default withStatusBadges(
           },
         },
       }),
-      // Media goes to S3 when a bucket is configured; otherwise to backend/cms/media (local dev).
+      // Media goes to S3 when a bucket is configured; otherwise to cms/media (local dev).
       s3Storage({
         enabled: Boolean(env.S3_BUCKET),
         collections: { media: true, 'ai-documents': true },
@@ -204,7 +204,7 @@ export default withStatusBadges(
     typescript: {
       // Shared with the frontend through @adstia/types. The `declare module 'payload'`
       // augmentation lives in src/payload-generated.d.ts so the frontend doesn't need payload.
-      outputFile: path.resolve(dirname, '../../../packages/types/src/payload-types.ts'),
+      outputFile: path.resolve(dirname, '../../packages/types/src/payload-types.ts'),
       declare: false,
     },
     telemetry: false,
