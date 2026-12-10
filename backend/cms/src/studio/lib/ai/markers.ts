@@ -85,7 +85,10 @@ const columnOf = (header: string[], pattern: RegExp, fallback: number) => {
 };
 
 /** Title and text pairs from what the model gave, in the order of preference. */
-function pairsOf(content: Content): { intro: string[]; pairs: { title: string; text: string; icon: string }[] } {
+function pairsOf(content: Content): {
+  intro: string[];
+  pairs: { title: string; text: string; icon: string }[];
+} {
   const paragraphs = content.paragraphs ?? [];
   if (content.cards?.length) return { intro: paragraphs, pairs: content.cards };
   if (content.accordion?.length) {
@@ -128,8 +131,7 @@ function barsOf(content: Content): AiSectionContent['barChart'] | null {
   const table = content.table;
   if (!table || table.header.length < 2 || !table.rows.length) return null;
   const value = table.header.findIndex(
-    (_, column) =>
-      column > 0 && table.rows.every((row) => barNumber(row[column] ?? '') !== null),
+    (_, column) => column > 0 && table.rows.every((row) => barNumber(row[column] ?? '') !== null),
   );
   if (value < 0) return null;
   return {

@@ -119,14 +119,14 @@ Steps 2 and 5 add migrations.
 
 ## 9. Decisions (user, 2026-12-09)
 
-| Question                       | Decision                                                                       |
-| ------------------------------ | ------------------------------------------------------------------------------ |
-| How a page gets its topic      | Page field, else nearest folder's guide (§3.2)                                 |
-| Where the model is called      | CMS server for now; move to `backend/api` only if usage needs queues or limits |
-| Default models                 | The three free structured-output models (§6)                                   |
-| Scanned PDFs                   | Not supported in this work ("No text found")                                   |
-| Context budget                 | 60,000 characters, configurable                                                |
-| Who edits guides and documents | Site-admin and above                                                           |
+| Question                       | Decision                                          |
+| ------------------------------ | ------------------------------------------------- |
+| How a page gets its topic      | Page field, else nearest folder's guide (§3.2)    |
+| Where the model is called      | CMS server (`backend/api` was removed 2026-12-10) |
+| Default models                 | The three free structured-output models (§6)      |
+| Scanned PDFs                   | Not supported in this work ("No text found")      |
+| Context budget                 | 60,000 characters, configurable                   |
+| Who edits guides and documents | Site-admin and above                              |
 
 ## 10. Not in this work
 

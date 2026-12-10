@@ -27,8 +27,6 @@ jobs:
     env:
       # CMS integration tests (backend/cms/src/**/*.int.test.ts)
       TEST_DATABASE_URL: postgres://adstia:adstia@127.0.0.1:5432/adstia_platform_test
-      # API integration tests (backend/api/src/**/*.int.test.ts)
-      API_TEST_DATABASE_URL: postgres://adstia:adstia@127.0.0.1:5432/adstia_api_test
       # Build-time placeholders only; nothing connects to them during build or unit tests.
       DATABASE_URL: postgres://ci:ci@127.0.0.1:5432/ci
       PAYLOAD_SECRET: ci-placeholder-secret-at-least-32-chars
