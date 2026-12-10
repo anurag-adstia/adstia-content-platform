@@ -81,7 +81,7 @@ export const env = parseEnv(
         .url()
         .optional()
         .or(z.literal('').transform(() => undefined)),
-      // Media storage. Unset in local dev: files go to cms/media.
+      // Media storage. Unset in local dev: files go to backend/media.
       S3_BUCKET: optional,
       S3_REGION: z.string().default('us-east-1'),
       S3_ENDPOINT: optional,

@@ -1,6 +1,6 @@
 import type { StudioField, StudioSchema } from '@adstia/sdk';
 
-/** A small schema with the shapes of the real one (cms Pages and blocks). */
+/** A small schema with the shapes of the real one (backend Pages and blocks). */
 const richText = (name: string, blocks: string[]): StudioField => ({
   type: 'richText',
   name,
