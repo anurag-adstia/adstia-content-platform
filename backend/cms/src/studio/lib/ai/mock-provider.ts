@@ -12,6 +12,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function mockProvider(delayMs = DEFAULT_DELAY_MS): AiProvider {
   return {
     sample: true,
+    models: () => [],
     async planPage(brief) {
       await wait(delayMs);
       return mockPlan(brief);

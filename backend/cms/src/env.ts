@@ -55,16 +55,13 @@ export const env = parseEnv(
       // The AI backend (docs/architecture/studio-ai-knowledge.md §6). Unset: the studio's AI
       // answers with samples (the mock). Server-only: never sent to the browser.
       OPENROUTER_API_KEY: optional,
-      // Models to ask, in order (OpenRouter falls back down the list). Default: free models
-      // that support structured outputs.
+      // Models to ask, in order (OpenRouter falls back down the list), e.g. a paid one such as
+      // "anthropic/claude-sonnet-5.5". Default: the one free model that lays out a whole brief
+      // reliably (tested 2026-12-10). The other free models with structured outputs were too
+      // slow (over 90 s), too small, or no longer free, so they are not fallbacks: a busy model
+      // is retried instead (openrouter.ts).
       AI_MODELS: csv.transform((models) =>
-        models.length
-          ? models
-          : [
-              'meta/muse-ember-1.1:free',
-              'particle-ai/particle-1:free',
-              'nvidia/nemotron-3.5-super-vl:free',
-            ],
+        models.length ? models : ['meta/muse-ember-1.1:free'],
       ),
       // The most characters of site knowledge (guides, examples, documents) sent with one AI
       // request (studio-ai-knowledge.md §4).
