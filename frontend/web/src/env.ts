@@ -16,7 +16,7 @@ export const getEnv = () =>
   parseEnv(
     'web',
     z.object({
-      /** backend root, reachable from this server. */
+      /** cms root, reachable from this server. */
       CMS_URL: z.url().default('http://localhost:3001'),
       /**
        * Safety net: seconds a cached CMS read lives even if no revalidation arrives. Publishes

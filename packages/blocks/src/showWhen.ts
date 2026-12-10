@@ -1,6 +1,6 @@
 /**
  * When a field is shown, as data instead of a function, so every editor can apply it: Payload's
- * admin (through `showWhen()` in backend) and the studio, which only gets JSON.
+ * admin (through `showWhen()` in cms) and the studio, which only gets JSON.
  *
  * A rule reads one value, from the whole document (`from: 'document'`, the default) or from the
  * field's siblings (`from: 'siblings'`), and tests it. `any` and `all` combine rules, `not` inverts one.

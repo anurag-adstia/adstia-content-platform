@@ -12,20 +12,20 @@ The reference is Storyblok's editor as the team uses it today. We copy the workf
 
 ## 1. What editors can do (scope of the first milestone)
 
-| Storyblok today                                                 | Studio                                                                                                                                             |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page preview with the fields panel beside it                    | Same: the page as it renders on the site, with the panel on the right                                                                              |
-| Hover a block in the preview: outline and its name              | Same                                                                                                                                               |
-| Click a block in the preview: its fields open in the panel      | Same, including blocks nested in other blocks and blocks embedded in rich text                                                                     |
-| Breadcrumb into nested blocks (Page › Carrier wrapper › Card 2) | Same; the breadcrumb also selects the block in the preview                                                                                         |
-| Add a block between two blocks, from a picker                   | Same, with "+" in the preview and in the structure tree; the picker lists only the blocks that field allows                                        |
-| Reorder, duplicate, delete blocks                               | Same: drag in the tree, or move up/down, duplicate and delete from the block's menu (keyboard accessible)                                          |
-| Changes appear in the preview                                   | After each autosave (§5): under 1.5 s from typing to preview                                                                                       |
-| Save draft / publish / unpublish / schedule                     | Same, using Payload's drafts, versions and scheduled publish                                                                                       |
-| Device sizes                                                    | Desktop, tablet, mobile                                                                                                                            |
-| History                                                         | Version list with restore (diff view later)                                                                                                        |
-| Someone else is editing the page                                | The page is locked to one editor at a time (Payload document locking), with "X is editing" and take-over                                           |
-| Edit the block schema in the browser                            | **Not included.** Block schemas stay in code (`backend/src/blocks`), reviewed like any code. This was agreed earlier for the page-builder roadmap. |
+| Storyblok today                                                 | Studio                                                                                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page preview with the fields panel beside it                    | Same: the page as it renders on the site, with the panel on the right                                                                          |
+| Hover a block in the preview: outline and its name              | Same                                                                                                                                           |
+| Click a block in the preview: its fields open in the panel      | Same, including blocks nested in other blocks and blocks embedded in rich text                                                                 |
+| Breadcrumb into nested blocks (Page › Carrier wrapper › Card 2) | Same; the breadcrumb also selects the block in the preview                                                                                     |
+| Add a block between two blocks, from a picker                   | Same, with "+" in the preview and in the structure tree; the picker lists only the blocks that field allows                                    |
+| Reorder, duplicate, delete blocks                               | Same: drag in the tree, or move up/down, duplicate and delete from the block's menu (keyboard accessible)                                      |
+| Changes appear in the preview                                   | After each autosave (§5): under 1.5 s from typing to preview                                                                                   |
+| Save draft / publish / unpublish / schedule                     | Same, using Payload's drafts, versions and scheduled publish                                                                                   |
+| Device sizes                                                    | Desktop, tablet, mobile                                                                                                                        |
+| History                                                         | Version list with restore (diff view later)                                                                                                    |
+| Someone else is editing the page                                | The page is locked to one editor at a time (Payload document locking), with "X is editing" and take-over                                       |
+| Edit the block schema in the browser                            | **Not included.** Block schemas stay in code (`cms/src/blocks`), reviewed like any code. This was agreed earlier for the page-builder roadmap. |
 
 Out of the first milestone, planned next: content list, site dashboard, sites list (§10), shared sections and templates, block thumbnails, AI drafts (phase 6).
 
@@ -60,7 +60,7 @@ Out of the first milestone, planned next: content list, site dashboard, sites li
 ## 3. Architecture
 
 ```
- browser                         studio server (Next.js)            backend (Payload)
+ browser                         studio server (Next.js)            cms (Payload)
  ┌──────────────────────┐  HTTP  ┌────────────────────────┐  REST   ┌───────────────────────┐
  │ studio UI (React)    │──────▶│ /api/* route handlers  │───────▶│ /api/pages, /api/media │
  │  form state, tree    │       │  (backend-for-frontend)│  JWT    │ /api/studio/schema     │
@@ -81,11 +81,11 @@ Out of the first milestone, planned next: content list, site dashboard, sites li
 
 ### 3.2 The schema the forms are built from
 
-The studio renders forms from the real Payload field configs, so a block added in `backend/src/blocks` appears in the studio with no studio change.
+The studio renders forms from the real Payload field configs, so a block added in `cms/src/blocks` appears in the studio with no studio change.
 
 - New CMS endpoint **`GET /api/studio/schema`** (authenticated) returns the page collection's fields and every block, as JSON: name, type, label, description, required, options, min/max, `hasMany`, allowed blocks per blocks field, `relationTo`, relationship `filterOptions` when they are plain queries, and admin layout (row, collapsible, tabs, width).
 - Payload configs contain functions that JSON cannot carry. Today they are:
-  - **Show/hide conditions** (`admin.condition`). Every condition is written as `showWhen(rule)` (`backend/src/lib/showWhen.ts`), which builds the Payload condition from a declarative `ShowRule` (`packages/blocks`: `{ field, from?: 'document' | 'siblings', in | notIn | truthy }` or `{ any: [...] }`) and records the rule, so the schema carries it and the studio evaluates the same rule with the same code (`evaluateShowRule`).
+  - **Show/hide conditions** (`admin.condition`). Every condition is written as `showWhen(rule)` (`cms/src/lib/showWhen.ts`), which builds the Payload condition from a declarative `ShowRule` (`packages/blocks`: `{ field, from?: 'document' | 'siblings', in | notIn | truthy }` or `{ any: [...] }`) and records the rule, so the schema carries it and the studio evaluates the same rule with the same code (`evaluateShowRule`).
   - **Relationship filters.** The multi-tenant plugin wraps `filterOptions` in a function. Fields declare their query with `studioFilter(query)`, which keeps a plain copy in `custom.studio.filterOptions`; fields the plugin scopes to the site are marked `sameSite`.
   - **System fields** (`site`, `_status`) are not sent as form fields: the studio sets the site from the page and publishes through its own buttons.
   - **Validation functions.** The studio checks required, min/max and patterns as you type. Everything else is checked by Payload on save, and its errors (`errors[].path`) are shown on the matching field.
@@ -151,10 +151,10 @@ If that latency proves too slow in real use, the fallback is a server preview ro
 ## 6. Repo and boundaries
 
 - New app **`frontend/studio`** (Next.js, TypeScript, port 3002), deployed on its own (e.g. `studio.<company domain>`).
-- It reads and writes content only through `packages/sdk` (design D10), extended with authenticated calls, and never imports `backend`. The boundary check enforces this.
+- It reads and writes content only through `packages/sdk` (design D10), extended with authenticated calls, and never imports `cms`. The boundary check enforces this.
 - Shared types come from `packages/types`, and block slugs and tiers from `packages/blocks`.
 - Changes in other apps:
-  - `backend`: the schema and preview-token endpoints, declarative conditions, and the contract test.
+  - `cms`: the schema and preview-token endpoints, declarative conditions, and the contract test.
   - `frontend/web`: the token preview, markers and the bridge script, all only in a preview.
 - New env vars: `STUDIO_ORIGIN` (cms CORS, web postMessage check), `PREVIEW_SECRET` (cms and web), `CMS_URL` and `WEB_URL` (studio). All are validated at start-up like the others.
 

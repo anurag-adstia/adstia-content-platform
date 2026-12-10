@@ -16,11 +16,11 @@ package-lock.json
 yarn.lock
 
 # Local media uploads (S3 in deployed environments)
-backend/media/
-backend/ai-documents/
+cms/media/
+cms/ai-documents/
 
 # Legacy migration snapshots and reports (content copies, not code)
-backend/.migration/
+cms/.migration/
 # Parity check output
 frontend/web/.parity/
 # Studio checks against the parity stack

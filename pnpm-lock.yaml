@@ -192,7 +192,7 @@ importers:
         specifier: ^2.11.13
         version: 2.11.13
 
-  backend:
+  cms:
     dependencies:
       '@adstia/blocks':
         specifier: workspace:*

@@ -110,7 +110,7 @@ Each phase is its own branch, and the site looks the same after each.
 
 ## 6. Phase 3: moving the pages (built 2026-12-09)
 
-- **Script:** `pnpm --filter @adstia/cms pages:to-body` (`backend/src/pageBody/`).
+- **Script:** `pnpm --filter @adstia/cms pages:to-body` (`cms/src/pageBody/`).
   - With no word it reports what would move. `write` moves the pages. `undo write` empties the bodies again, so the template pages come back.
   - `only=<page id>` limits it to one page. A database not on this machine needs `allow-remote-database`.
   - The options are plain words because `payload run` drops arguments starting with `--`.

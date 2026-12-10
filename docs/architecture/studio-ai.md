@@ -21,7 +21,7 @@ backend will plug into, with a mock behind it so every flow can be clicked throu
 
 ## 3. Shared base (step 0)
 
-- **Switch.** `STUDIO_AI` (`on` | `off`, default `off`) in `backend/src/env.ts`. Off: no AI
+- **Switch.** `STUDIO_AI` (`on` | `off`, default `off`) in `cms/src/env.ts`. Off: no AI
   UI is rendered and every AI server action refuses.
 - **Interface.** `studio/lib/ai/types.ts` defines `AiProvider`. Each operation takes plain,
   serialisable input and returns **content**, never Payload field data:
