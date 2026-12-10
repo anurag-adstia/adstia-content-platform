@@ -87,6 +87,16 @@ describe.each(['insurance', 'carrier'] as const)('an AI draft for a %s page', (t
       'quickFacts',
       'simpleTable',
     ]);
+
+    // Cards look like cards on the site: a layout and a colour are set.
+    const cards = blocks
+      .flatMap((block) =>
+        block.blockType === 'contentSection'
+          ? ((block.content?.root.children ?? []) as { fields?: Record<string, unknown> }[])
+          : [],
+      )
+      .find((node) => node.fields?.blockType === 'illustratedCard');
+    expect(cards?.fields).toMatchObject({ cardLayout: 'grid', cardColor: 'medium' });
   });
 
   it('writes rich text exactly as Lexical stores it', () => {

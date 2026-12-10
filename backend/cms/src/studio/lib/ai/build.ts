@@ -173,6 +173,11 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
     block.items = richTextOf([bulletList(section.quickFacts.items)]);
   }
   if (kind === 'cards' && section.cards) {
+    // Without a layout and colour the site draws the cards as plain text (no grid, padding or
+    // background): start them as a grid of grey cards ("light" is white, invisible on a white
+    // page). The editor can change both.
+    block.cardLayout ??= 'grid';
+    block.cardColor ??= 'medium';
     // Icons are images picked in Assets: the cards start without them.
     block.illustratedCardItem = section.cards.map((card) => ({
       id: newId(),

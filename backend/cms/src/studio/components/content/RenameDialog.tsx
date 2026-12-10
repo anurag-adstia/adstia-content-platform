@@ -131,10 +131,10 @@ export function RenameDialog({
         Update the slug from the name
       </label>
       {newPath && (
-        <p className="break-all text-sm text-slate-600">
-          <span className="font-mono">{source.path}</span> →{' '}
-          <span className="font-mono font-semibold text-slate-900">{newPath}</span>
-        </p>
+        <div className="space-y-0.5 font-mono text-sm text-slate-600 [overflow-wrap:anywhere]">
+          <p>{source.path}</p>
+          <p className="font-semibold text-slate-900">→ {newPath}</p>
+        </div>
       )}
       {moves && (isFolder || live) && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
