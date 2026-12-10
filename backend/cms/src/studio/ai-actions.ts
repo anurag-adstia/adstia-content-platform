@@ -8,6 +8,7 @@ import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fil
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
 import type { Attachment } from '@/studio/lib/ai/attachments';
 import { attachments } from '@/studio/lib/ai/attachments-server';
+import { followMarkers, markedHeadings } from '@/studio/lib/ai/markers';
 import {
   checkExact,
   EXACT_MAX_PARTS,
@@ -229,6 +230,7 @@ async function exactFromFile(
             ok: true,
             data: { changes: [], dropped: 0, questions: tidy.questions },
             sample: provider.sample,
+            models: provider.models(),
             used: [`Attached file: ${file.name}`],
           };
         }
@@ -247,11 +249,15 @@ async function exactFromFile(
   } catch (error) {
     return failed(error);
   }
-  const check = checkExact(changes, parts.map((part) => part.text).join('\n\n'));
+  const fileText = parts.map((part) => part.text).join('\n\n');
+  // The brief's [CARDS], [ACCORDION] and [GRAPH] are kept even where the model did not.
+  const followed = followMarkers(changes, markedHeadings(fileText));
+  notes.push(...followed.notes);
+  const check = checkExact(followed.changes, fileText);
   return {
     ok: true,
     data: {
-      changes: changes.map((change, index) =>
+      changes: followed.changes.map((change, index) =>
         check.missing[index]!.length ? { ...change, notInFile: check.missing[index] } : change,
       ),
       dropped,
@@ -265,6 +271,7 @@ async function exactFromFile(
       },
     },
     sample: provider.sample,
+    models: provider.models(),
     used: [`Attached file: ${file.name}`],
   };
 }
@@ -293,6 +300,7 @@ export async function planPageWithAi(
       ok: true,
       data: await provider.planPage(checked.value, context),
       sample: provider.sample,
+      models: provider.models(),
       ...usedOf(context),
     };
   } catch (error) {
@@ -350,6 +358,7 @@ export async function createPageWithAi(input: {
         ok: true,
         data: { id: result.doc.id, skipped: built.skipped },
         sample: provider.sample,
+        models: provider.models(),
       };
     }
     const fieldMessage = result.fieldErrors[0]?.message;
@@ -388,6 +397,7 @@ export async function assistTextWithAi(
         options: tidyOptions(answer?.options, checked.value.text, checked.value.field.multiline),
       },
       sample: provider.sample,
+      models: provider.models(),
       ...usedOf(context),
     };
   } catch (error) {
@@ -413,19 +423,28 @@ export async function editPageWithAi(
   if (!checked.ok) return checked;
   const query = `${checked.value.instruction} ${checked.value.page.name} ${checked.value.page.heading}`;
   let context = await docContext(cms, doc, true, query);
+  let fileText: string | null = null;
   if (attachment) {
     const attached = await attachedContext(cms, doc, attachment, query, context);
     if (!attached.ok) return attached;
     if (fileMode === 'exact') return exactFromFile(checked.value, attached.file);
     context = attached.context;
+    fileText = attached.file.chunks.map((chunk) => chunk.text).join('\n\n');
   }
   const provider = aiProvider();
   try {
     const answer = await provider.editPage(checked.value, context);
+    const tidy = tidyEdit(answer, checked.value);
+    // With a file used as facts, its markers still say how a part is shown.
+    const followed = fileText ? followMarkers(tidy.changes, markedHeadings(fileText), false) : null;
+    const note = [tidy.note, ...(followed?.notes ?? [])].filter(Boolean).join(' ');
     return {
       ok: true,
-      data: tidyEdit(answer, checked.value),
+      data: followed
+        ? { ...tidy, changes: followed.changes, ...(note ? { note } : {}) }
+        : tidy,
       sample: provider.sample,
+      models: provider.models(),
       ...usedOf(context),
     };
   } catch (error) {
@@ -523,6 +542,7 @@ export async function fillTemplateWithAi(input: {
       ok: true,
       data: { id: result.id, rewritten: filled.rewritten, total: texts.length },
       sample: provider.sample,
+      models: provider.models(),
       ...usedOf(context),
     };
   } catch {

@@ -127,6 +127,7 @@ export function AiPageDialog({
   const [guide, setGuide] = useState<number | null>(folderTopic(initial.folder));
   const [guidePicked, setGuidePicked] = useState(false);
   const [used, setUsed] = useState<string[] | undefined>(undefined);
+  const [models, setModels] = useState<string[] | undefined>(undefined);
   // Start from: a template whose text AI rewrites (§5), or null for a plan of sections. It
   // follows the topic's template until one is picked here.
   const offered = startersFor(starters, template);
@@ -181,6 +182,7 @@ export function AiPageDialog({
     setPlan(result.data);
     setSample(result.sample);
     setUsed(result.used);
+    setModels(result.models);
     setEdited(false);
     setStep('plan');
   };
@@ -510,7 +512,7 @@ export function AiPageDialog({
       }
     >
       {sample && <SampleNote />}
-      <AiUsed used={used} />
+      <AiUsed used={used} models={models} />
       {plan && (
         <fieldset disabled={writing} className="space-y-4">
           <FormField label="Page name" help="The address is made from the name.">

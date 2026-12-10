@@ -46,6 +46,7 @@ type State =
       options: string[];
       sample: boolean;
       used?: string[];
+      models?: string[];
     }
   | { kind: 'error'; action: AiAssistAction; tone?: AiTone; message: string };
 
@@ -151,6 +152,7 @@ export function AssistPanel({
             options: result.data.options,
             sample: result.sample,
             used: result.used,
+            models: result.models,
           }
         : { kind: 'error', action, tone, message: result.message },
     );
@@ -286,7 +288,7 @@ export function AssistPanel({
             </p>
           )}
           <div className="mb-2">
-            <AiUsed used={state.used} />
+            <AiUsed used={state.used} models={state.models} />
           </div>
           {state.options.length === 0 ? (
             <p className="mb-2 text-xs text-slate-600">

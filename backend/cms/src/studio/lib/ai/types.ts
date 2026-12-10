@@ -275,6 +275,8 @@ export interface AiContext {
 export interface AiProvider {
   /** Whether answers are samples (the mock): the UI labels them. */
   readonly sample: boolean;
+  /** The models that answered so far (none for the samples). */
+  models(): string[];
   planPage(brief: AiPageBrief, context?: AiContext): Promise<AiPagePlan>;
   writePage(brief: AiPageBrief, plan: AiPagePlan, context?: AiContext): Promise<AiPageContent>;
   assistText(request: AiAssistRequest, context?: AiContext): Promise<AiAssistAnswer>;
@@ -284,7 +286,15 @@ export interface AiProvider {
 
 /** What an AI server action returns to the browser; `used` names the knowledge sent with it. */
 export type AiResult<T> =
-  { ok: true; data: T; sample: boolean; used?: string[] } | { ok: false; message: string };
+  | {
+      ok: true;
+      data: T;
+      sample: boolean;
+      used?: string[];
+      /** The models that answered (AI_MODELS); shown under the answer. */
+      models?: string[];
+    }
+  | { ok: false; message: string };
 
 /** SEO lengths the plan review counts against (studio fields use the same advice). */
 export const META_TITLE_MAX = 60;
