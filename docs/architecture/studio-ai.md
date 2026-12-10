@@ -30,7 +30,7 @@ backend will plug into, with a mock behind it so every flow can be clicked throu
   - later: `assistText` (§5) and `editPage` (§6).
 - **One swap point.** `studio/lib/ai/provider.ts` returns the provider. Today: the mock
   (`mock.ts`, about 1 s delay, deterministic sample text built from the brief). Later: a client
-  for the AI backend (likely `backend/api`, where design.md puts AI generation). The UI does not
+  for the AI backend (the CMS server; `backend/api` was removed 2026-12-10). The UI does not
   change.
 - **Server actions only.** The browser calls `studio/ai-actions.ts`; those check the switch and
   the editor's session first. A real backend's keys therefore never reach the browser.

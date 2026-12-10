@@ -440,9 +440,7 @@ export async function editPageWithAi(
     const note = [tidy.note, ...(followed?.notes ?? [])].filter(Boolean).join(' ');
     return {
       ok: true,
-      data: followed
-        ? { ...tidy, changes: followed.changes, ...(note ? { note } : {}) }
-        : tidy,
+      data: followed ? { ...tidy, changes: followed.changes, ...(note ? { note } : {}) } : tidy,
       sample: provider.sample,
       models: provider.models(),
       ...usedOf(context),

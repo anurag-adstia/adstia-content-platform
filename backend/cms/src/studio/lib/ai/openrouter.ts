@@ -251,7 +251,7 @@ function exactPrompt(request: AiPageEditRequest, exact: NonNullable<AiPageEditRe
     `Page: ${JSON.stringify(request.page)}`,
     `Lay out the text of the attached file below (${exact.pages}, part ${exact.part} of ` +
       `${exact.parts}) on the page as new article sections, word for word.`,
-    'This is a copying task, not a writing task: the page gets the file\'s own words, not new copy.',
+    "This is a copying task, not a writing task: the page gets the file's own words, not new copy.",
     'Copy every heading, sentence, list item and table cell exactly as the file has it. Do not',
     'reword, shorten, summarise, merge, correct, translate or add anything: no disclaimers, no',
     "introductions, no calls to action. Keep the file's order and include all of its text, except",

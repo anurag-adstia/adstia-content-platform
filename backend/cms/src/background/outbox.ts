@@ -29,9 +29,9 @@ const toEvent = (row: Row): OutboxEvent => ({
 
 /**
  * Delivers the transactional outbox (design §8.1). One batch = one database transaction:
- * claim due rows with FOR UPDATE SKIP LOCKED (so several workers never deliver the same row),
+ * claim due rows with FOR UPDATE SKIP LOCKED (so several CMS instances never deliver the same row),
  * send one revalidate call with the merged tags, then mark the rows processed, or schedule a
- * retry with exponential backoff. Rows survive a crash: a killed worker resumes where it was.
+ * retry with exponential backoff. Rows survive a crash: a restarted server resumes where it left off.
  */
 export class OutboxService {
   constructor(

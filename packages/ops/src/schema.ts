@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { bigserial, index, integer, jsonb, pgSchema, text, timestamp } from 'drizzle-orm/pg-core';
 
-/** Postgres schema owned by backend/api (design §5.3). Payload never touches it except outbox inserts. */
+/** Postgres schema for the outbox (design §5.3). Payload's tables live in schema "payload"; the CMS
+ * writes outbox rows in content transactions and its background loop delivers them. */
 export const ops = pgSchema('ops');
 
 /**

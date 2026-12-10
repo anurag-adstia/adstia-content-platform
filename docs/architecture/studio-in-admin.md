@@ -7,7 +7,7 @@ Status: **draft for review**. Decided with the product owner on 2026-12-06:
 - **Opening a page goes to the visual editor.** Payload's form stays one click away ("Edit as form").
 - **Studio screens are full screen:** the studio's own top bar and rails, no Payload sidebar, and a link back to the rest of the admin.
 
-`backend/api` and `frontend/web` are not affected, except for one environment variable on the web app (§6).
+`frontend/web` is not affected, except for one environment variable on the web app (§6).
 
 ---
 

@@ -16,6 +16,8 @@
     "migrate": "cross-env NODE_OPTIONS=--no-deprecation payload migrate",
     "migrate:create": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:create",
     "migrate:status": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:status",
+    "migrate:ops": "cross-env NODE_OPTIONS=\"--no-deprecation --conditions=react-server\" payload run src/background/migrate.ts",
+    "outbox:retry": "cross-env NODE_OPTIONS=\"--no-deprecation --conditions=react-server\" payload run src/background/retry.ts",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed.ts",
     "seed:demo": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed-demo.ts",
     "migrate:legacy": "cross-env NODE_OPTIONS=--no-deprecation payload run src/legacy/run.ts",

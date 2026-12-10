@@ -41,11 +41,3 @@ export const next = tseslint.config(...react, {
     ...nextPlugin.configs['core-web-vitals'].rules,
   },
 });
-
-/** NestJS: decorators make some classes look empty or unused. */
-export const nest = tseslint.config(...base, {
-  rules: {
-    '@typescript-eslint/no-extraneous-class': 'off',
-    '@typescript-eslint/consistent-type-imports': 'off',
-  },
-});

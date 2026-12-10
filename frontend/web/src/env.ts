@@ -35,7 +35,7 @@ export const getEnv = () =>
       CDN_CACHE_SECONDS: z.coerce.number().int().min(0).default(10),
       /** Seconds after that a CDN may serve the page while it fetches a fresh one. */
       CDN_STALE_SECONDS: z.coerce.number().int().min(0).default(20),
-      /** Shared with the api worker: verifies signed POST /api/revalidate calls. */
+      /** Shared with the CMS (which delivers the outbox): verifies signed POST /api/revalidate calls. */
       REVALIDATE_SECRET: z
         .string()
         .min(32)
