@@ -1,13 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { mockPlan } from './mock';
-import {
-  assistPrompt,
-  editPrompt,
-  openRouterProvider,
-  parseAnswer,
-  SCHEMAS,
-} from './openrouter';
+import { assistPrompt, editPrompt, openRouterProvider, parseAnswer, SCHEMAS } from './openrouter';
 import type { AiPageBrief, AiPageEditRequest } from './types';
 
 const BRIEF: AiPageBrief = {

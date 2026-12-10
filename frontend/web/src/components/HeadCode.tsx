@@ -50,9 +50,8 @@ export function HeadCode({
   /** False in the studio preview: third-party scripts stay out of the editor. */
   includeCode: boolean;
 }) {
-  const metas = (metaTags ?? []).filter(
-    (tag): tag is Required<{ [K in keyof MetaTag]: string }> =>
-      Boolean(tag.attribute && tag.key && tag.content),
+  const metas = (metaTags ?? []).filter((tag): tag is Required<{ [K in keyof MetaTag]: string }> =>
+    Boolean(tag.attribute && tag.key && tag.content),
   );
   const elements = includeCode ? parseHeadCode(customCode).elements : [];
   return (

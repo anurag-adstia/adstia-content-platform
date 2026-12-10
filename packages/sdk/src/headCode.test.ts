@@ -13,20 +13,27 @@ describe('parseHeadCode', () => {
     );
     expect(refused).toEqual([]);
     expect(elements).toEqual([
-      { tag: 'meta', attributes: { name: 'facebook-domain-verification', content: 'abc' }, content: '' },
+      {
+        tag: 'meta',
+        attributes: { name: 'facebook-domain-verification', content: 'abc' },
+        content: '',
+      },
       { tag: 'script', attributes: { async: '', src: 'https://w.example/x.js' }, content: '' },
       { tag: 'script', attributes: {}, content: 'window.a = "<div>";' },
-      { tag: 'link', attributes: { rel: 'preconnect', href: 'https://w.example', crossorigin: '' }, content: '' },
+      {
+        tag: 'link',
+        attributes: { rel: 'preconnect', href: 'https://w.example', crossorigin: '' },
+        content: '',
+      },
       { tag: 'style', attributes: {}, content: '.x{color:red}' },
       { tag: 'noscript', attributes: {}, content: '<img src="p.gif">' },
     ]);
   });
 
   it('lists other tags and loose text', () => {
-    expect(parseHeadCode('<div>x</div><div></div> hello <meta name="a" content="b">').refused).toEqual([
-      '<div>',
-      'text "hello"',
-    ]);
+    expect(
+      parseHeadCode('<div>x</div><div></div> hello <meta name="a" content="b">').refused,
+    ).toEqual(['<div>', 'text "hello"']);
   });
 
   it('treats empty code as nothing', () => {

@@ -178,7 +178,9 @@ describe('followMarkers', () => {
     );
     expect(changes[0]).toMatchObject({ section: { kind: 'text' } });
     expect(notes.join(' ')).toMatch(/could not be rearranged: “Where to buy” \(cards\)/);
-    expect(notes.join(' ')).toMatch(/not laid out as a section of its own: .*“What gap insurance covers”/);
+    expect(notes.join(' ')).toMatch(
+      /not laid out as a section of its own: .*“What gap insurance covers”/,
+    );
   });
 
   it('changes nothing when the file has no markers', () => {

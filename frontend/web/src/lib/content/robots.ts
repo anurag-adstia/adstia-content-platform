@@ -38,7 +38,5 @@ const HAS_SITEMAP = /^\s*sitemap\s*:/im;
 export function robotsTxt(custom: string | null | undefined, origin: string): string {
   const text = (custom ?? '').replace(/\r\n?/g, '\n').trim();
   if (!text) return defaultRobotsTxt(origin);
-  return HAS_SITEMAP.test(text)
-    ? `${text}\n`
-    : `${text}\n\nSitemap: ${origin}/sitemap.xml\n`;
+  return HAS_SITEMAP.test(text) ? `${text}\n` : `${text}\n\nSitemap: ${origin}/sitemap.xml\n`;
 }
