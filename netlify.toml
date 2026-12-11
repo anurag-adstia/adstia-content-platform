@@ -7,3 +7,11 @@
   # 1000, 60000) are the code's own defaults (backend/cms/src/env.ts), so the scan skips them.
   # Real secrets (PAYLOAD_SECRET, DATABASE_URL, API keys) are still scanned.
   SECRETS_SCAN_OMIT_KEYS = "AI_MODELS,AI_CONTEXT_CHARS,OUTBOX_POLL_MS"
+
+# PDF.js's worker and data files for the website's File block (frontend/web/scripts/copy-pdfjs.ts).
+# The folder is named after the PDF.js version, so a file never changes: browsers keep it a year.
+# (Netlify serves static files itself and does not apply next.config.ts headers to them.)
+[[headers]]
+  for = "/pdfjs/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
