@@ -9,7 +9,7 @@ import type {
   ContentStatus,
   PageRow,
 } from '@adstia/sdk';
-import Link from 'next/link';
+import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 

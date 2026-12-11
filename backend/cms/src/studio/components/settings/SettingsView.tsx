@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 

@@ -6,6 +6,14 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   if (process.env.NEXT_PHASE === 'phase-production-build') return;
+  // off: skip loading Payload at boot, so a cold start does not pay for the background loop.
+  if (process.env.BACKGROUND_JOBS === 'off') return;
+  if (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    console.warn(
+      '[background] serverless host: background work stops between requests. ' +
+        'Run it on an always-on instance and set BACKGROUND_JOBS=off here.',
+    );
+  }
   const { startBackground } = await import('./background/start');
   await startBackground();
 }

@@ -5,6 +5,7 @@ import { siteRecordUpdate, superAdminField, superAdminOnly } from '../access/rol
 import { ADMIN_GROUPS } from './groups';
 import { liveEvents, siteOfSelf } from '../hooks/outbox';
 import { createStarterPageTypes } from '../hooks/pageType';
+import { dropSiteList } from '../lib/siteList';
 
 /** Domains, name or status changed: refresh host lookups and everything of the site. */
 const siteEvents = liveEvents('site.changed', siteOfSelf);
@@ -42,8 +43,8 @@ export const Sites: CollectionConfig = {
     delete: superAdminOnly,
   },
   hooks: {
-    afterChange: [siteEvents.afterChange, createStarterPageTypes],
-    afterDelete: [siteEvents.afterDelete],
+    afterChange: [siteEvents.afterChange, createStarterPageTypes, dropSiteList],
+    afterDelete: [siteEvents.afterDelete, dropSiteList],
     beforeValidate: [
       async ({ data, originalDoc, req }) => {
         const domains: string[] = (data?.domains ?? [])

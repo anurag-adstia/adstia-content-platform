@@ -45,7 +45,7 @@ export async function ContentPage(props: AdminViewServerProps) {
   const view = viewOf(searchParamsOf(props));
   const favorites = favoritesOf(user).pages;
   const query = contentParams(view, folderPath, favorites);
-  const [list, filters, types, folders, singles, starters] = await Promise.all([
+  const [list, filters, types, folders, singles, starters, knowledge] = await Promise.all([
     cms.content(site.id, query),
     cms.contentFilters(site.id),
     sitePageTypes(cms, site.id),
@@ -70,11 +70,11 @@ export async function ContentPage(props: AdminViewServerProps) {
       sort: 'name',
       limit: MAX_PAGE_TEMPLATES,
     }),
+    // New page with AI: the site's topics, and the one each folder implies (studio-ai-knowledge.md).
+    aiEnabled() ? siteKnowledge(cms, site.id).catch(() => null) : null,
   ]);
   if (!list) notFound();
 
-  // New page with AI: the site's topics, and the one each folder implies (studio-ai-knowledge.md).
-  const knowledge = aiEnabled() ? await siteKnowledge(cms, site.id).catch(() => null) : null;
   const aiTopics = knowledge
     ? {
         topics: knowledge.guides.map(({ id, name, template }) => ({
