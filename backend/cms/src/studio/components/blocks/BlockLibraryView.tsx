@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useMemo, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';

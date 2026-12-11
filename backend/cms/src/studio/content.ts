@@ -14,6 +14,7 @@ import type { Payload, PayloadRequest } from 'payload';
 
 import { isSuperAdminUser, sitesWithRole } from '../access/roles';
 import { folderContentSizes } from '../lib/folderSizes';
+import { allSites } from '../lib/siteList';
 import { AUTHORS_BASE_PATH } from '../lib/paths';
 
 /**
@@ -109,12 +110,8 @@ export async function memberSite(payload: Payload, user: User, site: unknown) {
   if (!isSuperAdminUser(user) && !sitesWithRole(user).some((own) => Number(own) === id)) {
     return null;
   }
-  const exists = await payload.count({
-    collection: 'sites',
-    where: { id: { equals: id } },
-    overrideAccess: true,
-  });
-  return exists.totalDocs > 0 ? id : null;
+  const sites = await allSites(payload);
+  return sites.some((one) => one.id === id) ? id : null;
 }
 
 const db = (payload: Payload) => (payload.db as unknown as PostgresAdapter).drizzle;

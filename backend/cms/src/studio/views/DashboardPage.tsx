@@ -1,7 +1,7 @@
 import type { SiteSummary } from '@adstia/sdk';
 import type { AdminViewServerProps } from 'payload';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
+import { StudioLink as Link } from '@/studio/components/StudioLink';
 
 import { DocumentTitle } from '@/studio/components/DocumentTitle';
 import { ActivityTabs } from '@/studio/components/dashboard/ActivityTabs';

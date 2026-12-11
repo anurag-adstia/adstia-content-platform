@@ -17,6 +17,7 @@ import type { Page, Site, User } from '@adstia/types';
 import { APIError, type Payload, type PayloadRequest, type Where } from 'payload';
 
 import { env } from '@/env';
+import { allSites } from '@/lib/siteList';
 import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio';
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { refOf, type DocRef, type DocTarget } from '@/studio/lib/docRef';
@@ -112,6 +113,18 @@ const selectOf = (keys: string[] | undefined) =>
 /** The studio's calls, made as `user`. */
 export function studioAs(payload: Payload, user: Editor) {
   const as = { user, overrideAccess: false } as const;
+  // One membership check per site per request: several calls on one page ask about the same site.
+  const memberships = new Map<string, ReturnType<typeof memberSite>>();
+  const member = (site: Parameters<typeof memberSite>[2]) => {
+    const key = String(site);
+    let found = memberships.get(key);
+    if (!found) {
+      found = memberSite(payload, user, site);
+      memberships.set(key, found);
+      found.catch(() => memberships.delete(key));
+    }
+    return found;
+  };
   // The generated collection types are wider than what a slug from the schema needs here.
   const collectionOf = (slug: string) => {
     if (!SLUG.test(slug)) throw new Error(`Bad collection "${slug}"`);
@@ -390,15 +403,12 @@ export function studioAs(payload: Payload, user: Editor) {
     },
 
     /** Every site the editor's account can read. */
+    /** The sites the user has a role on (super-admins: all), from the shared cache. */
     async sites(): Promise<Site[]> {
-      const { docs } = await payload.find({
-        collection: 'sites',
-        depth: 0,
-        limit: 500,
-        sort: 'name',
-        ...as,
-      });
-      return docs as Site[];
+      const sites = await allSites(payload);
+      if (isSuperAdminUser(user)) return sites;
+      const own = new Set(sitesWithRole(user).map(String));
+      return sites.filter((site) => own.has(String(site.id)));
     },
 
     /** Creates a document (as a draft if asked); refusals are results. */
@@ -528,13 +538,13 @@ export function studioAs(payload: Payload, user: Editor) {
         );
       }
       const parsed = parseContentQuery(query);
-      if (!parsed || (await memberSite(payload, user, parsed.site)) === null) return null;
+      if (!parsed || (await member(parsed.site)) === null) return null;
       return listContent(payload, parsed);
     },
 
     /** The author and last-editor filter choices of a site (none if the editor has no role). */
     async contentFilters(siteId: number): Promise<ContentFilters> {
-      const site = await memberSite(payload, user, siteId);
+      const site = await member(siteId);
       if (site === null) throw new Error('Not found');
       return contentFilters(payload, site);
     },
@@ -546,7 +556,7 @@ export function studioAs(payload: Payload, user: Editor) {
       items: ContentItem[],
       folder: number | null = null,
     ): Promise<ContentActionResult[]> {
-      const site = await memberSite(payload, user, siteId);
+      const site = await member(siteId);
       if (site === null) throw new Error('Not found');
       const request = parseActionRequest({ site: siteId, action, items, folder });
       if ('error' in request) throw new Error(request.error);
@@ -559,7 +569,7 @@ export function studioAs(payload: Payload, user: Editor) {
       query: AssetQuery,
       offset = 0,
     ): Promise<{ assets: AssetRow[]; total: number } | null> {
-      if ((await memberSite(payload, user, siteId)) === null) return null;
+      if ((await member(siteId)) === null) return null;
       const { docs, totalDocs } = await payload.find({
         collection: 'media',
         where: assetsWhere(siteId, query) as Where,
@@ -595,14 +605,19 @@ export function studioAs(payload: Payload, user: Editor) {
      * editor has no role on the site.
      */
     async sitePagesForBlocks(siteId: number): Promise<Record<string, unknown>[] | null> {
-      if ((await memberSite(payload, user, siteId)) === null) return null;
+      if ((await member(siteId)) === null) return null;
+      // Every page of the site, latest drafts included, to count where each block is used.
+      // Any member of the site may read all of its pages (Pages read access: signed in, limited
+      // to their sites, which memberSite just checked), so Payload's per-row access check adds
+      // nothing here but cost: with it, 108 pages took 20 s; without, under 1 s.
       const { docs } = await payload.find({
         collection: 'pages',
         where: { site: { equals: siteId } },
         draft: true,
         depth: 0,
         pagination: false,
-        ...as,
+        user,
+        overrideAccess: true,
       });
       return docs as unknown as Record<string, unknown>[];
     },
@@ -612,7 +627,7 @@ export function studioAs(payload: Payload, user: Editor) {
      * null if the editor has no role on the site.
      */
     async savedSections(siteId: number): Promise<SavedSectionRow[] | null> {
-      if ((await memberSite(payload, user, siteId)) === null) return null;
+      if ((await member(siteId)) === null) return null;
       const { docs } = await payload.find({
         collection: 'saved-sections',
         where: { site: { equals: siteId } },
