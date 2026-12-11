@@ -16,7 +16,12 @@ export type PdfFile = {
 /** A populated upload field holding a PDF, or null (empty, not populated, or another type). */
 export function asPdf(value: unknown): PdfFile | null {
   if (!value || typeof value !== 'object') return null;
-  const media = value as { id?: unknown; filename?: unknown; mimeType?: unknown; filesize?: unknown };
+  const media = value as {
+    id?: unknown;
+    filename?: unknown;
+    mimeType?: unknown;
+    filesize?: unknown;
+  };
   if (media.mimeType !== PDF_TYPE) return null;
   if (typeof media.filename !== 'string' || !media.filename) return null;
   if (typeof media.id !== 'number' && typeof media.id !== 'string') return null;
@@ -30,6 +35,10 @@ export function asPdf(value: unknown): PdfFile | null {
 /** Where the site serves the file (opens it in the browser). */
 export const fileHref = (file: Pick<PdfFile, 'id' | 'filename'>): string =>
   `/files/${encodeURIComponent(String(file.id))}/${encodeURIComponent(file.filename)}`;
+
+/** The site's page showing the file in its viewer (Preview opens it in a new tab). */
+export const viewHref = (file: Pick<PdfFile, 'id'>): string =>
+  `/files/${encodeURIComponent(String(file.id))}/view`;
 
 /** The same file, saved instead of opened. */
 export const downloadHref = (file: Pick<PdfFile, 'id' | 'filename'>): string =>

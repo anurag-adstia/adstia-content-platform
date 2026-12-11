@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -7,6 +8,7 @@ import {
   fileHref,
   fileTitle,
   formatFileSize,
+  viewHref,
 } from '../../src/lib/content/files';
 
 describe('File block helpers', () => {
@@ -56,6 +58,11 @@ vi.mock('@/cms', () => ({
   getCms: () => ({ content: { siteFile } }),
 }));
 vi.mock('@/cms/client', () => ({ cacheFor: (...tags: string[]) => ({ tags }) }));
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NOT_FOUND');
+  },
+}));
 
 const { GET } = await import('../../src/app/api/files/[id]/[name]/route');
 
@@ -105,7 +112,9 @@ describe('GET /files/<id>/<name>', () => {
 
   it('saves the file with ?download=1', async () => {
     const response = await call('42', 'guide.pdf', '?download=1');
-    expect(response.headers.get('content-disposition')).toMatch(/^attachment; filename="guide.pdf"/);
+    expect(response.headers.get('content-disposition')).toMatch(
+      /^attachment; filename="guide.pdf"/,
+    );
   });
 
   it('passes byte ranges through, for viewers of large files', async () => {
@@ -154,5 +163,45 @@ describe('GET /files/<id>/<name>', () => {
     expect((await call('42', 'guide.pdf')).status).toBe(404);
     upstream.mockRejectedValue(new Error('down'));
     expect((await call('42', 'guide.pdf')).status).toBe(502);
+  });
+});
+
+describe('/files/<id>/view (Preview)', () => {
+  const page = async (id: string) => {
+    const { default: FileViewPage, generateMetadata } =
+      await import('../../src/app/files/[id]/view/page');
+    const params = Promise.resolve({ id });
+    return {
+      html: renderToStaticMarkup(await FileViewPage({ params })),
+      metadata: await generateMetadata({ params }),
+    };
+  };
+  afterEach(() => vi.clearAllMocks());
+
+  it('links from the block to the viewer page', () => {
+    expect(viewHref({ id: 42 })).toBe('/files/42/view');
+  });
+
+  it("shows this site's PDF in the viewer, titled, with Download, and keeps it out of search", async () => {
+    siteFile.mockResolvedValue({ ...PDF, filesize: 2048 });
+    const { html, metadata } = await page('42');
+    expect(siteFile).toHaveBeenCalledWith(3, 42, { tags: ['site:3'] });
+    expect(html).toMatch(/<h1[^>]*>guide<\/h1>/);
+    expect(html).toContain('PDF · 2 KB');
+    expect(html).toContain('role="toolbar"');
+    expect(html).toContain('href="/files/42/guide.pdf?download=1"');
+    expect(metadata).toMatchObject({
+      title: 'guide (PDF)',
+      robots: { index: false, follow: true },
+    });
+  });
+
+  it('is not found for a bad id, another type, or a file not of this site', async () => {
+    await expect(page('abc')).rejects.toThrow('NOT_FOUND');
+    expect(siteFile).not.toHaveBeenCalled();
+    siteFile.mockResolvedValue({ ...PDF, mimeType: 'image/png' });
+    await expect(page('42')).rejects.toThrow('NOT_FOUND');
+    siteFile.mockResolvedValue(null);
+    await expect(page('43')).rejects.toThrow('NOT_FOUND');
   });
 });

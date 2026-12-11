@@ -2,10 +2,13 @@
 
 import { useState } from 'react';
 
-import { FileHeader, PRIMARY_BUTTON, fileDetails } from './fileParts';
+import { DownloadIcon, FileHeader, PRIMARY_BUTTON, fileDetails } from './fileParts';
 import PdfViewer, { type PdfViewerHeight } from './PdfViewer';
 
-/** The File block's "Preview + download" display: the header, then the PDF viewer. */
+/**
+ * The header, then the PDF viewer: the File block's "Show the file in the page" display, and the
+ * file's own viewer page (/files/<id>/view, `heading`), which the block's Preview opens.
+ */
 export function FilePreview({
   src,
   downloadHref,
@@ -14,6 +17,7 @@ export function FilePreview({
   description,
   size,
   height,
+  heading = false,
 }: {
   src: string;
   downloadHref: string;
@@ -22,6 +26,7 @@ export function FilePreview({
   description?: string | null;
   size: string;
   height: PdfViewerHeight;
+  heading?: boolean;
 }) {
   const [pages, setPages] = useState<number | null>(null);
   const details = fileDetails(size, pages);
@@ -31,21 +36,11 @@ export function FilePreview({
         title={title}
         description={description}
         details={details}
+        heading={heading}
         className="border-b border-gray-200"
       >
         <a href={downloadHref} download={filename} className={PRIMARY_BUTTON}>
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-          </svg>
+          <DownloadIcon />
           Download
           <span className="sr-only">
             {' '}

@@ -30,33 +30,41 @@ const render = (fields: Partial<Omit<Block, 'file'>> & { file?: unknown }) =>
   );
 
 describe('FileBlock', () => {
-  it('shows the viewer with its controls, the header and a blue Download', () => {
-    const html = render({ description: 'Costs and dates.' });
-    expect(html).toContain('Plan guide');
-    expect(html).toContain('Costs and dates.');
-    expect(html).toContain('PDF · 59 KB');
+  it('shows a card with Preview (new tab) and a blue Download by default; the file stays hidden', () => {
+    for (const html of [render({ description: 'Costs and dates.' }), render({ display: 'card' })]) {
+      expect(html).toContain('Plan guide');
+      expect(html).toContain('PDF · 59 KB');
+      expect(html).toMatch(
+        /href="\/files\/91\/view" target="_blank" rel="noopener"[^>]*>.*Preview/,
+      );
+      expect(html).toMatch(
+        /href="\/files\/91\/Plan%20Guide%202026\.pdf\?download=1" download="Plan Guide 2026\.pdf" class="[^"]*bg-primary-500[^"]*">.*Download/,
+      );
+      // No viewer, no PDF loaded with the page.
+      expect(html).not.toContain('role="toolbar"');
+      expect(html).not.toContain('<iframe');
+    }
+    expect(render({ description: 'Costs and dates.' })).toContain('Costs and dates.');
+  });
+
+  it('shows the file in the page only when set to, with the viewer and Download', () => {
+    const html = render({ display: 'preview' });
     expect(html).toContain('role="toolbar"');
     expect(html).toContain('aria-label="Next page"');
     expect(html).toContain('Loading preview…');
-    expect(html).toMatch(/href="\/files\/91\/Plan%20Guide%202026\.pdf\?download=1"[^>]*class="[^"]*bg-primary-500/);
+    expect(html).toMatch(
+      /href="\/files\/91\/Plan%20Guide%202026\.pdf\?download=1"[^>]*class="[^"]*bg-primary-500/,
+    );
     expect(html).toContain('href="/files/91/Plan%20Guide%202026.pdf" target="_blank"');
-    // Nothing of the old studio note or the browser's own viewer.
-    expect(html).not.toContain('<iframe');
-    expect(html).not.toContain('The file shows here on the published page');
   });
 
-  it('sizes the frame: Auto by default, Short and Tall fixed', () => {
-    expect(render({})).toContain('aspect-ratio:8.5 / 11');
-    expect(render({ previewHeight: 'auto' })).toContain('aspect-ratio:8.5 / 11');
-    expect(render({ previewHeight: 'short' })).toContain('height:560px');
-    expect(render({ previewHeight: 'tall' })).toContain('height:880px');
-  });
-
-  it('shows a card with Open and Download, without the viewer', () => {
-    const html = render({ display: 'card' });
-    expect(html).not.toContain('role="toolbar"');
-    expect(html).toContain('>Open<');
-    expect(html).toMatch(/download="Plan Guide 2026\.pdf" class="[^"]*bg-primary-500/);
+  it('sizes the frame in the page: Auto by default, Short and Tall fixed', () => {
+    const inPage = (previewHeight?: 'auto' | 'short' | 'tall') =>
+      render({ display: 'preview', previewHeight });
+    expect(inPage()).toContain('aspect-ratio:8.5 / 11');
+    expect(inPage('auto')).toContain('aspect-ratio:8.5 / 11');
+    expect(inPage('short')).toContain('height:560px');
+    expect(inPage('tall')).toContain('height:880px');
   });
 
   it('asks the editor for a file when a draft has none', () => {

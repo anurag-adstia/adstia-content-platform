@@ -115,16 +115,17 @@ export const FileEmbed: Block = {
         {
           name: 'display',
           type: 'select',
-          defaultValue: 'preview',
+          // The file stays hidden by default: Preview opens it in a new tab.
+          defaultValue: 'card',
           options: [
-            { label: 'Preview + download', value: 'preview' },
-            { label: 'Download card', value: 'card' },
+            { label: 'Preview + Download buttons', value: 'card' },
+            { label: 'Show the file in the page', value: 'preview' },
           ],
           admin: { width: '50%' },
         },
         {
           name: 'previewHeight',
-          label: 'Preview height',
+          label: 'Height in the page',
           type: 'select',
           defaultValue: 'auto',
           options: [

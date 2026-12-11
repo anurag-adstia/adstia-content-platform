@@ -12,7 +12,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
  * The legacy build of PDF.js is used: it supports older browsers too.
  */
 
-export type PdfViewerHeight = 'auto' | 'short' | 'tall';
+/** Auto, Short, Tall: the File block's options. Page: the file's own viewer page (/files/<id>/view). */
+export type PdfViewerHeight = 'auto' | 'short' | 'tall' | 'page';
 
 type Props = {
   /** The file's address on the site (/files/<id>/<name>.pdf). */
@@ -211,7 +212,8 @@ export default function PdfViewer({ src, title, height, downloadHref, onPages }:
     if (!scroller || !anchor) return;
     const el = scroller.querySelector<HTMLElement>(`[data-page="${anchor.page}"]`);
     if (!el) return;
-    scroller.scrollTop = el.offsetTop + anchor.fraction * el.offsetHeight - scroller.clientHeight / 3;
+    scroller.scrollTop =
+      el.offsetTop + anchor.fraction * el.offsetHeight - scroller.clientHeight / 3;
   }, [scale, expanded, sizes]);
 
   const frameRef = useRef(0);
@@ -263,7 +265,9 @@ export default function PdfViewer({ src, title, height, downloadHref, onPages }:
       ? loaded
         ? { height: Math.ceil(loaded.first.height * fitScale + gutter * 2), maxHeight: '85vh' }
         : { aspectRatio: '8.5 / 11', maxHeight: '85vh' }
-      : { height: FIXED_HEIGHT[height], maxHeight: '85vh' };
+      : height === 'page'
+        ? { height: '80vh', minHeight: 420 }
+        : { height: FIXED_HEIGHT[height], maxHeight: '85vh' };
 
   const percent = Math.round((scale / PX_PER_PT) * 100);
   const status = failure ? 'error' : loaded ? 'ready' : 'loading';
@@ -315,7 +319,10 @@ export default function PdfViewer({ src, title, height, downloadHref, onPages }:
         style={frameStyle}
       >
         {status === 'ready' && loaded && (
-          <div className="flex w-max min-w-full flex-col items-center" style={{ padding: gutter, gap: gutter }}>
+          <div
+            className="flex w-max min-w-full flex-col items-center"
+            style={{ padding: gutter, gap: gutter }}
+          >
             {Array.from({ length: pages }, (_, i) => (
               <PdfPage
                 key={i + 1}
@@ -331,7 +338,10 @@ export default function PdfViewer({ src, title, height, downloadHref, onPages }:
           </div>
         )}
         {status === 'loading' && (
-          <div className="flex h-full min-h-48 w-full items-start justify-center" style={{ padding: gutter }}>
+          <div
+            className="flex h-full min-h-48 w-full items-start justify-center"
+            style={{ padding: gutter }}
+          >
             <div className="flex aspect-[8.5/11] w-full max-w-[1000px] animate-pulse items-center justify-center bg-white shadow-sm">
               <span className="text-sm text-gray-500" role="status">
                 Loading preview…
@@ -422,9 +432,12 @@ function Toolbar({
             value={props.pageInput ?? String(current)}
             onFocus={(event) => event.currentTarget.select()}
             onChange={(event) => props.onPageInput(event.target.value.replace(/\D/g, ''))}
-            onBlur={() => props.pageInput !== null && props.onGoTo(Number(props.pageInput) || current)}
+            onBlur={() =>
+              props.pageInput !== null && props.onGoTo(Number(props.pageInput) || current)
+            }
             onKeyDown={(event) => {
-              if (event.key === 'Enter') props.onGoTo(Number(props.pageInput ?? current) || current);
+              if (event.key === 'Enter')
+                props.onGoTo(Number(props.pageInput ?? current) || current);
             }}
             className="h-8 w-10 rounded-md border border-gray-300 bg-white text-center text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-blue-600 disabled:opacity-40"
           />

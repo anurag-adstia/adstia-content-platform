@@ -688,7 +688,7 @@ export function Editor({
         setNotice({ tone: 'error', text: `The browser blocked a new tab for ${to.url}.` });
       }
     };
-    if (to.kind === 'external') return newTab();
+    if (to.kind === 'external' || to.kind === 'file') return newTab();
     const found = await findPageAtPath(site.id, to.path);
     if (!found.ok) {
       setNotice(
