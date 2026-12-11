@@ -78,6 +78,7 @@ export interface Config {
     contentSection: ContentSectionBlock;
     ctaBox: CtaBoxBlock;
     faq: FaqBlock;
+    file: FileBlock;
     illustratedCard: IllustratedCardBlock;
     insuranceCalculator: InsuranceCalculatorBlock;
     logoCarousel: LogoCarouselBlock;
@@ -260,7 +261,7 @@ export interface Media {
   id: number;
   site?: (number | null) | Site;
   /**
-   * What the image shows, e.g. "GEICO logo". Not "image of…".
+   * Images: what it shows, e.g. "GEICO logo" (not "image of…"). PDFs: what the file is.
    */
   alt?: string | null;
   /**
@@ -2069,6 +2070,44 @@ export interface FaqBlock {
   id?: string | null;
   blockName?: string | null;
   blockType: 'faq';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "FileBlock".
+ */
+export interface FileBlock {
+  /**
+   * Choose a PDF from Assets, or upload one.
+   */
+  file: number | Media;
+  /**
+   * Shown above the file. Empty: the file's name.
+   */
+  title?: string | null;
+  /**
+   * One optional line under the title.
+   */
+  description?: string | null;
+  display?: ('preview' | 'card') | null;
+  previewHeight?: ('short' | 'tall') | null;
+  /**
+   * Default: as the block always looks.
+   */
+  style?: {
+    spaceAbove?: ('none' | 'small' | 'medium' | 'large') | null;
+    spaceBelow?: ('none' | 'small' | 'medium' | 'large') | null;
+    /**
+     * Phones are screens narrower than 768px.
+     */
+    hideOn?: ('phone' | 'desktop') | null;
+    /**
+     * Lets links jump to this block, e.g. "compare-plans".
+     */
+    anchor?: string | null;
+  };
+  id?: string | null;
+  blockName?: string | null;
+  blockType: 'file';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

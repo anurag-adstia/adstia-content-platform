@@ -155,6 +155,8 @@ _Removed 2026-12-10._ It was a NestJS app whose only working part was the worker
 - Per site: header and footer from `site-settings` navigation, Organization JSON-LD from `site-settings.organization`, page JSON-LD by template, metadata with the site's name and origin, `sitemap.xml`, `robots.txt`.
 - Tracking per site from `site-settings.tracking` (GTM, Clarity, Jitsu host, Ahrefs key). GTM, Clarity and Ahrefs are off on local hosts (`localhost`, `*.localhost`).
 - `/api/proxy-image` serves remote images from the site's origin. It only fetches from the CMS and `IMAGE_PROXY_HOSTS`, so it is not an open proxy.
+- `/files/<media id>/<name>.pdf` serves the File block's PDFs from the site's origin (rewritten to `app/api/files`). It serves only PDFs of the requesting site's media library, fetched from the CMS and streamed with byte ranges passed through. `?download=1` saves the file instead of opening it. Page addresses never end in `.pdf`, so the rewrite cannot hide a page.
+- The File block (rich text only, so no tables or migration) shows a PDF inside the page with Open and Download, or as a card. On phones the preview gives way to the card. Studio previews run in a sandboxed frame where browsers never show PDFs, so there the preview area says so instead.
 - The carrier data API (carrier cards) is external and set with `NEXT_PUBLIC_CARRIERS_API_URL`.
 - The ported block and template components live in `frontend/web/src/components` for now. They move to `packages/ui` when the CMS needs them too (live preview and builder thumbnails, phase 5).
 - Lead forms and the quiz routes are not ported yet (see §14).

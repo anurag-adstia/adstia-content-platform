@@ -6,8 +6,10 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { searchDocuments, type DocumentOption } from '@/studio/actions';
 import { infoOf, referenceKey, referenceOf, type ReferenceInfo } from '@/studio/lib/references';
 import {
+  acceptFor,
+  isDocument,
   MEDIA_UPLOAD_URL,
-  UPLOAD_ACCEPT,
+  PDF_ACCEPT,
   uploadOutcome,
   uploadProblem,
   uploadRequest,
@@ -122,6 +124,16 @@ export function ReferenceField(props: InputProps) {
 }
 
 export function Thumbnail({ info }: { info: ReferenceInfo | undefined }) {
+  if (isDocument(info?.mimeType ?? undefined)) {
+    return (
+      <span
+        aria-hidden="true"
+        className="flex size-10 shrink-0 items-center justify-center rounded bg-red-50 text-[10px] font-bold text-red-700"
+      >
+        PDF
+      </span>
+    );
+  }
   if (!info?.url || !info.mimeType?.startsWith('image/')) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a CMS file, shown as it is
@@ -240,6 +252,7 @@ export function DocumentPicker({
       {uploading && siteId !== null && meta?.upload && (
         <UploadForm
           media={meta}
+          accept={acceptFor(filter)}
           siteId={siteId}
           onUploaded={(option) => {
             const { id, ...info } = option;
@@ -289,10 +302,13 @@ export function DocumentPicker({
 /** A new file for the media library: the file, its alt text, then Upload (milestone 5). */
 function UploadForm({
   media,
+  accept,
   siteId,
   onUploaded,
 }: {
   media: StudioCollection;
+  /** The file types this field takes (PDFs only, for the File block). */
+  accept: string;
   siteId: number;
   onUploaded: (option: DocumentOption) => void;
 }) {
@@ -303,9 +319,10 @@ function UploadForm({
     error: null,
   });
   const altId = useId();
+  const describesFile = accept === PDF_ACCEPT || isDocument(file?.type);
 
   const upload = async () => {
-    const problem = uploadProblem(file, alt);
+    const problem = uploadProblem(file, alt, accept);
     if (problem) return setState({ busy: false, error: problem });
     setState({ busy: true, error: null });
     const result = await fetch(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId))
@@ -324,18 +341,22 @@ function UploadForm({
       <input
         type="file"
         aria-label="File to upload"
-        accept={UPLOAD_ACCEPT}
+        accept={accept}
         onChange={(event) => setFile(event.target.files?.[0] ?? null)}
         className="block w-full text-sm file:mr-2 file:rounded file:border-0 file:bg-white file:px-2 file:py-1 file:text-sm"
       />
       <label htmlFor={altId} className="block text-xs font-semibold text-slate-700">
-        Alt text <span className="text-red-600">*</span>
+        {describesFile ? 'File description' : 'Alt text'} <span className="text-red-600">*</span>
       </label>
       <input
         id={altId}
         value={alt}
         onChange={(event) => setAlt(event.target.value)}
-        placeholder='What it shows, e.g. "GEICO logo"'
+        placeholder={
+          describesFile
+            ? 'What it is, e.g. "2025 Medicare plan guide"'
+            : 'What it shows, e.g. "GEICO logo"'
+        }
         className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm outline-none focus:border-teal-600"
       />
       {state.error && (
