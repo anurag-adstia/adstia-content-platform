@@ -1,11 +1,4 @@
-import {
-  asPdf,
-  downloadHref,
-  fileHref,
-  fileTitle,
-  formatFileSize,
-  viewHref,
-} from '@/lib/content/files';
+import { asPdf, downloadHref, fileTitle, formatFileSize, viewHref } from '@/lib/content/files';
 
 import {
   DownloadIcon,
@@ -15,18 +8,14 @@ import {
   SECONDARY_BUTTON,
   fileDetails,
 } from './fileParts';
-import { FilePreview } from './FilePreviewLazy';
-import type { PdfViewerHeight } from './PdfViewer';
 import type { BlockProps } from './types';
 
-const HEIGHTS: readonly PdfViewerHeight[] = ['auto', 'short', 'tall'];
-
 /**
- * file: a PDF of the site's media library. By default ("card") a card with Preview, which opens
- * the file in the site's viewer page in a new tab (src/app/files/[id]/view), and Download. With
- * "preview" the file shows inside the page, in the same viewer (PdfViewer: it draws the pages
- * itself, so it works the same in every browser and on phones). The file is served from the
- * site's own domain (src/app/api/files).
+ * file: a PDF of the site's media library, as a card that tells the reader there is a file:
+ * its name, description and size, with Preview, which opens the file in the site's viewer page
+ * in a new tab (src/app/files/[id]/view), and Download. The PDF itself is never shown in the
+ * page, and nothing of it loads with the page. The file is served from the site's own domain
+ * (src/app/api/files).
  */
 export function FileBlock({ block }: BlockProps<'file'>) {
   const file = asPdf(block.file);
@@ -40,24 +29,6 @@ export function FileBlock({ block }: BlockProps<'file'>) {
   }
   const title = fileTitle(block.title, file.filename);
   const size = formatFileSize(file.filesize);
-
-  // Only blocks set to show the file in the page; the default, and blocks saved without a
-  // display, show the card.
-  if (block.display === 'preview') {
-    // Blocks saved before "Auto" existed keep their Short or Tall.
-    const height = HEIGHTS.find((h) => h === block.previewHeight) ?? 'auto';
-    return (
-      <FilePreview
-        src={fileHref(file)}
-        downloadHref={downloadHref(file)}
-        filename={file.filename}
-        title={title}
-        description={block.description}
-        size={size}
-        height={height}
-      />
-    );
-  }
 
   const details = fileDetails(size);
   return (

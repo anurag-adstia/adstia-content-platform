@@ -19,7 +19,6 @@ import {
 } from '../fields/options';
 import { richText } from '../fields/richText';
 import { listItemsField, zipcodeFormField } from '../fields/shared';
-import { showWhen } from '../lib/showWhen';
 
 /** Anchor id + "include in table of contents", shared by content sections. */
 const anchorRow: Field = {
@@ -81,13 +80,15 @@ export const Button: Block = {
   ],
 };
 
-/** The file types a File block accepts: PDFs, which browsers can show inside the page. */
+/** The file types a File block accepts: PDFs, which the site's viewer shows. */
 export const FILE_BLOCK_MIME_TYPE = 'application/pdf';
 
 /**
- * A PDF on the page: shown inside it with a Download button, or as a card with Open and Download.
- * The site serves the file from its own domain (frontend/web src/app/files). Lives in rich text
- * only (blocks/slugs.ts), so its data is part of the rich text's JSON.
+ * A PDF on the page, as a card: the file's name and size, with Preview (the site's viewer, in a
+ * new tab) and Download. The PDF itself is never shown in the page. The site serves the file from
+ * its own domain (frontend/web src/app/files). Lives in rich text only (blocks/slugs.ts), so its
+ * data is part of the rich text's JSON: blocks saved with the old Display and Preview height keep
+ * those keys, which nothing reads.
  */
 export const FileEmbed: Block = {
   slug: 'file',
@@ -106,39 +107,12 @@ export const FileEmbed: Block = {
     {
       name: 'title',
       type: 'text',
-      admin: { description: "Shown above the file. Empty: the file's name." },
+      admin: { description: "Shown on the card. Empty: the file's name." },
     },
-    { name: 'description', type: 'text', admin: { description: 'One optional line under the title.' } },
     {
-      type: 'row',
-      fields: [
-        {
-          name: 'display',
-          type: 'select',
-          // The file stays hidden by default: Preview opens it in a new tab.
-          defaultValue: 'card',
-          options: [
-            { label: 'Preview + Download buttons', value: 'card' },
-            { label: 'Show the file in the page', value: 'preview' },
-          ],
-          admin: { width: '50%' },
-        },
-        {
-          name: 'previewHeight',
-          label: 'Height in the page',
-          type: 'select',
-          defaultValue: 'auto',
-          options: [
-            { label: 'Auto', value: 'auto' },
-            { label: 'Short', value: 'short' },
-            { label: 'Tall', value: 'tall' },
-          ],
-          admin: {
-            width: '50%',
-            condition: showWhen({ field: 'display', from: 'siblings', notIn: ['card'] }),
-          },
-        },
-      ],
+      name: 'description',
+      type: 'text',
+      admin: { description: 'One optional line under the title.' },
     },
   ],
 };

@@ -2081,15 +2081,13 @@ export interface FileBlock {
    */
   file: number | Media;
   /**
-   * Shown above the file. Empty: the file's name.
+   * Shown on the card. Empty: the file's name.
    */
   title?: string | null;
   /**
    * One optional line under the title.
    */
   description?: string | null;
-  display?: ('card' | 'preview') | null;
-  previewHeight?: ('auto' | 'short' | 'tall') | null;
   /**
    * Default: as the block always looks.
    */
