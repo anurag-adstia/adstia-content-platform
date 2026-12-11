@@ -1,4 +1,4 @@
-import type { Author, Page, Redirect, Site, SiteSetting } from '@adstia/types';
+import type { Author, Media, Page, Redirect, Site, SiteSetting } from '@adstia/types';
 
 import { HttpError, type RequestInit_ } from './http.js';
 import type { PreviewCollection } from './preview.js';
@@ -16,6 +16,9 @@ export interface PaginatedDocs<T> {
 export type RoutableCollection = 'pages' | 'authors';
 
 /** A routable document and the collection it lives in. */
+/** A PDF a site serves from its own domain (the File block). */
+export type SiteFile = Pick<Media, 'id' | 'filename' | 'mimeType' | 'filesize' | 'url' | 'updatedAt'>;
+
 export type PageMatch = { collection: 'pages'; doc: Page } | { collection: 'authors'; doc: Author };
 
 /** How a read is cached by Next.js. Ignored outside Next. */
@@ -243,6 +246,27 @@ export function createContentApi(request: Request) {
         options,
       );
       return docs;
+    },
+
+    /** A PDF of the site's media library, or null (another site's, or not a PDF). */
+    async siteFile(siteId: number, id: number, options?: CacheOptions): Promise<SiteFile | null> {
+      const { docs } = await find<SiteFile>(
+        'media',
+        {
+          where: {
+            and: [
+              { id: { equals: id } },
+              { site: { equals: siteId } },
+              { mimeType: { equals: 'application/pdf' } },
+            ],
+          },
+          select: { filename: true, mimeType: true, filesize: true, url: true, updatedAt: true },
+          depth: 0,
+          limit: 1,
+        },
+        options,
+      );
+      return docs[0] ?? null;
     },
   };
 }

@@ -19,6 +19,7 @@ import {
 } from '../fields/options';
 import { richText } from '../fields/richText';
 import { listItemsField, zipcodeFormField } from '../fields/shared';
+import { showWhen } from '../lib/showWhen';
 
 /** Anchor id + "include in table of contents", shared by content sections. */
 const anchorRow: Field = {
@@ -74,6 +75,66 @@ export const Button: Block = {
           type: 'select',
           options: buttonWidthOptions,
           admin: { width: '50%' },
+        },
+      ],
+    },
+  ],
+};
+
+/** The file types a File block accepts: PDFs, which browsers can show inside the page. */
+export const FILE_BLOCK_MIME_TYPE = 'application/pdf';
+
+/**
+ * A PDF on the page: shown inside it with a Download button, or as a card with Open and Download.
+ * The site serves the file from its own domain (frontend/web src/app/files). Lives in rich text
+ * only (blocks/slugs.ts), so its data is part of the rich text's JSON.
+ */
+export const FileEmbed: Block = {
+  slug: 'file',
+  interfaceName: 'FileBlock',
+  labels: { singular: 'File', plural: 'Files' },
+  fields: [
+    {
+      name: 'file',
+      label: 'PDF file',
+      type: 'upload',
+      relationTo: 'media',
+      required: true,
+      filterOptions: { mimeType: { equals: FILE_BLOCK_MIME_TYPE } },
+      admin: { description: 'Choose a PDF from Assets, or upload one.' },
+    },
+    {
+      name: 'title',
+      type: 'text',
+      admin: { description: "Shown above the file. Empty: the file's name." },
+    },
+    { name: 'description', type: 'text', admin: { description: 'One optional line under the title.' } },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'display',
+          type: 'select',
+          defaultValue: 'preview',
+          options: [
+            { label: 'Preview + download', value: 'preview' },
+            { label: 'Download card', value: 'card' },
+          ],
+          admin: { width: '50%' },
+        },
+        {
+          name: 'previewHeight',
+          label: 'Preview height',
+          type: 'select',
+          defaultValue: 'short',
+          options: [
+            { label: 'Short', value: 'short' },
+            { label: 'Tall', value: 'tall' },
+          ],
+          admin: {
+            width: '50%',
+            condition: showWhen({ field: 'display', from: 'siblings', notIn: ['card'] }),
+          },
         },
       ],
     },

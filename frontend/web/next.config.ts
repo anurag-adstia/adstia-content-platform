@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
         source: '/:file(google[0-9a-f]+\\.html)',
         destination: '/api/site-verification/:file',
       },
+      // The File block's PDFs: /files/<media id>/<name>.pdf. Page addresses never end in .pdf.
+      {
+        source: '/files/:id(\\d{1,12})/:name([^/]+\\.[pP][dD][fF])',
+        destination: '/api/files/:id/:name',
+      },
     ];
   },
 };

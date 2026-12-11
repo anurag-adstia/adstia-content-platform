@@ -39,11 +39,19 @@ export const Media: CollectionConfig = {
       type: 'text',
       // Required for new uploads. The migration sets `context.migration`: many legacy assets
       // have no alt text and must still import.
-      validate: (value: unknown, { req }: { req: { context?: Record<string, unknown> } }) =>
+      validate: (
+        value: unknown,
+        { req, data }: { req: { context?: Record<string, unknown> }; data?: { mimeType?: unknown } },
+      ) =>
         req.context?.migration || (typeof value === 'string' && value.trim())
           ? true
-          : 'Describe the image for screen readers and search engines.',
-      admin: { description: 'What the image shows, e.g. "GEICO logo". Not "image of…".' },
+          : data?.mimeType === 'application/pdf'
+            ? 'Describe the file, e.g. "2025 Medicare plan guide".'
+            : 'Describe the image for screen readers and search engines.',
+      admin: {
+        description:
+          'Images: what it shows, e.g. "GEICO logo" (not "image of…"). PDFs: what the file is.',
+      },
     },
     { name: 'title', type: 'text', admin: { description: 'Optional tooltip text.' } },
     legacyIdField,

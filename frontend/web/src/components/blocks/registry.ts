@@ -15,6 +15,7 @@ import {
   SmallCarrierCardGridBlock,
 } from './carriers';
 import { ButtonBlock, ContentSectionBlock, SourcesBlock } from './content';
+import { FileBlock } from './file';
 import {
   AccordionBlock,
   CardsWrapperBlock,
@@ -58,6 +59,7 @@ export const blockRegistry: BlockRegistry = {
   cardsWrapper: CardsWrapperBlock,
   ctaBox: CtaBoxBlock,
   faq: FaqBlock,
+  file: FileBlock,
   illustratedCard: IllustratedCardBlock,
   prosconsBlok: ProsConsBlock,
   quickFacts: QuickFactsBlock,

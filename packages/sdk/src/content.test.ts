@@ -21,6 +21,21 @@ describe('content api', () => {
     expect(url.searchParams.get('where[status][equals]')).toBe('active');
   });
 
+  it("finds a site's PDF only: its id, its site and the PDF type", async () => {
+    const { cms, fetchMock } = client(() => ({ docs: [{ id: 5, filename: 'a.pdf' }], totalDocs: 1 }));
+    await expect(cms.content.siteFile(3, 5)).resolves.toMatchObject({ filename: 'a.pdf' });
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe('/api/media');
+    expect(url.searchParams.get('where[and][0][id][equals]')).toBe('5');
+    expect(url.searchParams.get('where[and][1][site][equals]')).toBe('3');
+    expect(url.searchParams.get('where[and][2][mimeType][equals]')).toBe('application/pdf');
+  });
+
+  it('has no file when the site has no such PDF', async () => {
+    const { cms } = client(() => ({ docs: [], totalDocs: 0 }));
+    await expect(cms.content.siteFile(3, 5)).resolves.toBeNull();
+  });
+
   it('prefers a page over an author at the same path and filters published content', async () => {
     const { cms, fetchMock } = client((url) =>
       url.pathname === '/api/pages'

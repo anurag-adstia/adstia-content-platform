@@ -9,23 +9,46 @@ export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 /** The file picker's `accept`: what the media library takes, without SVG. */
 export const UPLOAD_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/avif,application/pdf';
 
-const ALLOWED = new Set(UPLOAD_ACCEPT.split(','));
+/** The file picker's `accept` for a field that takes PDFs only (the File block). */
+export const PDF_ACCEPT = 'application/pdf';
+
+/** What a field's upload takes: PDFs only when its filter asks for PDFs, else the library's. */
+export function acceptFor(filter: Record<string, unknown> | undefined): string {
+  const mimeType = filter?.mimeType as { equals?: unknown } | undefined;
+  return mimeType?.equals === PDF_ACCEPT ? PDF_ACCEPT : UPLOAD_ACCEPT;
+}
+
+/** Whether a new file is described as a file (PDF) rather than an image. */
+export const isDocument = (type: string | undefined) => type === PDF_ACCEPT;
 
 /** Why this file and alt text cannot be uploaded, or null when they can. */
 export function uploadProblem(
   file: { name: string; type: string; size: number } | null,
   alt: string,
+  accept: string = UPLOAD_ACCEPT,
 ): string | null {
   if (!file || file.size === 0) return 'Choose a file.';
   if (file.type === 'image/svg+xml') {
     // An SVG can carry scripts, and the site serves media from its own domain.
     return 'SVG files are not accepted. Use PNG, JPEG, WebP, GIF, AVIF or PDF.';
   }
-  if (!ALLOWED.has(file.type)) return 'Use an image (PNG, JPEG, WebP, GIF, AVIF) or a PDF.';
+  if (!accept.split(',').includes(file.type)) {
+    return accept === PDF_ACCEPT
+      ? 'Choose a PDF file.'
+      : 'Use an image (PNG, JPEG, WebP, GIF, AVIF) or a PDF.';
+  }
   if (file.size > MAX_UPLOAD_BYTES) return 'The file is larger than 10 MB.';
   const text = alt.trim();
-  if (!text) return 'Describe the image for screen readers and search engines.';
-  if (text.length > 300) return 'Keep the alt text under 300 characters.';
+  if (!text) {
+    return isDocument(file.type)
+      ? 'Describe the file, e.g. "2025 Medicare plan guide".'
+      : 'Describe the image for screen readers and search engines.';
+  }
+  if (text.length > 300) {
+    return isDocument(file.type)
+      ? 'Keep the description under 300 characters.'
+      : 'Keep the alt text under 300 characters.';
+  }
   return null;
 }
 

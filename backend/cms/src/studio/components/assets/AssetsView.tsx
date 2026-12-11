@@ -19,6 +19,7 @@ import {
 } from '@/studio/lib/assets';
 import {
   MEDIA_UPLOAD_URL,
+  isDocument,
   UPLOAD_ACCEPT,
   uploadOutcome,
   uploadProblem,
@@ -454,13 +455,18 @@ function UploadDialog({
       </div>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-slate-700">
-          Alt text <span className="text-red-600">*</span>
+          {isDocument(file?.type) ? 'File description' : 'Alt text'}{' '}
+          <span className="text-red-600">*</span>
         </span>
         <input
           autoFocus
           value={alt}
           onChange={(event) => setAlt(event.target.value)}
-          placeholder='What it shows, e.g. "GEICO logo"'
+          placeholder={
+            isDocument(file?.type)
+              ? 'What it is, e.g. "2025 Medicare plan guide"'
+              : 'What it shows, e.g. "GEICO logo"'
+          }
           className={FORM_INPUT}
         />
       </label>

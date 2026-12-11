@@ -64,6 +64,7 @@ export type {
   CacheOptions,
   ContentApi,
   PageMatch,
+  SiteFile,
   PaginatedDocs,
   RoutableCollection,
   SitemapEntry,
