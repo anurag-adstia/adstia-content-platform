@@ -5,21 +5,17 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 /**
- * The File block's viewer: the PDF's pages drawn with PDF.js inside the page, with page and zoom
- * controls, full screen and Open. It works the same in every browser, on phones and inside the
- * studio's sandboxed preview, where browsers' own PDF viewers do not show. PDF.js is loaded only
- * when the block comes near the screen, and each page is drawn only when it is about to be seen.
+ * The PDF viewer of the File block's Preview page (/files/<id>/view): the PDF's pages drawn with
+ * PDF.js, with page and zoom controls, full screen and Open. It works the same in every browser
+ * and on phones (Android downloads a PDF instead of showing it). PDF.js is loaded only when the
+ * viewer comes near the screen, and each page is drawn only when it is about to be seen.
  * The legacy build of PDF.js is used: it supports older browsers too.
  */
-
-/** Auto, Short, Tall: the File block's options. Page: the file's own viewer page (/files/<id>/view). */
-export type PdfViewerHeight = 'auto' | 'short' | 'tall' | 'page';
 
 type Props = {
   /** The file's address on the site (/files/<id>/<name>.pdf). */
   src: string;
   title: string;
-  height: PdfViewerHeight;
   /** Where the file is saved from (Download in the error state). */
   downloadHref: string;
   /** Called with the number of pages once the file is read. */
@@ -38,7 +34,6 @@ const ZOOM_STEP = 1.25;
 const MAX_FIT_WIDTH = 1000;
 /** Canvas pixels per page at most (iOS Safari refuses canvases over ~16.7 million pixels). */
 const MAX_CANVAS_PIXELS = 8_388_608;
-const FIXED_HEIGHT = { short: 560, tall: 880 } as const;
 /** Up to this many pages, every page's size is read at the start, so the layout never shifts. */
 const MAX_SIZED_PAGES = 400;
 
@@ -76,7 +71,7 @@ const gutterFor = (width: number): number => (width < 640 ? 8 : 20);
 type Loaded = { lib: Lib; doc: PDFDocumentProxy; first: Size };
 type Failure = 'password' | 'failed';
 
-export default function PdfViewer({ src, title, height, downloadHref, onPages }: Props) {
+export default function PdfViewer({ src, title, downloadHref, onPages }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
@@ -257,17 +252,8 @@ export default function PdfViewer({ src, title, height, downloadHref, onPages }:
     };
   }, [expanded]);
 
-  // The frame's height: Auto fits the first page; Short and Tall are fixed. Never taller than
-  // most of the window, so the page around it can still be scrolled on phones.
-  const frameStyle: React.CSSProperties = expanded
-    ? {}
-    : height === 'auto'
-      ? loaded
-        ? { height: Math.ceil(loaded.first.height * fitScale + gutter * 2), maxHeight: '85vh' }
-        : { aspectRatio: '8.5 / 11', maxHeight: '85vh' }
-      : height === 'page'
-        ? { height: '80vh', minHeight: 420 }
-        : { height: FIXED_HEIGHT[height], maxHeight: '85vh' };
+  // Most of the window, leaving the site's header and the file's title in view.
+  const frameStyle: React.CSSProperties = expanded ? {} : { height: '80vh', minHeight: 420 };
 
   const percent = Math.round((scale / PX_PER_PT) * 100);
   const status = failure ? 'error' : loaded ? 'ready' : 'loading';

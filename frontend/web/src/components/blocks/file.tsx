@@ -1,32 +1,19 @@
-import {
-  asPdf,
-  downloadHref,
-  fileHref,
-  fileTitle,
-  formatFileSize,
-  viewHref,
-} from '@/lib/content/files';
+import { asPdf, downloadHref, formatFileSize, viewHref } from '@/lib/content/files';
 
-import {
-  DownloadIcon,
-  FileHeader,
-  PRIMARY_BUTTON,
-  PreviewIcon,
-  SECONDARY_BUTTON,
-  fileDetails,
-} from './fileParts';
-import { FilePreview } from './FilePreviewLazy';
-import type { PdfViewerHeight } from './PdfViewer';
+import { DownloadIcon, PdfBadgeIcon, PreviewIcon, fileDetails } from './fileParts';
 import type { BlockProps } from './types';
 
-const HEIGHTS: readonly PdfViewerHeight[] = ['auto', 'short', 'tall'];
+const CARD_BUTTON =
+  'inline-flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium no-underline transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+const CARD_SECONDARY = `${CARD_BUTTON} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`;
+const CARD_PRIMARY = `${CARD_BUTTON} border border-neutral-900 bg-neutral-900 text-white hover:bg-black`;
 
 /**
- * file: a PDF of the site's media library. By default ("card") a card with Preview, which opens
- * the file in the site's viewer page in a new tab (src/app/files/[id]/view), and Download. With
- * "preview" the file shows inside the page, in the same viewer (PdfViewer: it draws the pages
- * itself, so it works the same in every browser and on phones). The file is served from the
- * site's own domain (src/app/api/files).
+ * file: a PDF of the site's media library, as a card that tells the reader there is a file:
+ * its name, description and size, with Preview, which opens the file in the site's viewer page
+ * in a new tab (src/app/files/[id]/view), and Download. The PDF itself is never shown in the
+ * page, and nothing of it loads with the page. The file is served from the site's own domain
+ * (src/app/api/files).
  */
 export function FileBlock({ block }: BlockProps<'file'>) {
   const file = asPdf(block.file);
@@ -38,37 +25,32 @@ export function FileBlock({ block }: BlockProps<'file'>) {
       </div>
     );
   }
-  const title = fileTitle(block.title, file.filename);
-  const size = formatFileSize(file.filesize);
-
-  // Only blocks set to show the file in the page; the default, and blocks saved without a
-  // display, show the card.
-  if (block.display === 'preview') {
-    // Blocks saved before "Auto" existed keep their Short or Tall.
-    const height = HEIGHTS.find((h) => h === block.previewHeight) ?? 'auto';
-    return (
-      <FilePreview
-        src={fileHref(file)}
-        downloadHref={downloadHref(file)}
-        filename={file.filename}
-        title={title}
-        description={block.description}
-        size={size}
-        height={height}
-      />
-    );
-  }
-
-  const details = fileDetails(size);
+  // The editor's title, else the file's own name, as people see it in a folder.
+  const title = block.title?.trim() || file.filename;
+  const details = fileDetails(formatFileSize(file.filesize));
   return (
-    <figure className="fileBlock my-6 overflow-hidden rounded-2xl border border-gray-200 bg-white">
-      <FileHeader title={title} description={block.description} details={details}>
-        <a href={viewHref(file)} target="_blank" rel="noopener" className={SECONDARY_BUTTON}>
+    <figure className="fileBlock my-6 w-full max-w-xl rounded-xl border border-gray-200 bg-white p-3 shadow-[0_1px_2px_rgba(16,24,40,0.05)] sm:p-4">
+      <figcaption className="flex items-start gap-3">
+        <PdfBadgeIcon />
+        {/* Spans, not paragraphs: the rich text around the block styles its paragraphs. */}
+        <span className="block min-w-0 flex-1 leading-snug">
+          <span className="block truncate text-sm font-semibold text-gray-900">{title}</span>
+          {block.description && (
+            <span className="mt-0.5 block text-xs text-gray-600">{block.description}</span>
+          )}
+          <span className="mt-0.5 block text-xs text-gray-500">{details}</span>
+        </span>
+        <span className="shrink-0 rounded-md border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-gray-600">
+          PDF
+        </span>
+      </figcaption>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <a href={viewHref(file)} target="_blank" rel="noopener" className={CARD_SECONDARY}>
           <PreviewIcon />
           Preview
-          <span className="sr-only"> {title} (PDF, opens in a new tab)</span>
+          <span className="sr-only"> {title} (opens in a new tab)</span>
         </a>
-        <a href={downloadHref(file)} download={file.filename} className={PRIMARY_BUTTON}>
+        <a href={downloadHref(file)} download={file.filename} className={CARD_PRIMARY}>
           <DownloadIcon />
           Download
           <span className="sr-only">
@@ -76,7 +58,7 @@ export function FileBlock({ block }: BlockProps<'file'>) {
             {title} ({details})
           </span>
         </a>
-      </FileHeader>
+      </div>
     </figure>
   );
 }

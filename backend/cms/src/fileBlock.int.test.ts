@@ -61,6 +61,8 @@ const pageWith = (site: number, name: string, file: number | null) => ({
                     blockType: 'file',
                     file,
                     title: 'Plan guide',
+                    // A setting the block no longer has (the PDF shown in the page): blocks
+                    // saved with it must still save and publish.
                     display: 'preview',
                   },
                 },

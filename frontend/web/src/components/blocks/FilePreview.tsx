@@ -3,11 +3,11 @@
 import { useState } from 'react';
 
 import { DownloadIcon, FileHeader, PRIMARY_BUTTON, fileDetails } from './fileParts';
-import PdfViewer, { type PdfViewerHeight } from './PdfViewer';
+import PdfViewer from './PdfViewer';
 
 /**
- * The header, then the PDF viewer: the File block's "Show the file in the page" display, and the
- * file's own viewer page (/files/<id>/view, `heading`), which the block's Preview opens.
+ * The file's viewer page (/files/<id>/view), which the File block's Preview opens in a new tab:
+ * the header (title, details, Download), then the PDF viewer.
  */
 export function FilePreview({
   src,
@@ -16,7 +16,6 @@ export function FilePreview({
   title,
   description,
   size,
-  height,
   heading = false,
 }: {
   src: string;
@@ -25,7 +24,6 @@ export function FilePreview({
   title: string;
   description?: string | null;
   size: string;
-  height: PdfViewerHeight;
   heading?: boolean;
 }) {
   const [pages, setPages] = useState<number | null>(null);
@@ -48,14 +46,7 @@ export function FilePreview({
           </span>
         </a>
       </FileHeader>
-      <PdfViewer
-        key={src}
-        src={src}
-        title={title}
-        height={height}
-        downloadHref={downloadHref}
-        onPages={setPages}
-      />
+      <PdfViewer key={src} src={src} title={title} downloadHref={downloadHref} onPages={setPages} />
     </figure>
   );
 }

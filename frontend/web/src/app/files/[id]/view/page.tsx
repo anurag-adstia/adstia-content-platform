@@ -55,7 +55,6 @@ export default async function FileViewPage({ params }: Props) {
         filename={file.filename}
         title={fileTitle(null, file.filename)}
         size={formatFileSize(file.filesize)}
-        height="page"
         heading
       />
     </main>
