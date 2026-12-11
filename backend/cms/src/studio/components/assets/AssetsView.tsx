@@ -21,7 +21,7 @@ import {
   MEDIA_UPLOAD_URL,
   isDocument,
   UPLOAD_ACCEPT,
-  uploadOutcome,
+  sendUpload,
   uploadProblem,
   uploadRequest,
 } from '@/studio/lib/uploads';
@@ -413,11 +413,7 @@ function UploadDialog({
     const problem = uploadProblem(file, alt);
     if (problem) return setState({ busy: false, error: problem });
     setState({ busy: true, error: null });
-    const result = await fetch(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId))
-      .then(async (response) =>
-        uploadOutcome(response.status, await response.json().catch(() => null)),
-      )
-      .catch(() => uploadOutcome(0, null));
+    const result = await sendUpload(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId));
     if (result.ok) return onUploaded(assetRowOf(result.doc));
     setState({ busy: false, error: result.message });
   };

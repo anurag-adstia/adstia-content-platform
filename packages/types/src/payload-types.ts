@@ -2089,7 +2089,7 @@ export interface FileBlock {
    */
   description?: string | null;
   display?: ('preview' | 'card') | null;
-  previewHeight?: ('short' | 'tall') | null;
+  previewHeight?: ('auto' | 'short' | 'tall') | null;
   /**
    * Default: as the block always looks.
    */

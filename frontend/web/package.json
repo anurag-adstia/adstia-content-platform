@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 3000",
-    "build": "next build",
+    "dev": "node scripts/copy-pdfjs.ts && next dev -p 3000",
+    "build": "node scripts/copy-pdfjs.ts && next build",
     "start": "next start -p 3000",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
@@ -20,6 +20,7 @@
     "clsx": "^2.1.1",
     "d3-scale": "^4.0.3",
     "next": "16.5.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.9",
     "react-dom": "^19.2.9",
     "react-simple-maps": "^3.0.0",

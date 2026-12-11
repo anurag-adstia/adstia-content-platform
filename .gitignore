@@ -21,6 +21,8 @@ backend/cms/ai-documents/
 
 # Legacy migration snapshots and reports (content copies, not code)
 backend/cms/.migration/
+# PDF.js run-time files, copied from pdfjs-dist by frontend/web/scripts/copy-pdfjs.ts
+frontend/web/public/pdfjs/
 # Parity check output
 frontend/web/.parity/
 # Studio checks against the parity stack

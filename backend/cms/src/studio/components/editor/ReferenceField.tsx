@@ -10,7 +10,8 @@ import {
   isDocument,
   MEDIA_UPLOAD_URL,
   PDF_ACCEPT,
-  uploadOutcome,
+  SIGNED_OUT_MESSAGE,
+  sendUpload,
   uploadProblem,
   uploadRequest,
 } from '@/studio/lib/uploads';
@@ -161,7 +162,9 @@ export function DocumentPicker({
   const [collection, setCollection] = useState(collections[0] ?? '');
   const [search, setSearch] = useState('');
   const [state, setState] = useState<
-    { status: 'loading' } | { status: 'ready'; options: DocumentOption[] } | { status: 'failed' }
+    | { status: 'loading' }
+    | { status: 'ready'; options: DocumentOption[] }
+    | { status: 'failed'; signedOut: boolean }
   >({ status: 'loading' });
   const request = useRef(0);
 
@@ -170,11 +173,15 @@ export function DocumentPicker({
     const timer = setTimeout(
       async () => {
         const result = await searchDocuments({ collection, search, siteId, filter }).catch(
-          () => ({ ok: false }) as const,
+          () => ({ ok: false, reason: 'failed' }) as const,
         );
         // An older search finishing late must not replace a newer one.
         if (id !== request.current) return;
-        setState(result.ok ? { status: 'ready', options: result.options } : { status: 'failed' });
+        setState(
+          result.ok
+            ? { status: 'ready', options: result.options }
+            : { status: 'failed', signedOut: result.reason === 'signed-out' },
+        );
       },
       search ? 250 : 0,
     );
@@ -264,7 +271,9 @@ export function DocumentPicker({
       <div className="mt-2 max-h-72 overflow-y-auto" aria-live="polite">
         {state.status === 'loading' && <p className="p-2 text-sm text-slate-400">Searching…</p>}
         {state.status === 'failed' && (
-          <p className="p-2 text-sm text-red-600">The search failed. Try again.</p>
+          <p className="p-2 text-sm text-red-600">
+            {state.signedOut ? SIGNED_OUT_MESSAGE : 'The search failed. Try again.'}
+          </p>
         )}
         {state.status === 'ready' && state.options.length === 0 && (
           <p className="p-2 text-sm text-slate-500">Nothing found.</p>
@@ -325,11 +334,7 @@ function UploadForm({
     const problem = uploadProblem(file, alt, accept);
     if (problem) return setState({ busy: false, error: problem });
     setState({ busy: true, error: null });
-    const result = await fetch(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId))
-      .then(async (response) =>
-        uploadOutcome(response.status, await response.json().catch(() => null)),
-      )
-      .catch(() => uploadOutcome(0, null));
+    const result = await sendUpload(MEDIA_UPLOAD_URL, uploadRequest(file!, alt, siteId));
     if (result.ok) {
       return onUploaded({ id: result.doc.id as number, ...infoOf(media, result.doc) });
     }
