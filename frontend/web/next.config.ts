@@ -7,6 +7,16 @@ const nextConfig: NextConfig = {
     // next/image must accept that local path with a query string.
     localPatterns: [{ pathname: '/api/proxy-image' }],
   },
+  async headers() {
+    // PDF.js's worker and data files (scripts/copy-pdfjs.ts): the folder is named after the
+    // version, so a file never changes.
+    return [
+      {
+        source: '/pdfjs/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ];
+  },
   async rewrites() {
     // Google HTML verification files, served per site from its SEO settings.
     return [

@@ -52,6 +52,8 @@ export function uploadProblem(
   return null;
 }
 
+export const SIGNED_OUT_MESSAGE = 'Your session has ended. Sign in again.';
+
 /** Where the browser sends a new media file: Payload's own upload endpoint, on this address. */
 export const MEDIA_UPLOAD_URL = '/api/media?depth=0';
 
@@ -76,7 +78,7 @@ export function uploadOutcome(status: number, body: unknown): UploadOutcome {
     errors?: { message?: unknown; data?: { errors?: { message?: unknown }[] } }[];
   };
   if (status >= 200 && status < 300 && parsed.doc) return { ok: true, doc: parsed.doc };
-  if (status === 401) return { ok: false, message: 'Your session has ended.', signedOut: true };
+  if (status === 401) return { ok: false, message: SIGNED_OUT_MESSAGE, signedOut: true };
   if (status === 403) return { ok: false, message: 'You may not upload files to this site.' };
   if (status >= 400 && status < 500) {
     const error = parsed.errors?.[0];
@@ -85,4 +87,38 @@ export function uploadOutcome(status: number, body: unknown): UploadOutcome {
     if (typeof message === 'string' && message) return { ok: false, message };
   }
   return { ok: false, message: 'The CMS cannot be reached. Try again.' };
+}
+
+/**
+ * Sends an upload and reads Payload's answer. Payload answers 403, not 401, when the session has
+ * ended (the request then has no user), so a 403 first asks who is signed in: nobody means the
+ * session ended, not that this person may not upload.
+ */
+export async function sendUpload(
+  url: string,
+  init: RequestInit,
+  signedIn: () => Promise<boolean> = isSignedIn,
+): Promise<UploadOutcome> {
+  try {
+    const response = await fetch(url, init);
+    const outcome = uploadOutcome(response.status, await response.json().catch(() => null));
+    if (response.status === 403 && !(await signedIn())) {
+      return { ok: false, message: SIGNED_OUT_MESSAGE, signedOut: true };
+    }
+    return outcome;
+  } catch {
+    return uploadOutcome(0, null);
+  }
+}
+
+/** Whether the browser still has a session. When that cannot be told, it is taken as yes. */
+async function isSignedIn(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/users/me', { credentials: 'same-origin' });
+    if (!response.ok) return true;
+    const body = (await response.json()) as { user?: unknown };
+    return Boolean(body.user);
+  } catch {
+    return true;
+  }
 }

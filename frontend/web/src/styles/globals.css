@@ -8,6 +8,7 @@
 @import './typography/typography.css';
 @import './utilities/colors.css';
 @import './components/forms.css';
+@import './components/pdfViewer.css';
 @import './sections/herosection.css';
 @import './layout/custom.css';
 

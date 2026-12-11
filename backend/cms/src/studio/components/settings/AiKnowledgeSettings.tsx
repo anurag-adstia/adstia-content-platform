@@ -18,7 +18,7 @@ import {
   Modal,
   PRIMARY_BUTTON,
 } from '@/studio/components/shell/Modal';
-import { uploadOutcome } from '@/studio/lib/uploads';
+import { sendUpload } from '@/studio/lib/uploads';
 
 /**
  * Settings → AI knowledge (studio-ai-knowledge.md §3, §7): the site writing guide (edited in
@@ -537,15 +537,11 @@ function DocumentsSection({
     const body = new FormData();
     body.append('file', file, file.name);
     body.append('_payload', JSON.stringify({ site: siteId }));
-    const outcome = await fetch('/api/ai-documents?depth=0', {
+    const outcome = await sendUpload('/api/ai-documents?depth=0', {
       method: 'POST',
       body,
       credentials: 'same-origin',
-    })
-      .then(async (response) =>
-        uploadOutcome(response.status, await response.json().catch(() => null)),
-      )
-      .catch(() => uploadOutcome(0, null));
+    });
     setBusy(false);
     if (!outcome.ok) {
       setMessage(

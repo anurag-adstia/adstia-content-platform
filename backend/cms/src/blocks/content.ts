@@ -126,8 +126,9 @@ export const FileEmbed: Block = {
           name: 'previewHeight',
           label: 'Preview height',
           type: 'select',
-          defaultValue: 'short',
+          defaultValue: 'auto',
           options: [
+            { label: 'Auto', value: 'auto' },
             { label: 'Short', value: 'short' },
             { label: 'Tall', value: 'tall' },
           ],
