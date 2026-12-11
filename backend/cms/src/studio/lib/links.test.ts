@@ -38,6 +38,17 @@ describe('linkDestination', () => {
     expect(linkDestination('/x', { ...preview, siteDomain: null })).toMatchObject({ kind: 'site' });
   });
 
+  it('opens the site’s files (File block Preview and Download) in a new tab', () => {
+    expect(linkDestination('/files/91/view', preview)).toEqual({
+      kind: 'file',
+      url: `${preview.previewOrigin}/files/91/view`,
+    });
+    expect(linkDestination('/files/91/Plan%20Guide.pdf?download=1', preview)).toEqual({
+      kind: 'file',
+      url: `${preview.previewOrigin}/files/91/Plan%20Guide.pdf?download=1`,
+    });
+  });
+
   it('opens nothing that is not http(s)', () => {
     expect(linkDestination('javascript:alert(1)', preview)).toBeNull();
     expect(linkDestination('mailto:a@b.example', preview)).toBeNull();

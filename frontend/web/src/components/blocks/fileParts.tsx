@@ -3,14 +3,45 @@
  * details) and the buttons. Plain components, usable on the server and in the browser.
  */
 
+/** Buttons share the row on phones, and keep their own width from the small breakpoint. */
 export const BUTTON =
-  'inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+  'inline-flex flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold no-underline transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 sm:flex-none';
 
 /** The main action: brand blue. */
 export const PRIMARY_BUTTON = `${BUTTON} bg-primary-500 text-neutrals-50 hover:bg-primary-600`;
 
 /** The second action: outlined. */
 export const SECONDARY_BUTTON = `${BUTTON} border border-primary-200 bg-white text-primary-600 hover:bg-primary-50`;
+
+const ICON = {
+  'aria-hidden': true,
+  viewBox: '0 0 24 24',
+  className: 'size-4 shrink-0',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+} as const;
+
+/** An eye: Preview. */
+export function PreviewIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  );
+}
+
+/** An arrow into a tray: Download. */
+export function DownloadIcon() {
+  return (
+    <svg {...ICON}>
+      <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+    </svg>
+  );
+}
 
 function PdfIcon() {
   return (
@@ -50,12 +81,15 @@ export function FileHeader({
   description,
   details,
   className = '',
+  heading = false,
   children,
 }: {
   title: string;
   description?: string | null;
   details: string;
   className?: string;
+  /** The title as the page's heading (the file's viewer page). */
+  heading?: boolean;
   /** The buttons. */
   children: React.ReactNode;
 }) {
@@ -67,14 +101,18 @@ export function FileHeader({
         <PdfIcon />
         {/* Spans, not paragraphs: the rich text around the block styles its paragraphs. */}
         <div className="min-w-0 leading-snug">
-          <span className="text-primary-600 block truncate text-base font-semibold">{title}</span>
-          {description && (
-            <span className="mt-0.5 block text-sm text-gray-600">{description}</span>
+          {heading ? (
+            <h1 className="text-primary-600 m-0 truncate text-lg font-semibold sm:text-xl">
+              {title}
+            </h1>
+          ) : (
+            <span className="text-primary-600 block truncate text-base font-semibold">{title}</span>
           )}
+          {description && <span className="mt-0.5 block text-sm text-gray-600">{description}</span>}
           <span className="mt-1 block text-xs text-gray-500">{details}</span>
         </div>
       </div>
-      <div className="flex shrink-0 gap-2">{children}</div>
+      <div className="flex w-full shrink-0 gap-2 sm:w-auto">{children}</div>
     </figcaption>
   );
 }

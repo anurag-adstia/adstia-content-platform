@@ -2088,7 +2088,7 @@ export interface FileBlock {
    * One optional line under the title.
    */
   description?: string | null;
-  display?: ('preview' | 'card') | null;
+  display?: ('card' | 'preview') | null;
   previewHeight?: ('auto' | 'short' | 'tall') | null;
   /**
    * Default: as the block always looks.

@@ -6,6 +6,8 @@
 export type LinkDestination =
   /** A page of the site: the editor opens it, if the site has a page or author there. */
   | { kind: 'site'; path: string; url: string }
+  /** A file the site serves (the File block's Preview and Download, /files/...): a new tab. */
+  | { kind: 'file'; url: string }
   /** Anywhere else: a new tab. */
   | { kind: 'external'; url: string };
 
@@ -38,6 +40,7 @@ export function linkDestination(
     (siteDomain !== null && hostOf(url.hostname) === hostOf(siteDomain));
   if (!own) return { kind: 'external', url: url.href };
   const local = new URL(`${url.pathname}${url.search}${url.hash}`, previewOrigin);
+  if (url.pathname.startsWith('/files/')) return { kind: 'file', url: local.href };
   return { kind: 'site', path: pagePathOf(url.pathname), url: local.href };
 }
 
