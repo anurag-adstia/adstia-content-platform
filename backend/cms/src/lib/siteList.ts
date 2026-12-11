@@ -4,7 +4,7 @@
  * domains). The Sites hooks drop the entry on every change.
  */
 import type { Site } from '@adstia/types';
-import type { Payload } from 'payload';
+import type { Payload, PayloadRequest } from 'payload';
 
 import { cached, dropCached } from './sharedCache';
 
@@ -17,12 +17,30 @@ export const allSites = (payload: Payload): Promise<Site[]> =>
     const { docs } = await payload.find({
       collection: 'sites',
       depth: 0,
-      limit: 500,
+      pagination: false,
       sort: 'name',
       overrideAccess: true,
     });
     return docs as Site[];
   });
 
-/** For the Sites collection's afterChange/afterDelete hooks. */
-export const dropSiteList = async (): Promise<void> => dropCached(KEY);
+type Session = { resolve?: () => Promise<unknown> };
+
+/**
+ * For the Sites collection's afterChange/afterDelete hooks. The entry is dropped now and again
+ * once the change is committed: a read in between would otherwise put the old list back.
+ */
+export async function dropSiteList({ req }: { req?: PayloadRequest } = {}): Promise<void> {
+  await dropCached(KEY);
+  try {
+    const id = await req?.transactionID;
+    const sessions = (req?.payload.db as unknown as { sessions?: Record<string, Session> })
+      ?.sessions;
+    const session = id === undefined ? undefined : sessions?.[String(id)];
+    const commit = session?.resolve;
+    if (!session || typeof commit !== 'function') return;
+    session.resolve = () => commit().finally(() => dropCached(KEY));
+  } catch {
+    // The drop above and the TTL still hold.
+  }
+}

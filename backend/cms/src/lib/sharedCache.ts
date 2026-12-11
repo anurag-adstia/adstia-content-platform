@@ -7,8 +7,11 @@
 import { redis } from './redis';
 
 const PREFIX = 'cache:';
-/** Longer than a nearby Redis takes; shorter than the database read it saves. */
-const READ_TIMEOUT_MS = 300;
+/**
+ * A nearby Redis answers in a few ms. Past this, the database is read instead, so a slow or far
+ * Redis costs a page at most this much.
+ */
+const READ_TIMEOUT_MS = 100;
 
 const within = <T>(work: Promise<T>, ms: number): Promise<T | undefined> =>
   Promise.race([work, new Promise<undefined>((done) => setTimeout(() => done(undefined), ms))]);
@@ -37,14 +40,12 @@ export async function cached<T>(
   return value;
 }
 
-/**
- * Drops the entries now, and again a moment later: a read that started before the change was
- * committed may have put the old value back in between.
- */
+/** Drops the entries (best effort: the TTL is the backstop). */
 export async function dropCached(...keys: string[]): Promise<void> {
   const client = redis();
   if (!client || !keys.length) return;
-  const drop = () => client.del(...keys.map((key) => PREFIX + key)).catch(() => 0);
-  await within(drop(), READ_TIMEOUT_MS);
-  setTimeout(() => void drop(), 2000).unref?.();
+  await within(
+    client.del(...keys.map((key) => PREFIX + key)).catch(() => 0),
+    1000,
+  );
 }
