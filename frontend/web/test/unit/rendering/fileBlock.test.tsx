@@ -25,14 +25,14 @@ const render = (fields: Partial<Omit<Block, 'file'>> & { file?: unknown }) =>
   );
 
 describe('FileBlock', () => {
-  it('shows a card with Preview (new tab) and a blue Download; the file stays hidden', () => {
+  it('shows a card with Preview (new tab) and a black Download; the file stays hidden', () => {
     const html = render({ description: 'Costs and dates.' });
     expect(html).toContain('Plan guide');
     expect(html).toContain('Costs and dates.');
     expect(html).toContain('PDF · 59 KB');
     expect(html).toMatch(/href="\/files\/91\/view" target="_blank" rel="noopener"[^>]*>.*Preview/);
     expect(html).toMatch(
-      /href="\/files\/91\/Plan%20Guide%202026\.pdf\?download=1" download="Plan Guide 2026\.pdf" class="[^"]*bg-primary-500[^"]*">.*Download/,
+      /href="\/files\/91\/Plan%20Guide%202026\.pdf\?download=1" download="Plan Guide 2026\.pdf" class="[^"]*bg-neutral-900[^"]*">.*Download/,
     );
     // No viewer, no PDF loaded with the page.
     expect(html).not.toContain('role="toolbar"');
@@ -44,6 +44,10 @@ describe('FileBlock', () => {
     const html = render({ display: 'preview', previewHeight: 'tall' } as Partial<Block>);
     expect(html).toContain('href="/files/91/view"');
     expect(html).not.toContain('role="toolbar"');
+  });
+
+  it("shows the file's name when the block has no title", () => {
+    expect(render({ title: '' })).toContain('>Plan Guide 2026.pdf</span>');
   });
 
   it('asks the editor for a file when a draft has none', () => {

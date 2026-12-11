@@ -43,6 +43,27 @@ export function DownloadIcon() {
   );
 }
 
+/** A red document with "PDF" on it: the File block's card. */
+export function PdfBadgeIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="size-8 shrink-0">
+      <path d="M8 2h11l7 7v19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="#ef4444" />
+      <path d="M19 2v5a2 2 0 0 0 2 2h5" fill="#fca5a5" />
+      <text
+        x="16"
+        y="23"
+        textAnchor="middle"
+        fontSize="7"
+        fontWeight="700"
+        fill="#fff"
+        fontFamily="Arial, sans-serif"
+      >
+        PDF
+      </text>
+    </svg>
+  );
+}
+
 function PdfIcon() {
   return (
     <svg
