@@ -3,7 +3,7 @@
 import type { DocRef } from '@/studio/lib/docRef';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
+import { Modal } from '@/studio/components/shell/Modal';
 import { utcDateTime } from '@/studio/lib/activity';
 import type { LockHolder } from '@/studio/lib/publishing';
 import {
@@ -12,6 +12,7 @@ import {
   releasePageLock,
   takePageLock,
 } from '@/studio/publishing-actions';
+import { button } from '@/studio/components/ui';
 
 /** How often an open page checks that nobody has taken it over. */
 const CHECK_MS = 30_000;
@@ -108,7 +109,11 @@ export function LockDialog({
         setState((await onTakeOver()) ? 'idle' : 'failed');
       }}
       actions={
-        <button type="submit" disabled={state === 'busy'} className={PRIMARY_BUTTON}>
+        <button
+          type="submit"
+          disabled={state === 'busy'}
+          className={button({ variant: 'primary' })}
+        >
           {state === 'busy' ? 'Taking over…' : 'Take over'}
         </button>
       }

@@ -3,11 +3,12 @@
 import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useState } from 'react';
 
-import { PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
+import { Modal } from '@/studio/components/shell/Modal';
 import { utcDateTime } from '@/studio/lib/activity';
 import type { VersionRow } from '@/studio/lib/publishing';
 import { pageVersions } from '@/studio/publishing-actions';
 import { Icon } from '@/studio/components/shell/icons';
+import { button } from '@/studio/components/ui';
 
 /**
  * History (studio.md §5, milestone 6): the page's saved versions, newest first. Restoring one
@@ -90,7 +91,7 @@ export function HistoryPanel({
             setConfirming(null);
           }}
           actions={
-            <button type="submit" disabled={busy} className={PRIMARY_BUTTON}>
+            <button type="submit" disabled={busy} className={button({ variant: 'primary' })}>
               {busy ? 'Restoring…' : 'Restore'}
             </button>
           }

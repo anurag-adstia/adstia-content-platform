@@ -2,7 +2,7 @@
 
 import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { toggleFavorite } from '@/studio/actions';
 import { Icon } from '@/studio/components/shell/icons';
@@ -29,6 +29,7 @@ import {
 } from '@/studio/lib/sites';
 
 import { AddSiteDialog } from './AddSiteDialog';
+import { useDismiss } from '@/studio/hooks/useDismiss';
 
 const SORTS: Record<SiteSort, string> = { updated: 'Last updated', name: 'Name' };
 
@@ -205,24 +206,7 @@ function CardMenu({ card }: { card: SiteCard }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !ref.current?.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [ref]);
   return (
     <div ref={ref} className="relative z-10">
       <button

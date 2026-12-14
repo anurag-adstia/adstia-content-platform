@@ -7,8 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '@/studio/components/shell/icons';
 import { onCopiedChange, readCopied, type CopiedBlock } from '@/studio/lib/clipboard';
 import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
-import { FORM_INPUT } from '@/studio/components/shell/Modal';
-import { button } from '@/studio/components/ui';
+import { button, FIELD } from '@/studio/components/ui';
 
 export interface PickerList {
   path: string;
@@ -115,7 +114,7 @@ export function BlockPicker({
           <label className="mt-3 block">
             <span className="mb-1 block text-xs font-semibold text-slate-700">Add to</span>
             <select
-              className={FORM_INPUT}
+              className={FIELD}
               value={listPath}
               onChange={(event) => setListPath(event.target.value)}
             >

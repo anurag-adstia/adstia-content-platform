@@ -6,14 +6,10 @@ import { useState } from 'react';
 import { joinPath, slugify } from '@/lib/paths';
 import { renameItem } from '@/studio/content-actions';
 import type { RenameResult } from '@/studio/lib/rename';
-import {
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 import { Icon } from '@/studio/components/shell/icons';
+import { unreachable, fieldMessages } from '@/studio/lib/action-result';
+import { FIELD, button } from '@/studio/components/ui';
 
 type Failure = Extract<RenameResult, { ok: false }>;
 export type Renamed = Extract<RenameResult, { ok: true }>;
@@ -56,9 +52,7 @@ export function RenameDialog({
   const [fromName, setFromName] = useState(false);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const fields = Object.fromEntries(
-    (failure?.fieldErrors ?? []).map((field) => [field.path.split('.')[0]!, field.message]),
-  );
+  const fields = fieldMessages(failure);
 
   const slug = fromName ? (slugify(name) ?? '') : typedSlug;
   const cleanSlug = slug.trim();
@@ -74,11 +68,7 @@ export function RenameDialog({
       item: { collection: source.collection, id: source.id },
       name,
       slug,
-    }).catch((): Failure => ({
-      ok: false,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    }).catch(unreachable);
     if (result.ok) return onDone(result);
     setPending(false);
     setFailure(result);
@@ -93,7 +83,7 @@ export function RenameDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Renaming…' : 'Rename'}
         </button>
       }
@@ -102,7 +92,7 @@ export function RenameDialog({
         <input
           required
           autoFocus
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -113,7 +103,7 @@ export function RenameDialog({
         help="The last part of the address."
       >
         <input
-          className={`${FORM_INPUT} disabled:bg-slate-50 disabled:text-slate-500`}
+          className={`${FIELD} disabled:bg-slate-50 disabled:text-slate-500`}
           value={slug}
           disabled={fromName}
           onChange={(event) => setTypedSlug(event.target.value)}

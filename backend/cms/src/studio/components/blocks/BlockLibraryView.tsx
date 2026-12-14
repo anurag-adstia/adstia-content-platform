@@ -17,7 +17,7 @@ import {
   PAGE,
   tab as tabClass,
   TAB_LIST,
-  button,
+  DetailsPanel,
 } from '@/studio/components/ui';
 
 type Use = 'all' | 'used' | 'unused';
@@ -185,74 +185,58 @@ export function BlockLibraryView({
       </main>
 
       {current && (
-        <aside
-          aria-label="Block details"
-          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-line bg-surface"
-        >
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{current.label}</h2>
-            <button
-              type="button"
-              aria-label="Close details"
-              onClick={() => setSelected(null)}
-              className={button({ variant: 'ghost', size: 'sm', icon: true })}
-            >
-              <Icon name="close" width={16} height={16} />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 text-sm">
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">Can be added to</h3>
-              {current.places.length ? (
-                <ul className="list-disc space-y-0.5 pl-5 text-fg-muted">
-                  {current.places.map((place) => (
-                    <li key={place}>{place}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-fg-subtle">No list takes this block.</p>
-              )}
-            </section>
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">Fields</h3>
-              <ul className="divide-y divide-line rounded-md border border-line">
-                {current.fields.map((field, index) => (
-                  <li key={index} className="flex justify-between gap-2 px-3 py-1.5">
-                    <span className="text-fg">
-                      {field.label}
-                      {field.required && <span className="text-danger-text"> *</span>}
-                    </span>
-                    <span className="text-xs text-fg-subtle">{field.type}</span>
+        <DetailsPanel label="Block details" title={current.label} onClose={() => setSelected(null)}>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">Can be added to</h3>
+            {current.places.length ? (
+              <ul className="list-disc space-y-0.5 pl-5 text-fg-muted">
+                {current.places.map((place) => (
+                  <li key={place}>{place}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-fg-subtle">No list takes this block.</p>
+            )}
+          </section>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">Fields</h3>
+            <ul className="divide-y divide-line rounded-md border border-line">
+              {current.fields.map((field, index) => (
+                <li key={index} className="flex justify-between gap-2 px-3 py-1.5">
+                  <span className="text-fg">
+                    {field.label}
+                    {field.required && <span className="text-danger-text"> *</span>}
+                  </span>
+                  <span className="text-xs text-fg-subtle">{field.type}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">
+              Used on {current.pages.length} {current.pages.length === 1 ? 'page' : 'pages'}
+            </h3>
+            {current.pages.length ? (
+              <ul aria-label="Pages using this block" className="space-y-1">
+                {current.pages.map((page) => (
+                  <li key={page.id}>
+                    <Link
+                      href={editorHref(siteSlug, page.id, page.path)}
+                      className="block rounded px-2 py-1 hover:bg-slate-50"
+                    >
+                      <span className="block text-fg">{page.name}</span>
+                      {page.path && (
+                        <span className="block text-xs text-fg-subtle">{page.path}</span>
+                      )}
+                    </Link>
                   </li>
                 ))}
               </ul>
-            </section>
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">
-                Used on {current.pages.length} {current.pages.length === 1 ? 'page' : 'pages'}
-              </h3>
-              {current.pages.length ? (
-                <ul aria-label="Pages using this block" className="space-y-1">
-                  {current.pages.map((page) => (
-                    <li key={page.id}>
-                      <Link
-                        href={editorHref(siteSlug, page.id, page.path)}
-                        className="block rounded px-2 py-1 hover:bg-slate-50"
-                      >
-                        <span className="block text-fg">{page.name}</span>
-                        {page.path && (
-                          <span className="block text-xs text-fg-subtle">{page.path}</span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-fg-subtle">No page of this site uses it yet.</p>
-              )}
-            </section>
-          </div>
-        </aside>
+            ) : (
+              <p className="text-fg-subtle">No page of this site uses it yet.</p>
+            )}
+          </section>
+        </DetailsPanel>
       )}
     </div>
   );

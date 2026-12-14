@@ -1,12 +1,14 @@
 'use client';
 
 import type { DocRef } from '@/studio/lib/docRef';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
-import { DANGER_BUTTON, Modal } from '@/studio/components/shell/Modal';
+import { Modal } from '@/studio/components/shell/Modal';
 
 import { ScheduleDialog } from './ScheduleDialog';
+import { useDismiss } from '@/studio/hooks/useDismiss';
+import { button } from '@/studio/components/ui';
 
 /**
  * Publish ▾ (studio-admin.md §13): Publish; in the menu, Schedule (milestone 6) and Unpublish
@@ -37,24 +39,7 @@ export function PublishMenu({
   const [confirming, setConfirming] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (
-        event instanceof KeyboardEvent
-          ? event.key === 'Escape'
-          : !box.current?.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [box]);
 
   const upToDate = live && !changed;
   return (
@@ -136,7 +121,7 @@ export function PublishMenu({
             setConfirming(false);
           }}
           actions={
-            <button type="submit" disabled={busy} className={DANGER_BUTTON}>
+            <button type="submit" disabled={busy} className={button({ variant: 'danger' })}>
               {busy ? 'Working…' : 'Unpublish'}
             </button>
           }

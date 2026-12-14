@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
-import { button, ERROR_TEXT, FIELD, HELP, LABEL } from '@/studio/components/ui';
+import { button, ERROR_TEXT, HELP, LABEL } from '@/studio/components/ui';
 
 /** The design system's control and buttons (components/ui), under the names dialogs import. */
-export const FORM_INPUT = FIELD;
-export const PRIMARY_BUTTON = button({ variant: 'primary' });
-export const DANGER_BUTTON = button({ variant: 'danger' });
 
 /**
  * A modal form on the native <dialog>: focus stays inside, Escape and Cancel close it, and the

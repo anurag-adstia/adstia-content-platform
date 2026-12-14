@@ -4,6 +4,7 @@ import type { FieldError } from '@adstia/sdk';
 
 import { AI_GUIDE_EXAMPLES_MAX, AI_GUIDE_INSTRUCTIONS_MAX } from '@/collections/AiGuides';
 import { actionEditor } from '@/studio/lib/cms';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /**
  * Settings → AI knowledge (studio-ai-knowledge.md §3.2, §7): AI topic guides. Payload's access
@@ -13,17 +14,11 @@ import { actionEditor } from '@/studio/lib/cms';
 export type AiTopicResult =
   { ok: true; id: number } | { ok: false; message: string; fieldErrors: FieldError[] };
 
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 const refused = (message: string, fieldErrors: FieldError[] = []): AiTopicResult => ({
   ok: false,
   message,
   fieldErrors,
 });
-
-const SIGNED_OUT = 'Your session has ended. Sign in again.';
-const UNREACHABLE = 'The CMS cannot be reached. Try again.';
 
 /** Creates (no `id`) or updates a topic guide of the site. */
 export async function saveAiTopic(
@@ -38,7 +33,7 @@ export async function saveAiTopic(
     documents?: number[];
   },
 ): Promise<AiTopicResult> {
-  if (!positive(siteId) || (id !== null && !positive(id))) return refused('Bad request.');
+  if (!positiveId(siteId) || (id !== null && !positiveId(id))) return refused('Bad request.');
   const name = String(input?.name ?? '').trim();
   if (!name) {
     return refused('Give the topic a name.', [{ path: 'name', message: 'Give the topic a name.' }]);
@@ -48,21 +43,23 @@ export async function saveAiTopic(
     const message = `At most ${AI_GUIDE_INSTRUCTIONS_MAX.toLocaleString('en-US')} characters.`;
     return refused(message, [{ path: 'instructions', message }]);
   }
-  const folders = [...new Set(Array.isArray(input?.folders) ? input.folders : [])].filter(positive);
+  const folders = [...new Set(Array.isArray(input?.folders) ? input.folders : [])].filter(
+    positiveId,
+  );
   const examples = [...new Set(Array.isArray(input?.examples) ? input.examples : [])].filter(
-    positive,
+    positiveId,
   );
   if (examples.length > AI_GUIDE_EXAMPLES_MAX) {
     const message = `Pick at most ${AI_GUIDE_EXAMPLES_MAX} example pages.`;
     return refused(message, [{ path: 'examples', message }]);
   }
   const documents = [...new Set(Array.isArray(input?.documents) ? input.documents : [])].filter(
-    positive,
+    positiveId,
   );
   const cms = await actionEditor();
   if (!cms) return refused(SIGNED_OUT);
   try {
-    const template = positive(input?.template) ? input.template : null;
+    const template = positiveId(input?.template) ? input.template : null;
     const result = await cms.saveAiGuide(siteId, id, {
       name,
       instructions,
@@ -82,7 +79,7 @@ export async function saveAiTopic(
 }
 
 export async function deleteAiTopic(id: number): Promise<AiTopicResult> {
-  if (!positive(id)) return refused('Bad request.');
+  if (!positiveId(id)) return refused('Bad request.');
   const cms = await actionEditor();
   if (!cms) return refused(SIGNED_OUT);
   try {
@@ -98,7 +95,7 @@ export async function deleteAiTopic(id: number): Promise<AiTopicResult> {
 
 /** Deletes a reference document (§3.3); topics that listed it stop using it. */
 export async function deleteAiDocument(id: number): Promise<AiTopicResult> {
-  if (!positive(id)) return refused('Bad request.');
+  if (!positiveId(id)) return refused('Bad request.');
   const cms = await actionEditor();
   if (!cms) return refused(SIGNED_OUT);
   try {

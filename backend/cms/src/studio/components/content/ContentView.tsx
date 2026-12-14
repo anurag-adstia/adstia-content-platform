@@ -7,7 +7,6 @@ import type {
   ContentList,
   ContentParams,
   ContentStatus,
-  PageRow,
 } from '@adstia/sdk';
 import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useRouter } from 'next/navigation';
@@ -15,11 +14,10 @@ import { useEffect, useRef, useState } from 'react';
 
 import { toggleFavorite } from '@/studio/actions';
 import { loadMorePages, runContentAction } from '@/studio/content-actions';
-import { AiIcon, Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
+import { AiIcon, Icon } from '@/studio/components/shell/icons';
 import {
   AUTHORS_FOLDER_PATH,
   contentHref,
-  editorHref,
   filterCount,
   listKeyOf,
   SORT_LABELS,
@@ -29,8 +27,6 @@ import {
   type ContentView as View,
   type PageStarter,
 } from '@/studio/lib/content';
-import { formatBytes } from '@/lib/contentSize';
-import { timeAgo } from '@/studio/lib/sites';
 
 import { BulkDialog } from './BulkDialog';
 import { DuplicateDialog, type Duplicated, type DuplicateSource } from './DuplicateDialog';
@@ -38,6 +34,8 @@ import { RenameDialog, type Renamed, type RenameSource } from './RenameDialog';
 import { AiPageDialog, type AiTopics } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
+import { BulkBar } from './BulkBar';
+import { contentKey, FolderLine, PageLine } from './ContentRows';
 import {
   button,
   card,
@@ -52,15 +50,9 @@ import {
   PageHeader,
   SELECT,
 } from '@/studio/components/ui';
-
-/** The icon on each bulk action. */
-const BULK_ICONS = {
-  publish: 'publish',
-  unpublish: 'unpublish',
-  move: 'move',
-  delete: 'trash',
-} as const satisfies Partial<Record<ContentAction, IconName>>;
-const keyOf = (item: ContentItem) => `${item.collection}:${item.id}`;
+import { unreachable } from '@/studio/lib/action-result';
+import { useDismiss } from '@/studio/hooks/useDismiss';
+import { useUrlSearch } from '@/studio/hooks/useUrlSearch';
 
 /** The content list of a site (studio-admin.md §5, §12). */
 export function ContentView({
@@ -145,14 +137,7 @@ export function ContentView({
   };
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (event: MouseEvent) => {
-      if (!menu.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [menuOpen]);
+  useDismiss(menuOpen, () => setMenuOpen(false), [menu]);
   const [filtersOpen, setFiltersOpen] = useState(filterCount(view) > 0);
   const [bulk, setBulk] = useState<ContentAction | null>(null);
   const [duplicating, setDuplicating] = useState<DuplicateSource | null>(null);
@@ -162,15 +147,9 @@ export function ContentView({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Search: typed text goes to the address after a pause.
-  const [search, setSearch] = useState(view.q);
-  const typed = useRef(false);
-  useEffect(() => {
-    if (!typed.current) return;
-    const timer = setTimeout(() => {
-      router.replace(contentHref(site.slug, folderPath, { ...view, q: search }));
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps -- only typing starts a search
+  const [search, setSearch] = useUrlSearch(view.q, (q) =>
+    contentHref(site.slug, folderPath, { ...view, q }),
+  );
 
   // The Authors folder (§7): its own Create new, filters and actions.
   const inAuthors = list.folder?.id === 0 && list.folder.path === AUTHORS_FOLDER_PATH;
@@ -184,7 +163,7 @@ export function ContentView({
       name: page.name,
     })),
   ];
-  const allSelected = rows.length > 0 && rows.every((row) => selected.has(keyOf(row)));
+  const allSelected = rows.length > 0 && rows.every((row) => selected.has(contentKey(row)));
   const headerBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (headerBox.current) headerBox.current.indeterminate = selected.size > 0 && !allSelected;
@@ -193,8 +172,8 @@ export function ContentView({
   const toggle = (item: ContentItem) =>
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(keyOf(item))) next.delete(keyOf(item));
-      else next.add(keyOf(item));
+      if (next.has(contentKey(item))) next.delete(contentKey(item));
+      else next.add(contentKey(item));
       return next;
     });
 
@@ -213,22 +192,16 @@ export function ContentView({
   const loadMore = async () => {
     setLoading(true);
     setLoadError(null);
-    const result = await loadMorePages(site.id, params, pages.length).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await loadMorePages(site.id, params, pages.length).catch(unreachable);
     setLoading(false);
     if (!result.ok) return setLoadError(result.message);
     setShown((current) => ({ ...current, pages: [...current.pages, ...result.pages] }));
   };
 
-  const chosen = rows.filter((row) => selected.has(keyOf(row)));
+  const chosen = rows.filter((row) => selected.has(contentKey(row)));
   const runBulk = async (action: ContentAction, folder: number | null) => {
     const items = chosen.map(({ collection, id }) => ({ collection, id }));
-    const result = await runContentAction(site.id, action, items, folder).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await runContentAction(site.id, action, items, folder).catch(unreachable);
     setBulk(null);
     if (!result.ok) {
       setSummary({
@@ -238,7 +211,7 @@ export function ContentView({
       });
       return;
     }
-    const names = new Map(rows.map((row) => [keyOf(row), row.name]));
+    const names = new Map(rows.map((row) => [contentKey(row), row.name]));
     setSummary(
       summarize(
         action,
@@ -247,7 +220,7 @@ export function ContentView({
       ),
     );
     // Keep what was not done selected, to try again or look at.
-    setSelected(new Set(result.results.filter((entry) => !entry.ok).map(keyOf)));
+    setSelected(new Set(result.results.filter((entry) => !entry.ok).map(contentKey)));
     router.refresh();
   };
 
@@ -346,11 +319,7 @@ export function ContentView({
               <Icon name="chevronDown" width={16} height={16} />
             </button>
             {menuOpen && (
-              <div
-                role="menu"
-                className={cx(MENU_PANEL, 'absolute right-0 z-20 mt-1 w-52')}
-                onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
-              >
+              <div role="menu" className={cx(MENU_PANEL, 'absolute right-0 z-20 mt-1 w-52')}>
                 {(inAuthors ? (['author'] as const) : (['page', 'folder'] as const)).map((kind) => (
                   <button
                     key={kind}
@@ -400,10 +369,7 @@ export function ContentView({
             aria-label="Search pages and folders"
             placeholder="Search by name, slug or path…"
             value={search}
-            onChange={(event) => {
-              typed.current = true;
-              setSearch(event.target.value);
-            }}
+            onChange={(event) => setSearch(event.target.value)}
             className={INPUT_BARE}
           />
         </label>
@@ -589,74 +555,41 @@ export function ContentView({
       )}
 
       {selected.size > 0 && (
-        <div className="sticky top-2 z-10 mt-4 flex flex-wrap items-center gap-1 rounded-xl bg-navy px-3 py-2 text-sm text-white shadow-lg">
-          <span className="mr-2 pl-1 font-medium tabular-nums">{selected.size} selected</span>
-          {(
-            [
-              'publish',
-              'unpublish',
-              ...(inAuthors ? [] : ['move']),
-              ...(canDelete ? ['delete'] : []),
-            ] as ContentAction[]
-          ).map((action) => (
-            <button
-              key={action}
-              type="button"
-              onClick={() => setBulk(action)}
-              className={cx(
-                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium capitalize transition-colors',
-                action === 'delete' ? 'text-red-300 hover:bg-red-500/20' : 'hover:bg-white/10',
-              )}
-            >
-              <Icon name={BULK_ICONS[action]} width={16} height={16} />
-              {action === 'move' ? 'Move…' : action}
-            </button>
-          ))}
-          {!inAuthors && (
-            <button
-              type="button"
-              disabled={!renameSource}
-              title={
-                renameSource
-                  ? undefined
-                  : selected.size > 1
-                    ? 'Select one page or folder to rename'
-                    : 'The home page is always at /'
-              }
-              onClick={() => setRenaming(renameSource)}
-              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-            >
-              <Icon name="rename" width={16} height={16} />
-              Rename…
-            </button>
-          )}
-          {!inAuthors && (
-            <button
-              type="button"
-              disabled={!duplicateSource}
-              title={
-                duplicateSource
-                  ? undefined
-                  : selected.size > 1
-                    ? 'Select one page or folder to duplicate'
-                    : 'The home page cannot be duplicated'
-              }
-              onClick={() => setDuplicating(duplicateSource)}
-              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-            >
-              <Icon name="duplicate" width={16} height={16} />
-              Duplicate…
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setSelected(new Set())}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-chrome-text transition-colors hover:bg-white/10"
-          >
-            <Icon name="close" width={16} height={16} />
-            Clear selection
-          </button>
-        </div>
+        <BulkBar
+          count={selected.size}
+          actions={[
+            'publish',
+            'unpublish',
+            ...(inAuthors ? [] : (['move'] as const)),
+            ...(canDelete ? (['delete'] as const) : []),
+          ]}
+          onAction={setBulk}
+          rename={
+            inAuthors
+              ? null
+              : {
+                  blocked: renameSource
+                    ? null
+                    : selected.size > 1
+                      ? 'Select one page or folder to rename'
+                      : 'The home page is always at /',
+                  run: () => setRenaming(renameSource),
+                }
+          }
+          duplicate={
+            inAuthors
+              ? null
+              : {
+                  blocked: duplicateSource
+                    ? null
+                    : selected.size > 1
+                      ? 'Select one page or folder to duplicate'
+                      : 'The home page cannot be duplicated',
+                  run: () => setDuplicating(duplicateSource),
+                }
+          }
+          onClear={() => setSelected(new Set())}
+        />
       )}
 
       <div className={cx(card({ padded: false }), 'mt-4 overflow-x-auto')}>
@@ -671,7 +604,9 @@ export function ContentView({
                   className="size-4 accent-brand"
                   checked={allSelected}
                   onChange={() =>
-                    setSelected(allSelected ? new Set() : new Set(rows.map((row) => keyOf(row))))
+                    setSelected(
+                      allSelected ? new Set() : new Set(rows.map((row) => contentKey(row))),
+                    )
                   }
                 />
               </th>
@@ -692,49 +627,22 @@ export function ContentView({
             {list.folders.map((folder) => {
               const item = { collection: 'folders' as const, id: folder.id };
               return (
-                <tr key={keyOf(item)} className="transition-colors hover:bg-slate-50">
-                  <td className="py-3 pl-4">
-                    {!folder.virtual && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select folder ${folder.name}`}
-                        className="size-4 accent-brand"
-                        checked={selected.has(keyOf(item))}
-                        onChange={() => toggle(item)}
-                      />
-                    )}
-                  </td>
-                  <td className="py-3">
-                    <Icon name="folder" width={18} height={18} className="text-amber-500" />
-                  </td>
-                  <td className="py-3">
-                    <Link
-                      href={contentHref(site.slug, folder.path, { sort: view.sort })}
-                      className="font-medium text-ink hover:text-brand-text"
-                    >
-                      {folder.name}
-                    </Link>
-                    <div className="text-xs text-fg-subtle">{folder.path}</div>
-                  </td>
-                  <td className="py-3 text-fg-subtle">
-                    {folder.virtual ? 'Authors folder' : 'Folder'}
-                  </td>
-                  <td className="py-3 pr-6 text-right tabular-nums text-fg-subtle">
-                    {formatBytes(folder.size)}
-                  </td>
-                  <td className="py-3 text-fg-subtle">{timeAgo(folder.updatedAt, now)}</td>
-                  <td className="py-3">
-                    <Editor editor={folder.lastEditor} />
-                  </td>
-                  <td />
-                </tr>
+                <FolderLine
+                  key={contentKey(item)}
+                  folder={folder}
+                  siteSlug={site.slug}
+                  sort={view.sort}
+                  selected={selected.has(contentKey(item))}
+                  onSelect={() => toggle(item)}
+                  now={now}
+                />
               );
             })}
             {pages.map((page) => {
               const item = { collection: page.collection ?? ('pages' as const), id: page.id };
               return (
                 <PageLine
-                  key={keyOf(item)}
+                  key={contentKey(item)}
                   page={page}
                   siteSlug={site.slug}
                   siteWide={list.siteWide}
@@ -743,7 +651,7 @@ export function ContentView({
                       ? 'Author'
                       : (templateLabel.get(page.template) ?? page.template)
                   }
-                  selected={selected.has(keyOf(item))}
+                  selected={selected.has(contentKey(item))}
                   onSelect={() => toggle(item)}
                   favorite={favorites.has(page.id)}
                   onStar={page.collection === 'authors' ? null : () => star(page.id)}
@@ -883,101 +791,5 @@ function FilterSelect({
         ))}
       </select>
     </label>
-  );
-}
-
-const STATUS_DOT: Record<ContentStatus, string> = {
-  published: 'bg-emerald-500',
-  changed: 'bg-amber-400 ring-2 ring-amber-200',
-  draft: 'border-2 border-slate-300 bg-surface',
-};
-
-function PageLine({
-  page,
-  siteSlug,
-  siteWide,
-  template,
-  selected,
-  onSelect,
-  favorite,
-  onStar,
-  now,
-}: {
-  page: PageRow;
-  siteSlug: string;
-  siteWide: boolean;
-  template: string;
-  selected: boolean;
-  onSelect: () => void;
-  favorite: boolean;
-  /** Null: no favourite (authors). */
-  onStar: (() => void) | null;
-  now: number;
-}) {
-  return (
-    <tr className={selected ? 'bg-brand-soft' : 'transition-colors hover:bg-slate-50'}>
-      <td className="py-3 pl-4">
-        <input
-          type="checkbox"
-          aria-label={`Select ${page.name}`}
-          className="size-4 accent-brand"
-          checked={selected}
-          onChange={onSelect}
-        />
-      </td>
-      <td className="py-3">
-        <span
-          title={STATUS_LABELS[page.status]}
-          className={`block size-3 rounded-full ${STATUS_DOT[page.status]}`}
-        >
-          <span className="sr-only">{STATUS_LABELS[page.status]}</span>
-        </span>
-      </td>
-      <td className="py-3">
-        <Link
-          href={editorHref(siteSlug, page.id, page.path, page.collection ?? 'pages')}
-          className="font-medium text-ink hover:text-brand-text"
-        >
-          {page.name}
-        </Link>
-        <div className="text-xs text-fg-subtle">
-          {siteWide ? page.path : page.slug ? `/${page.slug}` : page.path}
-        </div>
-      </td>
-      <td className="py-3 text-fg-muted">{template}</td>
-      <td className="py-3 pr-6 text-right tabular-nums text-fg-subtle">{formatBytes(page.size)}</td>
-      <td className="py-3 text-fg-subtle">{timeAgo(page.updatedAt, now)}</td>
-      <td className="py-3">
-        <Editor editor={page.lastEditor} />
-      </td>
-      <td className="py-3 pr-4">
-        {onStar && (
-          <button
-            type="button"
-            onClick={onStar}
-            aria-pressed={favorite}
-            aria-label={favorite ? `Unstar ${page.name}` : `Star ${page.name}`}
-            className={cx(
-              'rounded-md p-1 transition-colors',
-              favorite
-                ? 'text-amber-500'
-                : 'text-slate-300 hover:bg-slate-100 hover:text-slate-500',
-            )}
-          >
-            <Icon name="star" filled width={18} height={18} />
-          </button>
-        )}
-      </td>
-    </tr>
-  );
-}
-
-function Editor({ editor }: { editor: { name: string } | null }) {
-  if (!editor) return <span className="text-fg-placeholder">—</span>;
-  return (
-    <span title={editor.name} className="inline-flex">
-      <Avatar initials={initialsOf(editor.name, editor.name)} size="sm" />
-      <span className="sr-only">{editor.name}</span>
-    </span>
   );
 }

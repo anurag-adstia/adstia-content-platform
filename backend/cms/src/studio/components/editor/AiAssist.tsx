@@ -15,6 +15,7 @@ import {
 import { fieldLabel } from '@/studio/lib/selection';
 import { AiUsed } from '@/studio/components/AiUsed';
 import { Icon, AiIcon } from '@/studio/components/shell/icons';
+import { unreachable } from '@/studio/lib/action-result';
 
 /**
  * ✨ on a text field (docs/architecture/studio-ai.md §5): actions, then up to three
@@ -142,7 +143,7 @@ export function AssistPanel({
         page: assist.page(),
       },
       { collection: assist.collection, id: assist.id },
-    ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
+    ).catch(unreachable);
     if (mine !== request.current) return;
     setState(
       result.ok

@@ -4,15 +4,11 @@ import { useState } from 'react';
 
 import { duplicateItem } from '@/studio/content-actions';
 import type { DuplicateResult } from '@/studio/lib/duplicate';
-import {
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
+import { unreachable, fieldMessages } from '@/studio/lib/action-result';
+import { button, FIELD } from '@/studio/components/ui';
 
 type Failure = Extract<DuplicateResult, { ok: false }>;
 export type Duplicated = Extract<DuplicateResult, { ok: true }>;
@@ -50,9 +46,7 @@ export function DuplicateDialog({
   const [folder, setFolder] = useState(source.folder);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const fields = Object.fromEntries(
-    (failure?.fieldErrors ?? []).map((field) => [field.path.split('.')[0]!, field.message]),
-  );
+  const fields = fieldMessages(failure);
   const ownPath = folders.find((option) => option.id === source.id)?.path;
 
   const submit = async () => {
@@ -64,11 +58,7 @@ export function DuplicateDialog({
       name,
       slug,
       folder,
-    }).catch((): Failure => ({
-      ok: false,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    }).catch(unreachable);
     if (result.ok) return onDone(result);
     setPending(false);
     setFailure(result);
@@ -83,7 +73,7 @@ export function DuplicateDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Duplicating…' : 'Duplicate'}
         </button>
       }
@@ -92,7 +82,7 @@ export function DuplicateDialog({
         <input
           required
           autoFocus
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -102,11 +92,7 @@ export function DuplicateDialog({
         error={fields.slug ?? fields.path}
         help="The last part of the address. Left empty, it is made from the name."
       >
-        <input
-          className={FORM_INPUT}
-          value={slug}
-          onChange={(event) => setSlug(event.target.value)}
-        />
+        <input className={FIELD} value={slug} onChange={(event) => setSlug(event.target.value)} />
       </FormField>
       <FormField label="Target folder" error={fields.folder ?? fields.parent}>
         <FolderSelect

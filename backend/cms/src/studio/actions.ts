@@ -16,6 +16,7 @@ import {
   toggleFavorite as toggleFavoriteIn,
   type Favorites,
 } from '@/studio/lib/sites';
+import { SIGNED_OUT, UNREACHABLE } from '@/studio/lib/action-result';
 
 /** A page or author of a site, found by its address. */
 export interface PageAtPath {
@@ -205,8 +206,7 @@ export async function createSite(input: {
   domain: string;
 }): Promise<CreateSiteResult> {
   const cms = await actionEditor();
-  if (!cms)
-    return { ok: false, message: 'Your session has ended. Sign in again.', fieldErrors: [] };
+  if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   const name = String(input.name ?? '').trim();
   const slug = String(input.slug ?? '').trim();
   const domain = String(input.domain ?? '').trim();
@@ -224,6 +224,6 @@ export async function createSite(input: {
       fieldErrors: result.fieldErrors,
     };
   } catch {
-    return { ok: false, message: 'The CMS cannot be reached. Try again.', fieldErrors: [] };
+    return { ok: false, message: UNREACHABLE, fieldErrors: [] };
   }
 }

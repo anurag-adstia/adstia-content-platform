@@ -4,7 +4,7 @@ import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
-import { FORM_INPUT, FormError, FormField, PRIMARY_BUTTON } from '@/studio/components/shell/Modal';
+import { FormError, FormField } from '@/studio/components/shell/Modal';
 import { Icon } from '@/studio/components/shell/icons';
 import { saveSiteRecord, type SiteSaveResult } from '@/studio/settings-actions';
 import {
@@ -17,7 +17,16 @@ import {
   type SiteRecord,
 } from '@/studio/lib/settings';
 import { ROLE_LABELS } from '@/studio/lib/sites';
-import { cx, INPUT_BARE, INPUT_GROUP, PAGE, PageHeader } from '@/studio/components/ui';
+import {
+  cx,
+  INPUT_BARE,
+  INPUT_GROUP,
+  PAGE,
+  PageHeader,
+  FIELD,
+  button,
+} from '@/studio/components/ui';
+import { unreachable } from '@/studio/lib/action-result';
 
 /** Settings (studio-editor-in-content.md §8): its sections on the left, the section beside. */
 export function SettingsView({
@@ -86,11 +95,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
     const outcome = await saveSiteRecord(
       site.id,
       superAdmin ? { name, slug, status, domains } : { name },
-    ).catch((): SiteSaveResult => ({
-      ok: false,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    ).catch(unreachable);
     setPending(false);
     setResult(outcome);
     if (!outcome.ok) return;
@@ -112,7 +117,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
       <FormField label="Name" error={fieldError(result, 'name')}>
         <input
           required
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -123,7 +128,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
         help="Used in code and the studio’s addresses. Only super-admins change it."
       >
         <input
-          className={FORM_INPUT}
+          className={FIELD}
           value={slug}
           readOnly={locked}
           disabled={locked}
@@ -132,7 +137,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
       </FormField>
       <FormField label="Status" error={fieldError(result, 'status')}>
         <select
-          className={FORM_INPUT}
+          className={FIELD}
           value={status}
           disabled={locked}
           onChange={(event) => setStatus(event.target.value as SiteRecord['status'])}
@@ -148,7 +153,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
       >
         <textarea
           rows={3}
-          className={FORM_INPUT}
+          className={FIELD}
           value={domains}
           readOnly={locked}
           disabled={locked}
@@ -168,7 +173,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
           Saved.
         </p>
       )}
-      <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+      <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
         {pending ? 'Saving…' : 'Save'}
       </button>
     </form>

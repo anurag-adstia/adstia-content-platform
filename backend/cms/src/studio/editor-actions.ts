@@ -6,11 +6,9 @@ import { anchorsIn, type PageAnchor } from '@/studio/lib/anchors';
 import type { SaveOutcome } from '@/studio/lib/autosave';
 import { actionEditor } from '@/studio/lib/cms';
 import { docRefOf, nounOf, type DocRef } from '@/studio/lib/docRef';
+import { positiveId } from '@/studio/lib/action-result';
 
 /** Server actions of the editor's frame (studio-admin.md §6, §13). */
-
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /**
  * Publishes the page's latest saved draft, or takes it off the site. The editor saves pending
@@ -52,7 +50,7 @@ export async function pageInfo(
   doc: DocRef,
 ): Promise<{ ok: true; live: LivePage | null; last: ActivityEntry | null } | { ok: false }> {
   const ref = docRefOf(doc);
-  if (!positive(siteId) || !ref) return { ok: false };
+  if (!positiveId(siteId) || !ref) return { ok: false };
   const cms = await actionEditor();
   if (!cms) return { ok: false };
   try {
@@ -71,7 +69,7 @@ export async function drawerPages(
   siteId: number,
   search: string,
 ): Promise<{ ok: true; pages: PageRow[] } | { ok: false }> {
-  if (!positive(siteId)) return { ok: false };
+  if (!positiveId(siteId)) return { ok: false };
   const cms = await actionEditor();
   if (!cms) return { ok: false };
   const q = String(search ?? '').trim();

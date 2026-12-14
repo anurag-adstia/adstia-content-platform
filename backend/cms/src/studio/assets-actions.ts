@@ -2,14 +2,9 @@
 
 import { actionEditor } from '@/studio/lib/cms';
 import { assetQueryOf, type AssetQuery, type AssetRow } from '@/studio/lib/assets';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /** Server actions of the Assets screen (studio-admin.md §14), run as the signed-in editor. */
-
-const SIGNED_OUT = 'Your session has ended. Sign in again.';
-const UNREACHABLE = 'The CMS cannot be reached. Try again.';
-
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** The next screen of the same view. */
 export async function loadMoreAssets(
@@ -17,7 +12,7 @@ export async function loadMoreAssets(
   query: AssetQuery,
   offset: number,
 ): Promise<{ ok: true; assets: AssetRow[] } | { ok: false; message: string }> {
-  if (!positive(siteId) || !Number.isSafeInteger(offset) || offset < 0) {
+  if (!positiveId(siteId) || !Number.isSafeInteger(offset) || offset < 0) {
     return { ok: false, message: 'Bad request.' };
   }
   const cms = await actionEditor();
@@ -36,7 +31,7 @@ export async function saveAsset(
   id: number,
   input: { alt: string; title: string },
 ): Promise<{ ok: true; asset: AssetRow } | { ok: false; message: string }> {
-  if (!positive(id)) return { ok: false, message: 'Bad request.' };
+  if (!positiveId(id)) return { ok: false, message: 'Bad request.' };
   const alt = String(input?.alt ?? '').trim();
   const title = String(input?.title ?? '').trim();
   if (!alt)
