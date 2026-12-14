@@ -9,6 +9,7 @@ import {
   createPage,
   type CreateResult,
 } from '@/studio/content-actions';
+import { joinPath, slugify } from '@/lib/paths';
 import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
 import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
@@ -18,9 +19,18 @@ import { AI_SOFT, AI_TAG, cx, button, FIELD } from '@/studio/components/ui';
 import { unreachable, fieldMessages } from '@/studio/lib/action-result';
 
 type Failure = Extract<CreateResult, { ok: false }>;
+
+/** What is typed in one New page dialog, carried to the other (blank ⇄ AI). */
+export interface NewPageDraft {
+  name: string;
+  /** Empty: made from the name. */
+  slug: string;
+  template: string;
+  folder: number | null;
+}
 /**
- * Create new → Page: name, content type, start from (blank or a page template, §17), folder;
- * then the editor opens (studio-admin.md §5).
+ * Create new → Page: name, slug (optional: made from the name when empty), content type, start
+ * from (blank or a page template, §17), folder; then the editor opens (studio-admin.md §5).
  */
 export function CreatePageDialog({
   site,
@@ -31,6 +41,7 @@ export function CreatePageDialog({
   folders,
   folder: initialFolder,
   initialName = '',
+  initialSlug = '',
   onClose,
   onStartAi,
 }: {
@@ -46,12 +57,15 @@ export function CreatePageDialog({
   folder: number | null;
   /** Typed in the AI dialog before "Start blank instead". */
   initialName?: string;
+  initialSlug?: string;
   onClose: () => void;
   /** Shown when STUDIO_AI is on: switches to New page with AI, with what is typed here. */
-  onStartAi?: (draft: { name: string; template: string; folder: number | null }) => void;
+  onStartAi?: (draft: NewPageDraft) => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
+  // Empty: the address is made from the name (the path hook does it, as in the editor).
+  const [slug, setSlug] = useState(initialSlug);
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
   // The template page to copy; null for a blank page. On a change of content type, the new
@@ -67,11 +81,15 @@ export function CreatePageDialog({
   const [failure, setFailure] = useState<Failure | null>(null);
   const fields = fieldMessages(failure);
   const offered = startersFor(starters, template);
+  const autoSlug = slugify(name);
+  const shownSlug = slug.trim().replace(/^\/+|\/+$/g, '') || autoSlug;
+  const folderPath = folders.find((option) => option.id === folder)?.path ?? null;
+  const address = shownSlug ? joinPath(folderPath, shownSlug) : null;
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
-    const result = await createPage({ siteId: site.id, name, template, folder, from }).catch(
+    const result = await createPage({ siteId: site.id, name, slug, template, folder, from }).catch(
       unreachable,
     );
     if (result.ok) {
@@ -97,7 +115,7 @@ export function CreatePageDialog({
       {onStartAi && from === null && (
         <button
           type="button"
-          onClick={() => onStartAi({ name, template, folder })}
+          onClick={() => onStartAi({ name, slug, template, folder })}
           className={cx(AI_SOFT, 'w-full gap-3 px-3 py-2.5 text-left text-sm')}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface shadow-xs">
@@ -114,13 +132,35 @@ export function CreatePageDialog({
           </span>
         </button>
       )}
-      <FormField label="Name" error={fields.name} help="The address is made from the name.">
+      <FormField label="Name" error={fields.name} help="Used in the CMS and as the page's title.">
         <input
           required
           autoFocus
           className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
+        />
+      </FormField>
+      <FormField
+        label="Slug"
+        error={fields.slug ?? fields.path}
+        help={
+          address
+            ? `The last part of the address: ${address}. Left empty, it is made from the name.`
+            : 'The last part of the address. Left empty, it is made from the name.'
+        }
+      >
+        <input
+          className={FIELD}
+          value={slug}
+          placeholder={autoSlug ?? 'made-from-the-name'}
+          spellCheck={false}
+          autoCapitalize="none"
+          onChange={(event) => {
+            setSlug(event.target.value);
+            // A complaint about the old slug no longer applies.
+            if (fields.slug || fields.path) setFailure(null);
+          }}
         />
       </FormField>
       <FormField label="Content type" error={fields.template}>
@@ -163,7 +203,7 @@ export function CreatePageDialog({
           ))}
         </select>
       </FormField>
-      <FormField label="Folder" error={fields.folder ?? fields.slug ?? fields.path}>
+      <FormField label="Folder" error={fields.folder}>
         <FolderSelect folders={folders} value={folder} onChange={setFolder} />
       </FormField>
       {Object.keys(fields).length === 0 && <FormError message={failure?.message ?? null} />}

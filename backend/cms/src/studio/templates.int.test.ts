@@ -152,6 +152,40 @@ describe('starting a page from a template', () => {
     expect(result.ok).toBe(false);
   });
 
+  it('uses a slug typed in New page instead of one made from the name', async () => {
+    const result = await createFromTemplate(studioAs(payload, editor), {
+      siteId: site,
+      from: starter,
+      name: 'Gap Insurance Explained',
+      slug: 'gap-cover',
+      template: 'insurance',
+      folder: guides,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(await page(result.id)).toMatchObject({
+        name: 'Gap Insurance Explained',
+        slug: 'gap-cover',
+        path: '/guides/gap-cover',
+      });
+    }
+  });
+
+  it('refuses a typed slug whose address is taken, on the address', async () => {
+    const result = await createFromTemplate(studioAs(payload, editor), {
+      siteId: site,
+      from: starter,
+      name: 'Another name',
+      slug: 'plain',
+      template: 'insurance',
+      folder: guides,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      fieldErrors: [{ path: expect.stringMatching(/path|slug/) }],
+    });
+  });
+
   it('does not make duplicates of a template into templates', async () => {
     const result = await duplicatePage(studioAs(payload, editor), site, starter, {
       name: 'Starter copy',

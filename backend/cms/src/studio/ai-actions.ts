@@ -33,6 +33,7 @@ import type {
 import type { StudioCms } from '@/studio/lib/cms';
 import { actionEditor } from '@/studio/lib/cms';
 import { createFromTemplate } from '@/studio/lib/duplicate';
+import { slugAddressTaken, typedSlug } from '@/studio/lib/new-page-slug';
 import { getSchema } from '@/studio/lib/schema-server';
 import { contentTypeOf, resolveContentType, type StudioPageType } from '@/studio/lib/pageTypes';
 import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
@@ -308,6 +309,8 @@ export async function planPageWithAi(
 export async function createPageWithAi(input: {
   siteId: number;
   folder: number | null;
+  /** Typed in New page; empty or left out: made from the plan's page name. */
+  slug?: string | null;
   brief: unknown;
   plan: unknown;
 }): Promise<AiResult<{ id: number; skipped: string[] }>> {
@@ -315,12 +318,18 @@ export async function createPageWithAi(input: {
   if (!positiveId(input?.siteId)) return { ok: false, message: 'Bad request.' };
   const plan = checkPlan(input.plan);
   if (!plan.ok) return plan;
+  const typed = typedSlug(input.slug);
+  if (!typed.ok) return typed;
+  const folder = positiveId(input.folder) ? input.folder : null;
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const onSite = await briefOnSite(cms, input.siteId, input.brief);
   if (!onSite.ok) return onSite;
   const brief = checkBrief(onSite.brief);
   if (!brief.ok) return brief;
+  // A taken address is said before the AI writes, not after.
+  const taken = typed.slug && (await slugAddressTaken(cms, input.siteId, folder, typed.slug));
+  if (taken) return { ok: false, message: taken };
 
   const context = await newPageContext(cms, input.siteId, brief.value.guide, {
     query: briefQuery(brief.value, plan.value),
@@ -342,8 +351,9 @@ export async function createPageWithAi(input: {
         // After the built fields: these are never the AI's to set.
         site: input.siteId,
         name: plan.value.name,
+        slug: typed.slug,
         pageType: onSite.pageType?.id,
-        folder: positiveId(input.folder) ? input.folder : null,
+        folder,
         // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
         ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
       },
@@ -455,6 +465,8 @@ export async function editPageWithAi(
 export async function fillTemplateWithAi(input: {
   siteId: number;
   folder: number | null;
+  /** Typed in New page; empty or left out: made from the page's name. */
+  slug?: string | null;
   from: number;
   brief: unknown;
 }): Promise<AiResult<{ id: number; rewritten: number; total: number }>> {
@@ -462,12 +474,18 @@ export async function fillTemplateWithAi(input: {
   if (!positiveId(input?.siteId) || !positiveId(input?.from)) {
     return { ok: false, message: 'Bad request.' };
   }
+  const typed = typedSlug(input.slug);
+  if (!typed.ok) return typed;
+  const folder = positiveId(input.folder) ? input.folder : null;
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT };
   const onSite = await briefOnSite(cms, input.siteId, input.brief);
   if (!onSite.ok) return onSite;
   const brief = checkBrief(onSite.brief);
   if (!brief.ok) return brief;
+  // A taken address is said before the AI writes, not after.
+  const taken = typed.slug && (await slugAddressTaken(cms, input.siteId, folder, typed.slug));
+  if (taken) return { ok: false, message: taken };
 
   const doc = (await cms.page({ collection: 'pages', id: input.from })) as Record<
     string,
@@ -524,8 +542,9 @@ export async function fillTemplateWithAi(input: {
       siteId: input.siteId,
       from: input.from,
       name,
+      slug: typed.slug,
       template: String(onSite.pageType?.id),
-      folder: positiveId(input.folder) ? input.folder : null,
+      folder,
       data: {
         ...filled.fields,
         ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),

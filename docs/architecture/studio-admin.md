@@ -47,7 +47,7 @@ A dark left sidebar, as in Storyblok:
 
 ## 5. Content list
 
-- Title = site name, **Create new** (Page: name, template, folder → opens the editor; Folder: name, parent).
+- Title = site name, **Create new** (Page: name, slug, template, folder → opens the editor; Folder: name, parent).
 - **Search** (at least 2 characters; name, slug and path), **Filter** (template, status, author, last editor), **Sort** (default = folders first then name; last update; name), **Favorites** toggle.
 - **Folders:** a folder row opens it; a breadcrumb shows where you are; "Up" returns.
 - Table columns: checkbox · status icon (published / draft / changed since published; folders get a folder icon) · **Name** with slug under it · **Template** (Storyblok's "Content type") · **Last update** · **Last editor** initials (Storyblok's "Author" column shows who last changed the page; the page's byline authors are a different thing) · star.
@@ -149,7 +149,7 @@ Published/unpublished come from the same before/after comparison of the live row
 
 **Filters:** template, status (published · changed · draft), byline author (any of written / edited / reviewed / data-reviewed by, in the latest version), last editor (users who appear in the site's activity). **Sort:** name (default), last update (newest first), path; folders always come first and follow the same order. Pages come 50 at a time ("Load more"); folders of one folder are all listed.
 
-**Create new.** _Page:_ name, template, folder (the current one by default); created as a draft with the user's own access, then the editor opens. _Folder:_ name, parent (the current one). Slugs come from the name, as in Payload.
+**Create new.** _Page:_ name, slug, template, folder (the current one by default); created as a draft with the user's own access, then the editor opens. The slug is optional: left empty, it is made from the name, as in Payload; the dialog shows the address either way, and a slug with a space or "/", or an address already taken, is refused on the Slug field. _Folder:_ name, parent (the current one); its slug comes from the name.
 
 **Bulk actions** run in the CMS (`POST /api/studio/content-action`), one document at a time, each in its own transaction and with the user's own access, so one refusal does not undo the others. At most 100 documents per call. The result lists every document: done, or why not. Every action asks for confirmation with the count.
 
@@ -221,7 +221,7 @@ Goal: faster page publishing, so new pages stop starting empty. This is step A1 
 
 - **Marking a template:** any page (not the home page) has **Use as a template** in its Config tab (`isTemplate`, a sidebar checkbox). A template is an ordinary page: it can be live or never published. A "Templates" folder that is never published keeps them out of the way.
 - **Using one:** Create new → Page has **Start from**: _Blank page_, or the site's templates of the chosen content type (by name, with their address). Changing the content type goes back to Blank, because content fields differ between types. _Start with AI_ is offered only for a blank page.
-- **The new page** is Payload's duplicate of the template's latest version (unpublished changes included), saved as a draft under the typed name, in the chosen folder. Its slug is made from the name, as for a blank page. The same `beforeDuplicate` hooks as Duplicate (§16) reset the path, publish dates and so on, and `isTemplate` resets too, so neither a page made from a template nor a duplicate of one is a template.
+- **The new page** is Payload's duplicate of the template's latest version (unpublished changes included), saved as a draft under the typed name, in the chosen folder. Its slug is the one typed in New page, else made from the name, as for a blank page. The same `beforeDuplicate` hooks as Duplicate (§16) reset the path, publish dates and so on, and `isTemplate` resets too, so neither a page made from a template nor a duplicate of one is a template.
 - **Checks:** the template must still be marked, on the same site, and of the same content type; otherwise the dialog says so on Start from. A taken address shows like any other. Everything runs with the editor's own access.
 - Code: `createFromTemplate` in `studio/lib/duplicate.ts` (tested in `studio/templates.int.test.ts`), `createPage({ from })`, the Start from field in `CreateDialogs.tsx`, and the list loaded in `views/ContentPage.tsx` (at most 500 per site). Migration `20261208_203421_page_templates`.
 

@@ -10,6 +10,7 @@ import type {
 
 import { actionEditor } from '@/studio/lib/cms';
 import { resolveContentType } from '@/studio/lib/pageTypes';
+import { typedSlug } from '@/studio/lib/new-page-slug';
 import {
   createFromTemplate,
   duplicateFolder,
@@ -73,6 +74,8 @@ export type CreateResult =
 export async function createPage(input: {
   siteId: number;
   name: string;
+  /** The address's last part; empty or left out: made from the name (hooks/paths.ts). */
+  slug?: string | null;
   template: string;
   folder: number | null;
   /** The template page to start from; null or left out for a blank page. */
@@ -80,6 +83,15 @@ export async function createPage(input: {
 }): Promise<CreateResult> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
+  const typed = typedSlug(input.slug);
+  if (!typed.ok) {
+    return {
+      ok: false,
+      message: typed.message,
+      fieldErrors: [{ path: 'slug', message: typed.message }],
+    };
+  }
+  const { slug } = typed;
   if (!positiveId(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
@@ -110,13 +122,14 @@ export async function createPage(input: {
         siteId: input.siteId,
         from: input.from,
         name,
+        slug,
         template,
         folder,
       });
     }
     const result = await cms.create<{ id: number }>(
       'pages',
-      { site: input.siteId, name, pageType: type.id, folder },
+      { site: input.siteId, name, slug, pageType: type.id, folder },
       { draft: true },
     );
     if (result.ok) return { ok: true, id: result.doc.id };

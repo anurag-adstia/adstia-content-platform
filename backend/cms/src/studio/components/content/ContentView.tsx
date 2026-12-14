@@ -32,7 +32,12 @@ import { BulkDialog } from './BulkDialog';
 import { DuplicateDialog, type Duplicated, type DuplicateSource } from './DuplicateDialog';
 import { RenameDialog, type Renamed, type RenameSource } from './RenameDialog';
 import { AiPageDialog, type AiTopics } from './AiPageDialog';
-import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
+import {
+  CreateAuthorDialog,
+  CreateFolderDialog,
+  CreatePageDialog,
+  type NewPageDraft,
+} from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
 import { BulkBar } from './BulkBar';
 import { contentKey, FolderLine, PageLine } from './ContentRows';
@@ -119,15 +124,8 @@ export function ContentView({
   const [favorites, setFavorites] = useState(() => new Set(initialFavorites));
   const [creating, setCreating] = useState<'page' | 'page-ai' | 'folder' | 'author' | null>(null);
   // What is typed in one New page dialog, carried to the other (blank ⇄ AI).
-  const [pageDraft, setPageDraft] = useState<{
-    name: string;
-    template: string;
-    folder: number | null;
-  } | null>(null);
-  const switchPageDialog = (
-    to: 'page' | 'page-ai',
-    draft: { name: string; template: string; folder: number | null },
-  ) => {
+  const [pageDraft, setPageDraft] = useState<NewPageDraft | null>(null);
+  const switchPageDialog = (to: 'page' | 'page-ai', draft: NewPageDraft) => {
     setPageDraft(draft);
     setCreating(to);
   };
@@ -697,6 +695,7 @@ export function ContentView({
           templates={newPage.templates}
           initialTemplate={pageDraft?.template ?? newPage.initial}
           initialName={pageDraft?.name}
+          initialSlug={pageDraft?.slug}
           starters={newPage.starters ?? []}
           defaultStarters={newPage.defaultStarters}
           folders={folders}
@@ -712,6 +711,7 @@ export function ContentView({
           initial={
             pageDraft ?? {
               name: '',
+              slug: '',
               template: newPage.initial,
               folder: currentFolder?.id ?? null,
             }

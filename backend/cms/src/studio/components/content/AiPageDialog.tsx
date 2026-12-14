@@ -15,10 +15,12 @@ import {
   type AiSectionKind,
   type AiTone,
 } from '@/studio/lib/ai/types';
+import { joinPath } from '@/lib/paths';
 import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
 import { AiUsed } from '@/studio/components/AiUsed';
 import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
+import type { NewPageDraft } from './CreateDialogs';
 import { FolderSelect, type FolderOption } from './FolderSelect';
 import { button, FIELD_SM, FIELD } from '@/studio/components/ui';
 import { Icon } from '@/studio/components/shell/icons';
@@ -87,14 +89,14 @@ export function AiPageDialog({
   /** The content types AI can draft: the site's article page types. */
   templates: { value: string; label: string }[];
   /** What was typed in the normal dialog, carried over. */
-  initial: { name: string; template: string; folder: number | null };
+  initial: NewPageDraft;
   folders: FolderOption[];
   topics?: AiTopics;
   /** Pages marked "Use as a template" (any content type): AI can rewrite one's text. */
   starters?: PageStarter[];
   onClose: () => void;
   /** Back to the normal New page dialog, with what is typed here. */
-  onStartBlank: (draft: { name: string; template: string; folder: number | null }) => void;
+  onStartBlank: (draft: NewPageDraft) => void;
 }) {
   const router = useRouter();
   // The content types AI can write (article page types, dynamic-pages.md §7).
@@ -111,6 +113,12 @@ export function AiPageDialog({
       : (aiTemplates[0]?.value ?? ''),
   );
   const [folder, setFolder] = useState(initial.folder);
+  // Typed in New page or here; empty: the address is made from the page's name.
+  const [slug, setSlug] = useState(initial.slug);
+  const cleanSlug = slug.trim().replace(/^\/+|\/+$/g, '');
+  const slugAddress = cleanSlug
+    ? joinPath(folders.find((option) => option.id === folder)?.path ?? null, cleanSlug)
+    : null;
   const folderTopic = (id: number | null) => topics?.byFolder[String(id ?? 0)] ?? null;
   // The folder's topic until one is picked here.
   const [guide, setGuide] = useState<number | null>(folderTopic(initial.folder));
@@ -179,7 +187,7 @@ export function AiPageDialog({
     const mine = ++request.current;
     setPending(true);
     setError(null);
-    const result = await fillTemplateWithAi({ siteId: site.id, folder, from, brief }).catch(
+    const result = await fillTemplateWithAi({ siteId: site.id, folder, slug, from, brief }).catch(
       unreachable,
     );
     if (closed.current) {
@@ -200,7 +208,7 @@ export function AiPageDialog({
     const mine = ++request.current;
     setStep('writing');
     setError(null);
-    const result = await createPageWithAi({ siteId: site.id, folder, brief, plan }).catch(
+    const result = await createPageWithAi({ siteId: site.id, folder, slug, brief, plan }).catch(
       unreachable,
     );
     // Closed while writing: the draft exists anyway, so the list shows it.
@@ -302,7 +310,7 @@ export function AiPageDialog({
       >
         <button
           type="button"
-          onClick={() => onStartBlank({ name: topic, template, folder })}
+          onClick={() => onStartBlank({ name: topic, slug, template, folder })}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline"
         >
           <Icon name="arrowLeft" width={16} height={16} /> Start blank instead
@@ -386,6 +394,23 @@ export function AiPageDialog({
                     followTopic(folderTopic(next), template);
                   }
                 }}
+              />
+            </FormField>
+            <FormField
+              label="Slug"
+              help={
+                slugAddress
+                  ? `The last part of the address: ${slugAddress}.`
+                  : 'Optional: the last part of the address. Left empty, it is made from the page name the AI suggests.'
+              }
+            >
+              <input
+                className={FIELD}
+                value={slug}
+                placeholder="made-from-the-page-name"
+                spellCheck={false}
+                autoCapitalize="none"
+                onChange={(event) => setSlug(event.target.value)}
               />
             </FormField>
             {topics && topics.topics.length > 0 && (
@@ -501,7 +526,14 @@ export function AiPageDialog({
       <AiUsed used={used} models={models} />
       {plan && (
         <fieldset disabled={writing} className="space-y-4">
-          <FormField label="Page name" help="The address is made from the name.">
+          <FormField
+            label="Page name"
+            help={
+              slugAddress
+                ? `The address is ${slugAddress}, from the slug in the brief.`
+                : 'The address is made from the name.'
+            }
+          >
             <input
               required
               className={FIELD}
