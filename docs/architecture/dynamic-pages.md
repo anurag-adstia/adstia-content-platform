@@ -98,7 +98,7 @@ Each phase is its own branch, and the site looks the same after each.
 - **`body`** ("Page sections", top of the Content tab) holds the page layout blocks and the homepage's sections (`PAGE_BODY_BLOCK_SLUGS`).
   - A page with sections is rendered by `PageBody` (`components/templates/PageBody.tsx`), whatever its template.
   - Pages without sections keep their template.
-- **Settings** ("Page sections: settings", shown once the body has sections):
+- **Settings** ("Layout & SEO (advanced)" in the editor's Config tab, shown once the body has sections):
   - **Page style** (`pageStyle`): the wrapper. It sets the element, the class (`.legalPage` carries styles; the others are markers) and how the Hero block is wrapped, each as its old template rendered it.
   - **Schema type** (`schemaType`): the wrapper's microdata type.
   - **Blocks get** (`blockContext`): nothing, product and state, or product as a carrier page.

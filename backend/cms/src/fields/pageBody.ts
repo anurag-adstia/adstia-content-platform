@@ -56,7 +56,7 @@ const setting = (field: SelectField, onPage: boolean): SelectField => ({
   admin: {
     ...field.admin,
     width: '25%',
-    description: `${String(field.admin?.description)}${onPage ? ' Default: from the page type.' : ''}`,
+    description: `${String(field.admin?.description)}${onPage ? ' Empty: the page type’s setting.' : ''}`,
   },
 });
 
@@ -69,37 +69,45 @@ export const pageSettingFields = (onPage: boolean): SelectField[] =>
         label: 'Page style',
         type: 'select',
         options: PAGE_STYLES.map((value) => ({ label: STYLE_LABELS[value], value })),
-        admin: { description: 'The wrapper around the sections.' },
+        admin: { description: 'The layout around the sections: width, background, spacing.' },
       },
       {
         name: 'schemaType',
         label: 'Schema type',
         type: 'select',
         options: PAGE_SCHEMA_TYPES.map((value) => ({ label: value, value })),
-        admin: { description: 'Microdata type of the wrapper.' },
+        admin: { description: 'What kind of page this is, in the code search engines read.' },
       },
       {
         name: 'blockContext',
         label: 'Blocks get',
         type: 'select',
         options: BLOCK_CONTEXTS.map((value) => ({ label: CONTEXT_LABELS[value], value })),
-        admin: { description: 'What carrier cards and forms read from the page.' },
+        admin: { description: 'What quote forms and carrier cards learn from this page.' },
       },
       {
         name: 'structuredData',
         label: 'Structured data',
         type: 'select',
         options: STRUCTURED_DATA.map((value) => ({ label: STRUCTURED_DATA_LABELS[value], value })),
-        admin: { description: 'The JSON-LD search engines get.' },
+        admin: { description: 'The extra details Google gets for search results.' },
       },
     ] satisfies SelectField[]
   ).map((field) => setting(field, onPage));
 
+/**
+ * The page settings on a page: in the editor's Config tab (Payload's sidebar), next to URL and
+ * publishing, because they are about the whole page and rarely changed; empty ones take the
+ * page type's. Shown once the page has sections. Not nested in the data (a collapsible).
+ */
 export const bodySettingsField: Field = {
   type: 'collapsible',
-  label: 'Page sections: settings',
+  label: 'Layout & SEO (advanced)',
   admin: {
+    position: 'sidebar',
     initCollapsed: true,
+    description:
+      'How the site lays out this page and describes it to search engines. Leave these empty: the page type already sets them. Change one only when this page must differ.',
     condition: showWhen({ field: 'body', truthy: true }),
   },
   fields: [{ type: 'row', fields: pageSettingFields(true) }],
