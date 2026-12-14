@@ -22,6 +22,7 @@ import * as migration_20261209_161851_page_section_layout from './20261209_16185
 import * as migration_20261209_174215_page_body from './20261209_174215_page_body';
 import * as migration_20261209_185702_page_types from './20261209_185702_page_types';
 import * as migration_20261214_174848_table_rich_cells from './20261214_174848_table_rich_cells';
+import * as migration_20261215_090000_texts_parent_index from './20261215_090000_texts_parent_index';
 
 export const migrations = [
   {
@@ -142,6 +143,11 @@ export const migrations = [
   {
     up: migration_20261214_174848_table_rich_cells.up,
     down: migration_20261214_174848_table_rich_cells.down,
-    name: '20261214_174848_table_rich_cells'
+    name: '20261214_174848_table_rich_cells',
+  },
+  {
+    up: migration_20261215_090000_texts_parent_index.up,
+    down: migration_20261215_090000_texts_parent_index.down,
+    name: '20261215_090000_texts_parent_index',
   },
 ];
