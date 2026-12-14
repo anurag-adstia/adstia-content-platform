@@ -36,8 +36,8 @@ export function Floating({
 }: {
   /** The button the menu belongs to. */
   anchor: RefObject<HTMLElement | null>;
-  /** Which edge lines up with the button's. */
-  align?: 'left' | 'right';
+  /** Which edge lines up with the button's (or centred under it, for a tooltip). */
+  align?: 'left' | 'right' | 'center';
   /** The menu's element, for "clicked outside" checks. */
   floatingRef: RefObject<HTMLDivElement | null>;
   children: ReactNode;
@@ -50,7 +50,12 @@ export function Floating({
       if (!button || !menu) return;
       const { width, height } = menu.getBoundingClientRect();
       const margin = 8;
-      let left = align === 'right' ? button.right - width : button.left;
+      let left =
+        align === 'right'
+          ? button.right - width
+          : align === 'center'
+            ? button.left + button.width / 2 - width / 2
+            : button.left;
       left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
       let top = button.bottom + 4;
       if (top + height > window.innerHeight - margin && button.top - height - 4 >= margin) {
