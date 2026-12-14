@@ -146,3 +146,7 @@ export const heroSectionField: GroupField = {
 /** Shorthand for an upload-to-media field. */
 export const mediaField = (name: string, extra: Partial<Field> = {}): Field =>
   ({ name, type: 'upload', relationTo: 'media', ...extra }) as Field;
+
+/** Help text for plain-text fields the website renders with links (table cells, footnotes). */
+export const INLINE_LINK_HINT =
+  'Links: [text](https://…) or [text](/page-path). Bare https:// addresses link too.';

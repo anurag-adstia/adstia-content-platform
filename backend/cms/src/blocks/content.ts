@@ -18,7 +18,7 @@ import {
   verticalOptions,
 } from '../fields/options';
 import { richText } from '../fields/richText';
-import { listItemsField, zipcodeFormField } from '../fields/shared';
+import { INLINE_LINK_HINT, listItemsField, zipcodeFormField } from '../fields/shared';
 
 /** Anchor id + "include in table of contents", shared by content sections. */
 const anchorRow: Field = {
@@ -321,7 +321,7 @@ export const SimpleTable: Block = {
           label: 'Header cells',
           type: 'array',
           labels: { singular: 'Header cell', plural: 'Header cells' },
-          fields: [{ name: 'value', type: 'text' }],
+          fields: [{ name: 'value', type: 'text', admin: { description: INLINE_LINK_HINT } }],
         },
         {
           name: 'tbody',
@@ -334,7 +334,9 @@ export const SimpleTable: Block = {
               label: 'Cells',
               type: 'array',
               labels: { singular: 'Cell', plural: 'Cells' },
-              fields: [{ name: 'value', type: 'textarea' }],
+              fields: [
+                { name: 'value', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
+              ],
             },
           ],
         },
@@ -380,7 +382,7 @@ export const SimpleTable: Block = {
         { name: 'variation', type: 'text', admin: { width: '50%', hidden: true } },
       ],
     },
-    { name: 'footnote', type: 'textarea' },
+    { name: 'footnote', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
   ],
 };
 
