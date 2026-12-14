@@ -1,0 +1,243 @@
+/*
+ * The CMS's design tokens: one source for the studio (studio.css maps Tailwind onto these) and
+ * Payload's own screens (app/(payload)/custom.scss). Payload sets html[data-theme] from the
+ * user's choice (Account → Theme or the studio's sidebar switch; Automatic follows the OS).
+ *
+ * Two levels:
+ * - Ramps (--ds-n-*, --ds-teal-*, --ds-red-* …): the palette. In dark mode each step keeps its
+ *   role rather than its lightness: 0–100 stay "backgrounds", 200–300 "borders", 400–500
+ *   "secondary text", 600–950 "text". So a class like text-slate-600 reads in both themes.
+ * - Semantic tokens (--ds-canvas, --ds-text, --ds-primary …): what new code should use.
+ *
+ * Direction (docs/architecture/design-system.md): a calm neutral workspace, one confident
+ * accent (Adstia teal), navy as the brand frame.
+ */
+
+:root,
+html[data-theme='light'] {
+  /* Neutral ramp: cool grey */
+  --ds-n-0: #ffffff;
+  --ds-n-25: #fcfcfd;
+  --ds-n-50: #f9fafb;
+  --ds-n-100: #f2f4f7;
+  --ds-n-200: #e4e7ec;
+  --ds-n-300: #d0d5dd;
+  --ds-n-400: #98a2b3;
+  --ds-n-500: #667085;
+  --ds-n-600: #475467;
+  --ds-n-700: #344054;
+  --ds-n-800: #1d2939;
+  --ds-n-900: #101828;
+  --ds-n-950: #0c111d;
+
+  /* Adstia teal: the one accent */
+  --ds-teal-50: #f0fdf9;
+  --ds-teal-100: #ccfbef;
+  --ds-teal-200: #99f6e0;
+  --ds-teal-300: #5fe9d0;
+  --ds-teal-400: #2ed3b7;
+  --ds-teal-500: #15b79e;
+  --ds-teal-600: #0e9384;
+  --ds-teal-700: #107569;
+  --ds-teal-800: #125d56;
+  --ds-teal-900: #134e48;
+  --ds-teal-950: #0a2926;
+
+  /* Status ramps */
+  --ds-red-50: #fef3f2;
+  --ds-red-100: #fee4e2;
+  --ds-red-200: #fecdca;
+  --ds-red-300: #fda29b;
+  --ds-red-400: #f97066;
+  --ds-red-500: #f04438;
+  --ds-red-600: #d92d20;
+  --ds-red-700: #b42318;
+  --ds-red-800: #912018;
+  --ds-red-900: #7a271a;
+
+  --ds-amber-50: #fffaeb;
+  --ds-amber-100: #fef0c7;
+  --ds-amber-200: #fedf89;
+  --ds-amber-300: #fec84b;
+  --ds-amber-400: #fdb022;
+  --ds-amber-500: #f79009;
+  --ds-amber-600: #dc6803;
+  --ds-amber-700: #b54708;
+  --ds-amber-800: #93370d;
+  --ds-amber-900: #7a2e0e;
+
+  --ds-green-50: #ecfdf3;
+  --ds-green-100: #dcfae6;
+  --ds-green-200: #abefc6;
+  --ds-green-300: #75e0a7;
+  --ds-green-400: #47cd89;
+  --ds-green-500: #17b26a;
+  --ds-green-600: #079455;
+  --ds-green-700: #067647;
+  --ds-green-800: #085d3a;
+  --ds-green-900: #074d31;
+
+  --ds-blue-50: #eff8ff;
+  --ds-blue-200: #b2ddff;
+  --ds-blue-600: #1570ef;
+  --ds-blue-700: #175cd3;
+
+  /* Surfaces */
+  --ds-canvas: #f7f8fa; /* the page behind cards */
+  --ds-surface: var(--ds-n-0); /* cards, panels, inputs */
+  --ds-sunken: var(--ds-n-100); /* wells, table heads, code */
+  --ds-raised: var(--ds-n-0); /* menus, dialogs, popovers */
+
+  /* Lines */
+  --ds-line: var(--ds-n-200);
+  --ds-line-strong: var(--ds-n-300);
+
+  /* Text */
+  --ds-heading: #0f1a33; /* titles: the navy of the brand frame, a touch deeper than text */
+  --ds-text: var(--ds-n-900);
+  --ds-text-muted: var(--ds-n-600);
+  --ds-text-subtle: var(--ds-n-500);
+  --ds-text-placeholder: var(--ds-n-400);
+
+  /* Brand frame: sidebar, banners, selection bar (navy in both themes) */
+  --ds-chrome: #101a33;
+  --ds-chrome-line: rgb(255 255 255 / 0.07);
+  --ds-chrome-text: #c3cbd9;
+  --ds-chrome-muted: #8a96ad;
+  --ds-chrome-hover: rgb(255 255 255 / 0.06);
+  --ds-chrome-active: rgb(255 255 255 / 0.11);
+
+  /* Accent */
+  --ds-primary: var(--ds-teal-600);
+  --ds-primary-hover: var(--ds-teal-700);
+  --ds-on-primary: #ffffff;
+  --ds-primary-soft: var(--ds-teal-50);
+  --ds-primary-soft-line: var(--ds-teal-200);
+  --ds-primary-text: var(--ds-teal-700);
+  --ds-focus-ring: rgb(14 147 132 / 0.24);
+
+  /* Status: soft background, line, text, solid */
+  --ds-success-soft: var(--ds-green-50);
+  --ds-success-line: var(--ds-green-200);
+  --ds-success-text: var(--ds-green-700);
+  --ds-success: var(--ds-green-600);
+  --ds-warning-soft: var(--ds-amber-50);
+  --ds-warning-line: var(--ds-amber-200);
+  --ds-warning-text: var(--ds-amber-700);
+  --ds-warning: var(--ds-amber-600);
+  --ds-danger-soft: var(--ds-red-50);
+  --ds-danger-line: var(--ds-red-200);
+  --ds-danger-text: var(--ds-red-700);
+  --ds-danger: var(--ds-red-600);
+  --ds-danger-hover: var(--ds-red-700);
+  --ds-info-soft: var(--ds-blue-50);
+  --ds-info-line: var(--ds-blue-200);
+  --ds-info-text: var(--ds-blue-700);
+  --ds-info: var(--ds-blue-600);
+
+  /* Inverse (selected segment, toasts) and the dim behind dialogs */
+  --ds-strong: var(--ds-n-900);
+  --ds-on-strong: #ffffff;
+  --ds-scrim: rgb(16 24 40 / 0.5);
+  --ds-scrim-base: #101828; /* with an opacity: bg-scrim/40 */
+
+  /* Elevation: soft, slightly navy shadows */
+  --ds-shadow-xs: 0 1px 2px rgb(16 24 40 / 0.05);
+  --ds-shadow-sm: 0 1px 3px rgb(16 24 40 / 0.1), 0 1px 2px rgb(16 24 40 / 0.06);
+  --ds-shadow-md: 0 4px 8px -2px rgb(16 24 40 / 0.1), 0 2px 4px -2px rgb(16 24 40 / 0.06);
+  --ds-shadow-lg: 0 12px 16px -4px rgb(16 24 40 / 0.08), 0 4px 6px -2px rgb(16 24 40 / 0.03);
+  --ds-shadow-xl: 0 20px 24px -4px rgb(16 24 40 / 0.08), 0 8px 8px -4px rgb(16 24 40 / 0.03);
+
+  /* Shape */
+  --ds-radius-sm: 6px; /* inputs, small buttons, tags */
+  --ds-radius-md: 8px; /* buttons, menus */
+  --ds-radius-lg: 12px; /* cards, panels */
+  --ds-radius-xl: 16px; /* dialogs */
+
+  /* Motion */
+  --ds-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ds-fast: 120ms;
+  --ds-base: 160ms;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Neutral ramp by role: 0–100 backgrounds, 200–300 lines, 400–500 secondary text, 600+ text */
+  --ds-n-0: #111a2e;
+  --ds-n-25: #131d33;
+  --ds-n-50: #162138;
+  --ds-n-100: #1b2740;
+  --ds-n-200: #24324d;
+  --ds-n-300: #31405e;
+  --ds-n-400: #66748e;
+  --ds-n-500: #8e9ab0;
+  --ds-n-600: #a9b4c6;
+  --ds-n-700: #c5cdda;
+  --ds-n-800: #dde3ec;
+  --ds-n-900: #f2f4f7;
+  --ds-n-950: #f9fafb;
+
+  --ds-teal-50: rgb(21 183 158 / 0.12);
+  --ds-teal-100: rgb(21 183 158 / 0.2);
+  --ds-teal-200: rgb(46 211 183 / 0.32);
+  --ds-teal-700: #2ed3b7;
+  --ds-teal-800: #5fe9d0;
+  --ds-teal-900: #99f6e0;
+  --ds-teal-950: #ccfbef;
+
+  --ds-red-50: rgb(240 68 56 / 0.12);
+  --ds-red-100: rgb(240 68 56 / 0.2);
+  --ds-red-200: rgb(240 68 56 / 0.34);
+  --ds-red-600: #f97066;
+  --ds-red-700: #fda29b;
+  --ds-red-800: #fecdca;
+  --ds-red-900: #fee4e2;
+
+  --ds-amber-50: rgb(247 144 9 / 0.12);
+  --ds-amber-100: rgb(247 144 9 / 0.2);
+  --ds-amber-200: rgb(247 144 9 / 0.34);
+  --ds-amber-700: #fec84b;
+  --ds-amber-800: #fedf89;
+  --ds-amber-900: #fef0c7;
+
+  --ds-green-50: rgb(23 178 106 / 0.12);
+  --ds-green-100: rgb(23 178 106 / 0.2);
+  --ds-green-200: rgb(23 178 106 / 0.34);
+  --ds-green-700: #75e0a7;
+  --ds-green-800: #abefc6;
+  --ds-green-900: #dcfae6;
+
+  --ds-blue-50: rgb(46 144 250 / 0.12);
+  --ds-blue-200: rgb(46 144 250 / 0.34);
+  --ds-blue-700: #84caff;
+
+  --ds-canvas: #0b1020;
+  --ds-sunken: #0e1526;
+  --ds-raised: #16213a;
+
+  --ds-heading: #f9fafb;
+
+  --ds-chrome: #0f1830;
+  --ds-chrome-line: rgb(255 255 255 / 0.06);
+
+  /* White text still reads on teal-600; hover lightens instead of darkening on a dark page */
+  --ds-primary: #0e9384;
+  --ds-primary-hover: #10a090;
+  --ds-primary-text: var(--ds-teal-700);
+  --ds-focus-ring: rgb(46 211 183 / 0.32);
+
+  --ds-danger: #d92d20;
+  --ds-danger-hover: #e3443a;
+
+  --ds-strong: var(--ds-n-800);
+  --ds-on-strong: #101828;
+  --ds-scrim: rgb(2 6 16 / 0.65);
+  --ds-scrim-base: #02060f;
+
+  --ds-shadow-xs: 0 1px 2px rgb(0 0 0 / 0.3);
+  --ds-shadow-sm: 0 1px 3px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.3);
+  --ds-shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.45), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --ds-shadow-lg: 0 12px 16px -4px rgb(0 0 0 / 0.5), 0 4px 6px -2px rgb(0 0 0 / 0.3);
+  --ds-shadow-xl: 0 20px 24px -4px rgb(0 0 0 / 0.55), 0 8px 8px -4px rgb(0 0 0 / 0.35);
+}

@@ -15,19 +15,103 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   /*
-   * Theme colours: the ones a light/dark flip of the palette cannot express (see the dark block
-   * below). Light values here; dark ones under `[data-theme='dark'] .studio`.
+   * Colours come from the design tokens (src/styles/tokens.css), which switch with the theme.
+   * Semantic names first: use these in new code.
    */
-  --color-surface: #ffffff; /* page and card background (was bg-white) */
-  --color-ink: #1b2440; /* headings and names */
-  --color-navy: #1b2440; /* sidebar, banners, selection bar: navy in both themes */
-  --color-brand: oklch(51.1% 0.096 186.391); /* primary buttons, checkboxes */
-  --color-brand-hover: oklch(43.7% 0.078 188.216);
-  --color-danger: oklch(50.5% 0.213 27.518);
-  --color-danger-hover: oklch(44.4% 0.177 26.899);
-  --color-strong: oklch(20.8% 0.042 265.755); /* selected segment, undo toast */
-  --color-on-strong: #ffffff;
-  --color-scrim: oklch(20.8% 0.042 265.755); /* behind dialogs, with an opacity */
+  --color-canvas: var(--ds-canvas);
+  --color-surface: var(--ds-surface);
+  --color-sunken: var(--ds-sunken);
+  --color-raised: var(--ds-raised);
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+  --color-fg: var(--ds-text);
+  --color-fg-muted: var(--ds-text-muted);
+  --color-fg-subtle: var(--ds-text-subtle);
+  --color-fg-placeholder: var(--ds-text-placeholder);
+  --color-ink: var(--ds-heading);
+  --color-navy: var(--ds-chrome);
+  --color-chrome-text: var(--ds-chrome-text);
+  --color-chrome-muted: var(--ds-chrome-muted);
+  --color-brand: var(--ds-primary);
+  --color-brand-hover: var(--ds-primary-hover);
+  --color-on-brand: var(--ds-on-primary);
+  --color-brand-soft: var(--ds-primary-soft);
+  --color-brand-line: var(--ds-primary-soft-line);
+  --color-brand-text: var(--ds-primary-text);
+  --color-success: var(--ds-success);
+  --color-success-soft: var(--ds-success-soft);
+  --color-success-line: var(--ds-success-line);
+  --color-success-text: var(--ds-success-text);
+  --color-warning: var(--ds-warning);
+  --color-warning-soft: var(--ds-warning-soft);
+  --color-warning-line: var(--ds-warning-line);
+  --color-warning-text: var(--ds-warning-text);
+  --color-danger: var(--ds-danger);
+  --color-danger-soft: var(--ds-danger-soft);
+  --color-danger-line: var(--ds-danger-line);
+  --color-danger-text: var(--ds-danger-text);
+  --color-info: var(--ds-info);
+  --color-info-soft: var(--ds-info-soft);
+  --color-info-line: var(--ds-info-line);
+  --color-info-text: var(--ds-info-text);
+  --color-danger-hover: var(--ds-danger-hover);
+  --color-strong: var(--ds-strong);
+  --color-on-strong: var(--ds-on-strong);
+  --color-scrim: var(--ds-scrim-base);
+
+  /* The palette the existing classes name (bg-slate-50, text-teal-700 …), on the same ramps. */
+  --color-slate-50: var(--ds-n-50);
+  --color-slate-100: var(--ds-n-100);
+  --color-slate-200: var(--ds-n-200);
+  --color-slate-300: var(--ds-n-300);
+  --color-slate-400: var(--ds-n-400);
+  --color-slate-500: var(--ds-n-500);
+  --color-slate-600: var(--ds-n-600);
+  --color-slate-700: var(--ds-n-700);
+  --color-slate-800: var(--ds-n-800);
+  --color-slate-900: var(--ds-n-900);
+  --color-slate-950: var(--ds-n-950);
+  --color-teal-50: var(--ds-teal-50);
+  --color-teal-100: var(--ds-teal-100);
+  --color-teal-200: var(--ds-teal-200);
+  --color-teal-300: var(--ds-teal-300);
+  --color-teal-400: var(--ds-teal-400);
+  --color-teal-500: var(--ds-teal-500);
+  --color-teal-600: var(--ds-teal-600);
+  --color-teal-700: var(--ds-teal-700);
+  --color-teal-800: var(--ds-teal-800);
+  --color-teal-900: var(--ds-teal-900);
+  --color-teal-950: var(--ds-teal-950);
+  --color-red-50: var(--ds-red-50);
+  --color-red-100: var(--ds-red-100);
+  --color-red-200: var(--ds-red-200);
+  --color-red-300: var(--ds-red-300);
+  --color-red-400: var(--ds-red-400);
+  --color-red-500: var(--ds-red-500);
+  --color-red-600: var(--ds-red-600);
+  --color-red-700: var(--ds-red-700);
+  --color-red-800: var(--ds-red-800);
+  --color-red-900: var(--ds-red-900);
+  --color-amber-50: var(--ds-amber-50);
+  --color-amber-100: var(--ds-amber-100);
+  --color-amber-200: var(--ds-amber-200);
+  --color-amber-300: var(--ds-amber-300);
+  --color-amber-400: var(--ds-amber-400);
+  --color-amber-500: var(--ds-amber-500);
+  --color-amber-600: var(--ds-amber-600);
+  --color-amber-700: var(--ds-amber-700);
+  --color-amber-800: var(--ds-amber-800);
+  --color-amber-900: var(--ds-amber-900);
+  --color-emerald-50: var(--ds-green-50);
+  --color-emerald-100: var(--ds-green-100);
+  --color-emerald-200: var(--ds-green-200);
+  --color-emerald-300: var(--ds-green-300);
+  --color-emerald-400: var(--ds-green-400);
+  --color-emerald-500: var(--ds-green-500);
+  --color-emerald-600: var(--ds-green-600);
+  --color-emerald-700: var(--ds-green-700);
+  --color-emerald-800: var(--ds-green-800);
+  --color-emerald-900: var(--ds-green-900);
 }
 
 /* `dark:` follows Payload's theme (html[data-theme]), not the OS: Payload decides. */
@@ -57,7 +141,7 @@
     width: revert;
     /* The studio's surface and text, not the browser's Canvas (grey in a dark color-scheme). */
     color: inherit;
-    background-color: var(--color-surface);
+    background-color: var(--color-raised);
   }
 }
 
@@ -67,98 +151,40 @@
  */
 .studio {
   font-size: 16px;
-  color: #000;
+  color: var(--ds-text);
+  font-feature-settings: 'cv11'; /* Inter's single-storey a: calmer in dense UI */
 }
 
-/*
- * Dark theme. Payload sets html[data-theme] from the user's choice (Account → Theme, or the
- * studio's sidebar switch; Automatic follows the OS), so the studio and Payload's screens match.
- *
- * The studio's classes name light-theme shades (bg-slate-50, text-slate-500, text-teal-800 …).
- * Here those shades are redefined, so every class keeps its role without a `dark:` twin:
- * - slate is flipped: backgrounds get darker, text gets lighter, borders stay subtle;
- * - accent hues: pale tints (50–200) become dark tints of the hue, dark text shades (600–950)
- *   become light ones; 300–500 stay, they read on both.
- * Only variables change: no extra CSS per element, nothing at runtime.
- */
-[data-theme='dark'] .studio {
-  color-scheme: dark; /* native controls, scrollbars, date pickers */
-  color: oklch(96.8% 0.007 247.896);
-
-  --color-surface: oklch(17.5% 0.035 265);
-  --color-ink: oklch(97% 0.006 250);
-  --color-navy: oklch(20.5% 0.05 267);
-  --color-brand: oklch(51.1% 0.096 186.391); /* teal-700: white text still reads */
-  --color-brand-hover: oklch(60% 0.118 184.704); /* teal-600 */
-  --color-danger: oklch(50.5% 0.213 27.518);
-  --color-danger-hover: oklch(57.7% 0.245 27.325);
-  --color-strong: oklch(92.9% 0.013 255.508);
-  --color-on-strong: oklch(20.8% 0.042 265.755);
-  --color-scrim: oklch(5% 0.02 265);
-
-  --color-slate-50: oklch(20.5% 0.037 264);
-  --color-slate-100: oklch(24.5% 0.039 262);
-  --color-slate-200: oklch(30% 0.04 260);
-  --color-slate-300: oklch(38% 0.042 258);
-  --color-slate-400: oklch(55.4% 0.046 257.417);
-  --color-slate-500: oklch(71% 0.035 256.788);
-  --color-slate-600: oklch(78% 0.028 255);
-  --color-slate-700: oklch(86.9% 0.022 252.894);
-  --color-slate-800: oklch(92.9% 0.013 255.508);
-  --color-slate-900: oklch(96.8% 0.007 247.896);
-  --color-slate-950: oklch(98.4% 0.003 247.858);
-
-  --color-teal-50: color-mix(in oklab, oklch(70.4% 0.14 182.503) 12%, var(--color-surface));
-  --color-teal-100: color-mix(in oklab, oklch(70.4% 0.14 182.503) 20%, var(--color-surface));
-  --color-teal-200: color-mix(in oklab, oklch(70.4% 0.14 182.503) 34%, var(--color-surface));
-  --color-teal-700: oklch(85.5% 0.138 181.071);
-  --color-teal-800: oklch(91% 0.096 180.426);
-  --color-teal-900: oklch(95.3% 0.051 180.801);
-  --color-teal-950: oklch(98.4% 0.014 180.72);
-
-  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 12%, var(--color-surface));
-  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 20%, var(--color-surface));
-  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 34%, var(--color-surface));
-  --color-red-600: oklch(70.4% 0.191 22.216);
-  --color-red-700: oklch(80.8% 0.114 19.571);
-  --color-red-800: oklch(88.5% 0.062 18.334);
-  --color-red-900: oklch(93.6% 0.032 17.717);
-
-  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 10%, var(--color-surface));
-  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 18%, var(--color-surface));
-  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 32%, var(--color-surface));
-  --color-amber-700: oklch(87.9% 0.169 91.605);
-  --color-amber-800: oklch(92.4% 0.12 95.746);
-  --color-amber-900: oklch(96.2% 0.059 95.617);
-
-  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 12%, var(--color-surface));
-  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 20%, var(--color-surface));
-  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 34%, var(--color-surface));
-  --color-emerald-700: oklch(84.5% 0.143 164.978);
-  --color-emerald-800: oklch(90.5% 0.093 164.15);
-  --color-emerald-900: oklch(95% 0.052 163.051);
-
-  --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 12%, var(--color-surface));
-  --color-sky-700: oklch(82.8% 0.111 230.318);
-  --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 14%, var(--color-surface));
-  --color-violet-700: oklch(81.1% 0.111 293.571);
-  --color-yellow-200: color-mix(in oklab, oklch(85.2% 0.199 91.936) 40%, var(--color-surface));
+/* A visible, on-brand focus ring for keyboard users everywhere; utilities can still override. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ds-primary);
+    outline-offset: 2px;
+  }
 }
 
-/*
- * Navy areas (sidebar, dashboard banner, selection bar) stay navy in both themes, so the light
- * slate shades their text uses keep their light-theme values there.
- */
 /* A dialog on a dark page: a hairline edge and a deeper shadow instead of a light frame. */
 [data-theme='dark'] .studio dialog[open] {
   box-shadow:
-    0 0 0 1px var(--color-slate-200),
-    0 24px 48px -12px oklch(0% 0 0 / 0.6);
+    0 0 0 1px var(--ds-line),
+    var(--ds-shadow-xl);
 }
 
+/*
+ * Navy areas (sidebar, banners, selection bar) stay navy in both themes, so the light greys
+ * their text uses keep their light values there.
+ */
 [data-theme='dark'] .studio .bg-navy {
-  --color-slate-200: oklch(92.9% 0.013 255.508);
-  --color-slate-300: oklch(86.9% 0.022 252.894);
-  --color-slate-400: oklch(70.4% 0.04 256.788);
-  border-right: 1px solid oklch(100% 0 0 / 0.06);
+  --color-slate-200: #e4e7ec;
+  --color-slate-300: #d0d5dd;
+  --color-slate-400: #98a2b3;
+}
+
+/* The rarely used hues without a ramp of their own: dark tints and light text in dark mode. */
+[data-theme='dark'] .studio {
+  --color-sky-50: rgb(14 165 233 / 0.12);
+  --color-sky-700: #7dd3fc;
+  --color-violet-50: rgb(139 92 246 / 0.14);
+  --color-violet-700: #c4b5fd;
+  --color-yellow-200: rgb(250 204 21 / 0.35);
 }

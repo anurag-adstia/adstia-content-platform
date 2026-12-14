@@ -8,6 +8,8 @@ import React from 'react';
 
 import { inter } from '@/fonts';
 import { importMap } from './admin/importMap.js';
+// Design tokens first: custom.scss (Payload's screens) and studio.css (the studio) both read them.
+import '@/styles/tokens.css';
 import './custom.scss';
 
 type Args = {

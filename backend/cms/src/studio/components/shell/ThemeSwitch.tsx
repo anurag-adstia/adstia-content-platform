@@ -38,7 +38,7 @@ export function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
         onClick={() => choose(next.value)}
         title={`Theme: ${now.label}. Switch to ${next.label.toLowerCase()}`}
         aria-label={`Theme: ${now.label}. Switch to ${next.label.toLowerCase()}`}
-        className="mx-auto flex size-9 items-center justify-center rounded-lg text-slate-300 hover:bg-white/5 hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400"
+        className="mx-auto flex size-9 items-center justify-center rounded-lg text-chrome-text hover:bg-white/[0.06] hover:text-white focus-visible:outline-2 focus-visible:outline-teal-400"
       >
         <Icon name={now.icon} width={18} height={18} />
       </button>
@@ -63,7 +63,7 @@ export function ThemeSwitch({ collapsed }: { collapsed: boolean }) {
             title={choice.label}
             onClick={() => choose(choice.value)}
             className={`flex h-7 flex-1 items-center justify-center rounded-md transition-colors focus-visible:outline-2 focus-visible:outline-teal-400 ${
-              selected ? 'bg-white/15 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+              selected ? 'bg-white/15 text-white shadow-sm' : 'text-chrome-muted hover:text-white'
             }`}
           >
             <Icon name={choice.icon} width={16} height={16} />

@@ -1,97 +1,62 @@
 /*
- * Admin theme: Payload's own screens (Pages, Folders, Authors, Media, Sites, Users, …) restyled to
- * match the studio, in light and dark. Payload sets html[data-theme] from the user's choice
- * (Account → Theme, or the studio's sidebar switch; Automatic follows the OS). Tailwind itself
- * stays scoped to `.studio` (see studio.css), so the studio's palette is repeated here as plain
- * values: slate for neutrals, teal for the accent. The rules below use only these variables.
+ * Payload's own screens (dashboard, lists, edit forms, login, account …) in the studio's design.
+ * Every colour comes from the design tokens (src/styles/tokens.css), shared with the studio and
+ * switched by html[data-theme]; this file maps Payload's variables onto them and restyles
+ * Payload's components.
  *
  * Payload's styles sit in `@layer payload-default`; these rules are unlayered, so they win without
  * !important. Class names checked against @payloadcms/ui and @payloadcms/next 3.94.
  */
 
-/* ---- Light ---- */
+/* ---- Payload's variables, onto the tokens ---- */
 
-html[data-theme='light'] {
-  --theme-bg: #ffffff;
-  --theme-text: #0f172a;
-  --theme-elevation-0: #ffffff;
-  --theme-elevation-50: #f8fafc; /* slate-50 */
-  --theme-elevation-100: #f1f5f9;
-  --theme-elevation-150: #e2e8f0;
-  --theme-elevation-200: #e2e8f0;
-  --theme-elevation-250: #cbd5e1;
-  --theme-elevation-300: #cbd5e1;
-  --theme-elevation-400: #94a3b8;
-  --theme-elevation-500: #64748b;
-  --theme-elevation-600: #475569;
-  --theme-elevation-700: #334155;
-  --theme-elevation-750: #273449;
-  --theme-elevation-800: #1e293b;
-  --theme-elevation-850: #172033;
-  --theme-elevation-900: #0f172a; /* slate-900 */
-  --theme-elevation-950: #0b1222;
-  --theme-elevation-1000: #0f172a;
+html,
+html[data-theme] {
+  --theme-bg: var(--ds-canvas);
+  --theme-text: var(--ds-text);
+  --theme-input-bg: var(--ds-surface);
+  --theme-elevation-0: var(--ds-n-0);
+  --theme-elevation-50: var(--ds-n-50);
+  --theme-elevation-100: var(--ds-n-100);
+  --theme-elevation-150: var(--ds-n-200);
+  --theme-elevation-200: var(--ds-n-200);
+  --theme-elevation-250: var(--ds-n-300);
+  --theme-elevation-300: var(--ds-n-300);
+  --theme-elevation-350: var(--ds-n-300);
+  --theme-elevation-400: var(--ds-n-400);
+  --theme-elevation-450: var(--ds-n-400);
+  --theme-elevation-500: var(--ds-n-500);
+  --theme-elevation-550: var(--ds-n-500);
+  --theme-elevation-600: var(--ds-n-600);
+  --theme-elevation-650: var(--ds-n-600);
+  --theme-elevation-700: var(--ds-n-700);
+  --theme-elevation-750: var(--ds-n-700);
+  --theme-elevation-800: var(--ds-n-800);
+  --theme-elevation-850: var(--ds-n-800);
+  --theme-elevation-900: var(--ds-n-900);
+  --theme-elevation-950: var(--ds-n-950);
+  --theme-elevation-1000: var(--ds-n-950);
 
-  --cms-ink: #1b2440; /* headings, as in the studio */
-  --cms-navy: #1b2440; /* sidebar, as in the studio */
-  --theme-input-bg: #ffffff;
-  --cms-accent: #0d9488; /* teal-600: buttons, focus, checks */
-  --cms-accent-hover: #0f766e;
-  --cms-accent-text: #0f766e; /* teal-700: active nav, link hover */
-  --cms-accent-soft: #f0fdfa; /* teal-50: active nav, current page */
-  --cms-accent-ring: rgb(13 148 136 / 0.15);
-  --cms-on-accent: #ffffff;
-  --cms-shadow: rgb(15 23 42 / 0.05);
+  --cms-ink: var(--ds-heading);
+  --cms-navy: var(--ds-chrome);
+  --cms-accent: var(--ds-primary);
+  --cms-accent-hover: var(--ds-primary-hover);
+  --cms-accent-text: var(--ds-primary-text);
+  --cms-accent-soft: var(--ds-primary-soft);
+  --cms-accent-ring: var(--ds-focus-ring);
+  --cms-on-accent: var(--ds-on-primary);
+  --cms-shadow: rgb(16 24 40 / 0.06);
 
-  --cms-published-bg: #ecfdf5; /* emerald-50 */
-  --cms-published-border: #a7f3d0;
-  --cms-published-text: #047857;
-  --cms-draft-bg: #fffbeb; /* amber-50 */
-  --cms-draft-border: #fde68a;
-  --cms-draft-text: #b45309;
+  --cms-published-bg: var(--ds-success-soft);
+  --cms-published-border: var(--ds-success-line);
+  --cms-published-text: var(--ds-success-text);
+  --cms-draft-bg: var(--ds-warning-soft);
+  --cms-draft-border: var(--ds-warning-line);
+  --cms-draft-text: var(--ds-warning-text);
 }
 
-/* ---- Dark: the same slate scale, flipped; matches the studio's dark theme ---- */
-
 html[data-theme='dark'] {
-  color-scheme: dark;
-  --theme-bg: #0c1322;
-  --theme-text: #f1f5f9;
-  --theme-elevation-0: #0c1322;
-  --theme-elevation-50: #111a2c;
-  --theme-elevation-100: #172135;
-  --theme-elevation-150: #1f2a3f;
-  --theme-elevation-200: #233047;
-  --theme-elevation-250: #2c3a52;
-  --theme-elevation-300: #36455e;
-  --theme-elevation-400: #5b6b84;
-  --theme-elevation-500: #94a3b8; /* slate-400 */
-  --theme-elevation-600: #aab6c8;
-  --theme-elevation-700: #cbd5e1;
-  --theme-elevation-750: #d6dee9;
-  --theme-elevation-800: #e2e8f0;
-  --theme-elevation-850: #eaeff5;
-  --theme-elevation-900: #f1f5f9;
-  --theme-elevation-950: #f8fafc;
-  --theme-elevation-1000: #ffffff;
-
-  --cms-ink: #f8fafc;
-  --cms-navy: #121a31; /* the studio's dark navy */
-  --theme-input-bg: #0c1322;
-  --cms-accent: #0f766e; /* teal-700: white text still reads */
-  --cms-accent-hover: #0d9488;
-  --cms-accent-text: #5eead4; /* teal-300 */
-  --cms-accent-soft: rgb(20 184 166 / 0.14);
-  --cms-accent-ring: rgb(45 212 191 / 0.25);
-  --cms-on-accent: #ffffff;
-  --cms-shadow: rgb(0 0 0 / 0.3);
-
-  --cms-published-bg: rgb(16 185 129 / 0.12);
-  --cms-published-border: rgb(16 185 129 / 0.35);
-  --cms-published-text: #6ee7b7; /* emerald-300 */
-  --cms-draft-bg: rgb(245 158 11 / 0.12);
-  --cms-draft-border: rgb(245 158 11 / 0.35);
-  --cms-draft-text: #fcd34d; /* amber-300 */
+  --cms-shadow: rgb(0 0 0 / 0.35);
 }
 
 /* ---- Base: font, radius ---- */
@@ -99,9 +64,9 @@ html[data-theme='dark'] {
 :root {
   --font-body:
     var(--font-inter, ui-sans-serif), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --style-radius-s: 6px;
-  --style-radius-m: 8px;
-  --style-radius-l: 12px;
+  --style-radius-s: var(--ds-radius-sm);
+  --style-radius-m: var(--ds-radius-md);
+  --style-radius-l: var(--ds-radius-lg);
 }
 
 body {
@@ -113,9 +78,9 @@ body {
 .nav {
   background: var(--cms-navy);
   border-inline: 0;
-  border-right: 1px solid rgb(255 255 255 / 0.06);
-  color: #cbd5e1; /* slate-300 */
-  --theme-elevation-100: rgb(255 255 255 / 0.06); /* Payload's dividers inside the nav */
+  border-right: 1px solid var(--ds-chrome-line);
+  color: var(--ds-chrome-text);
+  --theme-elevation-100: var(--ds-chrome-line); /* Payload's dividers inside the nav */
 }
 
 .nav-group__toggle {
@@ -123,11 +88,11 @@ body {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #94a3b8; /* slate-400 */
+  color: var(--ds-chrome-muted);
   margin-bottom: 4px;
 
   &:hover {
-    color: #e2e8f0;
+    color: #ffffff;
   }
 }
 
@@ -142,19 +107,19 @@ body {
   padding: 7px 10px;
   margin-inline: -10px;
   border-radius: var(--style-radius-m);
-  color: #cbd5e1;
+  color: var(--ds-chrome-text);
   transition:
     background-color 120ms,
     color 120ms;
 
   &:hover {
-    background: rgb(255 255 255 / 0.05);
+    background: var(--ds-chrome-hover);
     color: #ffffff;
   }
 
   &.active,
   &:has(.nav__link-indicator) {
-    background: rgb(255 255 255 / 0.1);
+    background: var(--ds-chrome-active);
     color: #ffffff;
     font-weight: 600;
     padding-left: 10px;
@@ -166,7 +131,7 @@ body {
 }
 
 .nav__log-out {
-  color: #94a3b8;
+  color: var(--ds-chrome-muted);
 
   &:hover {
     color: #ffffff;
@@ -175,21 +140,21 @@ body {
 
 /* The site picker at the top of the nav (multi-tenant plugin) */
 .nav .field-label {
-  color: #94a3b8;
+  color: var(--ds-chrome-muted);
 }
 
 .nav .react-select .rs__control {
-  background: rgb(255 255 255 / 0.05);
+  background: var(--ds-chrome-hover);
   border-color: rgb(255 255 255 / 0.12);
   box-shadow: none;
 }
 
 .nav .react-select :is(.rs__single-value, .rs__input-container, .rs__placeholder) {
-  color: #e2e8f0;
+  color: #ffffff;
 }
 
 .nav .react-select .dropdown-indicator .stroke {
-  stroke: #94a3b8;
+  stroke: var(--ds-chrome-muted);
 }
 
 /* ---- Brand (src/admin/Brand.tsx): the studio's mark ---- */
@@ -202,7 +167,7 @@ body {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: #0d9488; /* teal-600, as in the studio's sidebar */
+  background: var(--ds-primary);
   color: #ffffff;
   font-size: 18px;
   font-weight: 700;
