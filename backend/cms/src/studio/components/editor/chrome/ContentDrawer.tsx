@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { drawerPages } from '@/studio/editor-actions';
 import { Icon } from '@/studio/components/shell/icons';
+import { button } from '@/studio/components/ui';
 
 const DOT = {
   published: 'bg-emerald-500',
@@ -56,9 +57,9 @@ export function ContentDrawer({
           type="button"
           aria-label="Close content"
           onClick={onClose}
-          className="rounded px-1.5 text-slate-500 hover:bg-slate-100"
+          className={button({ variant: 'ghost', size: 'sm', icon: true })}
         >
-          ×
+          <Icon name="close" width={16} height={16} />
         </button>
       </div>
       <div className="p-3">

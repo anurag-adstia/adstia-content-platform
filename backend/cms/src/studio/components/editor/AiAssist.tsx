@@ -14,6 +14,7 @@ import {
 } from '@/studio/lib/ai/types';
 import { fieldLabel } from '@/studio/lib/selection';
 import { AiUsed } from '@/studio/components/AiUsed';
+import { Icon, AiIcon } from '@/studio/components/shell/icons';
 
 /**
  * ✨ on a text field (docs/architecture/studio-ai.md §5): actions, then up to three
@@ -70,11 +71,11 @@ export function AssistButton({
       aria-controls={controls}
       aria-label={`AI for ${label}`}
       title="AI (⌘J)"
-      className={`shrink-0 rounded px-1.5 py-0.5 text-xs leading-none ${
-        open ? 'bg-teal-100 text-teal-800' : 'text-slate-400 hover:bg-teal-50 hover:text-teal-800'
+      className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-[background-color,box-shadow] ${
+        open ? 'bg-ai-soft ring-1 ring-ai-line' : 'hover:bg-ai-soft hover:ring-1 hover:ring-ai-line'
       }`}
     >
-      <span aria-hidden>✨</span>
+      <AiIcon width={15} height={15} />
     </button>
   );
 }
@@ -186,20 +187,20 @@ export function AssistPanel({
       role="group"
       aria-label={`AI for ${label}`}
       onKeyDown={onKeyDown}
-      className="mt-2 rounded-md border border-teal-200 bg-teal-50/40 p-2 text-sm"
+      className="mt-2 rounded-lg border border-ai-line bg-ai-soft p-2 text-sm"
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-teal-900">
-          <span aria-hidden>✨ </span>
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ai-text">
+          <AiIcon width={14} height={14} />
           {title ?? 'AI'}
         </span>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close AI"
-          className="rounded px-1 text-slate-500 hover:bg-slate-200 hover:text-slate-800"
+          className="inline-flex size-6 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200 hover:text-slate-800"
         >
-          ✕
+          <Icon name="close" width={14} height={14} />
         </button>
       </div>
 
@@ -218,7 +219,7 @@ export function AssistPanel({
                 className={CHIP}
               >
                 {AI_ASSIST_ACTION_LABELS[action]}
-                {action === 'tone' && <span aria-hidden> ›</span>}
+                {action === 'tone' && <Icon name="chevronRight" width={14} height={14} />}
               </button>
             );
           })}
@@ -230,9 +231,9 @@ export function AssistPanel({
           <button
             type="button"
             onClick={() => setState({ kind: 'menu' })}
-            className="rounded px-1.5 py-1 text-xs text-slate-600 hover:bg-slate-200"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-xs text-slate-600 hover:bg-slate-200"
           >
-            ← Back
+            <Icon name="arrowLeft" width={14} height={14} /> Back
           </button>
           {AI_TONES.map((tone, index) => (
             <button
@@ -283,7 +284,7 @@ export function AssistPanel({
       {state.kind === 'results' && (
         <div>
           {state.sample && (
-            <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-[11px] text-amber-900">
+            <p className="mb-2 rounded bg-amber-50 px-2 py-1 text-2xs text-amber-900">
               <strong>Sample — AI is not connected.</strong> Placeholder wording.
             </p>
           )}
@@ -309,7 +310,7 @@ export function AssistPanel({
                     <p className="text-sm whitespace-pre-wrap text-slate-800">{option}</p>
                     <div className="mt-1.5 flex items-center justify-between gap-2">
                       <span
-                        className={`text-[11px] ${over ? 'font-semibold text-red-600' : 'text-slate-400'}`}
+                        className={`text-2xs ${over ? 'font-semibold text-red-600' : 'text-slate-400'}`}
                       >
                         {limit ? `${option.length} / ${limit.max}` : `${option.length} characters`}
                         {over &&

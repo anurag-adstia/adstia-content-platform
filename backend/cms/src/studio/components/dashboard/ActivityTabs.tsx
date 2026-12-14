@@ -4,6 +4,7 @@ import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { useState } from 'react';
 
 import { Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
+import { card, cx, tab as tabClass } from '@/studio/components/ui';
 import type { ActivityLine } from '@/studio/lib/activity';
 import { timeAgo } from '@/studio/lib/sites';
 
@@ -35,15 +36,12 @@ export function ActivityTabs({
   const lines = tab === 'team' ? team : mine;
   const current = TABS.find((entry) => entry.key === tab)!;
   return (
-    <section
-      aria-labelledby="activity-title"
-      className="rounded-xl border border-slate-200 bg-surface"
-    >
-      <div className="flex items-center gap-6 border-b border-slate-200 px-6">
-        <h2 id="activity-title" className="py-4 text-lg font-semibold text-ink">
+    <section aria-labelledby="activity-title" className={card({ padded: false })}>
+      <div className="flex flex-wrap items-end gap-x-8 border-b border-line px-5 pt-4">
+        <h2 id="activity-title" className="pb-3 text-lg font-semibold text-ink">
           Activity
         </h2>
-        <div role="tablist" aria-label="Activity" className="flex gap-1 self-stretch">
+        <div role="tablist" aria-label="Activity" className="flex gap-6">
           {TABS.map((entry) => (
             <button
               key={entry.key}
@@ -53,11 +51,7 @@ export function ActivityTabs({
               aria-selected={tab === entry.key}
               aria-controls="activity-panel"
               onClick={() => setTab(entry.key)}
-              className={`border-b-2 px-3 text-sm font-medium ${
-                tab === entry.key
-                  ? 'border-teal-600 text-ink'
-                  : 'border-transparent text-slate-500 hover:text-slate-800'
-              }`}
+              className={tabClass(tab === entry.key)}
             >
               {entry.label}
             </button>
@@ -66,9 +60,9 @@ export function ActivityTabs({
       </div>
       <div id="activity-panel" role="tabpanel" aria-labelledby={`activity-tab-${tab}`}>
         {lines.length === 0 ? (
-          <p className="px-6 py-10 text-center text-sm text-slate-500">{current.empty}</p>
+          <p className="px-5 py-12 text-center text-sm text-fg-subtle">{current.empty}</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {lines.map((line) => (
               <li key={line.id}>
                 <Line line={line} now={now} />
@@ -90,20 +84,20 @@ function Line({ line, now }: { line: ActivityLine; now: number }) {
       </span>
       <Avatar initials={initialsOf(line.who, line.who)} size="sm" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-slate-700">
-          <span className="font-medium text-slate-900">{line.who}</span> {line.did}{' '}
-          <span className="font-medium text-slate-900">{line.target}</span>
+        <span className="block truncate text-sm text-fg-muted">
+          <span className="font-medium text-fg">{line.who}</span> {line.did}{' '}
+          <span className="font-medium text-fg">{line.target}</span>
         </span>
-        {line.path && <span className="block truncate text-xs text-slate-500">{line.path}</span>}
+        {line.path && <span className="block truncate text-xs text-fg-subtle">{line.path}</span>}
       </span>
-      <time dateTime={line.at} className="shrink-0 text-xs text-slate-500">
+      <time dateTime={line.at} className="shrink-0 text-xs text-fg-subtle tabular-nums">
         {timeAgo(line.at, now)}
       </time>
     </>
   );
-  const className = 'flex items-center gap-3 px-6 py-3';
+  const className = 'flex items-center gap-3 px-5 py-3';
   return line.href ? (
-    <Link href={line.href} className={`${className} hover:bg-slate-50`}>
+    <Link href={line.href} className={cx(className, 'transition-colors hover:bg-slate-50')}>
       {body}
     </Link>
   ) : (

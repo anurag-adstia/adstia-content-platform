@@ -16,6 +16,8 @@ import {
   type AiExactSummary,
   type AiTurn,
 } from '@/studio/lib/ai/types';
+import { Icon, AiIcon } from '@/studio/components/shell/icons';
+import { AI_BUTTON, cx } from '@/studio/components/ui';
 
 /**
  * The AI tab (docs/architecture/studio-ai.md §6): an instruction for the whole page or the
@@ -331,9 +333,9 @@ export function AiTab({
     <div className="space-y-4 text-sm">
       {section ? (
         <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 truncate text-xs font-semibold text-slate-700">
-            <span aria-hidden>✨ </span>AI for:{' '}
-            <span data-testid="ai-section-for">{section.label}</span>
+          <p className="flex min-w-0 items-center gap-1.5 truncate text-xs font-semibold text-slate-700">
+            <AiIcon width={14} height={14} className="shrink-0" />
+            AI for: <span data-testid="ai-section-for">{section.label}</span>
           </p>
           <div className="flex shrink-0 items-center gap-1">
             <button
@@ -350,9 +352,9 @@ export function AiTab({
                 type="button"
                 onClick={onClose}
                 aria-label="Close the AI for this section"
-                className="rounded-md px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                className="inline-flex size-7 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
-                ✕
+                <Icon name="close" width={16} height={16} />
               </button>
             )}
           </div>
@@ -449,9 +451,10 @@ export function AiTab({
               type="button"
               onClick={() => void ask()}
               disabled={instruction.trim().length < 2}
-              className="rounded-md bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-slate-300"
+              className={cx(AI_BUTTON, 'rounded-md px-3 py-1.5 text-xs')}
             >
-              <span aria-hidden>✨ </span>Ask AI
+              <Icon name="sparkles" width={14} height={14} />
+              Ask AI
             </button>
           )}
         </div>
@@ -660,7 +663,7 @@ function AttachedFile({
     <div className="mt-2">
       {file ? (
         <div className="flex items-center gap-2 rounded-md border border-teal-200 bg-teal-50 px-2 py-1.5 text-xs">
-          <span aria-hidden>📎</span>
+          <Icon name="paperclip" width={16} height={16} className="shrink-0 text-brand-text" />
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium text-slate-800">{file.name}</span>
             <span className="text-slate-500">
@@ -672,9 +675,9 @@ function AttachedFile({
             disabled={disabled}
             onClick={onRemove}
             aria-label={`Remove ${file.name}`}
-            className="shrink-0 rounded px-1 text-slate-500 hover:text-red-700 disabled:opacity-40"
+            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-danger-soft hover:text-danger-text disabled:opacity-40"
           >
-            ✕
+            <Icon name="close" width={14} height={14} />
           </button>
         </div>
       ) : null}
@@ -720,7 +723,8 @@ function AttachedFile({
             attaching || disabled ? 'pointer-events-none opacity-50' : ''
           }`}
         >
-          <span aria-hidden>📎</span> {attaching ? 'Reading the file…' : 'Attach file'}
+          <Icon name="paperclip" width={14} height={14} />{' '}
+          {attaching ? 'Reading the file…' : 'Attach file'}
           <input
             type="file"
             accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"
@@ -962,7 +966,7 @@ function TextChange({
   const over = text?.maxLength !== undefined && change.text.length > text.maxLength;
   return (
     <>
-      <span className="block truncate text-[11px] text-slate-500">
+      <span className="block truncate text-2xs text-slate-500">
         {text ? `${text.place} › ${text.label}` : 'Text'}
       </span>
       {text?.text.trim() ? (
@@ -974,7 +978,7 @@ function TextChange({
       )}
       <span className="mt-0.5 block whitespace-pre-wrap text-slate-900">{change.text}</span>
       {text?.maxLength !== undefined && (
-        <span className={`mt-0.5 block text-[11px] ${over ? 'text-amber-700' : 'text-slate-400'}`}>
+        <span className={`mt-0.5 block text-2xs ${over ? 'text-amber-700' : 'text-slate-400'}`}>
           {change.text.length} / {text.maxLength}
           {over ? ' · longer than advised' : ''}
         </span>
@@ -1012,7 +1016,7 @@ function SectionChange({
   const icons = (content.cards ?? []).filter((card) => card.icon);
   return (
     <>
-      <span className="block text-[11px] text-slate-500">
+      <span className="block text-2xs text-slate-500">
         New section · {AI_SECTION_KIND_LABELS[section.kind]} · {place}
       </span>
       <span className="mt-0.5 block font-semibold text-slate-900">{section.heading}</span>

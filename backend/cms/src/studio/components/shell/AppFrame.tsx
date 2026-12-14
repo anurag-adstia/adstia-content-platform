@@ -6,7 +6,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 
 import { logout } from '@/studio/actions';
 
-import { Avatar, Icon, type IconName } from './icons';
+import { AiGradientDefs, Avatar, Icon, type IconName } from './icons';
 import { LeaveGuardProvider, useLeaveGuardStore } from './leaveGuard';
 import { ThemeSwitch } from './ThemeSwitch';
 
@@ -40,6 +40,7 @@ type FrameProps = {
 export function AppFrame(props: FrameProps) {
   return (
     <LeaveGuardProvider>
+      <AiGradientDefs />
       <Frame {...props} />
     </LeaveGuardProvider>
   );

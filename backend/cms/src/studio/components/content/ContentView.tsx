@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { toggleFavorite } from '@/studio/actions';
 import { loadMorePages, runContentAction } from '@/studio/content-actions';
-import { Avatar, Icon, initialsOf } from '@/studio/components/shell/icons';
+import { AiIcon, Avatar, Icon, initialsOf, type IconName } from '@/studio/components/shell/icons';
 import {
   AUTHORS_FOLDER_PATH,
   contentHref,
@@ -38,9 +38,28 @@ import { RenameDialog, type Renamed, type RenameSource } from './RenameDialog';
 import { AiPageDialog, type AiTopics } from './AiPageDialog';
 import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './CreateDialogs';
 import type { FolderOption } from './FolderSelect';
+import {
+  button,
+  card,
+  cx,
+  INPUT_BARE,
+  INPUT_GROUP,
+  AI_TAG,
+  MENU_ITEM,
+  MENU_PANEL,
+  MENU_SEPARATOR,
+  PAGE,
+  PageHeader,
+  SELECT,
+} from '@/studio/components/ui';
 
-const SELECT =
-  'rounded-md border border-slate-300 bg-surface px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-teal-600';
+/** The icon on each bulk action. */
+const BULK_ICONS = {
+  publish: 'publish',
+  unpublish: 'unpublish',
+  move: 'move',
+  delete: 'trash',
+} as const satisfies Partial<Record<ContentAction, IconName>>;
 const keyOf = (item: ContentItem) => `${item.collection}:${item.id}`;
 
 /** The content list of a site (studio-admin.md §5, §12). */
@@ -310,51 +329,72 @@ export function ContentView({
   const favoriteIds = [...favorites];
 
   return (
-    <main className="mx-auto max-w-7xl px-10 py-12">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-ink">{site.name}</h1>
-        <div className="relative" ref={menu}>
-          <button
-            type="button"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
-            className="flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
-          >
-            <Icon name="plus" width={16} height={16} /> Create new
-            <Icon name="chevronDown" width={16} height={16} />
-          </button>
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
-              onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
+    <main className={PAGE}>
+      <PageHeader
+        title={site.name}
+        description="Pages, folders and authors of this site."
+        actions={
+          <div className="relative" ref={menu}>
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+              className={button({ variant: 'primary' })}
             >
-              {(inAuthors ? (['author'] as const) : (['page', 'folder'] as const)).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  role="menuitem"
-                  autoFocus={kind !== 'folder'}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setCreating(kind);
-                  }}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  <Icon name={kind} width={16} height={16} className="text-slate-400" />
-                  {kind === 'page' ? 'Page' : kind === 'author' ? 'Author' : 'Folder'}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+              <Icon name="plus" width={16} height={16} /> Create new
+              <Icon name="chevronDown" width={16} height={16} />
+            </button>
+            {menuOpen && (
+              <div
+                role="menu"
+                className={cx(MENU_PANEL, 'absolute right-0 z-20 mt-1 w-52')}
+                onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
+              >
+                {(inAuthors ? (['author'] as const) : (['page', 'folder'] as const)).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    role="menuitem"
+                    autoFocus={kind !== 'folder'}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setCreating(kind);
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    <Icon name={kind} width={16} height={16} className="text-fg-subtle" />
+                    {kind === 'page' ? 'Page' : kind === 'author' ? 'Author' : 'Folder'}
+                  </button>
+                ))}
+                {ai && !inAuthors && (
+                  <>
+                    <div role="separator" className={MENU_SEPARATOR} />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setCreating('page-ai');
+                      }}
+                      className={cx(MENU_ITEM, 'font-medium text-ai-text hover:bg-ai-soft')}
+                    >
+                      <AiIcon width={16} height={16} />
+                      <span className="flex-1">Page with AI</span>
+                      <span className={AI_TAG}>AI</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        }
+      />
 
       {/* Toolbar */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
-          <Icon name="search" width={18} height={18} className="text-slate-400" />
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={cx(INPUT_GROUP, 'min-w-56 flex-1 basis-64')}>
+          <Icon name="search" width={16} height={16} className="shrink-0 text-fg-subtle" />
           <input
             type="search"
             aria-label="Search pages and folders"
@@ -364,7 +404,7 @@ export function ContentView({
               typed.current = true;
               setSearch(event.target.value);
             }}
-            className="w-full py-2 text-sm outline-none"
+            className={INPUT_BARE}
           />
         </label>
         <button
@@ -372,12 +412,12 @@ export function ContentView({
           aria-expanded={filtersOpen}
           aria-controls="content-filters"
           onClick={() => setFiltersOpen((open) => !open)}
-          className={`${SELECT} flex items-center gap-1.5`}
+          className={button({ variant: 'secondary' })}
         >
           Filter{filterCount(view) > 0 && ` (${filterCount(view)})`}
           <Icon name="chevronDown" width={16} height={16} />
         </button>
-        <label className="flex items-center gap-2 text-sm text-slate-500">
+        <label className="flex items-center gap-2 text-sm text-fg-subtle">
           Sort
           <select
             className={SELECT}
@@ -395,7 +435,10 @@ export function ContentView({
           type="button"
           aria-pressed={view.favorites}
           onClick={() => go({ favorites: !view.favorites })}
-          className={`${SELECT} flex items-center gap-1.5 ${view.favorites ? 'border-amber-400 bg-amber-50 text-amber-800' : ''}`}
+          className={cx(
+            button({ variant: 'secondary' }),
+            view.favorites && 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100',
+          )}
         >
           <Icon name="star" filled={view.favorites} width={16} height={16} /> Favorites
         </button>
@@ -404,7 +447,7 @@ export function ContentView({
       {filtersOpen && (
         <div
           id="content-filters"
-          className="mt-2 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3"
+          className="mt-3 flex flex-wrap items-end gap-3 rounded-lg border border-line bg-sunken p-3"
         >
           {!inAuthors && (
             <FilterSelect
@@ -444,7 +487,7 @@ export function ContentView({
             <button
               type="button"
               onClick={() => go({ template: '', status: '', author: null, editor: null })}
-              className="px-2 py-2 text-sm font-medium text-teal-800 hover:underline"
+              className={button({ variant: 'ghost' })}
             >
               Clear filters
             </button>
@@ -456,11 +499,11 @@ export function ContentView({
       <nav aria-label="Folders" className="mt-6 flex flex-wrap items-center gap-1 text-sm">
         {list.siteWide ? (
           <>
-            <span className="font-medium text-slate-800">Results in {site.name}</span>
-            <span className="text-slate-500">· {list.totalPages + list.folders.length} found</span>
+            <span className="font-medium text-fg">Results in {site.name}</span>
+            <span className="text-fg-subtle">· {list.totalPages + list.folders.length} found</span>
             <Link
               href={contentHref(site.slug, folderPath, { sort: view.sort })}
-              className="ml-2 font-medium text-teal-800 hover:underline"
+              className="ml-2 font-medium text-brand-text hover:underline"
             >
               Clear search and filters
             </Link>
@@ -470,21 +513,21 @@ export function ContentView({
             {currentFolder ? (
               <Link
                 href={contentHref(site.slug, null, { sort: view.sort })}
-                className="text-slate-500 hover:text-teal-800"
+                className="text-fg-subtle hover:text-brand-text"
               >
                 All content
               </Link>
             ) : (
-              <span className="font-medium text-slate-800" aria-current="page">
+              <span className="font-medium text-fg" aria-current="page">
                 All content
               </span>
             )}
             {list.crumbs.map((crumb) => (
               <span key={crumb.id} className="flex items-center gap-1">
-                <Icon name="chevronRight" width={14} height={14} className="text-slate-400" />
+                <Icon name="chevronRight" width={14} height={14} className="text-fg-placeholder" />
                 <Link
                   href={contentHref(site.slug, crumb.path, { sort: view.sort })}
-                  className="text-slate-500 hover:text-teal-800"
+                  className="text-fg-subtle hover:text-brand-text"
                 >
                   {crumb.name}
                 </Link>
@@ -492,17 +535,17 @@ export function ContentView({
             ))}
             {currentFolder && (
               <span className="flex items-center gap-1">
-                <Icon name="chevronRight" width={14} height={14} className="text-slate-400" />
-                <span className="font-medium text-slate-800" aria-current="page">
+                <Icon name="chevronRight" width={14} height={14} className="text-fg-placeholder" />
+                <span className="font-medium text-fg" aria-current="page">
                   {currentFolder.name}
                 </span>
                 <Link
                   href={contentHref(site.slug, list.crumbs.at(-1)?.path ?? null, {
                     sort: view.sort,
                   })}
-                  className="ml-3 rounded px-2 py-0.5 text-xs font-medium text-teal-800 ring-1 ring-teal-700/30 hover:bg-teal-50"
+                  className={cx(button({ variant: 'secondary', size: 'sm' }), 'ml-3')}
                 >
-                  ↑ Up
+                  <Icon name="folderUp" width={16} height={16} /> Up
                 </Link>
               </span>
             )}
@@ -514,16 +557,18 @@ export function ContentView({
         <div
           role="status"
           className={`mt-4 rounded-lg border px-4 py-3 text-sm ${
-            summary.failed ? 'border-amber-300 bg-amber-50' : 'border-emerald-300 bg-emerald-50'
+            summary.failed
+              ? 'border-warning-line bg-warning-soft'
+              : 'border-success-line bg-success-soft'
           }`}
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              {summary.done && <p className="font-medium text-slate-800">{summary.done}</p>}
+              {summary.done && <p className="font-medium text-fg">{summary.done}</p>}
               {summary.details.length > 0 && (
                 <ul className="mt-1 space-y-0.5">
                   {summary.details.map((detail, index) => (
-                    <li key={index} className={detail.ok ? 'text-slate-700' : 'text-red-800'}>
+                    <li key={index} className={detail.ok ? 'text-fg-muted' : 'text-danger-text'}>
                       {detail.name && <span className="font-medium">{detail.name}: </span>}
                       {detail.ok ? detail.text : `not done. ${detail.text}`}
                     </li>
@@ -535,17 +580,17 @@ export function ContentView({
               type="button"
               aria-label="Dismiss"
               onClick={() => setSummary(null)}
-              className="rounded px-1.5 text-slate-500 hover:bg-surface/60"
+              className={button({ variant: 'ghost', size: 'xs', icon: true })}
             >
-              ×
+              <Icon name="close" width={16} height={16} />
             </button>
           </div>
         </div>
       )}
 
       {selected.size > 0 && (
-        <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm text-white">
-          <span className="mr-2 font-medium">{selected.size} selected</span>
+        <div className="sticky top-2 z-10 mt-4 flex flex-wrap items-center gap-1 rounded-xl bg-navy px-3 py-2 text-sm text-white shadow-lg">
+          <span className="mr-2 pl-1 font-medium tabular-nums">{selected.size} selected</span>
           {(
             [
               'publish',
@@ -558,10 +603,12 @@ export function ContentView({
               key={action}
               type="button"
               onClick={() => setBulk(action)}
-              className={`rounded-md px-3 py-1.5 font-medium capitalize ${
-                action === 'delete' ? 'text-red-300 hover:bg-red-500/20' : 'hover:bg-white/10'
-              }`}
+              className={cx(
+                'inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium capitalize transition-colors',
+                action === 'delete' ? 'text-red-300 hover:bg-red-500/20' : 'hover:bg-white/10',
+              )}
             >
+              <Icon name={BULK_ICONS[action]} width={16} height={16} />
               {action === 'move' ? 'Move…' : action}
             </button>
           ))}
@@ -577,8 +624,9 @@ export function ContentView({
                     : 'The home page is always at /'
               }
               onClick={() => setRenaming(renameSource)}
-              className="rounded-md px-3 py-1.5 font-medium hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
             >
+              <Icon name="rename" width={16} height={16} />
               Rename…
             </button>
           )}
@@ -594,24 +642,26 @@ export function ContentView({
                     : 'The home page cannot be duplicated'
               }
               onClick={() => setDuplicating(duplicateSource)}
-              className="rounded-md px-3 py-1.5 font-medium hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
             >
+              <Icon name="duplicate" width={16} height={16} />
               Duplicate…
             </button>
           )}
           <button
             type="button"
             onClick={() => setSelected(new Set())}
-            className="ml-auto rounded-md px-3 py-1.5 text-slate-300 hover:bg-white/10"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-chrome-text transition-colors hover:bg-white/10"
           >
+            <Icon name="close" width={16} height={16} />
             Clear selection
           </button>
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
+      <div className={cx(card({ padded: false }), 'mt-4 overflow-x-auto')}>
         <table className="w-full text-sm">
-          <thead className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+          <thead className="border-b border-line bg-sunken/60 text-left text-xs font-semibold text-fg-subtle">
             <tr>
               <th className="w-10 py-3 pl-4">
                 <input
@@ -638,11 +688,11 @@ export function ContentView({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {list.folders.map((folder) => {
               const item = { collection: 'folders' as const, id: folder.id };
               return (
-                <tr key={keyOf(item)} className="hover:bg-slate-50">
+                <tr key={keyOf(item)} className="transition-colors hover:bg-slate-50">
                   <td className="py-3 pl-4">
                     {!folder.virtual && (
                       <input
@@ -660,19 +710,19 @@ export function ContentView({
                   <td className="py-3">
                     <Link
                       href={contentHref(site.slug, folder.path, { sort: view.sort })}
-                      className="font-medium text-ink hover:text-teal-700"
+                      className="font-medium text-ink hover:text-brand-text"
                     >
                       {folder.name}
                     </Link>
-                    <div className="text-xs text-slate-500">{folder.path}</div>
+                    <div className="text-xs text-fg-subtle">{folder.path}</div>
                   </td>
-                  <td className="py-3 text-slate-500">
+                  <td className="py-3 text-fg-subtle">
                     {folder.virtual ? 'Authors folder' : 'Folder'}
                   </td>
-                  <td className="py-3 pr-6 text-right tabular-nums text-slate-500">
+                  <td className="py-3 pr-6 text-right tabular-nums text-fg-subtle">
                     {formatBytes(folder.size)}
                   </td>
-                  <td className="py-3 text-slate-500">{timeAgo(folder.updatedAt, now)}</td>
+                  <td className="py-3 text-fg-subtle">{timeAgo(folder.updatedAt, now)}</td>
                   <td className="py-3">
                     <Editor editor={folder.lastEditor} />
                   </td>
@@ -704,7 +754,7 @@ export function ContentView({
           </tbody>
         </table>
         {rows.length === 0 && (
-          <p className="px-6 py-12 text-center text-sm text-slate-500">
+          <p className="px-6 py-16 text-center text-sm text-fg-subtle">
             {list.siteWide
               ? view.favorites && favoriteIds.length === 0
                 ? 'No favourites yet: star pages to find them here.'
@@ -718,18 +768,18 @@ export function ContentView({
 
       {pages.length < list.totalPages && (
         <div className="mt-4 flex items-center justify-center gap-3 text-sm">
-          <span className="text-slate-500">
+          <span className="text-fg-subtle">
             {pages.length} of {list.totalPages} pages
           </span>
           <button
             type="button"
             onClick={loadMore}
             disabled={loading}
-            className="rounded-md border border-slate-300 bg-surface px-4 py-2 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className={button({ variant: 'secondary' })}
           >
             {loading ? 'Loading…' : 'Load more'}
           </button>
-          {loadError && <span className="text-red-700">{loadError}</span>}
+          {loadError && <span className="text-danger-text">{loadError}</span>}
         </div>
       )}
 
@@ -822,8 +872,8 @@ function FilterSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="text-xs font-semibold text-slate-600">
-      <span className="mb-1 block">{label}</span>
+    <label className="text-label font-semibold text-fg">
+      <span className="mb-1.5 block">{label}</span>
       <select className={SELECT} value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">Any</option>
         {options.map((option) => (
@@ -865,7 +915,7 @@ function PageLine({
   now: number;
 }) {
   return (
-    <tr className={selected ? 'bg-teal-50/60' : 'hover:bg-slate-50'}>
+    <tr className={selected ? 'bg-brand-soft' : 'transition-colors hover:bg-slate-50'}>
       <td className="py-3 pl-4">
         <input
           type="checkbox"
@@ -886,17 +936,17 @@ function PageLine({
       <td className="py-3">
         <Link
           href={editorHref(siteSlug, page.id, page.path, page.collection ?? 'pages')}
-          className="font-medium text-ink hover:text-teal-700"
+          className="font-medium text-ink hover:text-brand-text"
         >
           {page.name}
         </Link>
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-fg-subtle">
           {siteWide ? page.path : page.slug ? `/${page.slug}` : page.path}
         </div>
       </td>
-      <td className="py-3 text-slate-600">{template}</td>
-      <td className="py-3 pr-6 text-right tabular-nums text-slate-500">{formatBytes(page.size)}</td>
-      <td className="py-3 text-slate-500">{timeAgo(page.updatedAt, now)}</td>
+      <td className="py-3 text-fg-muted">{template}</td>
+      <td className="py-3 pr-6 text-right tabular-nums text-fg-subtle">{formatBytes(page.size)}</td>
+      <td className="py-3 text-fg-subtle">{timeAgo(page.updatedAt, now)}</td>
       <td className="py-3">
         <Editor editor={page.lastEditor} />
       </td>
@@ -907,7 +957,12 @@ function PageLine({
             onClick={onStar}
             aria-pressed={favorite}
             aria-label={favorite ? `Unstar ${page.name}` : `Star ${page.name}`}
-            className={`rounded p-1 ${favorite ? 'text-amber-500' : 'text-slate-300 hover:text-slate-500'}`}
+            className={cx(
+              'rounded-md p-1 transition-colors',
+              favorite
+                ? 'text-amber-500'
+                : 'text-slate-300 hover:bg-slate-100 hover:text-slate-500',
+            )}
           >
             <Icon name="star" filled width={18} height={18} />
           </button>
@@ -918,7 +973,7 @@ function PageLine({
 }
 
 function Editor({ editor }: { editor: { name: string } | null }) {
-  if (!editor) return <span className="text-slate-400">—</span>;
+  if (!editor) return <span className="text-fg-placeholder">—</span>;
   return (
     <span title={editor.name} className="inline-flex">
       <Avatar initials={initialsOf(editor.name, editor.name)} size="sm" />

@@ -223,7 +223,7 @@ export function ActionMenu({
         className="flex w-full items-center justify-between gap-4 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-300 disabled:hover:bg-transparent"
       >
         {text}
-        <kbd className="text-[11px] text-slate-400">{keys}</kbd>
+        <kbd className="text-2xs text-slate-400">{keys}</kbd>
       </button>
     );
   };

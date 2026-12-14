@@ -13,6 +13,7 @@ import {
   Modal,
   PRIMARY_BUTTON,
 } from '@/studio/components/shell/Modal';
+import { Icon } from '@/studio/components/shell/icons';
 
 type Failure = Extract<RenameResult, { ok: false }>;
 export type Renamed = Extract<RenameResult, { ok: true }>;
@@ -118,7 +119,7 @@ export function RenameDialog({
           onChange={(event) => setTypedSlug(event.target.value)}
         />
       </FormField>
-      <label className="flex items-center gap-2 text-sm text-slate-700">
+      <label className="flex items-center gap-2 text-sm text-fg-muted">
         <input
           type="checkbox"
           className="size-4 accent-brand"
@@ -131,13 +132,16 @@ export function RenameDialog({
         Update the slug from the name
       </label>
       {newPath && (
-        <div className="space-y-0.5 font-mono text-sm text-slate-600 [overflow-wrap:anywhere]">
+        <div className="space-y-0.5 font-mono text-sm text-fg-muted [overflow-wrap:anywhere]">
           <p>{source.path}</p>
-          <p className="font-semibold text-slate-900">→ {newPath}</p>
+          <p className="flex items-start gap-1.5 font-semibold text-fg">
+            <Icon name="arrowRight" width={16} height={16} className="mt-0.5 shrink-0" />
+            <span>{newPath}</span>
+          </p>
         </div>
       )}
       {moves && (isFolder || live) && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-text">
           {isFolder
             ? 'Everything inside this folder moves to the new address. Published pages keep their old address as a redirect.'
             : source.status === 'changed'

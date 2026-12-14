@@ -26,6 +26,8 @@ import {
 } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
+import { button } from '@/studio/components/ui';
+import { Icon } from '@/studio/components/shell/icons';
 
 /**
  * Create new → Page → Start with AI (docs/architecture/studio-ai.md §4): a brief, then a plan
@@ -35,12 +37,11 @@ import { FolderSelect, type FolderOption } from './FolderSelect';
 
 type Step = 'brief' | 'plan' | 'writing' | 'done';
 
-const SECONDARY_BUTTON =
-  'rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60';
+const SECONDARY_BUTTON = button({ variant: 'secondary' });
 const ICON_BUTTON =
-  'rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent';
+  'rounded p-1 text-fg-subtle hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent';
 const SMALL_CONTROL =
-  'rounded-md border border-slate-300 bg-surface px-2 py-1.5 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20';
+  'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-[var(--ds-focus-ring)]';
 const SMALL_INPUT = `w-full ${SMALL_CONTROL}`;
 
 /** "12 / 60", amber once over: search engines cut longer titles and descriptions. */
@@ -48,7 +49,7 @@ function Count({ value, max }: { value: string; max: number }) {
   const over = value.length > max;
   return (
     <span
-      className={`text-xs tabular-nums ${over ? 'font-semibold text-amber-700' : 'text-slate-500'}`}
+      className={`text-xs tabular-nums ${over ? 'font-semibold text-warning-text' : 'text-fg-subtle'}`}
     >
       {value.length} / {max}
     </span>
@@ -57,7 +58,7 @@ function Count({ value, max }: { value: string; max: number }) {
 
 function SampleNote() {
   return (
-    <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
+    <p className="rounded-md bg-warning-soft px-3 py-2 text-xs text-warning-text">
       <strong>Sample — AI is not connected.</strong> These answers are placeholders that show how
       the flow works. Check every word before publishing.
     </p>
@@ -66,10 +67,10 @@ function SampleNote() {
 
 function Working({ text }: { text: string }) {
   return (
-    <p role="status" className="flex items-center gap-2 text-sm text-slate-600">
+    <p role="status" className="flex items-center gap-2 text-sm text-fg-muted">
       <span
         aria-hidden="true"
-        className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-teal-700"
+        className="h-4 w-4 animate-spin rounded-full border-2 border-line-strong border-t-brand"
       />
       {text}
     </p>
@@ -281,10 +282,10 @@ export function AiPageDialog({
           </button>
         }
       >
-        <p className="text-sm text-slate-700">
+        <p className="text-sm text-fg-muted">
           The draft is ready, but some parts could not be placed on this content type:
         </p>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+        <ul className="list-disc space-y-1 pl-5 text-sm text-fg-muted">
           {skipped.notes.map((note) => (
             <li key={note}>{note}</li>
           ))}
@@ -308,19 +309,20 @@ export function AiPageDialog({
             {from === null
               ? pending
                 ? 'Planning…'
-                : 'Plan page →'
+                : 'Plan page'
               : pending
                 ? 'Writing…'
-                : 'Write draft from template →'}
+                : 'Write draft from template'}
+            {!pending && <Icon name="arrowRight" width={16} height={16} />}
           </button>
         }
       >
         <button
           type="button"
           onClick={() => onStartBlank({ name: topic, template, folder })}
-          className="text-sm font-medium text-teal-700 hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline"
         >
-          ← Start blank instead
+          <Icon name="arrowLeft" width={16} height={16} /> Start blank instead
         </button>
         {aiTemplates.length === 0 ? (
           <FormError message="AI drafts Insurance guide and Carrier review pages, and neither can be created here." />
@@ -491,7 +493,7 @@ export function AiPageDialog({
             }}
             className={`${SECONDARY_BUTTON} mr-auto`}
           >
-            ← Brief
+            <Icon name="arrowLeft" width={16} height={16} /> Brief
           </button>
           <button
             type="button"
@@ -506,7 +508,8 @@ export function AiPageDialog({
             disabled={writing || pending || !sections.length}
             className={PRIMARY_BUTTON}
           >
-            {writing ? 'Writing…' : 'Write draft and open →'}
+            {writing ? 'Writing…' : 'Write draft and open'}
+            {!writing && <Icon name="arrowRight" width={16} height={16} />}
           </button>
         </>
       }
@@ -541,10 +544,10 @@ export function AiPageDialog({
             </FormField>
           </div>
 
-          <div className="space-y-3 rounded-lg border border-slate-200 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Search</p>
+          <div className="space-y-3 rounded-lg border border-line p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">Search</p>
             <label className="block">
-              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-fg-muted">
                 SEO title <Count value={plan.metaTitle} max={META_TITLE_MAX} />
               </span>
               <input
@@ -554,7 +557,7 @@ export function AiPageDialog({
               />
             </label>
             <label className="block">
-              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span className="mb-1 flex items-center justify-between text-xs font-semibold text-fg-muted">
                 SEO description <Count value={plan.metaDescription} max={META_DESCRIPTION_MAX} />
               </span>
               <textarea
@@ -567,16 +570,16 @@ export function AiPageDialog({
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-semibold text-slate-700">
-              Sections <span className="font-normal text-slate-500">({sections.length})</span>
+            <p className="mb-2 text-xs font-semibold text-fg-muted">
+              Sections <span className="font-normal text-fg-subtle">({sections.length})</span>
             </p>
             <ol className="space-y-2">
               {sections.map((section, index) => (
                 <li
                   key={section.id}
-                  className="flex gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2"
+                  className="flex gap-2 rounded-lg border border-line bg-sunken p-2"
                 >
-                  <span className="w-5 pt-1.5 text-right text-xs font-semibold text-slate-400">
+                  <span className="w-5 pt-1.5 text-right text-xs font-semibold text-fg-placeholder">
                     {index + 1}
                   </span>
                   <div className="min-w-0 flex-1 space-y-1.5">
@@ -609,7 +612,7 @@ export function AiPageDialog({
                     <input
                       aria-label={`Section ${index + 1} notes`}
                       placeholder="What it should cover (optional)"
-                      className={`${SMALL_INPUT} text-slate-600`}
+                      className={`${SMALL_INPUT} text-fg-muted`}
                       value={section.notes}
                       onChange={(event) => editSection(section.id, { notes: event.target.value })}
                     />
@@ -622,7 +625,7 @@ export function AiPageDialog({
                       onClick={() => moveSection(index, -1)}
                       className={ICON_BUTTON}
                     >
-                      ↑
+                      <Icon name="chevronUp" width={16} height={16} />
                     </button>
                     <button
                       type="button"
@@ -631,15 +634,15 @@ export function AiPageDialog({
                       onClick={() => moveSection(index, 1)}
                       className={ICON_BUTTON}
                     >
-                      ↓
+                      <Icon name="chevronDown" width={16} height={16} />
                     </button>
                     <button
                       type="button"
                       aria-label={`Remove section ${index + 1}`}
                       onClick={() => removeSection(index)}
-                      className={`${ICON_BUTTON} hover:text-red-700`}
+                      className={`${ICON_BUTTON} hover:text-danger-text`}
                     >
-                      ✕
+                      <Icon name="trash" width={16} height={16} />
                     </button>
                   </div>
                 </li>
@@ -648,16 +651,16 @@ export function AiPageDialog({
             <button
               type="button"
               onClick={addSection}
-              className="mt-2 text-sm font-medium text-teal-700 hover:underline"
+              className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand-text hover:underline"
             >
-              + Add section
+              <Icon name="plus" width={16} height={16} /> Add section
             </button>
           </div>
         </fieldset>
       )}
       {writing && <Working text={`Writing ${sections.length} sections…`} />}
       {!writing && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-fg-subtle">
           The page is created as a draft. Nothing is published.
         </p>
       )}

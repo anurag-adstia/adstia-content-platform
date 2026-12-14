@@ -6,6 +6,7 @@ import { StudioLink as Link } from '@/studio/components/StudioLink';
 import { DocumentTitle } from '@/studio/components/DocumentTitle';
 import { ActivityTabs } from '@/studio/components/dashboard/ActivityTabs';
 import { Icon, type IconName } from '@/studio/components/shell/icons';
+import { Badge, button, card, cx, PAGE, PageHeader } from '@/studio/components/ui';
 import { activityLine, utcDateTime } from '@/studio/lib/activity';
 import { requestTime } from '@/studio/lib/request-time';
 import { requireSite } from '@/studio/lib/site-server';
@@ -42,60 +43,72 @@ export async function DashboardPage(props: AdminViewServerProps) {
   return (
     <SiteFrame site={site} user={user}>
       <DocumentTitle title={`${site.name} · Dashboard`} />
-      <main className="mx-auto max-w-6xl px-10 py-12">
-        <h1 className="text-3xl font-bold tracking-tight text-ink">{site.name}</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          {latest ? (
-            <>
-              Last updated by{' '}
-              <span className="font-medium text-slate-700">
-                {activityLine(latest, site.slug).who}
-              </span>{' '}
-              {timeAgo(latest.updatedAt, now)} · {utcDateTime(latest.updatedAt)}
-            </>
-          ) : (
-            'No changes recorded yet.'
-          )}
-        </p>
+      <main className={PAGE}>
+        <PageHeader
+          title={site.name}
+          description={
+            latest ? (
+              <>
+                Last updated by{' '}
+                <span className="font-medium text-fg">{activityLine(latest, site.slug).who}</span>{' '}
+                {timeAgo(latest.updatedAt, now)} · {utcDateTime(latest.updatedAt)}
+              </>
+            ) : (
+              'No changes recorded yet.'
+            )
+          }
+          actions={
+            site.domain && (
+              <a
+                href={`https://${site.domain}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={button({ variant: 'secondary' })}
+              >
+                Visit site <Icon name="external" width={16} height={16} />
+              </a>
+            )
+          }
+        />
 
         <section
           aria-label="Site details"
-          className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl bg-navy px-6 py-5 text-white"
+          className={cx(
+            card({ padded: false }),
+            'flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4',
+          )}
         >
-          <span className="flex items-center gap-2">
-            <Icon name="globe" className="text-teal-300" />
-            <span className="font-medium">{site.domain ?? 'No domain'}</span>
-          </span>
-          <span className="text-sm">
-            <span className="text-slate-300">Status </span>
-            <span className={site.active ? 'text-emerald-300' : 'font-semibold text-red-300'}>
-              {site.active ? 'Active' : 'Inactive'}
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand-text">
+              <Icon name="globe" width={18} height={18} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold text-fg">
+                {site.domain ?? 'No domain'}
+              </span>
+              <span className="block text-label text-fg-subtle">
+                {domains} domain{domains === 1 ? '' : 's'}
+              </span>
             </span>
           </span>
-          <span className="text-sm text-slate-300">
-            {domains} domain{domains === 1 ? '' : 's'}
+          <span className="sm:ml-auto">
+            <Badge tone={site.active ? 'success' : 'danger'} dot>
+              {site.active ? 'Active' : 'Inactive'}
+            </Badge>
           </span>
-          {site.domain && (
-            <a
-              href={`https://${site.domain}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ml-auto flex items-center gap-1.5 rounded-md bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20"
-            >
-              Visit site <Icon name="external" width={16} height={16} />
-            </a>
-          )}
         </section>
 
-        <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7">
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
           {COUNTS.map(({ key, label, icon, screen }) => {
             const body = (
               <>
-                <Icon name={icon} className="text-slate-400" />
-                <p className="mt-3 text-2xl font-semibold text-ink">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-sunken text-fg-subtle">
+                  <Icon name={icon} width={16} height={16} />
+                </span>
+                <p className="mt-4 text-2xl font-semibold text-ink tabular-nums">
                   {summary ? summary[key].toLocaleString('en-US') : '—'}
                 </p>
-                <p className="text-sm text-slate-500">{label}</p>
+                <p className="text-label text-fg-subtle">{label}</p>
               </>
             );
             return (
@@ -103,14 +116,12 @@ export async function DashboardPage(props: AdminViewServerProps) {
                 {screen ? (
                   <Link
                     href={`/admin/studio/sites/${site.slug}/${screen}`}
-                    className="block h-full rounded-xl border border-slate-200 bg-surface p-4 hover:border-teal-600 hover:shadow-sm"
+                    className={cx(card({ interactive: true, padded: false }), 'block h-full p-4')}
                   >
                     {body}
                   </Link>
                 ) : (
-                  <div className="h-full rounded-xl border border-slate-200 bg-surface p-4">
-                    {body}
-                  </div>
+                  <div className={cx(card({ padded: false }), 'h-full p-4')}>{body}</div>
                 )}
               </li>
             );

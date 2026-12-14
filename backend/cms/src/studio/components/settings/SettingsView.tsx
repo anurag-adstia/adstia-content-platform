@@ -17,6 +17,7 @@ import {
   type SiteRecord,
 } from '@/studio/lib/settings';
 import { ROLE_LABELS } from '@/studio/lib/sites';
+import { cx, INPUT_BARE, INPUT_GROUP, PAGE, PageHeader } from '@/studio/components/ui';
 
 /** Settings (studio-editor-in-content.md §8): its sections on the left, the section beside. */
 export function SettingsView({
@@ -32,30 +33,33 @@ export function SettingsView({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto flex max-w-7xl gap-10 px-10 py-12">
-      <nav aria-label="Settings" className="w-52 shrink-0">
-        <h1 className="mb-4 text-3xl font-bold tracking-tight text-ink">Settings</h1>
-        <ul className="space-y-1">
-          {SETTINGS_SECTIONS.filter((name) => !hidden.includes(name)).map((name) => (
-            <li key={name}>
-              <Link
-                href={settingsHref(siteSlug, name)}
-                aria-current={name === section ? 'page' : undefined}
-                className={`block rounded-md px-3 py-2 text-sm font-medium ${
-                  name === section
-                    ? 'bg-teal-50 text-teal-800'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
-              >
-                {SECTION_LABELS[name]}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <section aria-label={SECTION_LABELS[section]} className="min-w-0 flex-1 pt-14">
-        {children}
-      </section>
+    <main className={PAGE}>
+      <PageHeader title="Settings" />
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-10">
+        <nav aria-label="Settings" className="shrink-0 lg:w-52">
+          <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0">
+            {SETTINGS_SECTIONS.filter((name) => !hidden.includes(name)).map((name) => (
+              <li key={name}>
+                <Link
+                  href={settingsHref(siteSlug, name)}
+                  aria-current={name === section ? 'page' : undefined}
+                  className={cx(
+                    'block rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
+                    name === section
+                      ? 'bg-brand-soft text-brand-text'
+                      : 'text-fg-muted hover:bg-slate-100 hover:text-fg',
+                  )}
+                >
+                  {SECTION_LABELS[name]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <section aria-label={SECTION_LABELS[section]} className="min-w-0 flex-1">
+          {children}
+        </section>
+      </div>
     </main>
   );
 }
@@ -104,7 +108,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
         void save();
       }}
     >
-      <h2 className="text-lg font-semibold text-slate-900">General</h2>
+      <h2 className="text-lg font-semibold text-fg">General</h2>
       <FormField label="Name" error={fieldError(result, 'name')}>
         <input
           required
@@ -152,7 +156,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
         />
       </FormField>
       {locked && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-fg-subtle">
           The slug, status and domains are changed by super-admins.
         </p>
       )}
@@ -160,7 +164,7 @@ export function GeneralSettings({ site, superAdmin }: { site: SiteRecord; superA
         <FormError message={result.message} />
       )}
       {result?.ok && (
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-success-text">
           Saved.
         </p>
       )}
@@ -182,34 +186,34 @@ export function MembersSettings({
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Members <span className="font-normal text-slate-500">· {members.length}</span>
+        <h2 className="text-lg font-semibold text-fg">
+          Members <span className="font-normal text-fg-subtle">· {members.length}</span>
         </h2>
         {superAdmin && (
           <Link
             href="/admin/collections/users"
-            className="flex items-center gap-1 text-sm font-medium text-teal-800 hover:underline"
+            className="flex items-center gap-1 text-sm font-medium text-brand-text hover:underline"
           >
             Manage users in Payload <Icon name="external" width={14} height={14} />
           </Link>
         )}
       </div>
-      <p className="mt-1 text-sm text-slate-500">Super-admins add people and change their roles.</p>
+      <p className="mt-1 text-sm text-fg-subtle">Super-admins add people and change their roles.</p>
       <table className="mt-4 w-full text-sm">
-        <thead className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+        <thead className="border-b border-line text-left text-xs font-semibold text-fg-subtle">
           <tr>
             <th className="py-2">Name</th>
             <th className="py-2">Email</th>
             <th className="py-2">Role</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {members.map((member) => (
             <tr key={member.id}>
-              <td className="py-2.5 font-medium text-slate-800">{member.name ?? '—'}</td>
-              <td className="py-2.5 text-slate-600">{member.email}</td>
+              <td className="py-2.5 font-medium text-fg">{member.name ?? '—'}</td>
+              <td className="py-2.5 text-fg-muted">{member.email}</td>
               <td className="py-2.5">
-                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
+                <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success-text">
                   {ROLE_LABELS[member.role]}
                 </span>
               </td>
@@ -242,32 +246,32 @@ export function RedirectsSettings({ redirects }: { redirects: RedirectRow[] }) {
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-lg font-semibold text-slate-900">
-          Redirects <span className="font-normal text-slate-500">· {redirects.length}</span>
+        <h2 className="text-lg font-semibold text-fg">
+          Redirects <span className="font-normal text-fg-subtle">· {redirects.length}</span>
         </h2>
         <Link
           href="/admin/collections/redirects"
-          className="flex items-center gap-1 text-sm font-medium text-teal-800 hover:underline"
+          className="flex items-center gap-1 text-sm font-medium text-brand-text hover:underline"
         >
           Change in Payload <Icon name="external" width={14} height={14} />
         </Link>
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-fg-subtle">
         Moving or renaming a published page adds its redirect by itself.
       </p>
-      <label className="mt-4 flex items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
-        <Icon name="search" width={18} height={18} className="text-slate-400" />
+      <label className={cx(INPUT_GROUP, 'mt-4 min-w-56 flex-1 basis-64')}>
+        <Icon name="search" width={16} height={16} className="shrink-0 text-fg-subtle" />
         <input
           type="search"
           aria-label="Search redirects"
           placeholder="Search by address…"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-full py-2 text-sm outline-none"
+          className={INPUT_BARE}
         />
       </label>
       <table className="mt-4 w-full text-sm">
-        <thead className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
+        <thead className="border-b border-line text-left text-xs font-semibold text-fg-subtle">
           <tr>
             <th className="py-2">From</th>
             <th className="py-2">To</th>
@@ -275,13 +279,13 @@ export function RedirectsSettings({ redirects }: { redirects: RedirectRow[] }) {
             <th className="py-2">Made by</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-slate-100">
+        <tbody className="divide-y divide-line">
           {shown.map((row) => (
             <tr key={row.id}>
-              <td className="py-2.5 font-mono text-xs text-slate-800">{row.from}</td>
-              <td className="py-2.5 font-mono text-xs text-slate-600">{row.to}</td>
-              <td className="py-2.5 text-slate-600">{row.type}</td>
-              <td className="py-2.5 text-slate-500">
+              <td className="py-2.5 font-mono text-xs text-fg">{row.from}</td>
+              <td className="py-2.5 font-mono text-xs text-fg-muted">{row.to}</td>
+              <td className="py-2.5 text-fg-muted">{row.type}</td>
+              <td className="py-2.5 text-fg-subtle">
                 {SOURCE_LABELS[row.source ?? 'manual'] ?? row.source}
               </td>
             </tr>
@@ -289,7 +293,7 @@ export function RedirectsSettings({ redirects }: { redirects: RedirectRow[] }) {
         </tbody>
       </table>
       {shown.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-500">
+        <p className="py-8 text-center text-sm text-fg-subtle">
           {redirects.length ? 'Nothing matches.' : 'No redirects yet.'}
         </p>
       )}

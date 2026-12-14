@@ -19,6 +19,7 @@ import {
   PRIMARY_BUTTON,
 } from '@/studio/components/shell/Modal';
 import { sendUpload } from '@/studio/lib/uploads';
+import { Icon } from '@/studio/components/shell/icons';
 
 /**
  * Settings → AI knowledge (studio-ai-knowledge.md §3, §7): the site writing guide (edited in
@@ -63,7 +64,7 @@ const STATUS_TEXT: Record<AiDocumentRow['status'], string> = {
 };
 
 const SECONDARY_BUTTON =
-  'rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
+  'rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-slate-50';
 
 export function AiKnowledgeSettings({
   siteId,
@@ -92,7 +93,7 @@ export function AiKnowledgeSettings({
 
   return (
     <div className="space-y-10">
-      <p className="max-w-2xl text-sm text-slate-600">
+      <p className="max-w-2xl text-sm text-fg-muted">
         What the studio’s AI should know about this site. It is sent with every AI request: New page
         with AI, ✨ on a field and the AI tab. The AI still writes text only; your blocks and
         templates decide the layout.
@@ -100,23 +101,23 @@ export function AiKnowledgeSettings({
 
       <section aria-labelledby="writing-guide">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="writing-guide" className="text-lg font-semibold text-slate-900">
+          <h2 id="writing-guide" className="text-lg font-semibold text-fg">
             Site writing guide
           </h2>
           <Link href={writingGuideHref} className={SECONDARY_BUTTON}>
             {writingGuide ? 'Edit' : 'Write the guide'}
           </Link>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-fg-subtle">
           Brand, audience, call to action, claims to avoid, disclaimers. For every page on the site.
           Edited in Navigation &amp; tracking → AI tab; the published text is used.
         </p>
         {writingGuide ? (
-          <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-slate-200 bg-slate-50 p-3 font-sans text-sm text-slate-700">
+          <pre className="mt-3 max-h-48 overflow-auto whitespace-pre-wrap rounded-md border border-line bg-sunken p-3 font-sans text-sm text-fg-muted">
             {writingGuide}
           </pre>
         ) : (
-          <p className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-500">
+          <p className="mt-3 rounded-md border border-dashed border-line-strong p-3 text-sm text-fg-subtle">
             No writing guide yet.
           </p>
         )}
@@ -124,28 +125,28 @@ export function AiKnowledgeSettings({
 
       <section aria-labelledby="ai-topics">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="ai-topics" className="text-lg font-semibold text-slate-900">
-            Topics <span className="font-normal text-slate-500">· {topics.length}</span>
+          <h2 id="ai-topics" className="text-lg font-semibold text-fg">
+            Topics <span className="font-normal text-fg-subtle">· {topics.length}</span>
           </h2>
           <button type="button" className={PRIMARY_BUTTON} onClick={() => setEditing('new')}>
-            Add topic
+            <Icon name="plus" width={16} height={16} /> Add topic
           </button>
         </div>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-fg-subtle">
           One per insurance type (Car, Health, Pet…). A page uses the topic set in its Config tab,
           else the topic of its folder.
         </p>
         {topics.length === 0 ? (
-          <p className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-500">
+          <p className="mt-3 rounded-md border border-dashed border-line-strong p-3 text-sm text-fg-subtle">
             No topics yet.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200">
+          <ul className="mt-3 divide-y divide-line rounded-md border border-line">
             {topics.map((topic) => (
               <li key={topic.id} className="flex items-start justify-between gap-4 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="font-medium text-slate-900">{topic.name}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="font-medium text-fg">{topic.name}</p>
+                  <p className="mt-0.5 text-xs text-fg-subtle">
                     {topic.folders.length
                       ? `Folders: ${topic.folders.map((id) => folderName.get(id) ?? `#${id}`).join(', ')}`
                       : 'No folders: only pages that pick it'}
@@ -168,7 +169,7 @@ export function AiKnowledgeSettings({
                   aria-label={`Edit ${topic.name}`}
                   onClick={() => setEditing(topic)}
                 >
-                  Edit
+                  <Icon name="pencil" width={16} height={16} /> Edit
                 </button>
               </li>
             ))}
@@ -313,28 +314,28 @@ function TopicDialog({
           }
           onChange={(event) => setInstructions(event.target.value)}
         />
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-fg-subtle">
           {instructions.length.toLocaleString('en-US')} / {INSTRUCTIONS_MAX.toLocaleString('en-US')}
         </span>
       </FormField>
       <fieldset className="min-w-0">
-        <legend className="text-sm font-medium text-slate-700">Folders</legend>
-        <p className="text-xs text-slate-500">
+        <legend className="text-sm font-medium text-fg-muted">Folders</legend>
+        <p className="text-xs text-fg-subtle">
           Pages in these folders and their sub-folders use this topic.
         </p>
         {folders.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">This site has no folders.</p>
+          <p className="mt-2 text-sm text-fg-subtle">This site has no folders.</p>
         ) : (
-          <div className="mt-2 max-h-48 space-y-1 overflow-auto rounded-md border border-slate-200 p-2">
+          <div className="mt-2 max-h-48 space-y-1 overflow-auto rounded-md border border-line p-2">
             {folders.map((folder) => (
-              <label key={folder.id} className="flex items-center gap-2 text-sm text-slate-700">
+              <label key={folder.id} className="flex items-center gap-2 text-sm text-fg-muted">
                 <input
                   type="checkbox"
                   checked={chosen.has(folder.id)}
                   onChange={() => toggle(folder.id)}
                 />
                 <span>{folder.name}</span>
-                <span className="font-mono text-xs text-slate-400">{folder.path}</span>
+                <span className="font-mono text-xs text-fg-placeholder">{folder.path}</span>
               </label>
             ))}
           </div>
@@ -371,21 +372,18 @@ function TopicDialog({
       />
       {fieldError('examples') && <FormError message={fieldError('examples') ?? null} />}
       <fieldset className="min-w-0">
-        <legend className="text-sm font-medium text-slate-700">Documents</legend>
-        <p className="text-xs text-slate-500">
+        <legend className="text-sm font-medium text-fg-muted">Documents</legend>
+        <p className="text-xs text-fg-subtle">
           Facts the AI may draw on for this topic: the parts that match each request are sent.
         </p>
         {documents.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-2 text-sm text-fg-subtle">
             No documents yet: upload them under Documents on this page.
           </p>
         ) : (
-          <div className="mt-2 max-h-40 space-y-1 overflow-auto rounded-md border border-slate-200 p-2">
+          <div className="mt-2 max-h-40 space-y-1 overflow-auto rounded-md border border-line p-2">
             {documents.map((doc) => (
-              <label
-                key={doc.id}
-                className="flex min-w-0 items-center gap-2 text-sm text-slate-700"
-              >
+              <label key={doc.id} className="flex min-w-0 items-center gap-2 text-sm text-fg-muted">
                 <input
                   type="checkbox"
                   checked={linked.has(doc.id)}
@@ -400,7 +398,7 @@ function TopicDialog({
                 />
                 <span className="truncate">{doc.title}</span>
                 {doc.status !== 'ready' && (
-                  <span className="shrink-0 text-xs text-amber-700">not usable</span>
+                  <span className="shrink-0 text-xs text-warning-text">not usable</span>
                 )}
               </label>
             ))}
@@ -408,7 +406,7 @@ function TopicDialog({
         )}
       </fieldset>
       {confirmDelete && (
-        <p className="text-sm text-red-700">
+        <p className="text-sm text-danger-text">
           Pages that picked this topic go back to their folder’s topic.
         </p>
       )}
@@ -447,8 +445,8 @@ function ExamplePicker({
   const full = chosen.length >= EXAMPLES_MAX;
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-medium text-slate-700">Example pages</legend>
-      <p className="text-xs text-slate-500">
+      <legend className="text-sm font-medium text-fg-muted">Example pages</legend>
+      <p className="text-xs text-fg-subtle">
         Up to {EXAMPLES_MAX} of your best pages on this topic. The AI follows their tone, depth and
         structure; it does not copy them.
       </p>
@@ -457,19 +455,20 @@ function ExamplePicker({
           {chosen.map((id) => (
             <li
               key={id}
-              className="flex items-center justify-between gap-2 rounded-md bg-slate-50 px-2 py-1 text-sm"
+              className="flex items-center justify-between gap-2 rounded-md bg-sunken px-2 py-1 text-sm"
             >
               <span className="min-w-0 flex-1 truncate">
                 {byId.get(id)?.name ?? `Page ${id}`}{' '}
-                <span className="font-mono text-xs text-slate-400">{byId.get(id)?.path}</span>
+                <span className="font-mono text-xs text-fg-placeholder">{byId.get(id)?.path}</span>
               </span>
               <button
                 type="button"
-                className="shrink-0 text-xs font-medium text-slate-500 hover:text-red-700"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-danger-soft hover:text-danger-text"
                 aria-label={`Remove example ${byId.get(id)?.name ?? id}`}
+                title="Remove"
                 onClick={() => onChange(chosen.filter((other) => other !== id))}
               >
-                Remove
+                <Icon name="close" width={14} height={14} />
               </button>
             </li>
           ))}
@@ -485,7 +484,7 @@ function ExamplePicker({
         onChange={(event) => onSearch(event.target.value)}
       />
       {found.length > 0 && (
-        <ul className="mt-1 max-h-48 overflow-auto rounded-md border border-slate-200">
+        <ul className="mt-1 max-h-48 overflow-auto rounded-md border border-line">
           {found.map((page) => (
             <li key={page.id}>
               <button
@@ -496,7 +495,8 @@ function ExamplePicker({
                   onSearch('');
                 }}
               >
-                {page.name} <span className="font-mono text-xs text-slate-400">{page.path}</span>
+                {page.name}{' '}
+                <span className="font-mono text-xs text-fg-placeholder">{page.path}</span>
               </button>
             </li>
           ))}
@@ -575,8 +575,8 @@ function DocumentsSection({
   return (
     <section aria-labelledby="ai-documents">
       <div className="flex items-center justify-between gap-4">
-        <h2 id="ai-documents" className="text-lg font-semibold text-slate-900">
-          Documents <span className="font-normal text-slate-500">· {documents.length}</span>
+        <h2 id="ai-documents" className="text-lg font-semibold text-fg">
+          Documents <span className="font-normal text-fg-subtle">· {documents.length}</span>
         </h2>
         <label
           className={`${PRIMARY_BUTTON} cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}
@@ -595,30 +595,30 @@ function DocumentsSection({
           />
         </label>
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-fg-subtle">
         Plan brochures, rate sheets, carrier guides (PDF, .txt or .md, up to 20 MB). Add them to a
         topic; the AI gets the parts that match what it is writing and treats them as facts, not
         instructions. Scanned PDFs have no text and cannot be used.
       </p>
       {message && (
-        <p role="alert" className="mt-2 text-sm text-red-700">
+        <p role="alert" className="mt-2 text-sm text-danger-text">
           {message}
         </p>
       )}
       {documents.length === 0 ? (
-        <p className="mt-3 rounded-md border border-dashed border-slate-300 p-3 text-sm text-slate-500">
+        <p className="mt-3 rounded-md border border-dashed border-line-strong p-3 text-sm text-fg-subtle">
           No documents yet.
         </p>
       ) : (
-        <ul className="mt-3 divide-y divide-slate-100 rounded-md border border-slate-200">
+        <ul className="mt-3 divide-y divide-line rounded-md border border-line">
           {documents.map((doc) => {
             const topicsUsing = usedBy(doc.id);
             return (
               <li key={doc.id} className="flex items-start justify-between gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-slate-900">{doc.title}</p>
+                  <p className="truncate font-medium text-fg">{doc.title}</p>
                   <p
-                    className={`mt-0.5 text-xs ${doc.status === 'ready' ? 'text-slate-500' : 'text-amber-700'}`}
+                    className={`mt-0.5 text-xs ${doc.status === 'ready' ? 'text-fg-subtle' : 'text-warning-text'}`}
                   >
                     {doc.status === 'ready'
                       ? `${doc.pages} page${doc.pages === 1 ? '' : 's'} · ${doc.characters.toLocaleString('en-US')} characters`
@@ -628,8 +628,8 @@ function DocumentsSection({
                   </p>
                   {doc.preview && (
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-xs text-slate-500">Text read</summary>
-                      <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-slate-50 p-2 text-xs text-slate-600">
+                      <summary className="cursor-pointer text-xs text-fg-subtle">Text read</summary>
+                      <p className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap rounded bg-sunken p-2 text-xs text-fg-muted">
                         {doc.preview}
                       </p>
                     </details>
@@ -644,6 +644,7 @@ function DocumentsSection({
                   }
                   onClick={() => (confirming === doc.id ? remove(doc.id) : setConfirming(doc.id))}
                 >
+                  <Icon name="trash" width={16} height={16} />
                   {confirming === doc.id ? 'Delete for good' : 'Delete'}
                 </button>
               </li>

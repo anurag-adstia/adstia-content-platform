@@ -10,6 +10,7 @@ import { fieldLabel } from '@/studio/lib/selection';
 import { AssistButton, AssistPanel, isAssistShortcut } from './AiAssist';
 import { fieldId, useFieldError, usePanel } from './panel';
 import { ReferenceField } from './ReferenceField';
+import { Icon } from '@/studio/components/shell/icons';
 
 /** Shared look of inputs. */
 export const INPUT =
@@ -444,7 +445,7 @@ function TagsEditor(props: InputProps) {
             <button
               type="button"
               aria-label={`Remove ${tag}`}
-              className="rounded px-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900"
+              className="inline-flex size-4 items-center justify-center rounded-sm text-fg-subtle transition-colors hover:bg-slate-200 hover:text-fg"
               onClick={() =>
                 setValue(
                   props.path,
@@ -452,7 +453,7 @@ function TagsEditor(props: InputProps) {
                 )
               }
             >
-              ×
+              <Icon name="close" width={12} height={12} />
             </button>
           )}
         </span>

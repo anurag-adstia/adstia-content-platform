@@ -7,6 +7,7 @@ import { PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
 import { utcDateTime } from '@/studio/lib/activity';
 import type { VersionRow } from '@/studio/lib/publishing';
 import { pageVersions } from '@/studio/publishing-actions';
+import { Icon } from '@/studio/components/shell/icons';
 
 /**
  * History (studio.md §5, milestone 6): the page's saved versions, newest first. Restoring one
@@ -68,8 +69,9 @@ export function HistoryPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => setConfirming(version)}
-                className="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-teal-800 hover:bg-teal-50 disabled:opacity-50"
               >
+                <Icon name="restore" width={14} height={14} />
                 Restore
               </button>
             )}

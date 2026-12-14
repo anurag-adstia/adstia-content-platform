@@ -114,7 +114,7 @@ function LayoutStyleSection({
           const inner = part.type === 'group' && part.name ? join(base, part.name) : base;
           return (
             <div key={part.name ?? `${part.type}-${index}`}>
-              <h3 className="mb-2 text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
+              <h3 className="mb-2 text-2xs font-semibold tracking-wide text-slate-500 uppercase">
                 {fieldLabel(part)}
               </h3>
               <FieldList fields={fields} data={values} base={inner} />
