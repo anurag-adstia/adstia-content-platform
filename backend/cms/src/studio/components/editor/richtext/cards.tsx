@@ -14,6 +14,7 @@ import { ActionMenu } from '../lists/rows';
 import { usePanel } from '../panel';
 import { Thumbnail } from '../ReferenceField';
 import { useRichText } from './RichTextField';
+import { Icon } from '@/studio/components/shell/icons';
 
 type Data = Record<string, unknown>;
 
@@ -79,8 +80,9 @@ export function UploadCard({ nodeKey, data }: { nodeKey: NodeKey; data: UploadDa
         <button
           type="button"
           onClick={() => editor.update(() => $getNodeByKey(nodeKey)?.remove())}
-          className="rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-red-700"
+          className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-slate-500 hover:bg-slate-100 hover:text-red-700"
         >
+          <Icon name="trash" width={14} height={14} />
           Remove
         </button>
       )}

@@ -9,6 +9,7 @@ import { buildTree, type TreeNode } from '@/studio/lib/tree';
 
 import { ActionMenu, DragHandle, DropLine, onRowKeyDown, RowMenu, useRowDrag } from '../lists/rows';
 import type { ListActions } from '../lists/useListActions';
+import { button } from '@/studio/components/ui';
 
 type Data = Record<string, unknown>;
 
@@ -77,9 +78,9 @@ export function LayersPanel({
           type="button"
           aria-label="Close layers"
           onClick={onClose}
-          className="rounded px-1.5 text-slate-500 hover:bg-slate-100"
+          className={button({ variant: 'ghost', size: 'sm', icon: true })}
         >
-          ×
+          <Icon name="close" width={16} height={16} />
         </button>
       </div>
       <div ref={scope} data-row-scope className="min-h-0 flex-1 overflow-y-auto py-2">
@@ -148,7 +149,7 @@ function ListNode({
           type="button"
           data-row={node.path}
           onClick={() => ctx.select(node.path)}
-          className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-[11px] font-semibold tracking-wide uppercase ${
+          className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-2xs font-semibold tracking-wide uppercase ${
             ctx.selected === node.path
               ? 'bg-teal-50 text-teal-900'
               : 'text-slate-500 hover:bg-slate-50'

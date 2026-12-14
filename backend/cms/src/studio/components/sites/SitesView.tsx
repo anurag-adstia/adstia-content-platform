@@ -7,6 +7,19 @@ import { useEffect, useRef, useState } from 'react';
 import { toggleFavorite } from '@/studio/actions';
 import { Icon } from '@/studio/components/shell/icons';
 import {
+  Badge,
+  button,
+  card as cardClass,
+  cx,
+  EmptyState,
+  INPUT_BARE,
+  INPUT_GROUP,
+  MENU_ITEM,
+  MENU_PANEL,
+  PAGE,
+  PageHeader,
+} from '@/studio/components/ui';
+import {
   arrangeSites,
   ROLE_LABELS,
   membersLabel,
@@ -49,40 +62,45 @@ export function SitesView({
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-10 py-12">
-      <div className="mb-10 flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight text-ink">Sites</h1>
-        {canAdd && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
-          >
-            <Icon name="plus" width={18} height={18} /> Add site
-          </button>
-        )}
-      </div>
+    <main className={PAGE}>
+      <PageHeader
+        title="Sites"
+        description="The websites you work on. Open one to edit its pages, assets and settings."
+        actions={
+          canAdd && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className={button({ variant: 'primary' })}
+            >
+              <Icon name="plus" width={16} height={16} /> Add site
+            </button>
+          )
+        }
+      />
 
-      <div className="mb-10 flex items-center rounded-lg border border-slate-200 focus-within:border-teal-600">
-        <Icon name="search" className="ml-4 text-slate-500" />
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search sites…"
-          aria-label="Search sites"
-          className="min-w-0 flex-1 bg-transparent px-3 py-3.5 text-[15px] outline-none"
-        />
-        <label className="flex items-center border-l border-slate-200 px-4 text-sm font-medium text-slate-700">
-          <span className="sr-only">Sort</span>
+      <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className={cx(INPUT_GROUP, 'sm:max-w-md')}>
+          <Icon name="search" width={16} height={16} className="shrink-0 text-fg-subtle" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search sites…"
+            aria-label="Search sites"
+            className={INPUT_BARE}
+          />
+        </label>
+        <label className="flex items-center gap-2 text-sm text-fg-subtle sm:ml-auto">
+          Sort by
           <select
             value={sort}
             onChange={(event) => setSort(event.target.value as SiteSort)}
-            className="cursor-pointer bg-transparent py-2 outline-none"
+            className="h-9 cursor-pointer rounded-md border border-line-strong bg-surface pr-8 pl-3 text-sm font-medium text-fg shadow-xs outline-none hover:border-slate-400 focus:border-brand focus:ring-4 focus:ring-[var(--ds-focus-ring)]"
           >
             {Object.entries(SORTS).map(([value, label]) => (
               <option key={value} value={value}>
-                Sort by {label}
+                {label}
               </option>
             ))}
           </select>
@@ -93,21 +111,24 @@ export function SitesView({
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        className="mb-5 flex items-center gap-2 text-[15px] font-medium text-ink"
+        className="mb-4 flex items-center gap-1.5 rounded-md text-sm font-semibold text-fg hover:text-ink"
       >
-        <Icon name={open ? 'chevronDown' : 'chevronRight'} width={18} height={18} />
-        My sites <span className="text-slate-400">· {shown.length}</span>
+        <Icon name={open ? 'chevronDown' : 'chevronRight'} width={16} height={16} />
+        My sites <span className="font-normal text-fg-subtle">{shown.length}</span>
       </button>
 
       {open &&
         (shown.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-            {cards.length === 0
-              ? 'You have no sites yet. Ask a super-admin to add you to one.'
-              : 'No site matches your search.'}
-          </p>
+          <EmptyState
+            title={cards.length === 0 ? 'No sites yet' : 'No site matches your search'}
+            description={
+              cards.length === 0
+                ? 'Ask a super-admin to add you to a site.'
+                : 'Try another name or domain.'
+            }
+          />
         ) : (
-          <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {shown.map((card) => (
               <li key={card.id}>
                 <SiteCardView card={card} now={now} onStar={() => void star(card)} />
@@ -124,49 +145,58 @@ export function SitesView({
 function SiteCardView({ card, now, onStar }: { card: SiteCard; now: number; onStar: () => void }) {
   return (
     <article
-      className={`relative flex h-56 flex-col rounded-xl border bg-surface p-6 transition-shadow hover:shadow-md ${
-        card.active ? 'border-slate-200' : 'border-red-400'
-      }`}
+      className={cx(
+        cardClass({ interactive: true, padded: false }),
+        'relative flex h-full min-h-48 flex-col p-5',
+        !card.active && 'border-danger-line',
+      )}
     >
-      <div className="flex items-start gap-2">
-        {!card.active && <Icon name="lock" className="mt-0.5 shrink-0 text-red-600" />}
-        <h2 className="min-w-0 flex-1 text-lg font-medium text-ink">
-          {/* The whole card opens the site; the buttons sit above this link. */}
-          <Link
-            href={`/admin/studio/sites/${card.slug}`}
-            className="after:absolute after:inset-0 after:rounded-xl"
-          >
-            {card.name}
-          </Link>
-        </h2>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-base font-semibold text-brand-text"
+        >
+          {card.name.trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-md leading-6 font-semibold text-ink">
+            {/* The whole card opens the site; the buttons sit above this link. */}
+            <Link
+              href={`/admin/studio/sites/${card.slug}`}
+              className="outline-none after:absolute after:inset-0 after:rounded-xl"
+            >
+              {card.name}
+            </Link>
+          </h2>
+          <p className="truncate text-label text-fg-subtle" title={card.domain ?? undefined}>
+            {card.domain ?? 'No domain'}
+          </p>
+        </div>
         <button
           type="button"
           onClick={onStar}
           aria-pressed={card.favorite}
           aria-label={card.favorite ? `Unstar ${card.name}` : `Star ${card.name}`}
-          className={`relative z-10 rounded p-1 ${card.favorite ? 'text-amber-500' : 'text-slate-400 hover:text-slate-600'}`}
+          className={cx(
+            button({ variant: 'ghost', size: 'sm', icon: true }),
+            'relative z-10',
+            card.favorite ? 'text-amber-500 hover:text-amber-500' : 'text-fg-placeholder',
+          )}
         >
-          <Icon name="star" filled />
+          <Icon name="star" filled width={18} height={18} />
         </button>
         <CardMenu card={card} />
       </div>
-      <div className="mt-auto">
-        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800">
-          {ROLE_LABELS[card.role]}
-        </span>
+      <div className="mt-auto flex flex-wrap items-center gap-2 pt-6">
+        <Badge tone="brand">{ROLE_LABELS[card.role]}</Badge>
+        <Badge tone={card.active ? 'success' : 'danger'} dot>
+          {card.active ? 'Active' : 'Inactive'}
+        </Badge>
       </div>
-      <div className="mt-4 text-sm text-slate-500">
-        <p>
-          Updated {timeAgo(card.updatedAt, now)}
-          {card.members !== undefined && <> · {membersLabel(card.members)}</>}
-        </p>
-        <p className="truncate" title={card.domain ?? undefined}>
-          {card.domain ?? 'No domain'} ·{' '}
-          <span className={card.active ? '' : 'font-medium text-red-700'}>
-            {card.active ? 'Active' : 'Inactive'}
-          </span>
-        </p>
-      </div>
+      <p className="mt-3 border-t border-line pt-3 text-label text-fg-subtle">
+        Updated {timeAgo(card.updatedAt, now)}
+        {card.members !== undefined && <> · {membersLabel(card.members)}</>}
+      </p>
     </article>
   );
 }
@@ -201,21 +231,19 @@ function CardMenu({ card }: { card: SiteCard }) {
         aria-expanded={open}
         aria-label={`More for ${card.name}`}
         onClick={() => setOpen((current) => !current)}
-        className="rounded p-1 text-slate-500 hover:bg-slate-100"
+        className={button({ variant: 'ghost', size: 'sm', icon: true })}
       >
-        <Icon name="dots" />
+        <Icon name="dots" width={18} height={18} />
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute top-8 right-0 w-48 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
-        >
+        <div role="menu" className={cx(MENU_PANEL, 'absolute top-9 right-0 w-48')}>
           <button
             type="button"
             role="menuitem"
             onClick={() => router.push(`/admin/studio/sites/${card.slug}`)}
-            className="block w-full px-4 py-2 text-left text-sm hover:bg-slate-50"
+            className={MENU_ITEM}
           >
+            <Icon name="dashboard" width={16} height={16} className="text-fg-subtle" />
             Open dashboard
           </button>
           {card.domain && (
@@ -224,9 +252,11 @@ function CardMenu({ card }: { card: SiteCard }) {
               href={`https://${card.domain}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between px-4 py-2 text-sm hover:bg-slate-50"
+              className={MENU_ITEM}
             >
-              Visit site <Icon name="external" width={16} height={16} />
+              <Icon name="globe" width={16} height={16} className="text-fg-subtle" />
+              <span className="flex-1">Visit site</span>
+              <Icon name="external" width={14} height={14} className="text-fg-placeholder" />
             </a>
           )}
         </div>

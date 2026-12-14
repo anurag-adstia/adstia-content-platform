@@ -112,6 +112,13 @@ html[data-theme='light'] {
   --ds-primary-hover: var(--ds-teal-700);
   --ds-on-primary: #ffffff;
   --ds-primary-soft: var(--ds-teal-50);
+  /* AI: its own violet → teal accent, so AI features stand out from ordinary actions. */
+  --ds-ai-from: #7a5af8;
+  --ds-ai-to: #0e9384;
+  --ds-ai-soft: #f4f3ff;
+  --ds-ai-line: #d9d6fe;
+  --ds-ai-text: #5925dc;
+  --ds-ai-glow: rgb(122 90 248 / 0.28);
   --ds-primary-soft-line: var(--ds-teal-200);
   --ds-primary-text: var(--ds-teal-700);
   --ds-focus-ring: rgb(14 147 132 / 0.24);
@@ -161,6 +168,12 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
+  --ds-ai-from: #9b8afb;
+  --ds-ai-to: #2ed3b7;
+  --ds-ai-soft: rgb(122 90 248 / 0.14);
+  --ds-ai-line: rgb(155 138 251 / 0.38);
+  --ds-ai-text: #c3b5fd;
+  --ds-ai-glow: rgb(155 138 251 / 0.3);
   color-scheme: dark;
 
   /* Neutral ramp by role: 0–100 backgrounds, 200–300 lines, 400–500 secondary text, 600+ text */

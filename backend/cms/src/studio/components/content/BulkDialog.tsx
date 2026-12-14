@@ -66,9 +66,11 @@ export function BulkDialog({
         </button>
       }
     >
-      <p className="text-sm text-slate-600">{explanation[action]}</p>
+      <p className="text-sm text-fg-muted">{explanation[action]}</p>
       {(action === 'publish' || action === 'unpublish') && folderCount > 0 && (
-        <p className="text-sm text-amber-700">Folders are not published; they will be skipped.</p>
+        <p className="text-sm text-warning-text">
+          Folders are not published; they will be skipped.
+        </p>
       )}
       {action === 'move' && (
         <FormField label="To">

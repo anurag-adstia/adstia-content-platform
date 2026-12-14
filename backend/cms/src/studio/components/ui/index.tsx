@@ -16,7 +16,7 @@ export function cx(...parts: (string | false | null | undefined)[]): string {
 // ---- Buttons ----
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'danger-ghost';
-export type ButtonSize = 'sm' | 'md' | 'lg';
+export type ButtonSize = 'xs' | 'sm' | 'md' | 'lg';
 
 const BUTTON_BASE =
   'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
@@ -31,12 +31,14 @@ const BUTTON_VARIANT: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-[13px]',
+  xs: 'h-7 rounded-md px-2.5 text-xs',
+  sm: 'h-8 px-3 text-label',
   md: 'h-9 px-3.5 text-sm',
   lg: 'h-10 px-4 text-sm',
 };
 
 const ICON_BUTTON_SIZE: Record<ButtonSize, string> = {
+  xs: 'size-7 rounded-md',
   sm: 'size-8',
   md: 'size-9',
   lg: 'size-10',
@@ -56,6 +58,18 @@ export function button({
     block && 'w-full',
   );
 }
+
+// ---- AI ----
+
+/** The main button of an AI feature: the AI gradient, so it reads as something special. */
+export const AI_BUTTON =
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-linear-to-r from-ai to-ai-to font-semibold whitespace-nowrap text-white shadow-[0_1px_2px_rgb(0_0_0/0.08),0_4px_12px_var(--ds-ai-glow)] transition-[filter,box-shadow] duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:brightness-100';
+/** An entry point to an AI feature: tinted, with the AI mark. */
+export const AI_SOFT =
+  'inline-flex items-center gap-1.5 rounded-lg border border-ai-line bg-ai-soft font-semibold text-ai-text transition-[border-color,box-shadow] duration-150 hover:border-ai hover:shadow-[0_0_0_3px_var(--ds-ai-glow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ai disabled:cursor-not-allowed disabled:opacity-50';
+/** A small "AI" tag beside a feature's name. */
+export const AI_TAG =
+  'inline-flex items-center rounded-full bg-linear-to-r from-ai to-ai-to px-1.5 py-px text-2xs font-bold tracking-wide text-white';
 
 // ---- Form controls ----
 
@@ -77,9 +91,11 @@ export const INPUT_GROUP =
 export const INPUT_BARE =
   'min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-placeholder';
 
-export const LABEL = 'mb-1.5 block text-[13px] font-semibold text-fg';
-export const HELP = 'mt-1.5 text-[13px] leading-5 text-fg-subtle';
-export const ERROR_TEXT = 'mt-1.5 text-[13px] leading-5 text-danger-text';
+export const LABEL = 'mb-1.5 block text-label font-semibold text-fg';
+/** A small uppercase heading over a group (table heads, panel groups). */
+export const EYEBROW = 'text-2xs font-semibold tracking-[0.06em] text-fg-subtle uppercase';
+export const HELP = 'mt-1.5 text-label text-fg-subtle';
+export const ERROR_TEXT = 'mt-1.5 text-label text-danger-text';
 
 // ---- Surfaces ----
 
@@ -172,9 +188,7 @@ export function PageHeader({
     <header className="mb-6 sm:mb-8">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-8 font-semibold tracking-tight text-ink sm:text-[28px] sm:leading-9">
-            {title}
-          </h1>
+          <h1 className="text-2xl font-semibold text-ink sm:text-title">{title}</h1>
           {description && (
             <p className="mt-1 max-w-3xl text-sm leading-5 text-fg-subtle">{description}</p>
           )}
@@ -192,7 +206,7 @@ export function SectionTitle({
   ...props
 }: { children: ReactNode } & HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h2 {...props} className={cx('text-lg leading-7 font-semibold text-ink', props.className)}>
+    <h2 {...props} className={cx('text-lg font-semibold text-ink', props.className)}>
       {children}
     </h2>
   );
@@ -210,7 +224,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
-      <p className="text-[15px] font-semibold text-fg">{title}</p>
+      <p className="text-md font-semibold text-fg">{title}</p>
       {description && <p className="mt-1 max-w-md text-sm text-fg-subtle">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>

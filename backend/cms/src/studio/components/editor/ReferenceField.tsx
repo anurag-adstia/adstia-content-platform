@@ -18,6 +18,8 @@ import {
 
 import type { InputProps } from './fields';
 import { usePanel } from './panel';
+import { button } from '@/studio/components/ui';
+import { Icon } from '@/studio/components/shell/icons';
 
 type Stored = string | number | { relationTo: string; value: string | number };
 
@@ -93,9 +95,9 @@ export function ReferenceField(props: InputProps) {
                     type="button"
                     aria-label={`Remove ${info?.label ?? `#${ref.id}`}`}
                     onClick={() => remove(index)}
-                    className="rounded px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-800"
+                    className={button({ variant: 'ghost', size: 'xs', icon: true })}
                   >
-                    ×
+                    <Icon name="close" width={16} height={16} />
                   </button>
                 )}
               </li>
@@ -115,9 +117,14 @@ export function ReferenceField(props: InputProps) {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:border-teal-600 hover:text-teal-800"
+            className="inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:border-teal-600 hover:text-teal-800"
           >
-            {field.hasMany || items.length === 0 ? '+ Choose' : 'Replace'}
+            <Icon
+              name={field.hasMany || items.length === 0 ? 'plus' : 'refresh'}
+              width={16}
+              height={16}
+            />
+            {field.hasMany || items.length === 0 ? 'Choose' : 'Replace'}
           </button>
         ))}
     </div>
@@ -129,7 +136,7 @@ export function Thumbnail({ info }: { info: ReferenceInfo | undefined }) {
     return (
       <span
         aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded bg-red-50 text-[10px] font-bold text-red-700"
+        className="flex size-10 shrink-0 items-center justify-center rounded bg-red-50 text-2xs font-bold text-red-700"
       >
         PDF
       </span>
@@ -243,8 +250,9 @@ export function DocumentPicker({
             type="button"
             aria-expanded={uploading}
             onClick={() => setUploading((current) => !current)}
-            className="rounded border border-slate-300 px-2 text-sm font-medium text-teal-800 hover:bg-teal-50"
+            className="inline-flex items-center gap-1.5 rounded border border-slate-300 px-2 text-sm font-medium text-teal-800 hover:bg-teal-50"
           >
+            <Icon name="upload" width={14} height={14} />
             Upload
           </button>
         )}

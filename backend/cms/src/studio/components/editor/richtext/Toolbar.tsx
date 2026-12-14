@@ -61,7 +61,7 @@ import { referenceKey } from '@/studio/lib/references';
 import { fieldLabel } from '@/studio/lib/selection';
 
 import { Floating } from '@/studio/components/shell/Floating';
-import { Icon } from '@/studio/components/shell/icons';
+import { Icon, type IconName } from '@/studio/components/shell/icons';
 
 import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
@@ -338,17 +338,17 @@ export function Toolbar() {
           {state.block === 'h5' && <option value="h5">Heading 5</option>}
         </select>
         <Tool label="Bold (⌘B)" pressed={state.formats.bold} onClick={() => format('bold')}>
-          <b>B</b>
+          <Icon name="bold" width={18} height={18} />
         </Tool>
         <Tool label="Italic (⌘I)" pressed={state.formats.italic} onClick={() => format('italic')}>
-          <i className="font-serif">I</i>
+          <Icon name="italic" width={18} height={18} />
         </Tool>
         <Tool
           label="Underline (⌘U)"
           pressed={state.formats.underline}
           onClick={() => format('underline')}
         >
-          <u>U</u>
+          <Icon name="underline" width={18} height={18} />
         </Tool>
         <Popover
           label="Text colour"
@@ -357,10 +357,10 @@ export function Toolbar() {
           pressed={Boolean(state.color)}
           button={
             <span className="flex flex-col items-center leading-none">
-              <span className="text-sm font-bold">A</span>
+              <Icon name="textColor" width={16} height={16} />
               <span
-                className="mt-0.5 h-1 w-4 rounded-sm"
-                style={{ background: state.color || '#1e293b' }}
+                className="mt-0.5 h-[3px] w-4 rounded-full"
+                style={{ background: state.color || 'currentColor' }}
               />
             </span>
           }
@@ -398,9 +398,9 @@ export function Toolbar() {
                 editor.update(() => $setColor(null));
                 setMenu(null);
               }}
-              className="flex size-8 items-center justify-center rounded border border-slate-200 text-xs text-slate-500"
+              className="flex size-8 items-center justify-center rounded border border-slate-200 text-slate-500"
             >
-              ⌀
+              <Icon name="ban" width={16} height={16} />
             </button>
           </div>
         </Popover>
@@ -573,15 +573,17 @@ export function Toolbar() {
           <button
             type="button"
             onClick={openLink}
-            className="font-semibold text-teal-800 hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-teal-800 hover:underline"
           >
+            <Icon name="pencil" width={14} height={14} />
             Edit
           </button>
           <button
             type="button"
             onClick={() => editor.update(() => $removeLink())}
-            className="font-semibold text-red-700 hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-red-700 hover:underline"
           >
+            <Icon name="unlink" width={14} height={14} />
             Remove
           </button>
         </div>
@@ -747,25 +749,25 @@ function MenuItem({
       onClick={onClick}
       className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-400 disabled:hover:bg-transparent"
     >
-      <span className="w-3 text-teal-700">{checked ? '✓' : ''}</span>
+      <span className="flex w-4 shrink-0 justify-center text-brand-text">
+        {checked && <Icon name="check" width={14} height={14} />}
+      </span>
       <span className="flex-1">{children}</span>
       {keys && <kbd className="font-sans text-xs text-slate-500">{keys}</kbd>}
     </button>
   );
 }
 
-/** Four lines, lined up as the text would be. */
+const ALIGN_ICONS = {
+  left: 'alignLeft',
+  center: 'alignCenter',
+  right: 'alignRight',
+  justify: 'alignJustify',
+} as const satisfies Record<Alignment, IconName>;
+
+/** Lines, lined up as the text would be. */
 function AlignIcon({ align }: { align: Alignment }) {
-  const lines = [14, 10, 14, 8];
-  return (
-    <svg aria-hidden viewBox="0 0 16 14" className="size-[18px]" fill="currentColor">
-      {lines.map((length, row) => {
-        const width = align === 'justify' ? 14 : length;
-        const x = align === 'center' ? (16 - width) / 2 : align === 'right' ? 15 - width : 1;
-        return <rect key={row} x={x} y={1 + row * 3.4} width={width} height={1.6} rx={0.8} />;
-      })}
-    </svg>
-  );
+  return <Icon name={ALIGN_ICONS[align]} width={18} height={18} />;
 }
 
 type LinkKind = 'internal' | 'section' | 'custom';

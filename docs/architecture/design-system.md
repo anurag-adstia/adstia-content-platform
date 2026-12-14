@@ -40,13 +40,35 @@ read in both themes. Semantic tokens are what new code uses:
 
 ## Scales
 
-- Type (Inter): page title 28/36 semibold (24 on phones), section 18/28 semibold, card title 15
-  semibold, body 14/20, small 13, caption 12 (table heads only).
+- Type (Inter, `cv11` + `ss03`, antialiased; figures tabular in tables): named sizes in
+  `studio.css`, never pixel values. `text-title` 28/36 page titles (24 on phones), `text-lg` 18/26
+  section titles, `text-md` 15/22 card titles, `text-sm` 14/20 body, `text-label` 13/18 labels and
+  help, `text-xs` 12/16 meta, `text-2xs` 11/16 badges and `EYEBROW` group heads. Headings
+  semibold; bold only inside page content.
 - Spacing: 4px grid. Page padding 32 (desktop), 24 (tablet), 16 (phone); cards 20; fields 16 apart.
 - Radius: 6 inputs and tags (`rounded-md`), 8 buttons and menus (`rounded-lg`), 12 cards
   (`rounded-xl`), 16 dialogs (`rounded-2xl`).
 - Controls: 32 (sm), 36 (md, default), 40 (lg) high.
 - Motion: 120–160ms, ease-out; colour and shadow only.
+
+## Icons
+
+- One set: Lucide geometry (ISC), inlined in `shell/icons.tsx` as one `<path>` per Lucide
+  element. No icon package, no emoji or Unicode symbols as icons (keyboard keys like ⌘ are text).
+- Name icons by meaning (`publish`, `rename`, `folderUp`), mapped to a Lucide icon there; add new
+  ones by adding to that map.
+- 24 grid, stroke 1.75, `currentColor`. Sizes: 16 in buttons, menus and rows; 18 in toolbars and
+  the editor rail; 20 in the sidebar; 14 inside xs controls and chips.
+- Icon-only buttons are `button({ icon: true })` squares with an `aria-label`. Text leads, icons go
+  before the label; only "opens elsewhere" (`external`) goes after.
+- Not every button needs one: dialog submit buttons stay text only.
+
+## AI
+
+- AI has its own accent, a violet → teal gradient (`--ds-ai-*`), so AI features read as special and
+  are never confused with ordinary teal actions.
+- `AiIcon` (sparkles in the gradient) marks every AI entry point. `AI_BUTTON` is the main action of
+  an AI feature, `AI_SOFT` an entry point, `AI_TAG` the small "AI" tag.
 
 ## Rules
 
@@ -58,6 +80,7 @@ read in both themes. Semantic tokens are what new code uses:
 ## Rollout
 
 1. Foundations: tokens, components, the frame, Payload's screens. (done)
-2. Workspace screens: Sites, Dashboard, Content, Assets, Block library, Settings.
+2. Workspace screens: Sites, Dashboard, Content, Assets, Block library, Settings; type scale;
+   icon set; AI accent. (done)
 3. Editor: top bar, panels, fields, rich text toolbar, AI tab, dialogs.
 4. Responsive and accessibility pass.

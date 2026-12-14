@@ -188,7 +188,7 @@ function WordCount() {
     [editor],
   );
   return (
-    <p className="border-t border-slate-100 px-3 py-1 text-right text-[11px] text-slate-400">
+    <p className="border-t border-slate-100 px-3 py-1 text-right text-2xs text-slate-400">
       {words} {words === 1 ? 'word' : 'words'}
     </p>
   );

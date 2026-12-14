@@ -19,6 +19,8 @@ import {
 } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
+import { AiIcon } from '@/studio/components/shell/icons';
+import { AI_SOFT, AI_TAG, cx } from '@/studio/components/ui';
 
 type Failure = Extract<CreateResult, { ok: false }>;
 const UNREACHABLE: Failure = {
@@ -112,12 +114,17 @@ export function CreatePageDialog({
         <button
           type="button"
           onClick={() => onStartAi({ name, template, folder })}
-          className="flex w-full items-center gap-2 rounded-lg border border-teal-200 bg-teal-50 px-3 py-2 text-left text-sm text-teal-900 hover:bg-teal-100"
+          className={cx(AI_SOFT, 'w-full gap-3 px-3 py-2.5 text-left text-sm')}
         >
-          <span aria-hidden="true">✨</span>
-          <span>
-            <strong className="font-semibold">Start with AI instead</strong>
-            <span className="block text-xs text-teal-800">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface shadow-xs">
+            <AiIcon width={18} height={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5">
+              <strong className="font-semibold">Start with AI instead</strong>
+              <span className={AI_TAG}>AI</span>
+            </span>
+            <span className="block text-xs font-normal text-fg-muted">
               Describe the page; review a plan; get a filled-in draft.
             </span>
           </span>

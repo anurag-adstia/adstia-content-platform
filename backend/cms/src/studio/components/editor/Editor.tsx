@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { findPageAtPath, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
 import { restorePageVersion } from '@/studio/publishing-actions';
-import { Icon, type IconName } from '@/studio/components/shell/icons';
+import { Icon, type IconName, AiIcon } from '@/studio/components/shell/icons';
 import { useLeaveGuard } from '@/studio/components/shell/leaveGuard';
 import {
   AUTHORS_FOLDER_PATH,
@@ -70,6 +70,7 @@ import { useListActions } from './lists/useListActions';
 import type { PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
 import { useDraft } from './useDraft';
+import { button, AI_SOFT, cx } from '@/studio/components/ui';
 
 type Data = Record<string, unknown>;
 
@@ -833,7 +834,7 @@ export function Editor({
               {place?.title ?? String(doc.name ?? 'Untitled')}
             </h1>
             <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATE_CHIP[state].tone}`}
+              className={`shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold ${STATE_CHIP[state].tone}`}
             >
               {STATE_CHIP[state].label}
             </span>
@@ -975,9 +976,9 @@ export function Editor({
             type="button"
             aria-label="Dismiss"
             onClick={() => setNotice(null)}
-            className="rounded px-1.5 hover:bg-surface/60"
+            className={button({ variant: 'ghost', size: 'xs', icon: true })}
           >
-            ×
+            <Icon name="close" width={16} height={16} />
           </button>
         </div>
       )}
@@ -1294,9 +1295,9 @@ export function Editor({
                           ? 'Ask AI to change the texts of this section only'
                           : String(tools.actions.ai)
                       }
-                      className="mt-2 inline-flex items-center gap-1 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      className={cx(AI_SOFT, 'mt-2 px-2.5 py-1 text-xs')}
                     >
-                      <span aria-hidden>✨</span> AI for this section
+                      <AiIcon width={14} height={14} /> AI for this section
                     </button>
                   )}
                 {tab === 'edit' &&
@@ -1542,13 +1543,17 @@ function RailButton({
       {...state}
       title={hint ?? label}
       onClick={onClick}
-      className={`flex w-11 flex-col items-center gap-0.5 rounded-md py-1.5 text-[10px] font-medium ${
+      className={`flex w-11 flex-col items-center gap-0.5 rounded-md py-1.5 text-2xs font-medium ${
         pressed
           ? 'bg-teal-50 text-teal-800'
           : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800'
       }`}
     >
-      <Icon name={icon} width={18} height={18} />
+      {icon === 'sparkles' ? (
+        <AiIcon width={18} height={18} />
+      ) : (
+        <Icon name={icon} width={18} height={18} />
+      )}
       <span className="max-w-full truncate">{label}</span>
     </button>
   );
@@ -1586,8 +1591,9 @@ function ClipboardBar({
           disabled={!paste.run}
           title={paste.problem}
           onClick={paste.run}
-          className="shrink-0 rounded-md bg-brand px-2.5 py-1 font-semibold text-white hover:bg-brand-hover disabled:bg-slate-300 disabled:text-slate-600"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-brand px-2.5 py-1 font-semibold text-white hover:bg-brand-hover disabled:bg-slate-300 disabled:text-slate-600"
         >
+          <Icon name="clipboard" width={14} height={14} />
           Paste after {paste.label}
         </button>
       ) : (

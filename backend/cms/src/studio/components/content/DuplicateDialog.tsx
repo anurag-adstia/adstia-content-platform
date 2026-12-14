@@ -116,7 +116,7 @@ export function DuplicateDialog({
           exclude={isFolder && ownPath ? [ownPath] : []}
         />
       </FormField>
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-fg-muted">
         {isFolder
           ? 'Its subfolders and pages are copied too, as drafts, keeping their names and slugs. Nothing goes live until it is published.'
           : 'The copy is a draft of the latest version, including unpublished changes. It goes live when it is published.'}

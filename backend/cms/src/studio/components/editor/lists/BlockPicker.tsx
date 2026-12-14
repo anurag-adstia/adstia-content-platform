@@ -8,6 +8,7 @@ import { Icon } from '@/studio/components/shell/icons';
 import { onCopiedChange, readCopied, type CopiedBlock } from '@/studio/lib/clipboard';
 import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { FORM_INPUT } from '@/studio/components/shell/Modal';
+import { button } from '@/studio/components/ui';
 
 export interface PickerList {
   path: string;
@@ -105,9 +106,9 @@ export function BlockPicker({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="rounded px-1.5 text-lg text-slate-500 hover:bg-slate-100"
+            className={button({ variant: 'ghost', size: 'sm', icon: true })}
           >
-            ×
+            <Icon name="close" width={18} height={18} />
           </button>
         </div>
         {lists.length > 1 ? (
