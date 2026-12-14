@@ -41,6 +41,11 @@ export default withStatusBadges(
       importMap: { baseDir: path.resolve(dirname) },
       meta: { titleSuffix: ' · Adstia CMS' },
       components: {
+        // The studio's mark on Payload's own screens (login, header).
+        graphics: {
+          Logo: '/admin/Brand#BrandLogo',
+          Icon: '/admin/Brand#BrandIcon',
+        },
         // "Studio" at the top of Payload's sidebar (studio-in-admin.md §1).
         beforeNavLinks: ['/studio/components/StudioNavLink#StudioNavLink'],
         // The studio (docs/architecture/studio-in-admin.md): full-screen views of their own, which

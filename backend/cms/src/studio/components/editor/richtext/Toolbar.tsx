@@ -326,7 +326,7 @@ export function Toolbar() {
             state.block === 'bullet' || state.block === 'number' ? '' : (state.block ?? 'paragraph')
           }
           onChange={(event) => setBlock(event.target.value)}
-          className="mr-1 rounded border border-slate-200 bg-white px-1.5 py-1 text-xs"
+          className="mr-1 rounded border border-slate-200 bg-surface px-1.5 py-1 text-xs"
         >
           {(state.block === 'bullet' || state.block === 'number') && <option value="">List</option>}
           {BLOCK_TYPES.map((type) => (
@@ -713,7 +713,7 @@ function Popover({
       </button>
       {open && (
         <Floating anchor={anchor} floatingRef={panel}>
-          <div className="rounded-lg border border-slate-200 bg-white shadow-lg">{children}</div>
+          <div className="rounded-lg border border-slate-200 bg-surface shadow-lg">{children}</div>
         </Floating>
       )}
     </span>
@@ -802,7 +802,7 @@ function TableForm({
             onInsert(rows, columns, headerRow);
           }
         }}
-        className="w-14 rounded border border-slate-300 bg-white px-1.5 py-1 outline-none focus:border-teal-600"
+        className="w-14 rounded border border-slate-300 bg-surface px-1.5 py-1 outline-none focus:border-teal-600"
       />
     </label>
   );
@@ -833,7 +833,7 @@ function TableForm({
         <button
           type="button"
           onClick={() => onInsert(rows, columns, headerRow)}
-          className="rounded bg-teal-700 px-3 py-1 font-semibold text-white hover:bg-teal-800"
+          className="rounded bg-brand px-3 py-1 font-semibold text-white hover:bg-brand-hover"
         >
           Insert table
         </button>
@@ -1001,7 +1001,7 @@ function LinkForm({
         <span className="shrink-0 text-slate-600">
           {type === 'section' ? 'Section' : 'Section (optional)'}
         </span>
-        <span className="flex flex-1 items-center rounded border border-slate-300 bg-white focus-within:border-teal-600">
+        <span className="flex flex-1 items-center rounded border border-slate-300 bg-surface focus-within:border-teal-600">
           <span className="pl-2 text-slate-400">#</span>
           <input
             autoFocus={type === 'section'}
@@ -1072,7 +1072,7 @@ function LinkForm({
       </div>
       {type === 'internal' &&
         (doc && !choosing ? (
-          <div className="flex items-center gap-2 rounded border border-slate-200 bg-white px-2 py-1.5">
+          <div className="flex items-center gap-2 rounded border border-slate-200 bg-surface px-2 py-1.5">
             <span className="min-w-0 flex-1 truncate">
               {references[referenceKey(doc.relationTo, doc.value)]?.label ?? `#${doc.value}`}
             </span>
@@ -1103,7 +1103,7 @@ function LinkForm({
           onChange={(event) => setUrl(event.target.value)}
           onKeyDown={onEnter}
           placeholder="https://…"
-          className="w-full rounded border border-slate-300 bg-white px-2 py-1.5 outline-none focus:border-teal-600"
+          className="w-full rounded border border-slate-300 bg-surface px-2 py-1.5 outline-none focus:border-teal-600"
         />
       )}
       {((type === 'internal' && doc && !choosing) || type === 'section') && sectionInput}
@@ -1124,7 +1124,7 @@ function LinkForm({
         <button
           type="button"
           onClick={apply}
-          className="rounded bg-teal-700 px-3 py-1 text-xs font-semibold text-white hover:bg-teal-800"
+          className="rounded bg-brand px-3 py-1 text-xs font-semibold text-white hover:bg-brand-hover"
         >
           {initial ? 'Save link' : 'Add link'}
         </button>

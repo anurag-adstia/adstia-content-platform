@@ -121,7 +121,7 @@ export function RenameDialog({
       <label className="flex items-center gap-2 text-sm text-slate-700">
         <input
           type="checkbox"
-          className="size-4 accent-teal-700"
+          className="size-4 accent-brand"
           checked={fromName}
           onChange={(event) => {
             setFromName(event.target.checked);

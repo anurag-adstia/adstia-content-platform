@@ -13,7 +13,7 @@ import { ReferenceField } from './ReferenceField';
 
 /** Shared look of inputs. */
 export const INPUT =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50 disabled:text-slate-500 aria-invalid:border-red-500';
+  'w-full rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 disabled:bg-slate-50 disabled:text-slate-500 aria-invalid:border-red-500';
 
 interface EditorProps {
   field: StudioField;
@@ -252,7 +252,7 @@ function CheckboxEditor(props: InputProps) {
       <input
         {...common(props)}
         type="checkbox"
-        className="size-4 accent-teal-700"
+        className="size-4 accent-brand"
         checked={props.value === true}
         onChange={(event) => setValue(props.path, event.target.checked)}
       />
@@ -331,12 +331,12 @@ function ButtonsEditor(props: InputProps) {
             disabled={props.field.readOnly}
             onClick={() => setValue(props.path, option.value || null)}
             onKeyDown={(event) => move(event, index)}
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60 ${
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-60 ${
               checked
-                ? 'border-teal-700 bg-teal-700 text-white'
+                ? 'border-brand bg-brand text-white'
                 : option.value
-                  ? 'border-slate-300 bg-white text-slate-700 hover:border-teal-600 hover:bg-teal-50'
-                  : 'border-dashed border-slate-300 bg-white text-slate-500 hover:border-teal-600 hover:bg-teal-50'
+                  ? 'border-slate-300 bg-surface text-slate-700 hover:border-teal-600 hover:bg-teal-50'
+                  : 'border-dashed border-slate-300 bg-surface text-slate-500 hover:border-teal-600 hover:bg-teal-50'
             }`}
           >
             {option.label}
@@ -356,7 +356,7 @@ function MultiSelectEditor(props: InputProps) {
         <label key={option.value} className="flex items-center gap-2 text-sm text-slate-800">
           <input
             type="checkbox"
-            className="size-4 accent-teal-700"
+            className="size-4 accent-brand"
             disabled={props.field.readOnly}
             checked={selected.includes(option.value)}
             onChange={(event) =>
@@ -388,7 +388,7 @@ function RadioEditor(props: InputProps) {
           <input
             type="radio"
             name={props.id}
-            className="size-4 accent-teal-700"
+            className="size-4 accent-brand"
             disabled={props.field.readOnly}
             checked={props.value === option.value}
             onChange={() => setValue(props.path, option.value)}
@@ -433,7 +433,7 @@ function TagsEditor(props: InputProps) {
     }
   };
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-md border border-slate-300 bg-white p-1.5 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20">
+    <div className="flex flex-wrap items-center gap-1 rounded-md border border-slate-300 bg-surface p-1.5 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-600/20">
       {tags.map((tag) => (
         <span
           key={tag}

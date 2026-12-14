@@ -124,7 +124,7 @@ export function RichTextField({
         {fullScreen && (
           <div
             aria-hidden
-            className="fixed inset-0 z-40 bg-slate-900/40"
+            className="fixed inset-0 z-40 bg-scrim/40"
             onClick={() => setFullScreen(false)}
           />
         )}
@@ -133,7 +133,7 @@ export function RichTextField({
           aria-label={fullScreen ? `${field.label ?? field.name} (full screen)` : undefined}
           className={
             fullScreen
-              ? 'fixed inset-6 z-50 mx-auto flex max-w-5xl flex-col rounded-lg border border-slate-300 bg-white shadow-2xl'
+              ? 'fixed inset-6 z-50 mx-auto flex max-w-5xl flex-col rounded-lg border border-slate-300 bg-surface shadow-2xl'
               : 'rounded-md border border-slate-300 focus-within:border-teal-600'
           }
         >

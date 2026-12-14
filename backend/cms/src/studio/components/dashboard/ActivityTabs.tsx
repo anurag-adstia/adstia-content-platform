@@ -37,10 +37,10 @@ export function ActivityTabs({
   return (
     <section
       aria-labelledby="activity-title"
-      className="rounded-xl border border-slate-200 bg-white"
+      className="rounded-xl border border-slate-200 bg-surface"
     >
       <div className="flex items-center gap-6 border-b border-slate-200 px-6">
-        <h2 id="activity-title" className="py-4 text-lg font-semibold text-[#1b2440]">
+        <h2 id="activity-title" className="py-4 text-lg font-semibold text-ink">
           Activity
         </h2>
         <div role="tablist" aria-label="Activity" className="flex gap-1 self-stretch">
@@ -55,7 +55,7 @@ export function ActivityTabs({
               onClick={() => setTab(entry.key)}
               className={`border-b-2 px-3 text-sm font-medium ${
                 tab === entry.key
-                  ? 'border-teal-600 text-[#1b2440]'
+                  ? 'border-teal-600 text-ink'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >

@@ -106,7 +106,7 @@ export function AssetsView({
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">Assets</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-ink">Assets</h1>
             <p className="mt-1 text-sm text-slate-500">
               {total} {total === 1 ? 'file' : 'files'}
               {query.q || query.type ? ' found' : ''}. Drop a file here to upload it.
@@ -115,14 +115,14 @@ export function AssetsView({
           <button
             type="button"
             onClick={() => setUploading({ file: null })}
-            className="flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            className="flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
           >
             <Icon name="plus" width={16} height={16} /> Upload
           </button>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 focus-within:border-teal-600">
+          <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
             <Icon name="search" width={18} height={18} className="text-slate-400" />
             <input
               type="search"
@@ -144,7 +144,7 @@ export function AssetsView({
                 assetsHref(base, { ...query, type: (event.target.value || null) as AssetType }),
               )
             }
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm"
           >
             {Object.entries(TYPE_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
@@ -169,7 +169,7 @@ export function AssetsView({
                   type="button"
                   aria-pressed={selected?.id === asset.id}
                   onClick={() => setSelected(asset)}
-                  className={`block w-full overflow-hidden rounded-lg border bg-white text-left hover:border-teal-600 ${
+                  className={`block w-full overflow-hidden rounded-lg border bg-surface text-left hover:border-teal-600 ${
                     selected?.id === asset.id
                       ? 'border-teal-600 ring-2 ring-teal-600/30'
                       : 'border-slate-200'
@@ -293,7 +293,7 @@ function Details({
   return (
     <aside
       aria-label="File details"
-      className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-white"
+      className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-surface"
     >
       <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{asset.filename}</h2>

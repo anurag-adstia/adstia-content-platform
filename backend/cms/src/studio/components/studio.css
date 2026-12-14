@@ -13,7 +13,25 @@
 
 @theme {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /*
+   * Theme colours: the ones a light/dark flip of the palette cannot express (see the dark block
+   * below). Light values here; dark ones under `[data-theme='dark'] .studio`.
+   */
+  --color-surface: #ffffff; /* page and card background (was bg-white) */
+  --color-ink: #1b2440; /* headings and names */
+  --color-navy: #1b2440; /* sidebar, banners, selection bar: navy in both themes */
+  --color-brand: oklch(51.1% 0.096 186.391); /* primary buttons, checkboxes */
+  --color-brand-hover: oklch(43.7% 0.078 188.216);
+  --color-danger: oklch(50.5% 0.213 27.518);
+  --color-danger-hover: oklch(44.4% 0.177 26.899);
+  --color-strong: oklch(20.8% 0.042 265.755); /* selected segment, undo toast */
+  --color-on-strong: #ffffff;
+  --color-scrim: oklch(20.8% 0.042 265.755); /* behind dialogs, with an opacity */
 }
+
+/* `dark:` follows Payload's theme (html[data-theme]), not the OS: Payload decides. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /*
  * Payload styles some elements globally (layer payload-default); Tailwind's reset above covers
@@ -37,7 +55,9 @@
   }
   dialog {
     width: revert;
-    color: revert;
+    /* The studio's surface and text, not the browser's Canvas (grey in a dark color-scheme). */
+    color: inherit;
+    background-color: var(--color-surface);
   }
 }
 
@@ -48,4 +68,97 @@
 .studio {
   font-size: 16px;
   color: #000;
+}
+
+/*
+ * Dark theme. Payload sets html[data-theme] from the user's choice (Account → Theme, or the
+ * studio's sidebar switch; Automatic follows the OS), so the studio and Payload's screens match.
+ *
+ * The studio's classes name light-theme shades (bg-slate-50, text-slate-500, text-teal-800 …).
+ * Here those shades are redefined, so every class keeps its role without a `dark:` twin:
+ * - slate is flipped: backgrounds get darker, text gets lighter, borders stay subtle;
+ * - accent hues: pale tints (50–200) become dark tints of the hue, dark text shades (600–950)
+ *   become light ones; 300–500 stay, they read on both.
+ * Only variables change: no extra CSS per element, nothing at runtime.
+ */
+[data-theme='dark'] .studio {
+  color-scheme: dark; /* native controls, scrollbars, date pickers */
+  color: oklch(96.8% 0.007 247.896);
+
+  --color-surface: oklch(17.5% 0.035 265);
+  --color-ink: oklch(97% 0.006 250);
+  --color-navy: oklch(20.5% 0.05 267);
+  --color-brand: oklch(51.1% 0.096 186.391); /* teal-700: white text still reads */
+  --color-brand-hover: oklch(60% 0.118 184.704); /* teal-600 */
+  --color-danger: oklch(50.5% 0.213 27.518);
+  --color-danger-hover: oklch(57.7% 0.245 27.325);
+  --color-strong: oklch(92.9% 0.013 255.508);
+  --color-on-strong: oklch(20.8% 0.042 265.755);
+  --color-scrim: oklch(5% 0.02 265);
+
+  --color-slate-50: oklch(20.5% 0.037 264);
+  --color-slate-100: oklch(24.5% 0.039 262);
+  --color-slate-200: oklch(30% 0.04 260);
+  --color-slate-300: oklch(38% 0.042 258);
+  --color-slate-400: oklch(55.4% 0.046 257.417);
+  --color-slate-500: oklch(71% 0.035 256.788);
+  --color-slate-600: oklch(78% 0.028 255);
+  --color-slate-700: oklch(86.9% 0.022 252.894);
+  --color-slate-800: oklch(92.9% 0.013 255.508);
+  --color-slate-900: oklch(96.8% 0.007 247.896);
+  --color-slate-950: oklch(98.4% 0.003 247.858);
+
+  --color-teal-50: color-mix(in oklab, oklch(70.4% 0.14 182.503) 12%, var(--color-surface));
+  --color-teal-100: color-mix(in oklab, oklch(70.4% 0.14 182.503) 20%, var(--color-surface));
+  --color-teal-200: color-mix(in oklab, oklch(70.4% 0.14 182.503) 34%, var(--color-surface));
+  --color-teal-700: oklch(85.5% 0.138 181.071);
+  --color-teal-800: oklch(91% 0.096 180.426);
+  --color-teal-900: oklch(95.3% 0.051 180.801);
+  --color-teal-950: oklch(98.4% 0.014 180.72);
+
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 12%, var(--color-surface));
+  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 20%, var(--color-surface));
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 34%, var(--color-surface));
+  --color-red-600: oklch(70.4% 0.191 22.216);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+  --color-red-800: oklch(88.5% 0.062 18.334);
+  --color-red-900: oklch(93.6% 0.032 17.717);
+
+  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 10%, var(--color-surface));
+  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 18%, var(--color-surface));
+  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 32%, var(--color-surface));
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+  --color-amber-900: oklch(96.2% 0.059 95.617);
+
+  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 12%, var(--color-surface));
+  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 20%, var(--color-surface));
+  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 34%, var(--color-surface));
+  --color-emerald-700: oklch(84.5% 0.143 164.978);
+  --color-emerald-800: oklch(90.5% 0.093 164.15);
+  --color-emerald-900: oklch(95% 0.052 163.051);
+
+  --color-sky-50: color-mix(in oklab, oklch(68.5% 0.169 237.323) 12%, var(--color-surface));
+  --color-sky-700: oklch(82.8% 0.111 230.318);
+  --color-violet-50: color-mix(in oklab, oklch(60.6% 0.25 292.717) 14%, var(--color-surface));
+  --color-violet-700: oklch(81.1% 0.111 293.571);
+  --color-yellow-200: color-mix(in oklab, oklch(85.2% 0.199 91.936) 40%, var(--color-surface));
+}
+
+/*
+ * Navy areas (sidebar, dashboard banner, selection bar) stay navy in both themes, so the light
+ * slate shades their text uses keep their light-theme values there.
+ */
+/* A dialog on a dark page: a hairline edge and a deeper shadow instead of a light frame. */
+[data-theme='dark'] .studio dialog[open] {
+  box-shadow:
+    0 0 0 1px var(--color-slate-200),
+    0 24px 48px -12px oklch(0% 0 0 / 0.6);
+}
+
+[data-theme='dark'] .studio .bg-navy {
+  --color-slate-200: oklch(92.9% 0.013 255.508);
+  --color-slate-300: oklch(86.9% 0.022 252.894);
+  --color-slate-400: oklch(70.4% 0.04 256.788);
+  border-right: 1px solid oklch(100% 0 0 / 0.06);
 }

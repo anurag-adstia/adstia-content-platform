@@ -69,7 +69,7 @@ export function UploadCard({ nodeKey, data }: { nodeKey: NodeKey; data: UploadDa
   return (
     <div
       contentEditable={false}
-      className="my-2 flex items-center gap-3 rounded-md border border-slate-200 bg-white p-2 select-none"
+      className="my-2 flex items-center gap-3 rounded-md border border-slate-200 bg-surface p-2 select-none"
     >
       {info ? <Thumbnail info={info} /> : <span className="size-10 rounded bg-slate-100" />}
       <span className="min-w-0 flex-1 truncate text-sm text-slate-700">

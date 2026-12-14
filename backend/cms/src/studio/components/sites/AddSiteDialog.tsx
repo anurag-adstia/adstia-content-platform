@@ -68,10 +68,10 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
         if (!event.currentTarget.open) onClose();
       }}
       aria-labelledby="add-site-title"
-      className="m-auto w-full max-w-md rounded-xl p-0 backdrop:bg-slate-900/40"
+      className="m-auto w-full max-w-md rounded-xl p-0 backdrop:bg-scrim/40"
     >
       <form onSubmit={submit} className="space-y-4 p-6">
-        <h2 id="add-site-title" className="text-lg font-semibold text-[#1b2440]">
+        <h2 id="add-site-title" className="text-lg font-semibold text-ink">
           Add site
         </h2>
         <label className="block">
@@ -133,7 +133,7 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
           <button
             type="submit"
             disabled={pending}
-            className="rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+            className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
           >
             {pending ? 'Adding…' : 'Add site'}
           </button>

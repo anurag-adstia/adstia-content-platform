@@ -3,11 +3,11 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react';
 
 export const FORM_INPUT =
-  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20';
+  'w-full rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20';
 export const PRIMARY_BUTTON =
-  'rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60';
+  'rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60';
 export const DANGER_BUTTON =
-  'rounded-md bg-red-700 px-4 py-2 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60';
+  'rounded-md bg-danger px-4 py-2 text-sm font-semibold text-white hover:bg-danger-hover disabled:opacity-60';
 
 /**
  * A modal form on the native <dialog>: focus stays inside, Escape and Cancel close it, and the
@@ -48,7 +48,7 @@ export function Modal({
         if (!event.currentTarget.open) onClose();
       }}
       aria-labelledby={titleId}
-      className={`m-auto w-full rounded-xl p-0 backdrop:bg-slate-900/40 ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'}`}
+      className={`m-auto w-full rounded-xl p-0 backdrop:bg-scrim/40 ${size === 'lg' ? 'max-w-2xl' : 'max-w-md'}`}
     >
       <form
         onSubmit={(event) => {
@@ -57,7 +57,7 @@ export function Modal({
         }}
         className="space-y-4 p-6"
       >
-        <h2 id={titleId} className="text-lg font-semibold text-[#1b2440]">
+        <h2 id={titleId} className="text-lg font-semibold text-ink">
           {title}
         </h2>
         {children}

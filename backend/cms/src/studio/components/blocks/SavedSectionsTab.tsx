@@ -71,7 +71,7 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
           block’s or Section group’s ⋯ menu; add one from <strong>+</strong> under Saved sections.
           Adding places a copy: changing a saved section does not change pages that use it.
         </p>
-        <label className="mt-4 flex max-w-xl items-center gap-2 rounded-md border border-slate-300 bg-white px-3 focus-within:border-teal-600">
+        <label className="mt-4 flex max-w-xl items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
           <Icon name="search" width={18} height={18} className="text-slate-400" />
           <input
             type="search"
@@ -131,7 +131,7 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
       {current && (
         <aside
           aria-label="Saved section details"
-          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-white"
+          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-surface"
         >
           <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
             <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{current.name}</h2>

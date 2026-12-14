@@ -43,7 +43,7 @@ export async function DashboardPage(props: AdminViewServerProps) {
     <SiteFrame site={site} user={user}>
       <DocumentTitle title={`${site.name} · Dashboard`} />
       <main className="mx-auto max-w-6xl px-10 py-12">
-        <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">{site.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink">{site.name}</h1>
         <p className="mt-2 text-sm text-slate-500">
           {latest ? (
             <>
@@ -60,7 +60,7 @@ export async function DashboardPage(props: AdminViewServerProps) {
 
         <section
           aria-label="Site details"
-          className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl bg-[#1b2440] px-6 py-5 text-white"
+          className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl bg-navy px-6 py-5 text-white"
         >
           <span className="flex items-center gap-2">
             <Icon name="globe" className="text-teal-300" />
@@ -92,7 +92,7 @@ export async function DashboardPage(props: AdminViewServerProps) {
             const body = (
               <>
                 <Icon name={icon} className="text-slate-400" />
-                <p className="mt-3 text-2xl font-semibold text-[#1b2440]">
+                <p className="mt-3 text-2xl font-semibold text-ink">
                   {summary ? summary[key].toLocaleString('en-US') : '—'}
                 </p>
                 <p className="text-sm text-slate-500">{label}</p>
@@ -103,12 +103,12 @@ export async function DashboardPage(props: AdminViewServerProps) {
                 {screen ? (
                   <Link
                     href={`/admin/studio/sites/${site.slug}/${screen}`}
-                    className="block h-full rounded-xl border border-slate-200 bg-white p-4 hover:border-teal-600 hover:shadow-sm"
+                    className="block h-full rounded-xl border border-slate-200 bg-surface p-4 hover:border-teal-600 hover:shadow-sm"
                   >
                     {body}
                   </Link>
                 ) : (
-                  <div className="h-full rounded-xl border border-slate-200 bg-white p-4">
+                  <div className="h-full rounded-xl border border-slate-200 bg-surface p-4">
                     {body}
                   </div>
                 )}

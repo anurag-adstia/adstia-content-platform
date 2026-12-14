@@ -9,7 +9,7 @@ import { Icon } from '@/studio/components/shell/icons';
 const DOT = {
   published: 'bg-emerald-500',
   changed: 'bg-amber-400',
-  draft: 'border-2 border-slate-300 bg-white',
+  draft: 'border-2 border-slate-300 bg-surface',
 } as const;
 
 /** Content (studio-admin.md §13): jump to another page of the site. */
@@ -42,7 +42,7 @@ export function ContentDrawer({
   return (
     <aside
       aria-label="Content"
-      className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-white"
+      className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-surface"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();

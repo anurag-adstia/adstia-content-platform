@@ -63,7 +63,7 @@ export function LayersPanel({
   return (
     <aside
       aria-label="Layers"
-      className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-white"
+      className="flex w-80 shrink-0 flex-col border-r border-slate-200 bg-surface"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.stopPropagation();
