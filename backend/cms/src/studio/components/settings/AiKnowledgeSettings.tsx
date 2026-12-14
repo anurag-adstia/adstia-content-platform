@@ -63,7 +63,7 @@ const STATUS_TEXT: Record<AiDocumentRow['status'], string> = {
 };
 
 const SECONDARY_BUTTON =
-  'rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
+  'rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50';
 
 export function AiKnowledgeSettings({
   siteId,

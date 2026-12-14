@@ -51,12 +51,12 @@ export function SitesView({
   return (
     <main className="mx-auto max-w-6xl px-10 py-12">
       <div className="mb-10 flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">Sites</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink">Sites</h1>
         {canAdd && (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+            className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-hover"
           >
             <Icon name="plus" width={18} height={18} /> Add site
           </button>
@@ -93,7 +93,7 @@ export function SitesView({
         type="button"
         onClick={() => setOpen((current) => !current)}
         aria-expanded={open}
-        className="mb-5 flex items-center gap-2 text-[15px] font-medium text-[#1b2440]"
+        className="mb-5 flex items-center gap-2 text-[15px] font-medium text-ink"
       >
         <Icon name={open ? 'chevronDown' : 'chevronRight'} width={18} height={18} />
         My sites <span className="text-slate-400">· {shown.length}</span>
@@ -124,13 +124,13 @@ export function SitesView({
 function SiteCardView({ card, now, onStar }: { card: SiteCard; now: number; onStar: () => void }) {
   return (
     <article
-      className={`relative flex h-56 flex-col rounded-xl border bg-white p-6 transition-shadow hover:shadow-md ${
+      className={`relative flex h-56 flex-col rounded-xl border bg-surface p-6 transition-shadow hover:shadow-md ${
         card.active ? 'border-slate-200' : 'border-red-400'
       }`}
     >
       <div className="flex items-start gap-2">
         {!card.active && <Icon name="lock" className="mt-0.5 shrink-0 text-red-600" />}
-        <h2 className="min-w-0 flex-1 text-lg font-medium text-[#1b2440]">
+        <h2 className="min-w-0 flex-1 text-lg font-medium text-ink">
           {/* The whole card opens the site; the buttons sit above this link. */}
           <Link
             href={`/admin/studio/sites/${card.slug}`}
@@ -208,7 +208,7 @@ function CardMenu({ card }: { card: SiteCard }) {
       {open && (
         <div
           role="menu"
-          className="absolute top-8 right-0 w-48 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute top-8 right-0 w-48 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
         >
           <button
             type="button"

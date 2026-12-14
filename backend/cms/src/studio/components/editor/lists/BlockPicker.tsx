@@ -94,11 +94,11 @@ export function BlockPicker({
         if (!event.currentTarget.open) onClose();
       }}
       aria-labelledby={titleId}
-      className="m-auto flex max-h-[80vh] w-full max-w-xl flex-col rounded-xl p-0 backdrop:bg-slate-900/40"
+      className="m-auto flex max-h-[80vh] w-full max-w-xl flex-col rounded-xl p-0 backdrop:bg-scrim/40"
     >
       <div className="border-b border-slate-200 p-5">
         <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold text-[#1b2440]">
+          <h2 id={titleId} className="text-lg font-semibold text-ink">
             Add a block
           </h2>
           <button
@@ -182,7 +182,7 @@ export function BlockPicker({
                   <button
                     type="button"
                     onClick={() => saved.pick(listPath, row)}
-                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-left text-sm hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2 text-left text-sm hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     <Icon name="blocks" width={16} height={16} className="shrink-0 text-teal-700" />
                     <span className="min-w-0">
@@ -211,7 +211,7 @@ export function BlockPicker({
                   <button
                     type="button"
                     onClick={() => onPick(listPath, block.slug)}
-                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-brand"
                   >
                     <Icon
                       name="blocks"

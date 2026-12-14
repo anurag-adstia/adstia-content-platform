@@ -48,7 +48,7 @@ export function HistoryPanel({
         {versions.map((version) => (
           <li
             key={version.id}
-            className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2"
+            className="flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-3 py-2"
           >
             <span className="min-w-0 flex-1">
               <span className="block text-sm text-slate-800">{utcDateTime(version.at)}</span>

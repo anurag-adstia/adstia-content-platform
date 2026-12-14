@@ -64,7 +64,7 @@ export function PublishMenu({
         onClick={onPublish}
         disabled={busy || upToDate}
         title={upToDate ? 'The live page is up to date.' : undefined}
-        className="rounded-l-md bg-teal-700 px-4 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:bg-teal-700/50"
+        className="rounded-l-md bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:bg-brand/50"
       >
         {busy ? 'Working…' : upToDate ? 'Published' : 'Publish'}
       </button>
@@ -75,14 +75,14 @@ export function PublishMenu({
         aria-expanded={open}
         disabled={busy}
         onClick={() => setOpen((current) => !current)}
-        className="rounded-r-md border-l border-teal-900/30 bg-teal-700 px-2 text-white hover:bg-teal-800 disabled:bg-teal-700/50"
+        className="rounded-r-md border-l border-teal-900/30 bg-brand px-2 text-white hover:bg-brand-hover disabled:bg-brand/50"
       >
         <Icon name="chevronDown" width={16} height={16} />
       </button>
       {open && (
         <div
           role="menu"
-          className="absolute top-full right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute top-full right-0 z-30 mt-1 w-56 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
         >
           <button
             type="button"

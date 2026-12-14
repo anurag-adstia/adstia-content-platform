@@ -8,6 +8,7 @@ import { logout } from '@/studio/actions';
 
 import { Avatar, Icon, type IconName } from './icons';
 import { LeaveGuardProvider, useLeaveGuardStore } from './leaveGuard';
+import { ThemeSwitch } from './ThemeSwitch';
 
 export interface NavItem {
   href: string;
@@ -86,7 +87,7 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-white text-slate-900">
+    <div className="flex min-h-screen bg-surface text-slate-900">
       {compact && (
         <>
           {/* Keeps the icons' room; the sidebar itself lies over the screen when open. */}
@@ -96,13 +97,13 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
               type="button"
               aria-label="Close the sidebar"
               onClick={() => setCollapsed(true)}
-              className="fixed inset-0 z-30 cursor-default bg-slate-900/20"
+              className="fixed inset-0 z-30 cursor-default bg-scrim/20"
             />
           )}
         </>
       )}
       <aside
-        className={`top-0 flex h-screen shrink-0 flex-col bg-[#1b2440] px-3 py-5 text-white transition-[width] ${
+        className={`top-0 flex h-screen shrink-0 flex-col bg-navy px-3 py-5 text-white transition-[width] ${
           compact ? 'fixed left-0 z-40 shadow-xl' : 'sticky'
         } ${collapsed ? 'w-[76px]' : 'w-64'}`}
       >
@@ -130,6 +131,9 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
         </nav>
         {/* Back to the rest of Payload's admin (studio-in-admin.md §1). */}
         {item('/admin', 'Admin', 'settings', false)}
+        <div className="mt-3">
+          <ThemeSwitch collapsed={collapsed} />
+        </div>
         <form action={logout} className="mt-4 border-t border-white/10 pt-4">
           <div className={`flex items-center gap-3 px-2 ${collapsed ? 'flex-col' : ''}`}>
             <Avatar initials={user.initials} />
@@ -157,7 +161,7 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
           type="button"
           onClick={toggle}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="absolute top-1/2 -right-3.5 flex size-7 items-center justify-center rounded-full bg-teal-700 text-white shadow hover:bg-teal-800"
+          className="absolute top-1/2 -right-3.5 flex size-7 items-center justify-center rounded-full bg-brand text-white shadow hover:bg-brand-hover"
         >
           <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} width={16} height={16} />
         </button>

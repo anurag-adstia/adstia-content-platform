@@ -249,7 +249,7 @@ export function ActionMenu({
           <div
             role="menu"
             aria-label={`More for ${label}`}
-            className="w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            className="w-52 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
           >
             {item('Move up', '⌥↑', up)}
             {item('Move down', '⌥↓', down)}
@@ -329,7 +329,7 @@ export function InsertGap({
         onClick={onClick}
         aria-label={label}
         title={label}
-        className="z-10 flex size-5 items-center justify-center rounded-full bg-teal-700 text-white opacity-0 shadow transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        className="z-10 flex size-5 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
       >
         <Icon name="plus" width={12} height={12} />
       </button>

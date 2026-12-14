@@ -59,7 +59,7 @@ export function BlockLibraryView({
   };
   const header = (
     <>
-      <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">Block library</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-ink">Block library</h1>
       <div
         role="tablist"
         aria-label="Block library"
@@ -101,7 +101,7 @@ export function BlockLibraryView({
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-2">
-          <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 focus-within:border-teal-600">
+          <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
             <Icon name="search" width={18} height={18} className="text-slate-400" />
             <input
               type="search"
@@ -116,7 +116,7 @@ export function BlockLibraryView({
             aria-label="Use"
             value={use}
             onChange={(event) => setUse(event.target.value as Use)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm"
           >
             <option value="all">All blocks</option>
             <option value="used">Used</option>
@@ -126,7 +126,7 @@ export function BlockLibraryView({
             aria-label="Sort"
             value={sort}
             onChange={(event) => setSort(event.target.value as Sort)}
-            className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+            className="rounded-md border border-slate-300 bg-surface px-3 py-2 text-sm"
           >
             <option value="name">Name</option>
             <option value="usage">Most used</option>
@@ -185,7 +185,7 @@ export function BlockLibraryView({
       {current && (
         <aside
           aria-label="Block details"
-          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-white"
+          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-slate-200 bg-surface"
         >
           <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
             <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{current.label}</h2>

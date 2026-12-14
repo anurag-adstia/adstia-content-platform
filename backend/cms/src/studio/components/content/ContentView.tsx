@@ -40,7 +40,7 @@ import { CreateAuthorDialog, CreateFolderDialog, CreatePageDialog } from './Crea
 import type { FolderOption } from './FolderSelect';
 
 const SELECT =
-  'rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-teal-600';
+  'rounded-md border border-slate-300 bg-surface px-2.5 py-2 text-sm text-slate-700 outline-none focus:border-teal-600';
 const keyOf = (item: ContentItem) => `${item.collection}:${item.id}`;
 
 /** The content list of a site (studio-admin.md §5, §12). */
@@ -312,14 +312,14 @@ export function ContentView({
   return (
     <main className="mx-auto max-w-7xl px-10 py-12">
       <div className="flex items-start justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight text-[#1b2440]">{site.name}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink">{site.name}</h1>
         <div className="relative" ref={menu}>
           <button
             type="button"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex items-center gap-1.5 rounded-md bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            className="flex items-center gap-1.5 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover"
           >
             <Icon name="plus" width={16} height={16} /> Create new
             <Icon name="chevronDown" width={16} height={16} />
@@ -327,7 +327,7 @@ export function ContentView({
           {menuOpen && (
             <div
               role="menu"
-              className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+              className="absolute right-0 z-20 mt-1 w-44 rounded-lg border border-slate-200 bg-surface py-1 shadow-lg"
               onKeyDown={(event) => event.key === 'Escape' && setMenuOpen(false)}
             >
               {(inAuthors ? (['author'] as const) : (['page', 'folder'] as const)).map((kind) => (
@@ -353,7 +353,7 @@ export function ContentView({
 
       {/* Toolbar */}
       <div className="mt-6 flex flex-wrap items-center gap-2">
-        <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-white px-3 focus-within:border-teal-600">
+        <label className="flex min-w-64 flex-1 items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
           <Icon name="search" width={18} height={18} className="text-slate-400" />
           <input
             type="search"
@@ -535,7 +535,7 @@ export function ContentView({
               type="button"
               aria-label="Dismiss"
               onClick={() => setSummary(null)}
-              className="rounded px-1.5 text-slate-500 hover:bg-white/60"
+              className="rounded px-1.5 text-slate-500 hover:bg-surface/60"
             >
               ×
             </button>
@@ -544,7 +544,7 @@ export function ContentView({
       )}
 
       {selected.size > 0 && (
-        <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[#1b2440] px-4 py-2.5 text-sm text-white">
+        <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-sm text-white">
           <span className="mr-2 font-medium">{selected.size} selected</span>
           {(
             [
@@ -559,7 +559,7 @@ export function ContentView({
               type="button"
               onClick={() => setBulk(action)}
               className={`rounded-md px-3 py-1.5 font-medium capitalize ${
-                action === 'delete' ? 'text-red-200 hover:bg-red-500/20' : 'hover:bg-white/10'
+                action === 'delete' ? 'text-red-300 hover:bg-red-500/20' : 'hover:bg-white/10'
               }`}
             >
               {action === 'move' ? 'Move…' : action}
@@ -609,7 +609,7 @@ export function ContentView({
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-surface">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 text-left text-xs font-semibold text-slate-500">
             <tr>
@@ -618,7 +618,7 @@ export function ContentView({
                   ref={headerBox}
                   type="checkbox"
                   aria-label="Select all shown"
-                  className="size-4 accent-teal-700"
+                  className="size-4 accent-brand"
                   checked={allSelected}
                   onChange={() =>
                     setSelected(allSelected ? new Set() : new Set(rows.map((row) => keyOf(row))))
@@ -648,7 +648,7 @@ export function ContentView({
                       <input
                         type="checkbox"
                         aria-label={`Select folder ${folder.name}`}
-                        className="size-4 accent-teal-700"
+                        className="size-4 accent-brand"
                         checked={selected.has(keyOf(item))}
                         onChange={() => toggle(item)}
                       />
@@ -660,7 +660,7 @@ export function ContentView({
                   <td className="py-3">
                     <Link
                       href={contentHref(site.slug, folder.path, { sort: view.sort })}
-                      className="font-medium text-[#1b2440] hover:text-teal-700"
+                      className="font-medium text-ink hover:text-teal-700"
                     >
                       {folder.name}
                     </Link>
@@ -725,7 +725,7 @@ export function ContentView({
             type="button"
             onClick={loadMore}
             disabled={loading}
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="rounded-md border border-slate-300 bg-surface px-4 py-2 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
           >
             {loading ? 'Loading…' : 'Load more'}
           </button>
@@ -839,7 +839,7 @@ function FilterSelect({
 const STATUS_DOT: Record<ContentStatus, string> = {
   published: 'bg-emerald-500',
   changed: 'bg-amber-400 ring-2 ring-amber-200',
-  draft: 'border-2 border-slate-300 bg-white',
+  draft: 'border-2 border-slate-300 bg-surface',
 };
 
 function PageLine({
@@ -870,7 +870,7 @@ function PageLine({
         <input
           type="checkbox"
           aria-label={`Select ${page.name}`}
-          className="size-4 accent-teal-700"
+          className="size-4 accent-brand"
           checked={selected}
           onChange={onSelect}
         />
@@ -886,7 +886,7 @@ function PageLine({
       <td className="py-3">
         <Link
           href={editorHref(siteSlug, page.id, page.path, page.collection ?? 'pages')}
-          className="font-medium text-[#1b2440] hover:text-teal-700"
+          className="font-medium text-ink hover:text-teal-700"
         >
           {page.name}
         </Link>

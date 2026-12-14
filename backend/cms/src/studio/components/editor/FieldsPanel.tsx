@@ -334,7 +334,7 @@ function RowButton({
       data-row={path}
       onClick={() => select(path)}
       onKeyDown={onKeyDown}
-      className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-700"
+      className="flex w-full min-w-0 flex-1 items-center gap-2 rounded-md border border-slate-200 bg-surface px-3 py-2 text-left hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-brand"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-slate-800">{title}</span>

@@ -304,7 +304,7 @@ export function AssistPanel({
                 return (
                   <li
                     key={option}
-                    className="rounded-md border border-slate-200 bg-white px-2.5 py-2"
+                    className="rounded-md border border-slate-200 bg-surface px-2.5 py-2"
                   >
                     <p className="text-sm whitespace-pre-wrap text-slate-800">{option}</p>
                     <div className="mt-1.5 flex items-center justify-between gap-2">
@@ -321,7 +321,7 @@ export function AssistPanel({
                         disabled={blocked}
                         onClick={() => onUse(option)}
                         aria-label={`Use suggestion ${index + 1}`}
-                        className="rounded-md bg-teal-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                        className="rounded-md bg-brand px-2.5 py-1 text-xs font-semibold text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-slate-300"
                       >
                         Use
                       </button>
@@ -342,7 +342,7 @@ export function AssistPanel({
 }
 
 const CHIP =
-  'rounded-full border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-600 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-700';
+  'rounded-full border border-slate-300 bg-surface px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-teal-600 hover:text-teal-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-300 disabled:hover:text-slate-700';
 
 function Footer({ onAgain, onBack }: { onAgain: () => void; onBack: () => void }) {
   return (

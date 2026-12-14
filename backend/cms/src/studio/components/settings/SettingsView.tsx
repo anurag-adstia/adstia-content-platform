@@ -34,7 +34,7 @@ export function SettingsView({
   return (
     <main className="mx-auto flex max-w-7xl gap-10 px-10 py-12">
       <nav aria-label="Settings" className="w-52 shrink-0">
-        <h1 className="mb-4 text-3xl font-bold tracking-tight text-[#1b2440]">Settings</h1>
+        <h1 className="mb-4 text-3xl font-bold tracking-tight text-ink">Settings</h1>
         <ul className="space-y-1">
           {SETTINGS_SECTIONS.filter((name) => !hidden.includes(name)).map((name) => (
             <li key={name}>
@@ -255,7 +255,7 @@ export function RedirectsSettings({ redirects }: { redirects: RedirectRow[] }) {
       <p className="mt-1 text-sm text-slate-500">
         Moving or renaming a published page adds its redirect by itself.
       </p>
-      <label className="mt-4 flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 focus-within:border-teal-600">
+      <label className="mt-4 flex items-center gap-2 rounded-md border border-slate-300 bg-surface px-3 focus-within:border-teal-600">
         <Icon name="search" width={18} height={18} className="text-slate-400" />
         <input
           type="search"

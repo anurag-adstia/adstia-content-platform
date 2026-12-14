@@ -68,7 +68,7 @@ export function ReferenceField(props: InputProps) {
             return (
               <li
                 key={`${ref.collection}:${ref.id}`}
-                className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5"
+                className="flex items-center gap-2 rounded-md border border-slate-200 bg-surface px-2 py-1.5"
               >
                 <Thumbnail info={info} />
                 <span className="min-w-0 flex-1">
@@ -192,7 +192,7 @@ export function DocumentPicker({
   const [uploading, setUploading] = useState(false);
   return (
     <div
-      className="rounded-md border border-teal-600 bg-white p-2 shadow-sm"
+      className="rounded-md border border-teal-600 bg-surface p-2 shadow-sm"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           // Close the picker only; the editor must not also go up a level.
@@ -216,7 +216,7 @@ export function DocumentPicker({
               }}
               className={`rounded px-2 py-1 text-xs font-medium ${
                 slug === collection
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-strong text-on-strong'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -348,7 +348,7 @@ function UploadForm({
         aria-label="File to upload"
         accept={accept}
         onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        className="block w-full text-sm file:mr-2 file:rounded file:border-0 file:bg-white file:px-2 file:py-1 file:text-sm"
+        className="block w-full text-sm file:mr-2 file:rounded file:border-0 file:bg-surface file:px-2 file:py-1 file:text-sm"
       />
       <label htmlFor={altId} className="block text-xs font-semibold text-slate-700">
         {describesFile ? 'File description' : 'Alt text'} <span className="text-red-600">*</span>
@@ -373,7 +373,7 @@ function UploadForm({
         type="button"
         disabled={state.busy}
         onClick={() => void upload()}
-        className="rounded bg-teal-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+        className="rounded bg-brand px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-hover disabled:opacity-60"
       >
         {state.busy ? 'Uploading…' : 'Upload and choose'}
       </button>
