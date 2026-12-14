@@ -190,9 +190,13 @@ export const SiteSettings: CollectionConfig = {
             { name: 'clarityProjectId', label: 'Microsoft Clarity project ID', type: 'text' },
             {
               name: 'jitsuHost',
-              label: 'Jitsu host',
+              label: 'Jitsu script URL',
               type: 'text',
-              admin: { placeholder: 'https://jitsu.example.com' },
+              admin: {
+                placeholder: 'https://tracking.adstiacms.com/p.js',
+                description:
+                  'Leave empty to use Adstia’s Jitsu server (https://tracking.adstiacms.com/p.js). A host alone gets /p.js added.',
+              },
             },
             {
               name: 'ahrefsKey',
