@@ -77,8 +77,10 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
       onClick={(event) => guarded(event, href)}
       aria-current={active ? 'page' : undefined}
       title={collapsed ? label : undefined}
-      className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[15px] font-medium transition-colors ${
-        active ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'
+      className={`flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white/70 ${
+        active
+          ? 'bg-white/10 text-white shadow-[inset_3px_0_0_var(--ds-teal-400)]'
+          : 'text-chrome-text hover:bg-white/[0.06] hover:text-white'
       }`}
     >
       <Icon name={icon} className="shrink-0" />
@@ -87,7 +89,7 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
   );
 
   return (
-    <div className="flex min-h-screen bg-surface text-slate-900">
+    <div className="flex min-h-screen bg-canvas text-fg">
       {compact && (
         <>
           {/* Keeps the icons' room; the sidebar itself lies over the screen when open. */}
@@ -113,7 +115,7 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
           className="mb-6 flex items-center gap-2 px-3"
           aria-label="Adstia Studio"
         >
-          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-sm font-bold">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-xs">
             A
           </span>
           {!collapsed && <span className="text-lg font-semibold tracking-tight">studio</span>}
@@ -134,7 +136,7 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
         <div className="mt-3">
           <ThemeSwitch collapsed={collapsed} />
         </div>
-        <form action={logout} className="mt-4 border-t border-white/10 pt-4">
+        <form action={logout} className="mt-4 border-t border-white/[0.07] pt-4">
           <div className={`flex items-center gap-3 px-2 ${collapsed ? 'flex-col' : ''}`}>
             <Avatar initials={user.initials} />
             {collapsed && (
@@ -142,15 +144,15 @@ function Frame({ back, nav, user, compact = false, children }: FrameProps) {
                 type="submit"
                 title="Sign out"
                 aria-label="Sign out"
-                className="text-slate-400 hover:text-white"
+                className="text-chrome-muted hover:text-white"
               >
                 <Icon name="signOut" width={18} height={18} />
               </button>
             )}
             {!collapsed && (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-slate-200">{user.label}</span>
-                <button type="submit" className="text-xs text-slate-400 hover:text-white">
+                <span className="block truncate text-sm font-medium text-white">{user.label}</span>
+                <button type="submit" className="text-xs text-chrome-muted hover:text-white">
                   Sign out
                 </button>
               </span>
