@@ -234,6 +234,7 @@ function serializeField(
         throw new StudioSchemaError(path, 'rich text not built with richText() (no studio.blocks)');
       }
       out.blocks = blocks;
+      if (f.custom?.studio?.tableOnly === true) out.tableOnly = true;
       break;
     }
     default:

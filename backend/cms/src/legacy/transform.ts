@@ -15,6 +15,7 @@ import type { Block, Field } from 'payload';
 
 import { opensNewTab, storyblokToLexical } from './richtext';
 import type { Resolvers, SnapshotStory, StoryblokAsset } from './types';
+import { plainRichText, tableDataRichText } from '../blocks/tableContent';
 
 export type TransformContext = {
   /** Every block config (config.blocks), to convert blocks by slug. */
@@ -102,6 +103,8 @@ const INPUT_NAMES: Record<string, string | null> = {
   // The about page's sections are sectionsWrapper rows; on the homepage `sections` are blocks.
   'aboutPage.aboutSections': 'sections',
   'aboutPage.sections': null,
+  // Storyblok's table field becomes the Table block's rich-text table (blocks/tableContent.ts).
+  'simpleTable.table': 'table_data',
 };
 
 /** Groups that are single-component slots (a bloks field with one item) in Storyblok. */
@@ -390,6 +393,11 @@ function convertValue(field: Field & { name: string }, value: any, ctx: Ctx): un
     case 'relationship':
       return convertRelationship(field, value, ctx);
     case 'richText':
+      if (ctx.component === 'simpleTable' && field.name === 'table') {
+        return tableDataRichText(value);
+      }
+      // Table and chart footnotes were plain text in Storyblok.
+      if (field.name === 'footnote' && typeof value === 'string') return plainRichText(value);
       return convertRichText(value, ctx);
     case 'array':
       return (Array.isArray(value) ? value : []).map((item: any, index: number) => ({
@@ -425,14 +433,6 @@ function convertValue(field: Field & { name: string }, value: any, ctx: Ctx): un
         return {
           carriers: Array.isArray(value?.carriers) ? value.carriers : [],
           vertical: value?.vertical || null,
-        };
-      }
-      if (field.name === 'table_data') {
-        return {
-          thead: (value?.thead ?? []).map((cell: any) => ({ value: cell?.value ?? '' })),
-          tbody: (value?.tbody ?? []).map((row: any) => ({
-            body: (row?.body ?? []).map((cell: any) => ({ value: cell?.value ?? '' })),
-          })),
         };
       }
       if (GROUP_AS_BLOK.has(field.name)) {

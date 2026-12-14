@@ -2307,25 +2307,24 @@ export interface SimpleTableBlock {
     };
     [k: string]: unknown;
   } | null;
-  table_data?: {
-    thead?:
-      | {
-          value?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-    tbody?:
-      | {
-          body?:
-            | {
-                value?: string | null;
-                id?: string | null;
-              }[]
-            | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
+  /**
+   * Click a cell to type. Select words to link, bold or colour them; the table bar adds and removes rows and columns.
+   */
+  table?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   columns?:
     | {
         columnTitle?: string | null;
@@ -2366,7 +2365,21 @@ export interface SimpleTableBlock {
     | null;
   highlightEven?: boolean | null;
   variation?: string | null;
-  footnote?: string | null;
+  footnote?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   /**
    * Default: as the block always looks.
    */
@@ -2430,7 +2443,21 @@ export interface ChartBarGroupedBlock {
         id?: string | null;
       }[]
     | null;
-  footnote?: string | null;
+  footnote?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   /**
    * Default: as the block always looks.
    */
@@ -2486,7 +2513,21 @@ export interface ChartBarHorizontalBlock {
         id?: string | null;
       }[]
     | null;
-  footnote?: string | null;
+  footnote?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   /**
    * Default: as the block always looks.
    */
@@ -2540,7 +2581,21 @@ export interface ChartCircleBlock {
         id?: string | null;
       }[]
     | null;
-  footnote?: string | null;
+  footnote?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   /**
    * Default: as the block always looks.
    */

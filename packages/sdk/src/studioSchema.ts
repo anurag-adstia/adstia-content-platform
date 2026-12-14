@@ -65,6 +65,8 @@ export interface StudioField {
   sameSite?: boolean;
   /** Blocks a blocks field, or a rich-text field, accepts (slugs). */
   blocks?: string[];
+  /** A rich-text field that holds exactly one table and nothing else (the Table block's grid). */
+  tableOnly?: boolean;
   labels?: { singular?: string; plural?: string };
   pickerAppearance?: string;
   initCollapsed?: boolean;

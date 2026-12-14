@@ -13,6 +13,8 @@ import {
   tidyEdit,
   withHeadingText,
 } from './edit';
+import { richTextTableData, tableDataRichText } from '@/blocks/tableContent';
+
 import { mockEdit } from './mock-edit';
 import { barNumber, type AiPageEditRequest } from './types';
 
@@ -379,5 +381,75 @@ describe('questions (step 2)', () => {
     });
     expect(next.questions).toBeUndefined();
     expect(next.changes.some((change) => change.kind === 'section')).toBe(true);
+  });
+});
+
+describe('table cells', () => {
+  const TABLE_SCHEMA = {
+    ...SCHEMA,
+    pages: [{ type: 'blocks', name: 'body', blocks: ['simpleTable'] } as unknown as StudioField],
+    blocks: {
+      simpleTable: {
+        slug: 'simpleTable',
+        labels: { singular: 'Table', plural: 'Tables' },
+        fields: [{ type: 'richText', name: 'table', label: 'Table', blocks: [], tableOnly: true }],
+      },
+    },
+  } as unknown as StudioSchema;
+  const doc = () => ({
+    body: [
+      {
+        id: 'tb',
+        blockType: 'simpleTable',
+        table: tableDataRichText({
+          thead: [{ value: 'Coverage' }, { value: 'Minimum' }],
+          tbody: [
+            { body: [{ value: 'Liability' }, { value: '' }] },
+            { body: [{ value: 'See [rules](/texas)' }, { value: 'a\nb' }] },
+          ],
+        }),
+      },
+    ],
+  });
+
+  it('offers plain and empty cells, not cells with links or line breaks', () => {
+    const { texts } = collectTexts(TABLE_SCHEMA, doc(), 'body.0', 'pages');
+    expect(texts.map((t) => [t.label, t.place, t.text])).toEqual([
+      ['Table header cell', 'Table 1 › Table › Row 1, column 1', 'Coverage'],
+      ['Table header cell', 'Table 1 › Table › Row 1, column 2', 'Minimum'],
+      ['Table cell', 'Table 1 › Table › Row 2, column 1', 'Liability'],
+      ['Table cell', 'Table 1 › Table › Row 2, column 2', ''],
+    ]);
+  });
+
+  it('rewrites a cell, keeps its formatting, and leaves a cell edited since alone', () => {
+    const start = doc();
+    const { targets } = collectTexts(TABLE_SCHEMA, start, null, 'pages');
+    // Someone typed in "Minimum" meanwhile.
+    const edited = structuredClone(start);
+    type Node = { text?: string; children: Node[] };
+    const root = (edited.body[0]!.table as unknown as { root: Node }).root;
+    root.children[0]!.children[0]!.children[1]!.children[0]!.children[0]!.text = 'Least';
+    const plan = planApply(
+      TABLE_SCHEMA,
+      edited,
+      [
+        { kind: 'text', id: 't1', text: 'Cover' },
+        { kind: 'text', id: 't2', text: 'Lowest' },
+        { kind: 'text', id: 't4', text: '$30,000' },
+      ],
+      targets,
+      { kind: 'none' },
+    );
+    expect(plan.applied).toBe(2);
+    expect(plan.stale).toBe(1);
+    const step = plan.steps.filter((s) => s.kind === 'set').at(-1);
+    expect(step?.kind === 'set' && richTextTableData(step.value)).toEqual({
+      thead: [{ value: 'Cover' }, { value: 'Least' }],
+      tbody: [
+        { body: [{ value: 'Liability' }, { value: '$30,000' }] },
+        { body: [{ value: 'See [rules](/texas)' }, { value: 'a\nb' }] },
+      ],
+    });
   });
 });

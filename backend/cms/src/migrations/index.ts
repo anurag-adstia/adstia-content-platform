@@ -21,6 +21,7 @@ import * as migration_20261209_161632_ai_documents from './20261209_161632_ai_do
 import * as migration_20261209_161851_page_section_layout from './20261209_161851_page_section_layout';
 import * as migration_20261209_174215_page_body from './20261209_174215_page_body';
 import * as migration_20261209_185702_page_types from './20261209_185702_page_types';
+import * as migration_20261214_174848_table_rich_cells from './20261214_174848_table_rich_cells';
 
 export const migrations = [
   {
@@ -136,6 +137,11 @@ export const migrations = [
   {
     up: migration_20261209_185702_page_types.up,
     down: migration_20261209_185702_page_types.down,
-    name: '20261209_185702_page_types'
+    name: '20261209_185702_page_types',
+  },
+  {
+    up: migration_20261214_174848_table_rich_cells.up,
+    down: migration_20261214_174848_table_rich_cells.down,
+    name: '20261214_174848_table_rich_cells'
   },
 ];

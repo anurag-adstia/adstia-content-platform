@@ -4,7 +4,13 @@ import { newRow, type IndexMap } from '@/studio/lib/lists';
 import { getIn, setIn, topKeyOf } from '@/studio/lib/values';
 
 import { articleSectionsOf, buildSection } from './build';
-import { withHeadingText, withParagraphText, type EditTarget, type SectionPlace } from './edit';
+import {
+  withCellText,
+  withHeadingText,
+  withParagraphText,
+  type EditTarget,
+  type SectionPlace,
+} from './edit';
 import type { AiPageEditChange } from './types';
 
 /**
@@ -67,13 +73,22 @@ export function planApply(
       const next =
         target.kind === 'heading'
           ? withHeadingText(getIn(work, target.path), target.index, target.before, change.text)
-          : withParagraphText(
-              getIn(work, target.path),
-              target.index,
-              target.item,
-              target.before,
-              change.text,
-            );
+          : target.kind === 'cell'
+            ? withCellText(
+                getIn(work, target.path),
+                target.index,
+                target.row,
+                target.column,
+                target.before,
+                change.text,
+              )
+            : withParagraphText(
+                getIn(work, target.path),
+                target.index,
+                target.item,
+                target.before,
+                change.text,
+              );
       if (!next) {
         stale += 1;
         continue;

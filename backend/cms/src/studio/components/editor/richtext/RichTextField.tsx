@@ -11,12 +11,29 @@ import { HorizontalRulePlugin } from '@lexical/react/LexicalHorizontalRulePlugin
 import { MarkdownShortcutPlugin } from '@lexical/react/LexicalMarkdownShortcutPlugin';
 import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
-import { $getRoot, COMMAND_PRIORITY_HIGH, KEY_ESCAPE_COMMAND, PASTE_COMMAND } from 'lexical';
+import {
+  $getRoot,
+  COMMAND_PRIORITY_CRITICAL,
+  COMMAND_PRIORITY_HIGH,
+  KEY_ESCAPE_COMMAND,
+  PASTE_COMMAND,
+  RootNode,
+  SELECT_ALL_COMMAND,
+  $getSelection,
+  COPY_COMMAND,
+  CUT_COMMAND,
+  DELETE_CHARACTER_COMMAND,
+  KEY_BACKSPACE_COMMAND,
+  KEY_DELETE_COMMAND,
+} from 'lexical';
+import { $isTableSelection } from '@lexical/table';
+import { mergeRegister } from '@lexical/utils';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { stable } from '@/studio/lib/backup';
 import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
+import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
 
 import { BlockCard, UploadCard } from './cards';
 import { MARKDOWN } from './markdown';
@@ -168,10 +185,65 @@ export function RichTextField({
         {/* Tables (studio-admin.md §23): plain cells; no merging or cell colours. */}
         <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasHorizontalScroll />
         <MarkdownShortcutPlugin transformers={MARKDOWN} />
+        {field.tableOnly && <OneTable />}
         <Sync value={value} onChange={onChange} />
       </LexicalComposer>
     </RichTextContext.Provider>
   );
+}
+
+/**
+ * A table-only field (the Table block's grid) keeps exactly one table, whatever is done.
+ * ⌘A selects every cell (Lexical does that when a table is all there is); pressed again it
+ * stays so, rather than selecting the table itself. Delete, Backspace and Cut on selected
+ * cells empty them and keep the rows and columns (Lexical would remove a fully selected table).
+ */
+/** Delete or Backspace on selected cells: they are emptied (see OneTable). */
+const clearOnKey = (event: KeyboardEvent) => {
+  if (!$isTableSelection($getSelection())) return false;
+  event.preventDefault();
+  return $clearSelectedCells();
+};
+
+function OneTable() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(
+    () =>
+      // Critical: Lexical's own table handlers, at high, would remove the whole table first.
+      mergeRegister(
+        editor.registerNodeTransform(RootNode, (root) => {
+          $keepOneTable(root);
+        }),
+        editor.registerCommand(
+          SELECT_ALL_COMMAND,
+          (event) => {
+            if (!$isTableSelection($getSelection())) return false;
+            event?.preventDefault();
+            return true;
+          },
+          COMMAND_PRIORITY_HIGH,
+        ),
+        editor.registerCommand(KEY_BACKSPACE_COMMAND, clearOnKey, COMMAND_PRIORITY_CRITICAL),
+        editor.registerCommand(KEY_DELETE_COMMAND, clearOnKey, COMMAND_PRIORITY_CRITICAL),
+        editor.registerCommand(
+          DELETE_CHARACTER_COMMAND,
+          $clearSelectedCells,
+          COMMAND_PRIORITY_CRITICAL,
+        ),
+        editor.registerCommand(
+          CUT_COMMAND,
+          (event) => {
+            if (!$isTableSelection($getSelection())) return false;
+            // Copy first, as a cut does, then empty the cells.
+            editor.dispatchCommand(COPY_COMMAND, event);
+            return $clearSelectedCells();
+          },
+          COMMAND_PRIORITY_CRITICAL,
+        ),
+      ),
+    [editor],
+  );
+  return null;
 }
 
 /** "312 words" under the text: long content is written to a length. */

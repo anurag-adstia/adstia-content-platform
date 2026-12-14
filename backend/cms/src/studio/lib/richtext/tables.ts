@@ -9,6 +9,9 @@ import {
   $insertTableColumnAtSelection,
   $insertTableRowAtSelection,
   $setTableColumnIsHeader,
+  $isTableCellNode,
+  $isTableNode,
+  $isTableSelection,
   $setTableRowIsHeader,
   TableCellHeaderStates,
   type TableCellNode,
@@ -21,6 +24,7 @@ import {
   $insertNodes,
   $isElementNode,
   $isRangeSelection,
+  type RootNode,
 } from 'lexical';
 
 /**
@@ -166,4 +170,45 @@ function $removeTable(table: TableNode) {
   table.remove();
   if (next) next.selectStart();
   else $getRoot().append($createParagraphNode()).selectStart();
+}
+
+/**
+ * A table-only field (the Table block's grid): exactly one table and nothing beside it. Run as
+ * a root transform, so it holds after every change: text, images or other tables that end up
+ * beside the table go, and a deleted table comes back as a new 3×3 one with a header row.
+ * True when the root was changed.
+ */
+export function $keepOneTable(root: RootNode): boolean {
+  let changed = false;
+  let kept = false;
+  for (const child of root.getChildren()) {
+    if ($isTableNode(child) && !kept) {
+      kept = true;
+      continue;
+    }
+    child.remove();
+    changed = true;
+  }
+  if (!kept) {
+    root.append($createTableNodeWithDimensions(3, 3, { rows: true, columns: false }));
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * Selected cells (a cell selection) emptied, the rows and columns kept: what Delete, Backspace
+ * and Cut do in a table-only field, where Lexical would remove a fully selected table. The
+ * cursor goes to the first of them. False when the selection is not a cell selection.
+ */
+export function $clearSelectedCells(): boolean {
+  const selection = $getSelection();
+  if (!$isTableSelection(selection)) return false;
+  const cells = selection.getNodes().filter($isTableCellNode);
+  for (const cell of cells) {
+    cell.clear();
+    cell.append($createParagraphNode());
+  }
+  cells[0]?.selectStart();
+  return true;
 }

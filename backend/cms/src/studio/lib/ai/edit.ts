@@ -174,13 +174,107 @@ export function withParagraphText(
   return { ...value, root: { ...value.root, children } };
 }
 
+// ── Table cells in rich text ────────────────────────────────────────────────────────────────
+
+/**
+ * A cell's text when it can be replaced without losing anything: one paragraph of plain text
+ * (no links, line breaks or mixed formatting), or empty. Else null.
+ */
+function plainCellText(cell: unknown): string | null {
+  if (!isRecord(cell) || cell.type !== 'tablecell' || !Array.isArray(cell.children)) return null;
+  if (cell.children.length !== 1) return null;
+  const paragraph = cell.children[0];
+  if (!isRecord(paragraph) || paragraph.type !== 'paragraph') return null;
+  if (!Array.isArray(paragraph.children)) return null;
+  if (paragraph.children.length === 0) return '';
+  let text = '';
+  let format: unknown;
+  for (const [index, child] of paragraph.children.entries()) {
+    if (!isRecord(child) || child.type !== 'text' || typeof child.text !== 'string') return null;
+    if (index === 0) format = child.format;
+    else if (child.format !== format) return null;
+    text += child.text;
+  }
+  return text;
+}
+
+const HEADER_ROW = 1;
+
+/** The cells of top-level tables AI may rewrite (the Table block's grid, tables in text). */
+export function richTableCells(value: unknown): {
+  index: number;
+  row: number;
+  column: number;
+  header: boolean;
+  text: string;
+}[] {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) return [];
+  return value.root.children.flatMap((table, index) => {
+    if (!isRecord(table) || table.type !== 'table' || !Array.isArray(table.children)) return [];
+    return table.children.flatMap((row, rowIndex) =>
+      isRecord(row) && Array.isArray(row.children)
+        ? row.children.flatMap((cell, column) => {
+            const text = plainCellText(cell);
+            if (text === null) return [];
+            const header =
+              isRecord(cell) &&
+              typeof cell.headerState === 'number' &&
+              (cell.headerState & HEADER_ROW) !== 0;
+            return [{ index, row: rowIndex, column, header, text }];
+          })
+        : [],
+    );
+  });
+}
+
+/** The rich text with that table cell saying `text`; null when the cell changed (`before`). */
+export function withCellText(
+  value: unknown,
+  index: number,
+  row: number,
+  column: number,
+  before: string,
+  text: string,
+): Data | null {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) {
+    return null;
+  }
+  const table = value.root.children[index];
+  if (!isRecord(table) || table.type !== 'table' || !Array.isArray(table.children)) return null;
+  const rowNode = table.children[row];
+  if (!isRecord(rowNode) || !Array.isArray(rowNode.children)) return null;
+  const cell = rowNode.children[column];
+  if (plainCellText(cell) !== before) return null;
+  const cellNode = cell as Data;
+  const paragraph = (cellNode.children as Data[])[0]!;
+  const first = (paragraph.children as Data[])[0];
+  const textNode = {
+    mode: 'normal',
+    style: '',
+    detail: 0,
+    format: 0,
+    version: 1,
+    ...first,
+    type: 'text',
+    text,
+  };
+  const cells = [...rowNode.children];
+  cells[column] = { ...cellNode, children: [{ ...paragraph, children: text ? [textNode] : [] }] };
+  const rows = [...table.children];
+  rows[row] = { ...rowNode, children: cells };
+  const children = [...value.root.children];
+  children[index] = { ...table, children: rows };
+  return { ...value, root: { ...value.root, children } };
+}
+
 // ── Texts in scope ───────────────────────────────────────────────────────────────────────────
 
 /** Where an id's text is, and what it said when it was sent (a later edit wins over AI). */
 export type EditTarget =
   | { kind: 'field'; path: string; before: string; hardMax?: number }
   | { kind: 'heading'; path: string; index: number; before: string }
-  | { kind: 'paragraph'; path: string; index: number; item: number | null; before: string };
+  | { kind: 'paragraph'; path: string; index: number; item: number | null; before: string }
+  | { kind: 'cell'; path: string; index: number; row: number; column: number; before: string };
 
 /** Template fill (studio-ai-knowledge.md §5): paragraphs too, no empty texts, more of them. */
 export interface CollectOptions {
@@ -298,6 +392,32 @@ export function collectTexts(
                   heading: true,
                 },
                 { kind: 'heading', path, index, before: text },
+              );
+            }
+          }
+          // Table cells, as the Table block's cells were text fields before they were rich text.
+          if (inScope(path)) {
+            for (const cell of richTableCells(value)) {
+              add(
+                {
+                  label: cell.header ? 'Table header cell' : 'Table cell',
+                  place: placeOf([
+                    ...place,
+                    fieldLabel(field),
+                    `Row ${cell.row + 1}, column ${cell.column + 1}`,
+                  ]),
+                  text: cell.text,
+                  multiline: false,
+                  heading: false,
+                },
+                {
+                  kind: 'cell',
+                  path,
+                  index: cell.index,
+                  row: cell.row,
+                  column: cell.column,
+                  before: cell.text,
+                },
               );
             }
           }

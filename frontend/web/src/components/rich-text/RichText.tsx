@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from 'react';
 import { BlockRenderer } from '@/components/blocks/BlockRenderer';
 import type { BlockContext, BlockData } from '@/components/blocks/types';
 import { linkTargetProps } from '@/lib/content/links';
+import { LINKS_CLASS } from '@/lib/content/linkStyle';
 import { mediaAlt, mediaUrl, asMedia } from '@/lib/content/media';
 import { docPath } from '@/lib/content/paths';
 import { fluidImage } from '@/utils/responsiveImage';
@@ -40,6 +41,71 @@ export function RichText({ value, context = {} }: Props) {
   return <>{renderNodes(nodes, context)}</>;
 }
 
+/**
+ * Rich text inside a line of its own (a table cell, a footnote): paragraphs render as their
+ * text with a line break between them, no <p>, so it looks like the plain text it replaced.
+ * Lists and other blocks render as usual.
+ */
+export function RichTextInline({ value, context = {} }: Props) {
+  const nodes = (value as RichTextValue)?.root?.children;
+  if (!nodes?.length) return null;
+  return <>{renderInline(nodes, context)}</>;
+}
+
+/** Whether rich text has any text (or other content) to show. */
+export function hasInlineContent(value: unknown): boolean {
+  const nodes = (value as RichTextValue)?.root?.children;
+  return Boolean(nodes?.length && renderInline(nodes, {}));
+}
+
+const renderInline = (nodes: LexicalNode[] | undefined, ctx: BlockContext): ReactNode[] | null => {
+  const out: ReactNode[] = [];
+  let lastParagraph = false;
+  for (const node of nodes ?? []) {
+    const rendered =
+      node.type === 'paragraph' ? renderNodes(node.children, ctx) : renderNode(node, ctx);
+    if (rendered == null) continue;
+    const paragraph = node.type === 'paragraph';
+    if (paragraph && lastParagraph) out.push(<br key={`br${out.length}`} />);
+    out.push(<Fragment key={out.length}>{rendered}</Fragment>);
+    lastParagraph = paragraph;
+  }
+  return out.length ? out : null;
+};
+
+/**
+ * A footnote: rich text drawn inline, or (content not yet migrated) its old plain text.
+ * Undefined when there is nothing to show.
+ */
+export function inlineNote(value: unknown, context: BlockContext = {}): ReactNode | undefined {
+  if (typeof value === 'string') return value.trim() ? value : undefined;
+  return hasInlineContent(value) ? <RichTextInline value={value} context={context} /> : undefined;
+}
+
+/** The first table in rich text, as a header row (if any) and body rows of cell contents. */
+export function richTextTable(
+  value: unknown,
+  ctx: BlockContext = {},
+): { head: ReactNode[] | null; rows: ReactNode[][] } | null {
+  const table = (value as RichTextValue)?.root?.children?.find((node) => node.type === 'table');
+  const rows = (table?.children ?? []).filter((row) => row.type === 'tablerow');
+  if (!rows.length) return null;
+  const cellsOf = (row: LexicalNode) =>
+    (row.children ?? [])
+      .filter((cell) => cell.type === 'tablecell')
+      .map((cell) => renderInline(cell.children, ctx));
+  const first = rows[0]!.children ?? [];
+  const headRow =
+    first.length > 0 &&
+    first.every(
+      (cell) => typeof cell.headerState === 'number' && (cell.headerState & HEADER_ROW) !== 0,
+    );
+  return {
+    head: headRow ? cellsOf(rows[0]!) : null,
+    rows: (headRow ? rows.slice(1) : rows).map(cellsOf),
+  };
+}
+
 // Lexical text format bit flags, outermost element first.
 const FORMATS: [bit: number, Tag: 'b' | 'i' | 's' | 'u' | 'code' | 'sub' | 'sup' | 'mark'][] = [
   [1, 'b'],
@@ -71,7 +137,20 @@ const textColor = (style: unknown): string | null =>
     : null;
 
 /**
- * Text with its formats, in a coloured span when it has a colour (Storyblok's text colour mark,
+ * The studio's text sizes (Size menu): relative to the text around, so they suit any block.
+ * Only these values are drawn; anything else in a style is ignored.
+ */
+const FONT_SIZES = new Set(['0.875em', '1.25em']);
+
+/** Text size from a text node's style ("font-size: 1.25em;"), or null. */
+const textSize = (style: unknown): string | null => {
+  if (typeof style !== 'string') return null;
+  const size = /(?:^|;)\s*font-size:\s*([^;]+)/.exec(style)?.[1]?.trim() ?? null;
+  return size && FONT_SIZES.has(size) ? size : null;
+};
+
+/**
+ * Text with its formats, in a span when it has a colour or a size (Storyblok's text colour mark,
  * rendered as <span style="color:…"> around the formatting).
  */
 const renderText = (node: LexicalNode): ReactNode => {
@@ -81,7 +160,11 @@ const renderText = (node: LexicalNode): ReactNode => {
     String(node.text ?? ''),
   );
   const color = textColor(node.style);
-  return color ? <span style={{ color }}>{text}</span> : text;
+  const fontSize = textSize(node.style);
+  if (!color && !fontSize) return text;
+  return (
+    <span style={{ ...(color ? { color } : {}), ...(fontSize ? { fontSize } : {}) }}>{text}</span>
+  );
 };
 
 /** text-align for a paragraph, heading, list item or quote with a non-default alignment. */
@@ -200,7 +283,7 @@ function renderTable(node: LexicalNode, ctx: BlockContext): ReactNode {
       });
   const body = headRow ? rows.slice(1) : rows;
   return (
-    <div className="tableWrapper my-4">
+    <div className={`tableWrapper my-4 ${LINKS_CLASS}`}>
       <div className="border-primary-400 overflow-x-auto rounded-2xl border">
         <table className="min-w-full border-collapse text-left">
           {headRow && (

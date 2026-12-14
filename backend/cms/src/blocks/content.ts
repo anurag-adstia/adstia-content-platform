@@ -18,7 +18,8 @@ import {
   verticalOptions,
 } from '../fields/options';
 import { richText } from '../fields/richText';
-import { INLINE_LINK_HINT, listItemsField, zipcodeFormField } from '../fields/shared';
+import { listItemsField, zipcodeFormField } from '../fields/shared';
+import { emptyTable } from './tableContent';
 
 /** Anchor id + "include in table of contents", shared by content sections. */
 const anchorRow: Field = {
@@ -310,38 +311,17 @@ export const SimpleTable: Block = {
   fields: [
     { name: 'title', type: 'text' },
     richText({ name: 'description' }),
-    {
-      // Storyblok's native table field: { thead: [{ value }], tbody: [{ body: [{ value }] }] }
-      name: 'table_data',
+    richText({
+      name: 'table',
       label: 'Table',
-      type: 'group',
-      fields: [
-        {
-          name: 'thead',
-          label: 'Header cells',
-          type: 'array',
-          labels: { singular: 'Header cell', plural: 'Header cells' },
-          fields: [{ name: 'value', type: 'text', admin: { description: INLINE_LINK_HINT } }],
-        },
-        {
-          name: 'tbody',
-          label: 'Rows',
-          type: 'array',
-          labels: { singular: 'Row', plural: 'Rows' },
-          fields: [
-            {
-              name: 'body',
-              label: 'Cells',
-              type: 'array',
-              labels: { singular: 'Cell', plural: 'Cells' },
-              fields: [
-                { name: 'value', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
-              ],
-            },
-          ],
-        },
-      ],
-    },
+      tableOnly: true,
+      // A new block starts with a header row and two rows of three cells.
+      defaultValue: emptyTable(),
+      admin: {
+        description:
+          'Click a cell to type. Select words to link, bold or colour them; the table bar adds and removes rows and columns.',
+      },
+    }),
     {
       // Structured "comparison" variant (tableColumn / tableRow components in Storyblok). The
       // site has never shown it, so it is hidden from editors; imported data is kept (§28).
@@ -382,7 +362,7 @@ export const SimpleTable: Block = {
         { name: 'variation', type: 'text', admin: { width: '50%', hidden: true } },
       ],
     },
-    { name: 'footnote', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
+    richText({ name: 'footnote' }),
   ],
 };
 

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { chartColor } from './chartColor';
-import InlineText from './InlineText';
+import { LINKS_CLASS } from '@/lib/content/linkStyle';
 
 /** A donut-chart segment. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartCircleRow = {
@@ -15,7 +15,7 @@ export type ChartCircleRow = {
 export type ChartCircleData = {
   title?: string | null;
   specialSymbol?: string | null;
-  footnote?: string | null;
+  footnote?: ReactNode;
   items?: ChartCircleRow[];
 };
 
@@ -222,9 +222,11 @@ export default function ChartCircleView({
       </div>
 
       {/* Footnote */}
-      {chart.footnote && (
-        <p className="disclaimerFootNote mt-12 border-t border-dashed border-[#E5E7EB] px-2 pt-8 italic opacity-60">
-          <InlineText value={chart.footnote} />
+      {chart.footnote !== undefined && (
+        <p
+          className={`disclaimerFootNote mt-12 border-t border-dashed border-[#E5E7EB] px-2 pt-8 italic opacity-60 ${LINKS_CLASS}`}
+        >
+          {chart.footnote}
         </p>
       )}
     </section>
