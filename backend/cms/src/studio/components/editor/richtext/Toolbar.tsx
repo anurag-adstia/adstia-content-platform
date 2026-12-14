@@ -1,5 +1,6 @@
 'use client';
 
+import { $insertDataTransferForRichText } from '@lexical/clipboard';
 import {
   INSERT_ORDERED_LIST_COMMAND,
   INSERT_UNORDERED_LIST_COMMAND,
@@ -18,6 +19,7 @@ import {
   COMMAND_PRIORITY_LOW,
   COMMAND_PRIORITY_NORMAL,
   FORMAT_TEXT_COMMAND,
+  KEY_ESCAPE_COMMAND,
   KEY_MODIFIER_COMMAND,
   REDO_COMMAND,
   UNDO_COMMAND,
@@ -33,10 +35,13 @@ import { newId, newRow } from '@/studio/lib/lists';
 import {
   $applyLink,
   $clearFormatting,
+  $copyFormat,
   $currentAlignment,
   $currentBlockType,
   $insertPlainText,
+  $pasteFormat,
   $removeLink,
+  $replaceForAi,
   $selectedLink,
   $selectionColor,
   $selectionSize,
@@ -44,11 +49,13 @@ import {
   $setBlockType,
   $setColor,
   $setSize,
+  $textForAi,
   ALIGNMENTS,
   TEXT_COLORS,
   TEXT_SIZES,
   type Alignment,
   type BlockType,
+  type CopiedFormat,
 } from '@/studio/lib/richtext/commands';
 import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
 import {
@@ -60,12 +67,22 @@ import {
   type TableAction,
   type TablePosition,
 } from '@/studio/lib/richtext/tables';
+import {
+  $exportText,
+  $insertImported,
+  $nodesFromFile,
+  EXPORTS,
+  IMPORT_ACCEPT,
+  importKindOf,
+  type ExportKind,
+} from '@/studio/lib/richtext/transfer';
 import { referenceKey } from '@/studio/lib/references';
 import { fieldLabel } from '@/studio/lib/selection';
 
 import { Floating } from '@/studio/components/shell/Floating';
-import { Icon, type IconName } from '@/studio/components/shell/icons';
+import { AiIcon, Icon, type IconName } from '@/studio/components/shell/icons';
 
+import { AssistPanel } from '../AiAssist';
 import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
 import { useRichText } from './RichTextField';
@@ -94,6 +111,8 @@ interface State {
   link: LinkFields | null;
   /** Where the cursor is in a table; null outside one. */
   table: TablePosition | null;
+  /** Nothing is selected (a cursor only): Copy and Cut have nothing to take. */
+  collapsed: boolean;
 }
 
 const NO_FORMATS = Object.fromEntries(FORMATS.map((format) => [format, false])) as Record<
@@ -101,13 +120,16 @@ const NO_FORMATS = Object.fromEntries(FORMATS.map((format) => [format, false])) 
   boolean
 >;
 
-/** The ⋯ More menu's formats (studio-admin.md §20), with their usual shortcuts. */
-const MORE_FORMATS: { format: Format; label: string; keys?: string }[] = [
-  { format: 'strikethrough', label: 'Strikethrough', keys: '⌘⇧X' },
-  { format: 'superscript', label: 'Superscript' },
-  { format: 'subscript', label: 'Subscript' },
-  { format: 'code', label: 'Inline code' },
-  { format: 'highlight', label: 'Highlight' },
+/** The text formats, as the toolbar shows them (studio-admin.md §20), with their shortcuts. */
+const FORMAT_TOOLS: { format: Format; label: string; icon: IconName }[] = [
+  { format: 'bold', label: 'Bold (⌘B)', icon: 'bold' },
+  { format: 'italic', label: 'Italic (⌘I)', icon: 'italic' },
+  { format: 'strikethrough', label: 'Strikethrough (⌘⇧X)', icon: 'strikethrough' },
+  { format: 'underline', label: 'Underline (⌘U)', icon: 'underline' },
+  { format: 'superscript', label: 'Superscript', icon: 'superscript' },
+  { format: 'subscript', label: 'Subscript', icon: 'subscript' },
+  { format: 'code', label: 'Inline code', icon: 'code' },
+  { format: 'highlight', label: 'Highlight', icon: 'highlight' },
 ];
 
 const ALIGN_KEYS: Record<string, Alignment | undefined> = {
@@ -117,19 +139,33 @@ const ALIGN_KEYS: Record<string, Alignment | undefined> = {
   j: 'justify',
 };
 
-const BLOCK_TYPES: { value: Exclude<BlockType, 'bullet' | 'number'>; label: string }[] = [
-  { value: 'paragraph', label: 'Paragraph' },
-  { value: 'h2', label: 'Heading 2' },
-  { value: 'h3', label: 'Heading 3' },
-  { value: 'h4', label: 'Heading 4' },
-  { value: 'quote', label: 'Quote' },
+type StyleType = Exclude<BlockType, 'bullet' | 'number'>;
+
+const BLOCK_TYPES: { value: StyleType; label: string; short: string; preview: string }[] = [
+  { value: 'paragraph', label: 'Paragraph', short: 'Text', preview: 'text-sm' },
+  { value: 'h2', label: 'Heading 2', short: 'H2', preview: 'text-lg font-bold' },
+  { value: 'h3', label: 'Heading 3', short: 'H3', preview: 'text-base font-bold' },
+  { value: 'h4', label: 'Heading 4', short: 'H4', preview: 'text-sm font-bold' },
+  { value: 'quote', label: 'Quote', short: 'Quote', preview: 'text-sm italic' },
 ];
 
-/** The text's toolbar (studio.md §8, milestone 5). */
+/** Emoji for the picker: the ones page copy uses most. */
+const EMOJI = [
+  '😀', '😊', '😉', '😍', '🤔', '😎', '🙌', '👏',
+  '👍', '👉', '👋', '🙏', '💪', '❤️', '💙', '💚',
+  '✅', '❌', '⚠️', '❗', '❓', '⭐', '🌟', '✨',
+  '🔥', '🎉', '🎁', '💡', '📌', '📞', '📧', '📅',
+  '💰', '💵', '🏥', '💊', '🩺', '🏠', '🚗', '🛡️',
+]; // prettier-ignore
+
+type Menu = 'style' | 'color' | 'size' | 'emoji' | 'file' | null;
+type Panel = 'link' | 'image' | 'table' | 'ai' | null;
+
+/** The text's toolbar (studio.md §8, milestone 5; all tools shown: studio-admin.md §20). */
 export function Toolbar() {
   const [editor] = useLexicalComposerContext();
   const { path, field } = useRichText();
-  const { schema, pickBlock, select, references } = usePanel();
+  const { schema, pickBlock, select, references, ai } = usePanel();
   const { fullScreen, setFullScreen } = useRichText();
   const [state, setState] = useState<State>({
     block: null,
@@ -139,13 +175,19 @@ export function Toolbar() {
     size: '',
     link: null,
     table: null,
+    collapsed: true,
   });
   const [history, setHistory] = useState({ undo: false, redo: false });
-  const [open, setOpen] = useState<'link' | 'image' | 'table' | null>(null);
-  const [menu, setMenu] = useState<'color' | 'size' | 'align' | 'more' | null>(null);
+  const [open, setOpen] = useState<Panel>(null);
+  const [linkKind, setLinkKind] = useState<LinkKind | undefined>(undefined);
+  const [menu, setMenu] = useState<Menu>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [aiText, setAiText] = useState('');
+  const [painter, setPainter] = useState<CopiedFormat | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const aiId = useId();
 
   useEffect(
     () =>
@@ -163,6 +205,7 @@ export function Toolbar() {
             size: $selectionSize(),
             link: $selectedLink()?.getFields() ?? null,
             table: $tablePosition(),
+            collapsed: selection.isCollapsed(),
           });
         }),
       ),
@@ -211,17 +254,44 @@ export function Toolbar() {
     [editor],
   );
 
+  // The format painter, once picked up: the next words selected with the mouse or the keyboard
+  // take the look, then it is put away. Esc puts it away unused.
+  useEffect(() => {
+    if (!painter) return;
+    const root = editor.getRootElement();
+    const paint = () =>
+      // After the browser has moved the selection.
+      setTimeout(() => {
+        let painted = false;
+        editor.update(() => {
+          painted = $pasteFormat(painter);
+        });
+        if (painted) setPainter(null);
+      });
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.shiftKey) paint();
+    };
+    root?.addEventListener('mouseup', paint);
+    root?.addEventListener('keyup', onKeyUp);
+    root?.style.setProperty('cursor', 'copy');
+    const escape = editor.registerCommand(
+      KEY_ESCAPE_COMMAND,
+      () => {
+        setPainter(null);
+        return true;
+      },
+      COMMAND_PRIORITY_NORMAL,
+    );
+    return () => {
+      root?.removeEventListener('mouseup', paint);
+      root?.removeEventListener('keyup', onKeyUp);
+      root?.style.removeProperty('cursor');
+      escape();
+    };
+  }, [editor, painter]);
+
   const format = (name: Format) => editor.dispatchCommand(FORMAT_TEXT_COMMAND, name);
-  const pastePlain = async () => {
-    remember();
-    setMenu(null);
-    const text = await navigator.clipboard?.readText?.().catch(() => null);
-    if (text === null || text === undefined) {
-      return setMessage('The browser did not allow reading the clipboard: press ⌘⇧V instead.');
-    }
-    atSaved(() => $insertPlainText(text));
-    editor.focus();
-  };
+  const closeMenu = () => setMenu(null);
 
   /** Keep the selection: the form or picker takes the focus away from the text. */
   const remember = () => {
@@ -236,9 +306,52 @@ export function Toolbar() {
       { discrete: true },
     );
 
-  const openLink = () => {
+  const pastePlain = async () => {
+    remember();
+    setMenu(null);
+    const text = await navigator.clipboard?.readText?.().catch(() => null);
+    if (text === null || text === undefined) {
+      return setMessage('The browser did not allow reading the clipboard: press ⌘⇧V instead.');
+    }
+    atSaved(() => $insertPlainText(text));
+    editor.focus();
+  };
+  /** Paste with its formatting, as ⌘V does (bold, links, lists and headings come along). */
+  const paste = async () => {
     remember();
     setMessage(null);
+    const data = new DataTransfer();
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        for (const type of ['text/html', 'text/plain'] as const) {
+          if (item.types.includes(type)) {
+            data.setData(type, await (await item.getType(type)).text());
+          }
+        }
+      }
+    } catch {
+      return setMessage('The browser did not allow reading the clipboard: press ⌘V instead.');
+    }
+    if (data.types.length === 0) return setMessage('The clipboard has no text to paste.');
+    atSaved(() => {
+      const selection = $getSelection();
+      if (selection) $insertDataTransferForRichText(data, selection, editor);
+    });
+    editor.focus();
+  };
+  /** Copy and Cut go through the browser, so Lexical's own copy (formats, links) runs. */
+  const clipboard = (command: 'copy' | 'cut') => {
+    setMessage(null);
+    editor.focus();
+    if (!document.execCommand(command)) {
+      setMessage(`The browser did not allow it: press ${command === 'copy' ? '⌘C' : '⌘X'}.`);
+    }
+  };
+
+  const openLink = (kind?: LinkKind) => {
+    remember();
+    setMessage(null);
+    setLinkKind(kind);
     setOpen('link');
   };
   // ⌘K / Ctrl+K: link.
@@ -304,8 +417,63 @@ export function Toolbar() {
     setOpen(null);
   };
 
-  const setBlock = (value: string) =>
-    editor.update(() => $setBlockType(value as Exclude<BlockType, 'bullet' | 'number'>));
+  const insertEmoji = (emoji: string) => {
+    editor.update(() => {
+      const selection = $getSelection();
+      if ($isRangeSelection(selection)) selection.insertText(emoji);
+    });
+    setMenu(null);
+    editor.focus();
+  };
+
+  const openAi = () => {
+    if (open === 'ai') return setOpen(null);
+    remember();
+    setAiText(editor.getEditorState().read(() => $textForAi()));
+    setOpen('ai');
+  };
+  const applyAi = (text: string) => {
+    atSaved(() => $replaceForAi(text));
+    ai?.offerUndo(`“${fieldLabel(field)}” text replaced with AI text.`, () =>
+      editor.dispatchCommand(UNDO_COMMAND, undefined),
+    );
+    setOpen(null);
+    editor.focus();
+  };
+
+  const exportAs = (kind: ExportKind) => {
+    setMenu(null);
+    const type = EXPORTS.find((option) => option.kind === kind)!;
+    const contents = editor.read(() => $exportText(kind, editor));
+    const name =
+      fieldLabel(field)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'text';
+    const url = URL.createObjectURL(new Blob([contents], { type: type.type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${name}.${type.extension}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const importFile = async (file: File) => {
+    const contents = await file.text().catch(() => null);
+    if (contents === null) return setMessage('The file could not be read.');
+    atSaved(() => $insertImported($nodesFromFile(contents, importKindOf(file.name), editor)));
+    setMessage(null);
+    editor.focus();
+  };
+
+  const togglePainter = () => {
+    if (painter) return setPainter(null);
+    const copied = editor.getEditorState().read(() => $copyFormat());
+    if (!copied) return setMessage('Put the cursor in the text whose look to copy first.');
+    setMessage(null);
+    setPainter(copied);
+  };
+
+  const setBlock = (value: StyleType) => editor.update(() => $setBlockType(value));
   const toggleList = (type: 'bullet' | 'number') =>
     editor.dispatchCommand(
       state.block === type
@@ -324,252 +492,291 @@ export function Toolbar() {
       : (state.link.url ?? '')
     : null;
 
+  const inList = state.block === 'bullet' || state.block === 'number';
+  const style = BLOCK_TYPES.find((type) => type.value === state.block);
+  const hasBlocks = (field.blocks?.length ?? 0) > 0;
+
   return (
-    <div className="border-b border-slate-200">
-      <div role="toolbar" aria-label="Text" className="flex flex-wrap items-center gap-0.5 p-1">
-        <select
-          aria-label="Text style"
-          value={
-            state.block === 'bullet' || state.block === 'number' ? '' : (state.block ?? 'paragraph')
-          }
-          onChange={(event) => setBlock(event.target.value)}
-          className="mr-1 rounded border border-slate-200 bg-surface px-1.5 py-1 text-xs"
-        >
-          {(state.block === 'bullet' || state.block === 'number') && <option value="">List</option>}
-          {BLOCK_TYPES.map((type) => (
-            <option key={type.value} value={type.value}>
-              {type.label}
-            </option>
-          ))}
-          {/* An h5 already in the content is kept and shown; new text offers h2 to h4. */}
-          {state.block === 'h5' && <option value="h5">Heading 5</option>}
-        </select>
-        <Tool label="Bold (⌘B)" pressed={state.formats.bold} onClick={() => format('bold')}>
-          <Icon name="bold" width={18} height={18} />
-        </Tool>
-        <Tool label="Italic (⌘I)" pressed={state.formats.italic} onClick={() => format('italic')}>
-          <Icon name="italic" width={18} height={18} />
-        </Tool>
-        <Tool
-          label="Underline (⌘U)"
-          pressed={state.formats.underline}
-          onClick={() => format('underline')}
-        >
-          <Icon name="underline" width={18} height={18} />
-        </Tool>
-        <Popover
-          label="Text colour"
-          open={menu === 'color'}
-          onToggle={(on) => setMenu(on ? 'color' : null)}
-          pressed={Boolean(state.color)}
-          button={
-            <span className="flex flex-col items-center leading-none">
-              <Icon name="textColor" width={16} height={16} />
-              <span
-                className="mt-0.5 h-[3px] w-4 rounded-full"
-                style={{ background: state.color || 'currentColor' }}
-              />
-            </span>
-          }
-        >
-          <div role="menu" aria-label="Text colour" className="grid w-44 grid-cols-4 gap-1.5 p-2">
-            {TEXT_COLORS.map((color) => (
-              <button
-                key={color.value}
-                type="button"
-                role="menuitemradio"
-                aria-checked={state.color === color.value}
-                title={color.label}
-                aria-label={color.label}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  editor.update(() => $setColor(color.value));
-                  setMenu(null);
-                }}
-                className={`size-8 rounded border ${
-                  state.color === color.value
-                    ? 'border-slate-900 ring-2 ring-teal-600'
-                    : 'border-slate-200'
-                }`}
-                style={{ background: color.value }}
-              />
-            ))}
+    <div
+      className={`border-b border-slate-200 bg-surface ${
+        fullScreen ? 'rounded-t-lg' : 'sticky top-0 z-10 rounded-t-md'
+      }`}
+    >
+      <div
+        role="toolbar"
+        aria-label="Text"
+        className="flex flex-wrap items-center gap-x-3 gap-y-0.5 p-1"
+      >
+        <Group>
+          <Popover
+            label="Text style"
+            open={menu === 'style'}
+            onToggle={(on) => setMenu(on ? 'style' : null)}
+            button={
+              <span className="flex items-center gap-1 px-0.5 text-xs font-semibold">
+                <span className="min-w-8 text-left">
+                  {inList ? 'List' : state.block === 'h5' ? 'H5' : (style?.short ?? 'Text')}
+                </span>
+                <Icon name="chevronDown" width={14} height={14} />
+              </span>
+            }
+          >
+            <div role="menu" aria-label="Text style" className="w-52 py-1">
+              {BLOCK_TYPES.map((type) => (
+                <MenuItem
+                  key={type.value}
+                  radio
+                  checked={state.block === type.value}
+                  onClick={() => {
+                    setBlock(type.value);
+                    closeMenu();
+                  }}
+                >
+                  <span className={type.preview}>{type.label}</span>
+                </MenuItem>
+              ))}
+              {/* An h5 already in the content is kept and shown; new text offers h2 to h4. */}
+              {state.block === 'h5' && (
+                <MenuItem radio checked onClick={closeMenu}>
+                  <span className="text-xs font-bold">Heading 5</span>
+                </MenuItem>
+              )}
+            </div>
+          </Popover>
+          {ai && (
             <button
               type="button"
-              role="menuitemradio"
-              aria-checked={state.color === ''}
-              title="No colour"
-              aria-label="No colour"
+              title="AI: improve, shorten, expand or fix the selected text"
+              aria-label="AI for the selected text"
+              aria-expanded={open === 'ai'}
+              aria-controls={open === 'ai' ? aiId : undefined}
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => {
-                editor.update(() => $setColor(null));
-                setMenu(null);
-              }}
-              className="flex size-8 items-center justify-center rounded border border-slate-200 text-slate-500"
+              onClick={openAi}
+              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold text-ai-text transition-[border-color,box-shadow] ${
+                open === 'ai'
+                  ? 'border-ai bg-ai-soft shadow-[0_0_0_3px_var(--ds-ai-glow)]'
+                  : 'border-ai-line bg-ai-soft hover:border-ai'
+              }`}
             >
-              <Icon name="ban" width={16} height={16} />
+              <AiIcon width={16} height={16} />
+              AI
             </button>
-          </div>
-        </Popover>
-        <Popover
-          label="Text size"
-          open={menu === 'size'}
-          onToggle={(on) => setMenu(on ? 'size' : null)}
-          pressed={Boolean(state.size)}
-          button={
-            <span className="flex items-baseline leading-none font-bold">
-              <span className="text-[11px]">A</span>
-              <span className="text-sm">A</span>
-            </span>
-          }
-        >
-          <div role="menu" aria-label="Text size" className="w-40 py-1">
-            {[{ label: 'Normal', value: '' }, ...TEXT_SIZES].map((size) => (
-              <MenuItem
-                key={size.label}
-                radio
-                checked={state.size === size.value}
-                onClick={() => {
-                  editor.update(() => $setSize(size.value || null));
-                  setMenu(null);
-                }}
-              >
-                <span style={size.value ? { fontSize: size.value } : undefined}>{size.label}</span>
-              </MenuItem>
-            ))}
-          </div>
-        </Popover>
-        <Popover
-          label="Alignment"
-          open={menu === 'align'}
-          onToggle={(on) => setMenu(on ? 'align' : null)}
-          pressed={state.align !== 'left'}
-          button={<AlignIcon align={state.align} />}
-        >
-          <div role="menu" aria-label="Alignment" className="w-48 py-1">
-            {ALIGNMENTS.map(({ value, label, keys }) => (
-              <MenuItem
-                key={value}
-                radio
-                checked={state.align === value}
-                keys={keys}
-                onClick={() => {
-                  editor.update(() => $setAlignment(value));
-                  setMenu(null);
-                }}
-              >
-                <span className="flex items-center gap-2">
-                  <AlignIcon align={value} />
-                  {label}
-                </span>
-              </MenuItem>
-            ))}
-          </div>
-        </Popover>
-        <Tool label="Link (⌘K)" pressed={state.link !== null || open === 'link'} onClick={openLink}>
-          <Icon name="link" width={18} height={18} />
-        </Tool>
-        <Divider />
-        <Tool
-          label="Bulleted list"
-          pressed={state.block === 'bullet'}
-          onClick={() => toggleList('bullet')}
-        >
-          <Icon name="listBullet" width={18} height={18} />
-        </Tool>
-        <Tool
-          label="Numbered list"
-          pressed={state.block === 'number'}
-          onClick={() => toggleList('number')}
-        >
-          <Icon name="listNumber" width={18} height={18} />
-        </Tool>
-        {(field.blocks?.length ?? 0) > 0 && (
+          )}
+        </Group>
+        <Group>
           <Tool
-            label={state.table ? 'Blocks cannot go in a table' : 'Add a block at the cursor'}
-            disabled={state.table !== null}
-            onClick={insertBlock}
+            label="Bulleted list"
+            pressed={state.block === 'bullet'}
+            onClick={() => toggleList('bullet')}
           >
-            <span
-              className={`flex items-center gap-0.5 text-xs font-semibold ${state.table ? '' : 'text-teal-800'}`}
-            >
-              <Icon name="plus" width={16} height={16} strokeWidth={2.25} />
-              Block
-            </span>
+            <Icon name="listBullet" width={18} height={18} />
           </Tool>
-        )}
-        <Popover
-          label="More text tools"
-          open={menu === 'more'}
-          onToggle={(on) => setMenu(on ? 'more' : null)}
-          pressed={MORE_FORMATS.some(({ format: name }) => state.formats[name])}
-          button={
-            <span className="flex items-center gap-1 text-xs font-semibold">
-              <Icon name="dots" width={16} height={16} />
-              More
-            </span>
-          }
-        >
-          <div role="menu" aria-label="More text tools" className="w-56 py-1">
-            {MORE_FORMATS.map(({ format: name, label, keys }) => (
-              <MenuItem
-                key={name}
-                checked={state.formats[name]}
-                keys={keys}
-                onClick={() => {
-                  format(name);
-                  setMenu(null);
-                }}
-              >
-                {label}
-              </MenuItem>
-            ))}
-            <hr className="my-1 border-slate-100" />
-            <MenuItem
+          <Tool
+            label="Numbered list"
+            pressed={state.block === 'number'}
+            onClick={() => toggleList('number')}
+          >
+            <Icon name="listNumber" width={18} height={18} />
+          </Tool>
+          <Tool
+            label="Quote"
+            pressed={state.block === 'quote'}
+            onClick={() => setBlock(state.block === 'quote' ? 'paragraph' : 'quote')}
+          >
+            <Icon name="quote" width={18} height={18} />
+          </Tool>
+          <Tool
+            label="Horizontal line"
+            onClick={() => editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined)}
+          >
+            <Icon name="horizontalRule" width={18} height={18} />
+          </Tool>
+          <Tool
+            label="Link (⌘K)"
+            pressed={state.link !== null || (open === 'link' && linkKind === undefined)}
+            onClick={() => openLink()}
+          >
+            <Icon name="link" width={18} height={18} />
+          </Tool>
+          {setFullScreen && (
+            <Tool
+              label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen'}
+              pressed={fullScreen}
               onClick={() => {
-                editor.dispatchCommand(INSERT_HORIZONTAL_RULE_COMMAND, undefined);
-                setMenu(null);
+                setFullScreen(!fullScreen);
+                editor.focus();
               }}
             >
-              Horizontal line
-            </MenuItem>
-            <MenuItem
+              <Icon name={fullScreen ? 'collapse' : 'expand'} width={18} height={18} />
+            </Tool>
+          )}
+        </Group>
+        <Group>
+          <Tool
+            label="Link to a section of this page"
+            pressed={open === 'link' && linkKind === 'section'}
+            onClick={() => openLink('section')}
+          >
+            <Icon name="anchor" width={18} height={18} />
+          </Tool>
+          <Tool
+            label={state.table ? 'Images cannot go in a table' : 'Image'}
+            disabled={state.table !== null}
+            pressed={open === 'image'}
+            onClick={() => {
+              remember();
+              setOpen('image');
+            }}
+          >
+            <Icon name="image" width={18} height={18} />
+          </Tool>
+          <Popover
+            label="Emoji"
+            open={menu === 'emoji'}
+            onToggle={(on) => setMenu(on ? 'emoji' : null)}
+            button={<Icon name="emoji" width={18} height={18} />}
+          >
+            <div role="menu" aria-label="Emoji" className="grid w-72 grid-cols-8 gap-0.5 p-2">
+              {EMOJI.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  role="menuitem"
+                  aria-label={emoji}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => insertEmoji(emoji)}
+                  className="flex size-8 items-center justify-center rounded-md text-lg hover:bg-slate-100"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </Popover>
+          {hasBlocks && (
+            <Tool
+              label={state.table ? 'Blocks cannot go in a table' : 'Add a block at the cursor'}
               disabled={state.table !== null}
-              onClick={() => {
-                remember();
-                setMenu(null);
-                setOpen('image');
-              }}
+              onClick={insertBlock}
             >
-              Image…
-            </MenuItem>
-            {!field.tableOnly && (
-              <MenuItem
-                disabled={state.table !== null}
+              <Icon
+                name="insertBlock"
+                width={18}
+                height={18}
+                className={state.table ? undefined : 'text-brand-text'}
+              />
+            </Tool>
+          )}
+          {ALIGNMENTS.map(({ value, label, keys }) => (
+            <Tool
+              key={value}
+              label={`${label} (${keys})`}
+              pressed={state.align === value && value !== 'left'}
+              onClick={() => editor.update(() => $setAlignment(value))}
+            >
+              <Icon name={ALIGN_ICONS[value]} width={18} height={18} />
+            </Tool>
+          ))}
+        </Group>
+        <Group>
+          {FORMAT_TOOLS.map(({ format: name, label, icon }) => (
+            <Tool
+              key={name}
+              label={label}
+              pressed={state.formats[name]}
+              onClick={() => format(name)}
+            >
+              <Icon name={icon} width={18} height={18} />
+            </Tool>
+          ))}
+          <Popover
+            label="Text colour"
+            open={menu === 'color'}
+            onToggle={(on) => setMenu(on ? 'color' : null)}
+            pressed={Boolean(state.color)}
+            button={
+              <span className="flex flex-col items-center leading-none">
+                <Icon name="textColor" width={16} height={16} />
+                <span
+                  className="mt-0.5 h-[3px] w-4 rounded-full"
+                  style={{ background: state.color || 'currentColor' }}
+                />
+              </span>
+            }
+          >
+            <div role="menu" aria-label="Text colour" className="grid w-44 grid-cols-4 gap-1.5 p-2">
+              {TEXT_COLORS.map((color) => (
+                <button
+                  key={color.value}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={state.color === color.value}
+                  title={color.label}
+                  aria-label={color.label}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    editor.update(() => $setColor(color.value));
+                    closeMenu();
+                  }}
+                  className={`size-8 rounded border ${
+                    state.color === color.value
+                      ? 'border-slate-900 ring-2 ring-teal-600'
+                      : 'border-slate-200'
+                  }`}
+                  style={{ background: color.value }}
+                />
+              ))}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={state.color === ''}
+                title="No colour"
+                aria-label="No colour"
+                onMouseDown={(event) => event.preventDefault()}
                 onClick={() => {
-                  remember();
-                  setMenu(null);
-                  setOpen('table');
+                  editor.update(() => $setColor(null));
+                  closeMenu();
                 }}
+                className="flex size-8 items-center justify-center rounded border border-slate-200 text-slate-500"
               >
-                Table…
-              </MenuItem>
-            )}
-            <hr className="my-1 border-slate-100" />
-            <MenuItem
-              onClick={() => {
-                editor.update(() => $clearFormatting());
-                setMenu(null);
-              }}
-            >
-              Clear formatting
-            </MenuItem>
-            <MenuItem keys="⌘⇧V" onClick={() => void pastePlain()}>
-              Paste as plain text
-            </MenuItem>
-          </div>
-        </Popover>
-        <span className="ml-auto flex items-center">
+                <Icon name="ban" width={16} height={16} />
+              </button>
+            </div>
+          </Popover>
+          <Popover
+            label="Text size"
+            open={menu === 'size'}
+            onToggle={(on) => setMenu(on ? 'size' : null)}
+            pressed={Boolean(state.size)}
+            button={
+              <span className="flex items-baseline leading-none font-bold">
+                <span className="text-[11px]">A</span>
+                <span className="text-sm">A</span>
+              </span>
+            }
+          >
+            <div role="menu" aria-label="Text size" className="w-40 py-1">
+              {[{ label: 'Normal', value: '' }, ...TEXT_SIZES].map((size) => (
+                <MenuItem
+                  key={size.label}
+                  radio
+                  checked={state.size === size.value}
+                  onClick={() => {
+                    editor.update(() => $setSize(size.value || null));
+                    closeMenu();
+                  }}
+                >
+                  <span style={size.value ? { fontSize: size.value } : undefined}>
+                    {size.label}
+                  </span>
+                </MenuItem>
+              ))}
+            </div>
+          </Popover>
+          <Tool label="Clear formatting" onClick={() => editor.update(() => $clearFormatting())}>
+            <Icon name="eraser" width={18} height={18} />
+          </Tool>
+        </Group>
+        <Group>
           <Tool
             label="Undo (⌘Z)"
             disabled={!history.undo}
@@ -584,20 +791,107 @@ export function Toolbar() {
           >
             <Icon name="redo" width={18} height={18} />
           </Tool>
-          {setFullScreen && (
+        </Group>
+        <Group>
+          <Tool label="Copy (⌘C)" disabled={state.collapsed} onClick={() => clipboard('copy')}>
+            <Icon name="copy" width={18} height={18} />
+          </Tool>
+          <Tool label="Cut (⌘X)" disabled={state.collapsed} onClick={() => clipboard('cut')}>
+            <Icon name="cut" width={18} height={18} />
+          </Tool>
+          <Tool label="Paste (⌘V)" onClick={() => void paste()}>
+            <Icon name="clipboard" width={18} height={18} />
+          </Tool>
+          <Tool label="Paste as plain text (⌘⇧V)" onClick={() => void pastePlain()}>
+            <Icon name="pastePlain" width={18} height={18} />
+          </Tool>
+          <Popover
+            label="Import and export"
+            open={menu === 'file'}
+            onToggle={(on) => setMenu(on ? 'file' : null)}
+            button={
+              <span className="flex items-center gap-0.5">
+                <Icon name="fileExport" width={18} height={18} />
+                <Icon name="chevronDown" width={12} height={12} />
+              </span>
+            }
+          >
+            <div role="menu" aria-label="Import and export" className="w-60 py-1">
+              {!field.tableOnly && (
+                <>
+                  <MenuItem
+                    onClick={() => {
+                      remember();
+                      closeMenu();
+                      fileInput.current?.click();
+                    }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon name="fileImport" width={16} height={16} />
+                      Import a file at the cursor…
+                    </span>
+                  </MenuItem>
+                  <p className="px-3 pb-1 pl-9 text-2xs text-slate-500">
+                    Markdown, web page (.html) or text. From Word: copy and paste.
+                  </p>
+                  <hr className="my-1 border-slate-100" />
+                </>
+              )}
+              <p className="px-3 py-1 text-2xs font-semibold tracking-wide text-slate-500 uppercase">
+                Export as
+              </p>
+              {EXPORTS.map((option) => (
+                <MenuItem key={option.kind} onClick={() => exportAs(option.kind)}>
+                  <span className="flex items-center gap-2">
+                    <Icon name="download" width={16} height={16} />
+                    {option.label}
+                  </span>
+                </MenuItem>
+              ))}
+            </div>
+          </Popover>
+          <input
+            ref={fileInput}
+            type="file"
+            accept={IMPORT_ACCEPT}
+            hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void importFile(file);
+            }}
+          />
+          {!field.tableOnly && (
             <Tool
-              label={fullScreen ? 'Leave full screen (Esc)' : 'Full screen'}
-              pressed={fullScreen}
+              label={state.table ? 'A table cannot go in a table' : 'Table'}
+              disabled={state.table !== null}
+              pressed={open === 'table'}
               onClick={() => {
-                setFullScreen(!fullScreen);
-                editor.focus();
+                remember();
+                setOpen('table');
               }}
             >
-              <Icon name={fullScreen ? 'collapse' : 'expand'} width={18} height={18} />
+              <Icon name="table" width={18} height={18} />
             </Tool>
           )}
-        </span>
+          <Tool
+            label={
+              painter
+                ? 'Format painter: select the words to paint (Esc to stop)'
+                : 'Format painter: copy this text’s look to other words'
+            }
+            pressed={painter !== null}
+            onClick={togglePainter}
+          >
+            <Icon name="formatPainter" width={18} height={18} />
+          </Tool>
+        </Group>
       </div>
+      {painter && (
+        <p className="border-t border-slate-100 px-2 py-1 text-xs text-slate-600">
+          Format painter on: select the words to give this look. Esc to stop.
+        </p>
+      )}
       {message && open === null && (
         <p className="border-t border-slate-100 px-2 py-1 text-xs text-red-700">{message}</p>
       )}
@@ -609,7 +903,7 @@ export function Toolbar() {
           {state.link?.newTab && <span className="text-slate-500">new tab</span>}
           <button
             type="button"
-            onClick={openLink}
+            onClick={() => openLink()}
             className="inline-flex items-center gap-1 font-semibold text-teal-800 hover:underline"
           >
             <Icon name="pencil" width={14} height={14} />
@@ -626,9 +920,26 @@ export function Toolbar() {
         </div>
       )}
 
+      {open === 'ai' && ai && (
+        <div className="border-t border-slate-100 px-2 pb-2">
+          <AssistPanel
+            id={aiId}
+            field={{ ...field, type: 'textarea', label: fieldLabel(field) }}
+            text={aiText}
+            assist={ai}
+            onUse={applyAi}
+            onClose={() => {
+              setOpen(null);
+              editor.focus();
+            }}
+          />
+        </div>
+      )}
       {open === 'link' && (
         <LinkForm
+          key={linkKind ?? 'link'}
           initial={state.link}
+          kind={linkKind}
           message={message}
           onApply={applyLink}
           onCancel={() => {
@@ -661,6 +972,13 @@ export function Toolbar() {
     </div>
   );
 }
+
+/** Tools that belong together: they wrap to the next row as one. */
+const Group = ({ children }: { children: ReactNode }) => (
+  <div role="group" className="flex items-center gap-0.5">
+    {children}
+  </div>
+);
 
 /** A block or image goes where the cursor is, or at the end if the text was never focused. */
 function insertAtCursor(node: LexicalNode) {
@@ -804,11 +1122,6 @@ const ALIGN_ICONS = {
   justify: 'alignJustify',
 } as const satisfies Record<Alignment, IconName>;
 
-/** Lines, lined up as the text would be. */
-function AlignIcon({ align }: { align: Alignment }) {
-  return <Icon name={ALIGN_ICONS[align]} width={18} height={18} />;
-}
-
 type LinkKind = 'internal' | 'section' | 'custom';
 const LINK_KINDS: { value: LinkKind; label: string }[] = [
   { value: 'internal', label: 'A page of the site' },
@@ -951,11 +1264,14 @@ const Divider = () => <span aria-hidden className="mx-1 h-5 w-px bg-slate-200" /
 /** Where a link goes: a page or author of the site, or an address; and whether in a new tab. */
 function LinkForm({
   initial,
+  kind,
   message,
   onApply,
   onCancel,
 }: {
   initial: LinkFields | null;
+  /** Start on this kind of link (the anchor tool starts on a section of this page). */
+  kind?: LinkKind;
   message: string | null;
   onApply: (fields: LinkFields) => void;
   onCancel: () => void;
@@ -963,9 +1279,10 @@ function LinkForm({
   const { references, doc: page } = usePanel();
   // A custom "#anchor" is a section of this page (studio-admin.md §22).
   const initialType: LinkKind =
-    initial?.linkType === 'custom' && initial.url?.startsWith('#')
+    kind ??
+    (initial?.linkType === 'custom' && initial.url?.startsWith('#')
       ? 'section'
-      : (initial?.linkType ?? 'internal');
+      : (initial?.linkType ?? 'internal'));
   const [type, setType] = useState<LinkKind>(initialType);
   const [doc, setDoc] = useState(initial?.doc ?? null);
   const [url, setUrl] = useState(initialType === 'custom' ? (initial?.url ?? '') : '');

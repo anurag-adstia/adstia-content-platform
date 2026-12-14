@@ -284,9 +284,14 @@ Goal: the text toolbar covers what editors reach for in Storyblok, without crowd
 
 ### 20.1 Toolbar
 
-- **In view:** Style (Paragraph, headings), **B** / _I_ / U, **Text colour**, Link, bullet and numbered lists, **+ Block**, **⋯ More**. Undo, redo and full screen are on the right.
+- **In view (2026-12-15: every tool is shown, no More menu).** Groups wrap to the next row together, and the bar stays at the top while the text scrolls:
+  1. Style menu (Text, H2–H4, Quote) and **AI** (Write, Rewrite, Shorten, Expand, Fix grammar, Change tone). AI works on the selected words, or on the cursor's whole block when nothing is selected; the answer replaces that text and can be undone.
+  2. Bulleted list, numbered list, quote, horizontal line, link (⌘K), full screen.
+  3. Link to a section of this page (anchor), image, emoji, **+ Block**, and the four alignments.
+  4. Bold, italic, strikethrough, underline, superscript, subscript, inline code, highlight, text colour, text size, clear formatting.
+  5. Undo, redo.
+  6. Copy, cut, paste (with formatting), paste as plain text (⌘⇧V), **Import and export** (import a Markdown, .html or .txt file after the cursor's block; export the text as Markdown, HTML or plain text), table, **format painter** (copies the look at the cursor to the next words selected; Esc stops it).
 - **Text colour:** the brand palette (Brand blue #077DFF, Navy #09306A, Dark blue #0660C4, Green #0D944B, Dark green #044120, Grey #4F4F4F, Red #C01818) and _No colour_. There is no free colour picker, so pages stay on-brand. It is stored as `color` in the text style, which the website already renders.
-- **More:** Strikethrough (⌘⇧X), Superscript, Subscript, Inline code, Highlight; Horizontal line, Image…; Clear formatting; Paste as plain text (⌘⇧V).
 - **Clear formatting** removes the text formats and colour from the selection; headings, lists and links stay.
 - **Full screen** opens the text in a large overlay for long copy. Esc or the button closes it.
 - **Word count** shows under the text.
@@ -324,7 +329,7 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 
 ## 23. Tables in rich text (T4 built 2026-12-09)
 
-- **Insert:** More → **Table…** asks for rows (1–30, default 3), columns (1–8, default 3) and a header row (on). The table goes after the cursor's words, the cursor lands in its first cell, and a paragraph follows it.
+- **Insert:** the **Table** tool asks for rows (1–30, default 3), columns (1–8, default 3) and a header row (on). The table goes after the cursor's words, the cursor lands in its first cell, and a paragraph follows it.
 - **Table bar:** while the cursor is in a table, a bar under the toolbar shows "row 2 of 4, column 1 of 3" and offers:
   - - Row above / below, + Column left / right;
   - Header row and Header column (toggles);

@@ -237,6 +237,88 @@ export function $insertPlainText(text: string) {
   selection.insertRawText(text.replace(/\r\n?/g, '\n'));
 }
 
+/** A text's look, as the format painter carries it: the formats (bold...) and the style. */
+export interface CopiedFormat {
+  format: number;
+  style: string;
+}
+
+/** The look of the text at the start of the selection (the format painter picks it up). */
+export function $copyFormat(): CopiedFormat | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return null;
+  if (selection.isCollapsed()) {
+    const node = selection.anchor.getNode();
+    if ($isTextNode(node)) return { format: node.getFormat(), style: node.getStyle() };
+    return { format: selection.format, style: selection.style };
+  }
+  const first = selection.getNodes().find($isTextNode);
+  return first ? { format: first.getFormat(), style: first.getStyle() } : null;
+}
+
+/**
+ * The selected text takes the look `copied` (the format painter puts it down): its own
+ * formats and style go, as in Word. Links and the block's type stay. False when nothing is
+ * selected.
+ */
+export function $pasteFormat(copied: CopiedFormat): boolean {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection) || selection.isCollapsed()) return false;
+  for (const node of selection.extract()) {
+    if ($isTextNode(node)) {
+      node.setFormat(copied.format);
+      node.setStyle(copied.style);
+    }
+  }
+  return true;
+}
+
+/**
+ * What AI works on: the selected text, or with nothing selected the whole block the cursor
+ * is in (its paragraph, heading or list item).
+ */
+export function $textForAi(): string {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return '';
+  if (!selection.isCollapsed()) return selection.getTextContent();
+  return $blockOfCursor()?.getTextContent() ?? '';
+}
+
+/** The block (paragraph, heading, list item, table cell's paragraph) the cursor is in. */
+function $blockOfCursor(): ElementNode | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return null;
+  const block = $findMatchingParent(
+    selection.anchor.getNode(),
+    (node) => $isElementNode(node) && !node.isInline() && !$isRootOrShadowRoot(node),
+  );
+  return block as ElementNode | null;
+}
+
+/**
+ * Puts AI's answer in place of what `$textForAi` gave: the selection, or the cursor's whole
+ * block. The words take the look of the text they replace (its first run).
+ */
+export function $replaceForAi(text: string) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  const words = text.replace(/\r\n?/g, '\n');
+  if (!selection.isCollapsed()) return selection.insertRawText(words);
+  const block = $blockOfCursor();
+  if (!block) return;
+  const first = block.getFirstDescendant();
+  const look = $isTextNode(first) ? { format: first.getFormat(), style: first.getStyle() } : null;
+  block.select(0, block.getChildrenSize());
+  const all = $getSelection();
+  if (!$isRangeSelection(all)) return;
+  all.insertRawText(words);
+  if (!look) return;
+  for (const node of block.getAllTextNodes()) {
+    node.setFormat(look.format);
+    node.setStyle(look.style);
+  }
+}
+
 /** How many words a text has (the field's footer). */
 export function wordCount(text: string): number {
   return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
