@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { chartLayout } from '@/types/select';
 import { chartColor } from './chartColor';
-import InlineText from './InlineText';
+import { LINKS_CLASS } from '@/lib/content/linkStyle';
 
 /** A grouped-bar row. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartBarGroupedRow = {
@@ -22,7 +22,7 @@ export type ChartBarGroupedData = {
   chartLayout?: chartLayout | null;
   seriesOneLabel?: string | null;
   seriesTwoLabel?: string | null;
-  footnote?: string | null;
+  footnote?: ReactNode;
   items?: ChartBarGroupedRow[];
 };
 
@@ -232,10 +232,8 @@ export default function ChartBarGroupedView({
         </div>
       </div>
 
-      {chart.footnote && (
-        <p className="disclaimerFootNote mt-4">
-          <InlineText value={chart.footnote} />
-        </p>
+      {chart.footnote !== undefined && (
+        <p className={`disclaimerFootNote mt-4 ${LINKS_CLASS}`}>{chart.footnote}</p>
       )}
     </section>
   );

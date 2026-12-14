@@ -40,7 +40,7 @@ const cellText = (cell: unknown) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** The table block's rows (`table_data.thead`, `tbody[].body`), one line each. */
+/** Old table blocks' rows (`table_data.thead`, `tbody[].body`), one line each. */
 function table(value: Data, out: string[]): void {
   const rows = [
     Array.isArray(value.thead) ? value.thead : [],
@@ -96,6 +96,14 @@ function lexical(root: Data, out: string[]): void {
         case 'inlineBlock':
           if (isRecord(node.fields)) walk(node.fields, out);
           break;
+        case 'tablerow': {
+          // A table row, one line: "cell | cell | cell".
+          const cells = (Array.isArray(node.children) ? node.children : [])
+            .map((cell) => (isRecord(cell) ? cellText(inline(cell.children)) : ''))
+            .filter(Boolean);
+          if (cells.length) out.push(cells.join(' | '));
+          break;
+        }
         default:
           visit(node.children);
       }

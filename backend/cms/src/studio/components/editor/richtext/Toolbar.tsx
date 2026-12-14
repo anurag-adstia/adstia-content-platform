@@ -39,11 +39,14 @@ import {
   $removeLink,
   $selectedLink,
   $selectionColor,
+  $selectionSize,
   $setAlignment,
   $setBlockType,
   $setColor,
+  $setSize,
   ALIGNMENTS,
   TEXT_COLORS,
+  TEXT_SIZES,
   type Alignment,
   type BlockType,
 } from '@/studio/lib/richtext/commands';
@@ -86,6 +89,8 @@ interface State {
   formats: Record<Format, boolean>;
   /** The selection's colour (upper case), '' for none, null when mixed. */
   color: string | null;
+  /** The selection's size ('0.875em'...), '' for normal, null when mixed. */
+  size: string | null;
   link: LinkFields | null;
   /** Where the cursor is in a table; null outside one. */
   table: TablePosition | null;
@@ -131,12 +136,13 @@ export function Toolbar() {
     align: 'left',
     formats: NO_FORMATS,
     color: '',
+    size: '',
     link: null,
     table: null,
   });
   const [history, setHistory] = useState({ undo: false, redo: false });
   const [open, setOpen] = useState<'link' | 'image' | 'table' | null>(null);
-  const [menu, setMenu] = useState<'color' | 'align' | 'more' | null>(null);
+  const [menu, setMenu] = useState<'color' | 'size' | 'align' | 'more' | null>(null);
   // A ref, not state: the picker's callback is made before a state update would land.
   const saved = useRef<BaseSelection | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -154,6 +160,7 @@ export function Toolbar() {
               FORMATS.map((format) => [format, selection.hasFormat(format)]),
             ) as Record<Format, boolean>,
             color: $selectionColor(),
+            size: $selectionSize(),
             link: $selectedLink()?.getFields() ?? null,
             table: $tablePosition(),
           });
@@ -402,6 +409,34 @@ export function Toolbar() {
             >
               ⌀
             </button>
+          </div>
+        </Popover>
+        <Popover
+          label="Text size"
+          open={menu === 'size'}
+          onToggle={(on) => setMenu(on ? 'size' : null)}
+          pressed={Boolean(state.size)}
+          button={
+            <span className="flex items-baseline leading-none font-bold">
+              <span className="text-[11px]">A</span>
+              <span className="text-sm">A</span>
+            </span>
+          }
+        >
+          <div role="menu" aria-label="Text size" className="w-40 py-1">
+            {[{ label: 'Normal', value: '' }, ...TEXT_SIZES].map((size) => (
+              <MenuItem
+                key={size.label}
+                radio
+                checked={state.size === size.value}
+                onClick={() => {
+                  editor.update(() => $setSize(size.value || null));
+                  setMenu(null);
+                }}
+              >
+                <span style={size.value ? { fontSize: size.value } : undefined}>{size.label}</span>
+              </MenuItem>
+            ))}
           </div>
         </Popover>
         <Popover

@@ -4,7 +4,7 @@ import {
   HorizontalChartBarView,
   InsuranceCalculatorView,
 } from '@/components/bloks/lazy';
-import { RichText } from '@/components/rich-text/RichText';
+import { inlineNote, RichText } from '@/components/rich-text/RichText';
 import { linkHref } from '@/lib/content/links';
 import { hasRichText } from '@/lib/content/richText';
 
@@ -29,7 +29,7 @@ export function ChartCircleBlock({ block, context }: BlockProps<'chartCircle'>) 
       chart={{
         title: block.title,
         specialSymbol: block.specialSymbol,
-        footnote: block.footnote,
+        footnote: inlineNote(block.footnote, context),
         items: block.items?.map((row, index) => ({
           key: key(row.id, index),
           label: row.label,
@@ -51,7 +51,7 @@ export function ChartBarGroupedBlock({ block, context }: BlockProps<'chartBarGro
         chartLayout: block.chartLayout,
         seriesOneLabel: block.seriesOneLabel,
         seriesTwoLabel: block.seriesTwoLabel,
-        footnote: block.footnote,
+        footnote: inlineNote(block.footnote, context),
         items: block.items?.map((row, index) => ({
           key: key(row.id, index),
           label: row.label,
@@ -73,7 +73,7 @@ export function ChartBarHorizontalBlock({ block, context }: BlockProps<'chartBar
         title: block.title,
         chartLayout: block.chartLayout,
         xAxisLabel: block.xAxisLabel,
-        footnote: block.footnote,
+        footnote: inlineNote(block.footnote, context),
         items: block.items?.map((row, index) => ({
           key: key(row.id, index),
           label: row.label,

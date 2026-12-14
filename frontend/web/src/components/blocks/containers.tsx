@@ -8,7 +8,7 @@ import IllustratedBlockView, {
 import { ProsConsView } from '@/components/bloks/ProsConsBlok';
 import QuickFactsView from '@/components/bloks/QuickFactsView';
 import SimpleTableView from '@/components/bloks/SimpleTableView';
-import { RichText } from '@/components/rich-text/RichText';
+import { inlineNote, RichText, richTextTable } from '@/components/rich-text/RichText';
 import { linkHref } from '@/lib/content/links';
 import { asMedia } from '@/lib/content/media';
 import { hasRichText } from '@/lib/content/richText';
@@ -103,31 +103,29 @@ export function IllustratedCardBlock({ block, context }: BlockProps<'illustrated
   );
 }
 
-/** simpleTable. Uses the Storyblok table field; the newer columns/rows fields are not shown, as before. */
+/** Old cells (`table_data`), for content saved before the table became rich text. */
+type OldTableData = {
+  thead?: { value?: string | null }[] | null;
+  tbody?: { body?: { value?: string | null }[] | null }[] | null;
+};
+
+/** simpleTable: its rich-text table; the hidden comparison columns/rows are not shown, as before. */
 export function SimpleTableBlock({ block, context }: BlockProps<'simpleTable'>) {
-  const table = block.table_data;
+  const old = (block as { table_data?: OldTableData | null }).table_data;
+  const table =
+    richTextTable(block.table, context) ??
+    (old
+      ? {
+          head: (old.thead ?? []).map((cell) => cell.value ?? null),
+          rows: (old.tbody ?? []).map((row) => (row.body ?? []).map((cell) => cell.value ?? null)),
+        }
+      : null);
   return (
     <SimpleTableView
       title={block.title}
       description={richText(block.description, context)}
-      table={
-        table
-          ? {
-              head: (table.thead ?? []).map((th, index) => ({
-                key: key(th.id, index),
-                value: th.value,
-              })),
-              rows: (table.tbody ?? []).map((tr, index) => ({
-                key: key(tr.id, index),
-                cells: (tr.body ?? []).map((td, cell) => ({
-                  key: key(td.id, cell),
-                  value: td.value,
-                })),
-              })),
-            }
-          : null
-      }
-      footnote={block.footnote}
+      table={table}
+      footnote={inlineNote(block.footnote, context)}
     />
   );
 }

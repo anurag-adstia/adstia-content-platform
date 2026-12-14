@@ -3,7 +3,6 @@ import type { Block, Field } from 'payload';
 
 import { chartLayoutOptions } from '../fields/options';
 import { richText } from '../fields/richText';
-import { INLINE_LINK_HINT } from '../fields/shared';
 
 /**
  * Chart colors are either a design token (primary_400, secondary_50, neutrals_200, ...) or,
@@ -64,7 +63,7 @@ export const ChartBarHorizontal: Block = {
         },
       ],
     },
-    { name: 'footnote', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
+    richText({ name: 'footnote' }),
   ],
 };
 
@@ -117,7 +116,7 @@ export const ChartBarGrouped: Block = {
         },
       ],
     },
-    { name: 'footnote', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
+    richText({ name: 'footnote' }),
   ],
 };
 
@@ -154,6 +153,6 @@ export const ChartCircle: Block = {
         },
       ],
     },
-    { name: 'footnote', type: 'textarea', admin: { description: INLINE_LINK_HINT } },
+    richText({ name: 'footnote' }),
   ],
 };

@@ -10,6 +10,7 @@ import {
   type AiSectionContent,
   type AiSectionKind,
 } from './types';
+import { plainRichText, tableRichText } from '@/blocks/tableContent';
 
 /**
  * Content → page fields (studio-ai.md §3, §4). Rich text is built in the exact shape Payload's
@@ -159,14 +160,7 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
   }
   if (kind === 'table' && section.table) {
     block.title = section.table.title;
-    block.table_data = {
-      ...(block.table_data as Data | undefined),
-      thead: section.table.header.map((value) => ({ id: newId(), value })),
-      tbody: section.table.rows.map((row) => ({
-        id: newId(),
-        body: row.map((value) => ({ id: newId(), value })),
-      })),
-    };
+    block.table = tableRichText(section.table.header, section.table.rows);
   }
   if (kind === 'quickFacts' && section.quickFacts) {
     block.title = section.quickFacts.title;
@@ -201,7 +195,7 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
       label: bar.label,
       value: barNumber(bar.value),
     }));
-    if (section.barChart.footnote) block.footnote = section.barChart.footnote;
+    if (section.barChart.footnote) block.footnote = plainRichText(section.barChart.footnote);
   }
   if (kind === 'cta' && section.cta) {
     block.customHeading = section.cta.heading;

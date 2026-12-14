@@ -185,6 +185,30 @@ export function $setColor(color: string | null) {
 }
 
 /**
+ * Text sizes editors may use: relative to the text around, so they suit any block. Presets
+ * only (the website draws these values and no others); Normal is no size at all.
+ */
+export const TEXT_SIZES = [
+  { label: 'Small', value: '0.875em' },
+  { label: 'Large', value: '1.25em' },
+] as const;
+
+/** The size of all the selected text, '' when it has none, null when mixed. */
+export function $selectionSize(): string | null {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return '';
+  const size = $getSelectionStyleValueForProperty(selection, 'font-size', '');
+  return size === '' ? '' : size.trim() || null;
+}
+
+/** Sizes the selected text, or (null) takes its size off. */
+export function $setSize(size: string | null) {
+  const selection = $getSelection();
+  if (!$isRangeSelection(selection)) return;
+  $patchStyleText(selection, { 'font-size': size });
+}
+
+/**
  * Clear formatting: the selected text loses bold, italic, colour and the rest (links and the
  * paragraph's type stay). With nothing selected, what is typed next starts plain.
  */
