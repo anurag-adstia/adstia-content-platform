@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import InlineText from './InlineText';
+
 export type SimpleTableData = {
   head: { key: string; value?: string | null }[];
   rows: { key: string; cells: { key: string; value?: string | null }[] }[];
@@ -35,7 +37,7 @@ export default function SimpleTableView({
                       key={th.key}
                       className="border-primary-200 bg-primary-50 paragraphSM-bold text-primary-400 border-r border-b px-[16px] py-[12px] last:border-r-0"
                     >
-                      {th.value}
+                      <InlineText value={th.value} />
                     </th>
                   ))}
                 </tr>
@@ -51,7 +53,7 @@ export default function SimpleTableView({
                         key={td.key}
                         className="p text-neutrals-600 paragraphSM border-r border-b border-neutral-200 px-[16px] py-[6px]"
                       >
-                        {td.value}
+                        <InlineText value={td.value} />
                       </td>
                     ))}
                   </tr>
@@ -59,7 +61,11 @@ export default function SimpleTableView({
               </tbody>
             </table>
           </div>
-          {footnote && <p className="disclaimerFootNote mt-2">{footnote}</p>}
+          {footnote && (
+            <p className="disclaimerFootNote mt-2">
+              <InlineText value={footnote} />
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { chartLayout } from '@/types/select';
 import { chartColor } from './chartColor';
+import InlineText from './InlineText';
 
 /** A bar row. Values are text, as stored in Storyblok (shown verbatim). */
 export type ChartBarRow = {
@@ -202,7 +203,11 @@ export default function HorizontalChartBarView({
         </div>
       </div>
 
-      {chart.footnote && <p className="disclaimerFootNote mt-4">{chart.footnote}</p>}
+      {chart.footnote && (
+        <p className="disclaimerFootNote mt-4">
+          <InlineText value={chart.footnote} />
+        </p>
+      )}
     </section>
   );
 }
