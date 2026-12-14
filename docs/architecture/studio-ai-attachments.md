@@ -18,7 +18,7 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
 - The text is kept in Redis under `ai:file:<random 128-bit id>`, as JSON with the user, site, name and chunks, **encrypted** with AES-256-GCM (the Redis key is bound in as associated data, so a value cannot be moved to another key). The encryption key is derived from the CMS's `PAYLOAD_SECRET` with HKDF, so there is nothing new to set; changing the secret makes kept files unreadable, which only means attaching them again. It expires **2 hours after its last use**: each request that uses it starts the time again.
 - Only the user who attached it can use it, and only on its site.
 - It is deleted at once on ✕, on **New chat**, when the editor closes, and when the browser tab closes (`DELETE /api/studio/ai-files/:id`, sent with `keepalive`). Otherwise it expires.
-- The Redis is the API's (`redis` in `docker-compose.yml`, port 6380): one Redis for the platform. Attachments use their own Redis database, number 1, apart from the API's queues in database 0. That Redis saves to disk (scheduled publish jobs need it), which is why the text is encrypted: a snapshot holds only ciphertext, and keys still expire after 2 hours.
+- The Redis is the platform's (`redis` in `docker-compose.yml`, port 6380; Upstash in production). Attachments share it with the CMS's read cache, apart by key prefix, in the database `REDIS_URL` names (`redis://…/1`), else database 0: hosted Redis such as Upstash has database 0 only. That Redis saves to disk (scheduled publish jobs need it), which is why the text is encrypted: a snapshot holds only ciphertext, and keys still expire after 2 hours.
 - Setting: `REDIS_URL` in the CMS `.env`, the same URL as the API's. Unset: the 📎 button is hidden and the endpoints answer 404.
 
 ## 3. How the AI uses it
@@ -38,7 +38,7 @@ An editor attaches a PDF, .txt or .md file in the AI tab, and the AI uses it wit
    - The sample AI asks about vague instructions such as "Improve this page", so the flow works without a key.
    - Each round is one more request, and only when the AI has a question.
 3. **Built:** word for word from the file (§5). Code: `studio/lib/ai/exact.ts`, `exactFromFile` in `studio/ai-actions.ts`, `mockExact`. Tests: `exact.test.ts`.
-4. **Built:** one Redis (the API's, database 1) with the text encrypted, in place of the separate memory-only `redis-ai`; and **New chat**. Tests: `attachments.test.ts`.
+4. **Built:** one Redis (the platform's; database 1 until it moved to the URL's database, default 0, for Upstash) with the text encrypted, in place of the separate memory-only `redis-ai`; and **New chat**. Tests: `attachments.test.ts`.
 
 ## 5. Word for word (step 3)
 

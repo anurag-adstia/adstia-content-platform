@@ -1,6 +1,6 @@
 /**
- * The Redis that keeps AI tab attachments (studio-ai-attachments.md): the API's Redis
- * (REDIS_URL), database 1 (src/lib/redis.ts). Unset REDIS_URL: attaching is off.
+ * The Redis that keeps AI tab attachments (studio-ai-attachments.md): the CMS's Redis
+ * (REDIS_URL, src/lib/redis.ts), under `ai:file:`. Unset REDIS_URL: attaching is off.
  */
 import { env } from '../../../env';
 import { redis } from '../../../lib/redis';

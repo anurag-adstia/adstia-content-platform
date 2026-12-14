@@ -75,8 +75,9 @@ export const env = parseEnv(
       // The most characters of site knowledge (guides, examples, documents) sent with one AI
       // request (studio-ai-knowledge.md §4).
       AI_CONTEXT_CHARS: z.coerce.number().int().min(1000).max(500_000).default(60_000),
-      // Redis. Files attached in the AI tab are kept there, encrypted, in database 1,
-      // for hours only (studio-ai-attachments.md). Unset: no attaching. Never PostgreSQL.
+      // Redis. Files attached in the AI tab are kept there, encrypted, for hours only
+      // (studio-ai-attachments.md), beside the shared read cache. The database is the URL's
+      // (`/1`), else 0. Unset: no attaching. Never PostgreSQL.
       REDIS_URL: z
         .url()
         .optional()

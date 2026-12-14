@@ -48,8 +48,25 @@ export async function EditorInContent({
   // The Authors folder holds authors (§7); every other folder, pages.
   const collection: EditedCollection = folderPath === AUTHORS_FOLDER_PATH ? 'authors' : 'pages';
   const ref = { collection, id: pageId };
-  // The draft as stored (depth 0): what the editor changes and saves back.
-  const [doc, fullSchema] = await Promise.all([draftOf(cms, collection, pageId), getSchema(cms)]);
+  // One round of reads (each is a round trip to the database, which may be far): only the
+  // references below need the draft first. All of these only read.
+  const [doc, fullSchema, pageTypes, preview, live, folders] = await Promise.all([
+    // The draft as stored (depth 0): what the editor changes and saves back.
+    draftOf(cms, collection, pageId),
+    getSchema(cms),
+    // A page's type: its name in the editor, and the sections it may add (dynamic-pages.md §7).
+    collection === 'pages' ? sitePageTypes(cms, site.id) : undefined,
+    openPreview(cms, ref),
+    // The live row: the draft may be ahead of it (studio-admin.md §13).
+    cms.livePage(ref),
+    // The breadcrumb's folder names (the page may move while it is open).
+    cms.findDocuments('folders', {
+      where: { site: { equals: site.id } },
+      select: ['name', 'path'],
+      sort: 'path',
+      limit: 1000,
+    }),
+  ]);
   if (!doc) notFound();
   if (collection === 'authors') {
     if (doc.site !== site.id) notFound();
@@ -60,29 +77,13 @@ export async function EditorInContent({
     if (folderOfPath(path) !== folderPath) redirect(editorHref(site.slug, pageId, path));
   }
   const values = doc as unknown as Record<string, unknown>;
-  // A page's type: its name in the editor, and the sections it may add (dynamic-pages.md §7).
-  const pageType =
-    collection === 'pages'
-      ? typeById(await sitePageTypes(cms, site.id), values.pageType)
-      : undefined;
+  const pageType = pageTypes ? typeById(pageTypes, values.pageType) : undefined;
   const rootSchema = schemaFor(fullSchema, collection);
   const schema = {
     ...rootSchema,
     pages: withAllowedSections(rootSchema.pages, pageType, values.body),
   };
-  const [preview, references, live, folders] = await Promise.all([
-    openPreview(cms, ref),
-    lookupReferences(cms, schema, collectReferences(schema, values)),
-    // The live row: the draft above may be ahead of it (studio-admin.md §13).
-    cms.livePage(ref),
-    // The breadcrumb's folder names (the page may move while it is open).
-    cms.findDocuments('folders', {
-      where: { site: { equals: site.id } },
-      select: ['name', 'path'],
-      sort: 'path',
-      limit: 1000,
-    }),
-  ]);
+  const references = await lookupReferences(cms, schema, collectReferences(schema, values));
   return (
     <SiteFrame site={site} user={user} compact>
       <DocumentTitle
