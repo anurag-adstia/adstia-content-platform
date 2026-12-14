@@ -43,8 +43,10 @@ backend will plug into, with a mock behind it so every flow can be clicked throu
 ## 4. New page with AI (step 3, built first)
 
 **Where.** Content → Create new → Page. With the switch on, the dialog has
-"✨ Start with AI instead"; the AI dialog has "Start blank instead" back. Typed name, content
-type and folder carry over.
+"✨ Start with AI instead"; the AI dialog has "Start blank instead" back. Typed name, slug,
+content type and folder carry over. The brief has its own optional Slug: left empty, the
+address is made from the page name the AI suggests. A typed slug is checked, and its address
+looked up, before the AI writes, so a taken address is said at once.
 
 **Content types.** Insurance guide and Carrier review (the article layout, nearly all new
 pages). Other types keep the normal dialog; the AI option says why it is unavailable.

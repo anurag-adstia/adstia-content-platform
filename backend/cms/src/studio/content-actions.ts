@@ -8,9 +8,9 @@ import type {
   PageRow,
 } from '@adstia/sdk';
 
-import { normalizeSegment, validateSlug } from '@/lib/paths';
 import { actionEditor } from '@/studio/lib/cms';
 import { resolveContentType } from '@/studio/lib/pageTypes';
+import { typedSlug } from '@/studio/lib/new-page-slug';
 import {
   createFromTemplate,
   duplicateFolder,
@@ -83,11 +83,15 @@ export async function createPage(input: {
 }): Promise<CreateResult> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
-  const slug = normalizeSegment(input.slug);
-  const badSlug = validateSlug(slug);
-  if (badSlug !== true) {
-    return { ok: false, message: badSlug, fieldErrors: [{ path: 'slug', message: badSlug }] };
+  const typed = typedSlug(input.slug);
+  if (!typed.ok) {
+    return {
+      ok: false,
+      message: typed.message,
+      fieldErrors: [{ path: 'slug', message: typed.message }],
+    };
   }
+  const { slug } = typed;
   if (!positiveId(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };

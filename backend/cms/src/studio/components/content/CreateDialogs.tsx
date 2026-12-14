@@ -19,6 +19,15 @@ import { AI_SOFT, AI_TAG, cx, button, FIELD } from '@/studio/components/ui';
 import { unreachable, fieldMessages } from '@/studio/lib/action-result';
 
 type Failure = Extract<CreateResult, { ok: false }>;
+
+/** What is typed in one New page dialog, carried to the other (blank ⇄ AI). */
+export interface NewPageDraft {
+  name: string;
+  /** Empty: made from the name. */
+  slug: string;
+  template: string;
+  folder: number | null;
+}
 /**
  * Create new → Page: name, slug (optional: made from the name when empty), content type, start
  * from (blank or a page template, §17), folder; then the editor opens (studio-admin.md §5).
@@ -32,6 +41,7 @@ export function CreatePageDialog({
   folders,
   folder: initialFolder,
   initialName = '',
+  initialSlug = '',
   onClose,
   onStartAi,
 }: {
@@ -47,14 +57,15 @@ export function CreatePageDialog({
   folder: number | null;
   /** Typed in the AI dialog before "Start blank instead". */
   initialName?: string;
+  initialSlug?: string;
   onClose: () => void;
   /** Shown when STUDIO_AI is on: switches to New page with AI, with what is typed here. */
-  onStartAi?: (draft: { name: string; template: string; folder: number | null }) => void;
+  onStartAi?: (draft: NewPageDraft) => void;
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   // Empty: the address is made from the name (the path hook does it, as in the editor).
-  const [slug, setSlug] = useState('');
+  const [slug, setSlug] = useState(initialSlug);
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
   // The template page to copy; null for a blank page. On a change of content type, the new
@@ -104,7 +115,7 @@ export function CreatePageDialog({
       {onStartAi && from === null && (
         <button
           type="button"
-          onClick={() => onStartAi({ name, template, folder })}
+          onClick={() => onStartAi({ name, slug, template, folder })}
           className={cx(AI_SOFT, 'w-full gap-3 px-3 py-2.5 text-left text-sm')}
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface shadow-xs">
