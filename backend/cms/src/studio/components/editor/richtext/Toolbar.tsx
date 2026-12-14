@@ -543,16 +543,18 @@ export function Toolbar() {
             >
               Image…
             </MenuItem>
-            <MenuItem
-              disabled={state.table !== null}
-              onClick={() => {
-                remember();
-                setMenu(null);
-                setOpen('table');
-              }}
-            >
-              Table…
-            </MenuItem>
+            {!field.tableOnly && (
+              <MenuItem
+                disabled={state.table !== null}
+                onClick={() => {
+                  remember();
+                  setMenu(null);
+                  setOpen('table');
+                }}
+              >
+                Table…
+              </MenuItem>
+            )}
             <hr className="my-1 border-slate-100" />
             <MenuItem
               onClick={() => {
@@ -633,7 +635,9 @@ export function Toolbar() {
           }}
         />
       )}
-      {state.table && open === null && <TableBar table={state.table} onAction={tableAction} />}
+      {state.table && open === null && (
+        <TableBar table={state.table} onAction={tableAction} only={Boolean(field.tableOnly)} />
+      )}
       {open === 'table' && (
         <TableForm
           onInsert={insertTable}
@@ -888,9 +892,12 @@ function TableForm({
 function TableBar({
   table,
   onAction,
+  only,
 }: {
   table: TablePosition;
   onAction: (action: TableAction) => void;
+  /** The field is this one table (the Table block): it cannot be deleted, nor its last row. */
+  only: boolean;
 }) {
   const button = (
     action: TableAction,
@@ -930,9 +937,9 @@ function TableBar({
       {button('headerRow', 'Header row', { pressed: table.headerRow })}
       {button('headerColumn', 'Header column', { pressed: table.headerColumn })}
       <Divider />
-      {button('deleteRow', 'Delete row', { danger: true })}
-      {button('deleteColumn', 'Delete column', { danger: true })}
-      {button('deleteTable', 'Delete table', { danger: true })}
+      {!(only && table.rows === 1) && button('deleteRow', 'Delete row', { danger: true })}
+      {!(only && table.columns === 1) && button('deleteColumn', 'Delete column', { danger: true })}
+      {!only && button('deleteTable', 'Delete table', { danger: true })}
     </div>
   );
 }

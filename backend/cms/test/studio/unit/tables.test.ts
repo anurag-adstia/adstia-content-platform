@@ -1,8 +1,18 @@
-import { $getRoot, $createRangeSelection, $setSelection, type TextNode } from 'lexical';
+import {
+  $createParagraphNode,
+  $createTextNode,
+  $getRoot,
+  $createRangeSelection,
+  $setSelection,
+  RootNode,
+  type TextNode,
+} from 'lexical';
 import { describe, expect, it } from 'vitest';
 
+import { emptyTable, plainRichText, tableDataRichText } from '@/blocks/tableContent';
 import {
   $insertTable,
+  $keepOneTable,
   $tableAction,
   $tablePosition,
   MAX_TABLE_COLUMNS,
@@ -128,5 +138,74 @@ describe('tables (studio-admin.md §23)', () => {
     const editor = editorWithText();
     run(editor, () => $insertTable(2, 2, true));
     expect(roundTripDifference(editor.getEditorState().toJSON() as never)).toBeNull();
+  });
+});
+
+describe('table-only fields (the Table block)', () => {
+  /** An editor holding `value`, kept to one table as the studio's OneTable plugin does. */
+  function tableOnlyEditor(value: unknown) {
+    const editor = headlessEditor();
+    editor.registerNodeTransform(RootNode, (node) => {
+      $keepOneTable(node);
+    });
+    editor.setEditorState(editor.parseEditorState(JSON.stringify(value)));
+    return editor;
+  }
+  const types = (editor: ReturnType<typeof headlessEditor>) =>
+    json(editor).root.children.map((node) => node.type);
+
+  const migrated = tableDataRichText({
+    thead: [{ value: 'Coverage' }, { value: 'Minimum' }],
+    tbody: [{ body: [{ value: 'See [rules](/texas/rules)\nand more' }, { value: '30/60/25' }] }],
+  })!;
+
+  it('loads migrated and new tables exactly as stored', () => {
+    for (const value of [migrated, emptyTable()]) {
+      expect(roundTripDifference(value as never)).toBeNull();
+      const editor = tableOnlyEditor(value);
+      run(editor, () => $getRoot().markDirty());
+      expect(json(editor)).toEqual(
+        headlessEditor().parseEditorState(JSON.stringify(value)).toJSON(),
+      );
+    }
+  });
+
+  it('stores footnotes exactly as Lexical does', () => {
+    expect(
+      roundTripDifference(plainRichText('Source: [CMS](https://cms.gov)\n\nNote')! as never),
+    ).toBeNull();
+  });
+
+  it('removes text put beside the table', () => {
+    const editor = tableOnlyEditor(migrated);
+    run(editor, () => $getRoot().append($createParagraphNode().append($createTextNode('stray'))));
+    expect(types(editor)).toEqual(['table']);
+  });
+
+  it('keeps the first of two tables', () => {
+    const editor = tableOnlyEditor(migrated);
+    run(editor, () => {
+      const select = $getRoot().getFirstDescendant() as TextNode;
+      select.select(0, 0);
+      $getRoot().append($createParagraphNode());
+      $insertTable(2, 2, true);
+    });
+    expect(types(editor)).toEqual(['table']);
+    expect(shape(tableOf(editor))).toEqual([
+      [1, 1],
+      [0, 0],
+    ]);
+    expect(JSON.stringify(tableOf(editor))).toContain('Coverage');
+  });
+
+  it('brings back a deleted table as a new 3×3 one with a header row', () => {
+    const editor = tableOnlyEditor(migrated);
+    run(editor, () => $getRoot().clear());
+    expect(types(editor)).toEqual(['table']);
+    expect(shape(tableOf(editor))).toEqual([
+      [1, 1, 1],
+      [0, 0, 0],
+      [0, 0, 0],
+    ]);
   });
 });

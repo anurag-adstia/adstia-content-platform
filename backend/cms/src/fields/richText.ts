@@ -6,12 +6,14 @@ import {
   lexicalEditor,
 } from '@payloadcms/richtext-lexical';
 import type { BlockSlug, RichTextField } from 'payload';
+import { richText as richTextValidation } from 'payload/shared';
 
 import {
   FULL_RICH_TEXT_BLOCK_SLUGS,
   LEAF_RICH_TEXT_BLOCK_SLUGS,
   MID_RICH_TEXT_BLOCK_SLUGS,
 } from '@adstia/blocks';
+import { tableOnlyProblem } from '../blocks/tableContent';
 import { LINKABLE_COLLECTIONS } from './link';
 
 const editor = (blocks?: readonly BlockSlug[]) =>
@@ -59,13 +61,30 @@ const blockSlugs = {
 type RichTextArgs = Omit<RichTextField, 'type' | 'editor'> & {
   /** Which blocks can be embedded. Omit for plain rich text. */
   blocks?: keyof typeof blockEditors;
+  /**
+   * Exactly one table and nothing else (the Table block's grid): the studio keeps it that way
+   * and saving refuses anything else.
+   */
+  tableOnly?: boolean;
 };
 
-export const richText = ({ blocks, ...field }: RichTextArgs): RichTextField => ({
+export const richText = ({ blocks, tableOnly, ...field }: RichTextArgs): RichTextField => ({
   ...field,
   type: 'richText',
   editor: blocks ? blockEditors[blocks] : defaultEditor,
+  ...(tableOnly
+    ? {
+        validate: (value, options) => tableOnlyProblem(value) ?? richTextValidation(value, options),
+      }
+    : {}),
   // The studio reads which blocks the text can embed from here (Lexical keeps it in its
   // feature config, which is not meant to be read from outside).
-  custom: { ...field.custom, studio: { blocks: blocks ? [...blockSlugs[blocks]] : [] } },
+  custom: {
+    ...field.custom,
+    studio: {
+      ...field.custom?.studio,
+      blocks: blocks ? [...blockSlugs[blocks]] : [],
+      ...(tableOnly ? { tableOnly: true } : {}),
+    },
+  },
 });

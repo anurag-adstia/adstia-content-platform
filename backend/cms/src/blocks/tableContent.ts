@@ -188,6 +188,22 @@ export const emptyTable = (): Json =>
     ],
   );
 
+/**
+ * Why a table-only field's value is refused, or null when it is fine: one table at most, and
+ * nothing beside it but empty paragraphs (no text, lists or images outside it). Empty values
+ * are fine.
+ */
+export function tableOnlyProblem(value: unknown): string | null {
+  const root = isRecord(value) && isRecord(value.root) ? value.root : null;
+  const nodes = (Array.isArray(root?.children) ? root.children : []).filter(isRecord);
+  const tables = nodes.filter((node) => node.type === 'table');
+  if (tables.length > 1) return 'The table field holds one table.';
+  const other = nodes.some(
+    (node) => node.type !== 'table' && !(node.type === 'paragraph' && plainOf(node).trim() === ''),
+  );
+  return other ? 'Only the table goes here: put other text in the description or footnote.' : null;
+}
+
 // ── Back to plain text (the migration's down) ────────────────────────────────────────────────
 
 /** A node's text: links as `[text](url)`, line breaks and paragraphs as new lines. */

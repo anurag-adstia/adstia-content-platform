@@ -314,6 +314,7 @@ export const SimpleTable: Block = {
     richText({
       name: 'table',
       label: 'Table',
+      tableOnly: true,
       // A new block starts with a header row and two rows of three cells.
       defaultValue: emptyTable(),
       admin: {

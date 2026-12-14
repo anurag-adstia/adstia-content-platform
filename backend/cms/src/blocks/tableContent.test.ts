@@ -8,6 +8,7 @@ import {
   richTextPlain,
   richTextTableData,
   tableDataRichText,
+  tableOnlyProblem,
   upgradeTablesIn,
 } from './tableContent';
 
@@ -158,5 +159,26 @@ describe('upgradeTablesIn / downgradeTablesIn', () => {
       tbody: [{ body: [{ value: '1' }] }],
     });
     expect(chart!.fields.footnote).toBe('');
+  });
+});
+
+describe('tableOnlyProblem', () => {
+  const grid = tableDataRichText({ thead: [{ value: 'A' }], tbody: [] })!;
+  const withChildren = (...extra: unknown[]) => ({
+    root: { ...(grid.root as object), children: [...rootChildren(grid), ...extra] },
+  });
+
+  it('accepts one table, empty paragraphs beside it, and no value', () => {
+    expect(tableOnlyProblem(grid)).toBeNull();
+    expect(tableOnlyProblem(withChildren({ type: 'paragraph', children: [] }))).toBeNull();
+    expect(tableOnlyProblem(null)).toBeNull();
+  });
+
+  it('refuses text, images or a second table beside it', () => {
+    expect(tableOnlyProblem(withChildren(...rootChildren(plainRichText('stray'))))).toMatch(
+      /Only the table/,
+    );
+    expect(tableOnlyProblem(withChildren({ type: 'upload', value: 1 }))).toMatch(/Only the table/);
+    expect(tableOnlyProblem(withChildren(rootChildren(grid)[0]))).toMatch(/one table/);
   });
 });
