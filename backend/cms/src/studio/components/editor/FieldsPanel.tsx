@@ -145,7 +145,11 @@ function FieldView({ field, data, base }: { field: StudioField; data: Data; base
       );
     case 'collapsible':
       return (
-        <Section title={fieldLabel(field)} initiallyOpen={!field.initCollapsed}>
+        <Section
+          title={fieldLabel(field)}
+          description={field.description}
+          initiallyOpen={!field.initCollapsed}
+        >
           <FieldList fields={field.fields ?? []} data={data} base={base} />
         </Section>
       );

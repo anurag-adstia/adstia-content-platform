@@ -244,6 +244,7 @@ export const Pages: CollectionConfig = {
         pathField,
       ],
     },
+    bodySettingsField,
     { ...storyTagsField, admin: { ...storyTagsField.admin, condition: isArticle } },
     sourceField,
     {
@@ -253,7 +254,6 @@ export const Pages: CollectionConfig = {
           label: 'Content',
           fields: [
             bodyField,
-            bodySettingsField,
             {
               ...heroSectionField,
               admin: { condition: isOldPart('about', 'blog', 'archive', ...ARTICLE) },
