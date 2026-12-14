@@ -27,7 +27,17 @@ import {
   type LexicalNode,
   type TextFormatType,
 } from 'lexical';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import { pageAnchors } from '@/studio/editor-actions';
 import { anchorsIn, cleanAnchor, isAnchor, type PageAnchor } from '@/studio/lib/anchors';
@@ -544,25 +554,7 @@ export function Toolbar() {
               )}
             </div>
           </Popover>
-          {ai && (
-            <button
-              type="button"
-              title="AI: improve, shorten, expand or fix the selected text"
-              aria-label="AI for the selected text"
-              aria-expanded={open === 'ai'}
-              aria-controls={open === 'ai' ? aiId : undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={openAi}
-              className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold text-ai-text transition-[border-color,box-shadow] ${
-                open === 'ai'
-                  ? 'border-ai bg-ai-soft shadow-[0_0_0_3px_var(--ds-ai-glow)]'
-                  : 'border-ai-line bg-ai-soft hover:border-ai'
-              }`}
-            >
-              <AiIcon width={16} height={16} />
-              AI
-            </button>
-          )}
+          {ai && <AiTool open={open === 'ai'} controls={aiId} onClick={openAi} />}
         </Group>
         <Group>
           <Tool
@@ -876,10 +868,11 @@ export function Toolbar() {
             </Tool>
           )}
           <Tool
-            label={
+            label="Format painter"
+            tip={
               painter
-                ? 'Format painter: select the words to paint (Esc to stop)'
-                : 'Format painter: copy this text’s look to other words'
+                ? 'On: select the words to give this look. Click again or press Esc to stop.'
+                : undefined
             }
             pressed={painter !== null}
             onClick={togglePainter}
@@ -994,35 +987,213 @@ function insertAtCursor(node: LexicalNode) {
   $insertNodes([node]);
 }
 
+/**
+ * What each tool does, shown under its name when the pointer rests on it (keyed by the tool's
+ * name without its shortcut). A tool that is greyed out shows only why.
+ */
+const TIPS: Record<string, string> = {
+  'Text style': 'Make the block a paragraph, a heading (H2–H4) or a quote.',
+  AI: 'Write, rewrite, shorten, expand, fix the grammar or change the tone of the selected words. With nothing selected, AI works on the whole paragraph.',
+  'Bulleted list': 'Turn the paragraph into a bulleted list, or back into text.',
+  'Numbered list': 'Turn the paragraph into a numbered list, or back into text.',
+  Quote: 'Show the paragraph as a quote, or back as plain text.',
+  'Horizontal line': 'Add a dividing line after the cursor.',
+  Link: 'Link the selected words to a page of the site, a section or an address.',
+  'Full screen': 'Edit the text in a large window, for long copy.',
+  'Leave full screen': 'Back to the side panel.',
+  'Link to a section of this page':
+    'Link the selected words to a section of this page, by its anchor (#how-it-works).',
+  Image: 'Insert an image from the media library at the cursor.',
+  Emoji: 'Insert an emoji at the cursor.',
+  'Add a block at the cursor': 'Insert a block (table, chart, cards…) at the cursor.',
+  'Align left': 'Line the paragraph up on the left (the default).',
+  'Align centre': 'Centre the paragraph.',
+  'Align right': 'Line the paragraph up on the right.',
+  Justify: 'Stretch the paragraph’s lines to both edges.',
+  Bold: 'Make the selected words bold.',
+  Italic: 'Make the selected words italic.',
+  Strikethrough: 'Cross out the selected words.',
+  Underline: 'Underline the selected words.',
+  Superscript: 'Raise the selected characters, as in m² or a footnote mark¹.',
+  Subscript: 'Lower the selected characters, as in H₂O.',
+  'Inline code': 'Show the selected words in a code font.',
+  Highlight: 'Mark the selected words with a highlight colour.',
+  'Text colour': 'Colour the selected words with one of the brand colours.',
+  'Text size': 'Make the selected words smaller or larger than the text around them.',
+  'Clear formatting':
+    'Remove bold, italic, colour, size and the other formats from the selection. Links and headings stay.',
+  Undo: 'Undo the last change.',
+  Redo: 'Redo the change you undid.',
+  Copy: 'Copy the selected text with its formatting.',
+  Cut: 'Cut the selected text with its formatting.',
+  Paste: 'Paste with formatting: bold, links, lists and headings come along.',
+  'Paste as plain text':
+    'Paste the words only, without the formatting of where they came from (Word, Google Docs).',
+  'Import and export': 'Import a Markdown, web page or text file, or download this text as one.',
+  Table: 'Insert a table: choose its rows, columns and a header row.',
+  'Format painter':
+    'Copy the look of the text at the cursor, then select other words to give them that look.',
+};
+
+/** "Bold (⌘B)" → name "Bold", keys "⌘B". */
+function splitLabel(label: string): { name: string; keys?: string } {
+  const match = /^(.*) \(([^()]+)\)$/.exec(label);
+  return match ? { name: match[1]!, keys: match[2] } : { name: label };
+}
+
+/**
+ * A tool's tooltip (name, shortcut and what it does): after a short rest of the pointer, or at
+ * once when the tool is reached with the keyboard. Replaces the browser's slow `title`.
+ */
+function useTip(label: string, tip?: string) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [shown, setShown] = useState(false);
+  const id = useId();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const hide = () => {
+    clearTimeout(timer.current);
+    setShown(false);
+  };
+  const { name, keys } = splitLabel(label);
+  const description = tip ?? TIPS[name];
+  return {
+    anchor,
+    hide,
+    describedBy: shown ? id : undefined,
+    /** On the wrapper, so a greyed-out (disabled) tool still says why. */
+    hover: {
+      onMouseEnter: () => {
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setShown(true), 350);
+      },
+      onMouseLeave: hide,
+    },
+    focus: {
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        if (event.currentTarget.matches(':focus-visible')) setShown(true);
+      },
+      onBlur: hide,
+      onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (event.key === 'Escape') hide();
+      },
+    },
+    bubble: shown ? (
+      <TipBubble anchor={anchor} id={id} name={name} keys={keys} description={description} />
+    ) : null,
+  };
+}
+
+function TipBubble({
+  anchor,
+  id,
+  name,
+  keys,
+  description,
+}: {
+  anchor: RefObject<HTMLSpanElement | null>;
+  id: string;
+  name: string;
+  keys?: string;
+  description?: string;
+}) {
+  const bubble = useRef<HTMLDivElement>(null);
+  return (
+    <Floating anchor={anchor} floatingRef={bubble} align="center">
+      <div
+        id={id}
+        role="tooltip"
+        className="pointer-events-none max-w-64 rounded-md bg-ink px-2.5 py-1.5 text-xs leading-snug text-surface shadow-lg"
+      >
+        <span className="flex items-center justify-between gap-3">
+          <span className="font-semibold">{name}</span>
+          {keys && <kbd className="font-sans text-2xs opacity-70">{keys}</kbd>}
+        </span>
+        {description && <span className="mt-0.5 block opacity-80">{description}</span>}
+      </div>
+    </Floating>
+  );
+}
+
 function Tool({
   label,
+  tip,
   pressed,
   disabled,
   onClick,
   children,
 }: {
   label: string;
+  /** What the tool does, when TIPS does not say it (or says it differently now). */
+  tip?: string;
   pressed?: boolean;
   disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
+  const { anchor, hide, describedBy, hover, focus, bubble } = useTip(label, tip);
   return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      // Keep the text's selection: a toolbar click must not take the focus first.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={`inline-flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-sm ${
-        pressed ? 'bg-teal-100 text-teal-900' : 'text-slate-800 hover:bg-slate-100'
-      } disabled:text-slate-400 disabled:hover:bg-transparent`}
-    >
-      {children}
-    </button>
+    <span ref={anchor} className="inline-flex" {...hover}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={pressed}
+        aria-describedby={describedBy}
+        disabled={disabled}
+        // Keep the text's selection: a toolbar click must not take the focus first.
+        onMouseDown={(event) => {
+          event.preventDefault();
+          hide();
+        }}
+        onClick={onClick}
+        {...focus}
+        className={`inline-flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-sm ${
+          pressed ? 'bg-teal-100 text-teal-900' : 'text-slate-800 hover:bg-slate-100'
+        } disabled:text-slate-400 disabled:hover:bg-transparent`}
+      >
+        {children}
+      </button>
+      {bubble}
+    </span>
+  );
+}
+
+/** The AI tool: the AI accent, and the same tooltip as the other tools. */
+function AiTool({
+  open,
+  controls,
+  onClick,
+}: {
+  open: boolean;
+  controls: string;
+  onClick: () => void;
+}) {
+  const { anchor, hide, describedBy, hover, focus, bubble } = useTip('AI');
+  return (
+    <span ref={anchor} className="inline-flex" {...hover}>
+      <button
+        type="button"
+        aria-label="AI for the selected text"
+        aria-expanded={open}
+        aria-controls={open ? controls : undefined}
+        aria-describedby={describedBy}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          hide();
+        }}
+        onClick={onClick}
+        {...focus}
+        className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold text-ai-text transition-[border-color,box-shadow] ${
+          open
+            ? 'border-ai bg-ai-soft shadow-[0_0_0_3px_var(--ds-ai-glow)]'
+            : 'border-ai-line bg-ai-soft hover:border-ai'
+        }`}
+      >
+        <AiIcon width={16} height={16} />
+        AI
+      </button>
+      {!open && bubble}
+    </span>
   );
 }
 
@@ -1042,27 +1213,32 @@ function Popover({
   button: ReactNode;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  useDismiss(open, () => onToggle(false), [ref, panel], { escape: false });
+  const { anchor: wrapper, hide, describedBy, hover, focus, bubble } = useTip(label);
+  useDismiss(open, () => onToggle(false), [wrapper, panel], { escape: false });
   return (
-    <span ref={ref} className="relative">
+    <span ref={wrapper} className="relative inline-flex" {...hover}>
       <button
         ref={anchor}
         type="button"
-        title={label}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        onMouseDown={(event) => event.preventDefault()}
+        aria-describedby={describedBy}
+        onMouseDown={(event) => {
+          event.preventDefault();
+          hide();
+        }}
         onClick={() => onToggle(!open)}
+        {...focus}
         className={`inline-flex h-8 min-w-8 items-center justify-center rounded px-1.5 text-sm ${
           pressed || open ? 'bg-teal-100 text-teal-900' : 'text-slate-800 hover:bg-slate-100'
         }`}
       >
         {button}
       </button>
+      {!open && bubble}
       {open && (
         <Floating anchor={anchor} floatingRef={panel}>
           <div className="rounded-lg border border-slate-200 bg-surface shadow-lg">{children}</div>
