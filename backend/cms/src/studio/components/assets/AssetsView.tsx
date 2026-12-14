@@ -1,10 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
-import { FORM_INPUT, PRIMARY_BUTTON, FormError, Modal } from '@/studio/components/shell/Modal';
+import { FormError, Modal } from '@/studio/components/shell/Modal';
 import { loadMoreAssets, saveAsset } from '@/studio/assets-actions';
 import { utcDateTime } from '@/studio/lib/activity';
 import {
@@ -25,7 +25,18 @@ import {
   uploadProblem,
   uploadRequest,
 } from '@/studio/lib/uploads';
-import { button, cx, INPUT_BARE, INPUT_GROUP, PAGE, PageHeader } from '@/studio/components/ui';
+import {
+  button,
+  cx,
+  INPUT_BARE,
+  INPUT_GROUP,
+  PAGE,
+  PageHeader,
+  DetailsPanel,
+  FIELD,
+} from '@/studio/components/ui';
+import { unreachable } from '@/studio/lib/action-result';
+import { useUrlSearch } from '@/studio/hooks/useUrlSearch';
 
 const TYPE_LABELS: Record<'' | AssetType, string> = {
   '': 'All files',
@@ -61,21 +72,12 @@ export function AssetsView({
   const [loadError, setLoadError] = useState<string | null>(null);
 
   // Search: typed text goes to the address after a pause.
-  const [search, setSearch] = useState(query.q ?? '');
-  const typed = useRef(false);
-  useEffect(() => {
-    if (!typed.current) return;
-    const timer = setTimeout(() => router.replace(assetsHref(base, { ...query, q: search })), 300);
-    return () => clearTimeout(timer);
-  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps -- only typing starts a search
+  const [search, setSearch] = useUrlSearch(query.q ?? '', (q) => assetsHref(base, { ...query, q }));
 
   const loadMore = async () => {
     setLoading(true);
     setLoadError(null);
-    const result = await loadMoreAssets(site.id, query, assets.length).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await loadMoreAssets(site.id, query, assets.length).catch(unreachable);
     setLoading(false);
     if (result.ok) setAssets((current) => [...current, ...result.assets]);
     else setLoadError(result.message);
@@ -132,10 +134,7 @@ export function AssetsView({
               aria-label="Search files"
               placeholder="Search by file name, alt text or title…"
               value={search}
-              onChange={(event) => {
-                typed.current = true;
-                setSearch(event.target.value);
-              }}
+              onChange={(event) => setSearch(event.target.value)}
               className={INPUT_BARE}
             />
           </label>
@@ -273,10 +272,7 @@ function Details({
 
   const save = async () => {
     setState({ busy: true, error: null, saved: false });
-    const result = await saveAsset(asset.id, { alt, title }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await saveAsset(asset.id, { alt, title }).catch(unreachable);
     if (!result.ok) return setState({ busy: false, error: result.message, saved: false });
     setState({ busy: false, error: null, saved: true });
     onSaved(result.asset);
@@ -292,102 +288,88 @@ function Details({
   ];
 
   return (
-    <aside
-      aria-label="File details"
-      className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-line bg-surface"
-    >
-      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{asset.filename}</h2>
-        <button
-          type="button"
-          aria-label="Close details"
-          onClick={onClose}
-          className={button({ variant: 'ghost', size: 'sm', icon: true })}
-        >
-          <Icon name="close" width={16} height={16} />
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-        <Preview asset={asset} className="h-56 rounded-md" />
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-          {facts.map(([label, value]) => (
-            <div key={label} className="contents">
-              <dt className="text-fg-subtle">{label}</dt>
-              <dd className="text-fg">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {address && (
-          <div className="flex items-center gap-2">
-            <input
-              readOnly
-              aria-label="File address"
-              value={address}
-              className="min-w-0 flex-1 rounded border border-line bg-sunken px-2 py-1 text-xs text-fg-muted"
-            />
-            <button
-              type="button"
-              onClick={() =>
-                void navigator.clipboard?.writeText(address).then(() => setCopied(true))
-              }
-              className={button({ variant: 'secondary', size: 'xs' })}
-            >
-              <Icon name={copied ? 'check' : 'copy'} width={14} height={14} />
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+    <DetailsPanel label="File details" title={asset.filename} onClose={onClose}>
+      <Preview asset={asset} className="h-56 rounded-md" />
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+        {facts.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-fg-subtle">{label}</dt>
+            <dd className="text-fg">{value}</dd>
           </div>
-        )}
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save();
-          }}
-          className="space-y-3"
-        >
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-fg-muted">
-              Alt text <span className="text-danger-text">*</span>
-            </span>
-            <input
-              value={alt}
-              onChange={(event) => setAlt(event.target.value)}
-              placeholder='What it shows, e.g. "GEICO logo"'
-              className={FORM_INPUT}
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-fg-muted">Title</span>
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="Optional tooltip text"
-              className={FORM_INPUT}
-            />
-          </label>
-          <FormError message={state.error} />
-          <div className="flex items-center gap-3">
-            <button type="submit" disabled={state.busy || !changed} className={PRIMARY_BUTTON}>
-              {state.busy ? 'Saving…' : 'Save'}
-            </button>
-            {state.saved && !changed && (
-              <span role="status" className="text-sm text-brand-text">
-                Saved
-              </span>
-            )}
-          </div>
-        </form>
-        <p className="border-t border-line pt-3 text-xs text-fg-subtle">
-          To replace the file, set its focal point or delete it, open it in{' '}
-          <a
-            href={`/admin/collections/media/${asset.id}`}
-            className="font-semibold text-brand-text underline"
+        ))}
+      </dl>
+      {address && (
+        <div className="flex items-center gap-2">
+          <input
+            readOnly
+            aria-label="File address"
+            value={address}
+            className="min-w-0 flex-1 rounded border border-line bg-sunken px-2 py-1 text-xs text-fg-muted"
+          />
+          <button
+            type="button"
+            onClick={() => void navigator.clipboard?.writeText(address).then(() => setCopied(true))}
+            className={button({ variant: 'secondary', size: 'xs' })}
           >
-            Payload’s form
-          </a>
-          . Deleting a file removes it from every page that uses it.
-        </p>
-      </div>
-    </aside>
+            <Icon name={copied ? 'check' : 'copy'} width={14} height={14} />
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      )}
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="space-y-3"
+      >
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-fg-muted">
+            Alt text <span className="text-danger-text">*</span>
+          </span>
+          <input
+            value={alt}
+            onChange={(event) => setAlt(event.target.value)}
+            placeholder='What it shows, e.g. "GEICO logo"'
+            className={FIELD}
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-fg-muted">Title</span>
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Optional tooltip text"
+            className={FIELD}
+          />
+        </label>
+        <FormError message={state.error} />
+        <div className="flex items-center gap-3">
+          <button
+            type="submit"
+            disabled={state.busy || !changed}
+            className={button({ variant: 'primary' })}
+          >
+            {state.busy ? 'Saving…' : 'Save'}
+          </button>
+          {state.saved && !changed && (
+            <span role="status" className="text-sm text-brand-text">
+              Saved
+            </span>
+          )}
+        </div>
+      </form>
+      <p className="border-t border-line pt-3 text-xs text-fg-subtle">
+        To replace the file, set its focal point or delete it, open it in{' '}
+        <a
+          href={`/admin/collections/media/${asset.id}`}
+          className="font-semibold text-brand-text underline"
+        >
+          Payload’s form
+        </a>
+        . Deleting a file removes it from every page that uses it.
+      </p>
+    </DetailsPanel>
   );
 }
 
@@ -426,7 +408,7 @@ function UploadDialog({
       onClose={onClose}
       onSubmit={() => void upload()}
       actions={
-        <button type="submit" disabled={state.busy} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={state.busy} className={button({ variant: 'primary' })}>
           {state.busy ? 'Uploading…' : 'Upload'}
         </button>
       }
@@ -465,7 +447,7 @@ function UploadDialog({
               ? 'What it is, e.g. "2025 Medicare plan guide"'
               : 'What it shows, e.g. "GEICO logo"'
           }
-          className={FORM_INPUT}
+          className={FIELD}
         />
       </label>
       <FormError message={state.error} />

@@ -66,6 +66,7 @@ import { Icon, type IconName } from '@/studio/components/shell/icons';
 import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
 import { useRichText } from './RichTextField';
+import { useDismiss } from '@/studio/hooks/useDismiss';
 
 /** Text formats the toolbar turns on and off (the website renders each: RichText.tsx). */
 const FORMATS = [
@@ -687,15 +688,7 @@ function Popover({
   const ref = useRef<HTMLSpanElement>(null);
   const anchor = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (!ref.current?.contains(target) && !panel.current?.contains(target)) onToggle(false);
-    };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, [open, onToggle]);
+  useDismiss(open, () => onToggle(false), [ref, panel], { escape: false });
   return (
     <span ref={ref} className="relative">
       <button

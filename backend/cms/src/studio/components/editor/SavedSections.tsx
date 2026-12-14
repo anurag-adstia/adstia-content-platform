@@ -4,16 +4,12 @@ import type { StudioSchema } from '@adstia/sdk';
 import { useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
-import {
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 import { copiedLabel, type CopiedThing } from '@/studio/lib/clipboard';
 import { summaryOf, type SavedSectionRow } from '@/studio/lib/saved';
 import { saveSection } from '@/studio/saved-actions';
+import { unreachable } from '@/studio/lib/action-result';
+import { FIELD, button } from '@/studio/components/ui';
 
 /** Saved sections in the editor (studio-admin.md §19.2): Save as section, and the row chooser. */
 
@@ -53,11 +49,7 @@ export function SaveSectionDialog({
   const submit = async () => {
     setPending(true);
     setError(null);
-    const result = await saveSection({ siteId, name, summary, thing }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    const result = await saveSection({ siteId, name, summary, thing }).catch(unreachable);
     if (result.ok) return onSaved(name.trim());
     setPending(false);
     setError(result.message);
@@ -69,7 +61,7 @@ export function SaveSectionDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Saving…' : 'Save'}
         </button>
       }
@@ -83,7 +75,7 @@ export function SaveSectionDialog({
           required
           autoFocus
           maxLength={120}
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -122,7 +114,7 @@ export function RowChooser({
       onClose={onClose}
       onSubmit={onBlank}
       actions={
-        <button type="submit" className={PRIMARY_BUTTON}>
+        <button type="submit" className={button({ variant: 'primary' })}>
           Blank {label}
         </button>
       }

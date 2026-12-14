@@ -18,6 +18,7 @@ import {
 } from '@/studio/lib/ai/types';
 import { Icon, AiIcon } from '@/studio/components/shell/icons';
 import { AI_BUTTON, cx } from '@/studio/components/ui';
+import { UNREACHABLE, unreachable } from '@/studio/lib/action-result';
 
 /**
  * The AI tab (docs/architecture/studio-ai.md §6): an instruction for the whole page or the
@@ -174,7 +175,7 @@ export function AiTab({
       }))
       .catch(() => ({
         status: 0,
-        body: { error: 'The CMS cannot be reached. Try again.' } as {
+        body: { error: UNREACHABLE } as {
           file?: AttachmentSummary;
           error?: string;
         },
@@ -231,7 +232,7 @@ export function AiTab({
       doc,
       file?.id ?? null,
       fileMode,
-    ).catch(() => ({ ok: false as const, message: 'The CMS cannot be reached. Try again.' }));
+    ).catch(unreachable);
     if (mine !== request.current) return;
     if (!result.ok && /no longer kept/.test(result.message)) setFile(null);
     if (!result.ok) {

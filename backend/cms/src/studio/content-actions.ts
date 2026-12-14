@@ -17,17 +17,12 @@ import {
   type DuplicateResult,
 } from '@/studio/lib/duplicate';
 import { renameFolder, renamePage, type RenameResult } from '@/studio/lib/rename';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /**
  * Server actions of the content list (studio-admin.md §5, §12). Each one runs with the editor's
  * own session; the CMS checks access again, so these only shape the requests.
  */
-
-const SIGNED_OUT = 'Your session has ended. Sign in again.';
-const UNREACHABLE = 'The CMS cannot be reached. Try again.';
-
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** The next 50 pages of the same view. */
 export async function loadMorePages(
@@ -35,7 +30,7 @@ export async function loadMorePages(
   params: ContentParams,
   offset: number,
 ): Promise<{ ok: true; pages: PageRow[] } | { ok: false; message: string }> {
-  if (!positive(siteId) || !Number.isSafeInteger(offset) || offset < 0) {
+  if (!positiveId(siteId) || !Number.isSafeInteger(offset) || offset < 0) {
     return { ok: false, message: 'Bad request.' };
   }
   const cms = await actionEditor();
@@ -55,7 +50,7 @@ export async function runContentAction(
   items: ContentItem[],
   folder: number | null,
 ): Promise<{ ok: true; results: ContentActionResult[] } | { ok: false; message: string }> {
-  if (!positive(siteId) || !Array.isArray(items) || items.length === 0) {
+  if (!positiveId(siteId) || !Array.isArray(items) || items.length === 0) {
     return { ok: false, message: 'Nothing selected.' };
   }
   const cms = await actionEditor();
@@ -85,7 +80,7 @@ export async function createPage(input: {
 }): Promise<CreateResult> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the page a name.', fieldErrors: [] };
-  if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  if (!positiveId(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   try {
@@ -108,9 +103,9 @@ export async function createPage(input: {
         return { ok: false, message, fieldErrors: [{ path: 'template', message }] };
       }
     }
-    const folder = positive(input.folder) ? input.folder : null;
+    const folder = positiveId(input.folder) ? input.folder : null;
     if (input.from !== undefined && input.from !== null) {
-      if (!positive(input.from)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+      if (!positiveId(input.from)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
       return await createFromTemplate(cms, {
         siteId: input.siteId,
         from: input.from,
@@ -139,7 +134,7 @@ export async function createPage(input: {
 export async function createAuthor(input: { siteId: number; name: string }): Promise<CreateResult> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the author a name.', fieldErrors: [] };
-  if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  if (!positiveId(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   try {
@@ -167,14 +162,14 @@ export async function createFolder(input: {
 }): Promise<CreateResult & { path?: string }> {
   const name = String(input.name ?? '').trim();
   if (!name) return { ok: false, message: 'Give the folder a name.', fieldErrors: [] };
-  if (!positive(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  if (!positiveId(input.siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   try {
     const result = await cms.create<{ id: number; path: string }>('folders', {
       site: input.siteId,
       name,
-      parent: positive(input.parent) ? input.parent : null,
+      parent: positiveId(input.parent) ? input.parent : null,
     });
     if (result.ok) return { ok: true, id: result.doc.id, path: result.doc.path };
     return {
@@ -206,10 +201,10 @@ export async function duplicateItem(input: {
   }
   const collection = input.item?.collection;
   if (
-    !positive(input.siteId) ||
-    !positive(input.item?.id) ||
+    !positiveId(input.siteId) ||
+    !positiveId(input.item?.id) ||
     (collection !== 'pages' && collection !== 'folders') ||
-    (input.folder !== null && !positive(input.folder))
+    (input.folder !== null && !positiveId(input.folder))
   ) {
     return { ok: false, message: 'Bad request.', fieldErrors: [] };
   }
@@ -241,8 +236,8 @@ export async function renameItem(input: {
   }
   const collection = input.item?.collection;
   if (
-    !positive(input.siteId) ||
-    !positive(input.item?.id) ||
+    !positiveId(input.siteId) ||
+    !positiveId(input.item?.id) ||
     (collection !== 'pages' && collection !== 'folders')
   ) {
     return { ok: false, message: 'Bad request.', fieldErrors: [] };

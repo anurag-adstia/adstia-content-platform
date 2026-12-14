@@ -10,30 +10,14 @@ import {
   type CreateResult,
 } from '@/studio/content-actions';
 import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
-import {
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
 import { AiIcon } from '@/studio/components/shell/icons';
-import { AI_SOFT, AI_TAG, cx } from '@/studio/components/ui';
+import { AI_SOFT, AI_TAG, cx, button, FIELD } from '@/studio/components/ui';
+import { unreachable, fieldMessages } from '@/studio/lib/action-result';
 
 type Failure = Extract<CreateResult, { ok: false }>;
-const UNREACHABLE: Failure = {
-  ok: false,
-  message: 'The CMS cannot be reached. Try again.',
-  fieldErrors: [],
-};
-
-const fieldsOf = (failure: Failure | null) =>
-  Object.fromEntries(
-    (failure?.fieldErrors ?? []).map((field) => [field.path.split('.')[0]!, field.message]),
-  );
-
 /**
  * Create new → Page: name, content type, start from (blank or a page template, §17), folder;
  * then the editor opens (studio-admin.md §5).
@@ -81,14 +65,14 @@ export function CreatePageDialog({
   const [from, setFrom] = useState<number | null>(() => starterFor(initialTemplate));
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const fields = fieldsOf(failure);
+  const fields = fieldMessages(failure);
   const offered = startersFor(starters, template);
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
     const result = await createPage({ siteId: site.id, name, template, folder, from }).catch(
-      () => UNREACHABLE,
+      unreachable,
     );
     if (result.ok) {
       // The folder is put right by the editor's address (it redirects to the page's folder).
@@ -105,7 +89,7 @@ export function CreatePageDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Creating…' : 'Create and edit'}
         </button>
       }
@@ -134,14 +118,14 @@ export function CreatePageDialog({
         <input
           required
           autoFocus
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
       </FormField>
       <FormField label="Content type" error={fields.template}>
         <select
-          className={FORM_INPUT}
+          className={FIELD}
           value={template}
           onChange={(event) => {
             setTemplate(event.target.value);
@@ -165,7 +149,7 @@ export function CreatePageDialog({
         }
       >
         <select
-          className={FORM_INPUT}
+          className={FIELD}
           value={from ?? ''}
           disabled={!offered.length}
           onChange={(event) => setFrom(event.target.value ? Number(event.target.value) : null)}
@@ -199,12 +183,12 @@ export function CreateAuthorDialog({
   const [name, setName] = useState('');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const fields = fieldsOf(failure);
+  const fields = fieldMessages(failure);
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
-    const result = await createAuthor({ siteId: site.id, name }).catch(() => UNREACHABLE);
+    const result = await createAuthor({ siteId: site.id, name }).catch(unreachable);
     if (result.ok) {
       router.push(editorHref(site.slug, result.id, null, 'authors'));
       return;
@@ -219,7 +203,7 @@ export function CreateAuthorDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Creating…' : 'Create and edit'}
         </button>
       }
@@ -232,7 +216,7 @@ export function CreateAuthorDialog({
         <input
           required
           autoFocus
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -259,12 +243,12 @@ export function CreateFolderDialog({
   const [parent, setParent] = useState(initialParent);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const fields = fieldsOf(failure);
+  const fields = fieldMessages(failure);
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
-    const result = await createFolder({ siteId: site.id, name, parent }).catch(() => UNREACHABLE);
+    const result = await createFolder({ siteId: site.id, name, parent }).catch(unreachable);
     setPending(false);
     if (result.ok) {
       onClose();
@@ -280,7 +264,7 @@ export function CreateFolderDialog({
       onClose={onClose}
       onSubmit={submit}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Creating…' : 'Create folder'}
         </button>
       }
@@ -293,7 +277,7 @@ export function CreateFolderDialog({
         <input
           required
           autoFocus
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />

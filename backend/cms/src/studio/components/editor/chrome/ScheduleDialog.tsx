@@ -3,9 +3,11 @@
 import type { DocRef } from '@/studio/lib/docRef';
 import { useEffect, useId, useState } from 'react';
 
-import { FORM_INPUT, PRIMARY_BUTTON, Modal } from '@/studio/components/shell/Modal';
+import { Modal } from '@/studio/components/shell/Modal';
 import type { Scheduled } from '@/studio/lib/publishing';
 import { cancelPageSchedule, pageSchedule, schedulePage } from '@/studio/publishing-actions';
+import { unreachable } from '@/studio/lib/action-result';
+import { FIELD, button } from '@/studio/components/ui';
 
 /** "6 Dec 2026, 14:25" in the editor's own time zone (the form asks in it too). */
 const localTime = (iso: string) =>
@@ -56,10 +58,7 @@ export function ScheduleDialog({
       return setState({ busy: false, error: 'Choose a date and time.' });
     }
     setState({ busy: true, error: null });
-    const result = await schedulePage(doc, type, at.toISOString()).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await schedulePage(doc, type, at.toISOString()).catch(unreachable);
     if (!result.ok) return setState({ busy: false, error: result.message });
     setState({ busy: false, error: null });
     setWhen('');
@@ -80,7 +79,7 @@ export function ScheduleDialog({
       onClose={onClose}
       onSubmit={() => void submit()}
       actions={
-        <button type="submit" disabled={state.busy} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={state.busy} className={button({ variant: 'primary' })}>
           {state.busy ? 'Working…' : 'Schedule'}
         </button>
       }
@@ -115,7 +114,7 @@ export function ScheduleDialog({
           type="datetime-local"
           value={when}
           onChange={(event) => setWhen(event.target.value)}
-          className={FORM_INPUT}
+          className={FIELD}
         />
         <p className="mt-1 text-xs text-slate-500">
           {type === 'publish'

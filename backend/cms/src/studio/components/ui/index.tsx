@@ -8,6 +8,8 @@
  */
 import type { HTMLAttributes, ReactNode } from 'react';
 
+import { Icon } from '@/studio/components/shell/icons';
+
 /** Joins class names, skipping empty ones. */
 export function cx(...parts: (string | false | null | undefined)[]): string {
   return parts.filter(Boolean).join(' ');
@@ -82,6 +84,8 @@ export const FIELD = `${CONTROL} px-3 py-[7px] leading-5`;
 export const INPUT = `${CONTROL} h-9 px-3`;
 /** Native selects, with room for the arrow. */
 export const SELECT = `${CONTROL} h-9 pl-3 pr-8`;
+/** A compact control for dense lists (rows inside a card or dialog). */
+export const FIELD_SM = `${CONTROL} px-2 py-1.5 leading-5`;
 /** Multi-line text. */
 export const TEXTAREA = `${CONTROL} min-h-20 px-3 py-2 leading-5`;
 /** A row that holds an icon and a bare input, styled as one control (search fields). */
@@ -228,5 +232,39 @@ export function EmptyState({
       {description && <p className="mt-1 max-w-md text-sm text-fg-subtle">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
+  );
+}
+
+/** A panel beside a list with the details of the selected item: title, close, scrolling body. */
+export function DetailsPanel({
+  label,
+  title,
+  onClose,
+  children,
+}: {
+  /** The panel's accessible name ("File details"). */
+  label: string;
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <aside
+      aria-label={label}
+      className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-line bg-surface"
+    >
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <h2 className="min-w-0 flex-1 truncate text-md font-semibold text-ink">{title}</h2>
+        <button
+          type="button"
+          aria-label="Close details"
+          onClick={onClose}
+          className={button({ variant: 'ghost', size: 'sm', icon: true })}
+        >
+          <Icon name="close" width={16} height={16} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 text-sm">{children}</div>
+    </aside>
   );
 }

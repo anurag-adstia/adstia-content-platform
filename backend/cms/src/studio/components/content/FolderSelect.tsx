@@ -1,6 +1,6 @@
 'use client';
 
-import { FORM_INPUT } from '@/studio/components/shell/Modal';
+import { FIELD } from '@/studio/components/ui';
 
 export interface FolderOption {
   id: number;
@@ -25,7 +25,7 @@ export function FolderSelect({
     exclude.some((own) => path === own || path.startsWith(`${own}/`));
   return (
     <select
-      className={FORM_INPUT}
+      className={FIELD}
       value={value ?? ''}
       onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}
     >

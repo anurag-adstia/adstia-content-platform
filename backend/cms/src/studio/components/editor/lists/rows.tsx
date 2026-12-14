@@ -1,20 +1,14 @@
 'use client';
 
 import type { StudioField } from '@adstia/sdk';
-import {
-  useEffect,
-  useRef,
-  useState,
-  type DragEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useRef, useState, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { Floating } from '@/studio/components/shell/Floating';
 import { Icon } from '@/studio/components/shell/icons';
 import { cannotAdd, saveable } from '@/studio/lib/lists';
 
 import { focusRow, type ListActions } from './useListActions';
+import { useDismiss } from '@/studio/hooks/useDismiss';
 
 /**
  * Controls every row of a list has, in the fields panel and in Layers (studio.md §8,
@@ -186,26 +180,8 @@ export function ActionMenu({
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | globalThis.KeyboardEvent) => {
-      if (
-        event instanceof globalThis.KeyboardEvent
-          ? event.key === 'Escape'
-          : !ref.current?.contains(event.target as Node) &&
-            !menu.current?.contains(event.target as Node)
-      ) {
-        event.stopPropagation();
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', close);
-    document.addEventListener('keydown', close, true);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      document.removeEventListener('keydown', close, true);
-    };
-  }, [open]);
+  // Escape closes the menu before the editor sees it (there it would select the parent).
+  useDismiss(open, () => setOpen(false), [ref, menu], { escape: 'capture' });
 
   const mod = isMac() ? '⌘' : 'Ctrl+';
   const item = (text: string, keys: string, action: MenuAction) => {

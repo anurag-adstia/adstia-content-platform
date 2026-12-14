@@ -4,10 +4,20 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
-import { DANGER_BUTTON, FORM_INPUT, Modal } from '@/studio/components/shell/Modal';
+import { Modal } from '@/studio/components/shell/Modal';
 import type { LibrarySaved } from '@/studio/lib/saved';
 import { deleteSavedSection, renameSavedSection } from '@/studio/saved-actions';
-import { cx, EYEBROW, INPUT_BARE, INPUT_GROUP, PAGE, button } from '@/studio/components/ui';
+import {
+  cx,
+  EYEBROW,
+  INPUT_BARE,
+  INPUT_GROUP,
+  PAGE,
+  DetailsPanel,
+  button,
+  FIELD,
+} from '@/studio/components/ui';
+import { UNREACHABLE } from '@/studio/lib/action-result';
 
 /** "9 Dec 2026": fixed locale and UTC, so the server's render and the browser's agree. */
 const when = (iso: string) =>
@@ -48,7 +58,7 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
     setError(null);
     const result = await renameSavedSection(current.id, name).catch(() => null);
     setBusy(false);
-    if (!result?.ok) return setError(result?.message ?? 'The CMS cannot be reached. Try again.');
+    if (!result?.ok) return setError(result?.message ?? UNREACHABLE);
     router.refresh();
   };
   const remove = async () => {
@@ -58,7 +68,7 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
     const result = await deleteSavedSection(current.id).catch(() => null);
     setBusy(false);
     setConfirming(false);
-    if (!result?.ok) return setError(result?.message ?? 'The CMS cannot be reached. Try again.');
+    if (!result?.ok) return setError(result?.message ?? UNREACHABLE);
     setSelected(null);
     router.refresh();
   };
@@ -132,91 +142,79 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
       </main>
 
       {current && (
-        <aside
-          aria-label="Saved section details"
-          className="sticky top-0 flex h-screen w-96 shrink-0 flex-col border-l border-line bg-surface"
+        <DetailsPanel
+          label="Saved section details"
+          title={current.name}
+          onClose={() => setSelected(null)}
         >
-          <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-            <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{current.name}</h2>
-            <button
-              type="button"
-              aria-label="Close details"
-              onClick={() => setSelected(null)}
-              className={button({ variant: 'ghost', size: 'sm', icon: true })}
-            >
-              <Icon name="close" width={16} height={16} />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 text-sm">
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void rename();
-              }}
-            >
-              <label className="mb-1 block font-semibold text-fg-muted" htmlFor="saved-name">
-                Name
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="saved-name"
-                  required
-                  maxLength={120}
-                  className={FORM_INPUT}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-                <button
-                  type="submit"
-                  disabled={busy || !name.trim() || name.trim() === current.name}
-                  className="rounded-md border border-line-strong px-3 text-sm font-medium hover:bg-slate-50 disabled:text-slate-400"
-                >
-                  Rename
-                </button>
-              </div>
-            </form>
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">What it is</h3>
-              <p className="text-fg-muted">{current.summary}</p>
-              <p className="mt-1 text-xs text-fg-subtle">
-                Saved by {current.savedBy ?? 'someone'} · changed {when(current.updatedAt)}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void rename();
+            }}
+          >
+            <label className="mb-1 block font-semibold text-fg-muted" htmlFor="saved-name">
+              Name
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="saved-name"
+                required
+                maxLength={120}
+                className={FIELD}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <button
+                type="submit"
+                disabled={busy || !name.trim() || name.trim() === current.name}
+                className="rounded-md border border-line-strong px-3 text-sm font-medium hover:bg-slate-50 disabled:text-slate-400"
+              >
+                Rename
+              </button>
+            </div>
+          </form>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">What it is</h3>
+            <p className="text-fg-muted">{current.summary}</p>
+            <p className="mt-1 text-xs text-fg-subtle">
+              Saved by {current.savedBy ?? 'someone'} · changed {when(current.updatedAt)}
+            </p>
+          </section>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">Contents</h3>
+            <p className="text-fg-muted">{current.contents || 'No blocks inside.'}</p>
+          </section>
+          <section>
+            <h3 className="mb-1 font-semibold text-fg-muted">Can be added to</h3>
+            {current.where.length ? (
+              <ul className="list-disc space-y-0.5 pl-5 text-fg-muted">
+                {current.where.map((place) => (
+                  <li key={place}>{place}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-warning-text">
+                Nowhere any more: its block or list was changed in the code since it was saved.
               </p>
-            </section>
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">Contents</h3>
-              <p className="text-fg-muted">{current.contents || 'No blocks inside.'}</p>
-            </section>
-            <section>
-              <h3 className="mb-1 font-semibold text-fg-muted">Can be added to</h3>
-              {current.where.length ? (
-                <ul className="list-disc space-y-0.5 pl-5 text-fg-muted">
-                  {current.where.map((place) => (
-                    <li key={place}>{place}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-warning-text">
-                  Nowhere any more: its block or list was changed in the code since it was saved.
-                </p>
-              )}
-            </section>
-            {error && <p className="text-sm text-danger-text">{error}</p>}
-            <button
-              type="button"
-              disabled={!current.canDelete || busy}
-              title={
-                current.canDelete
-                  ? undefined
-                  : 'Only a site admin, or whoever saved it, may delete this section.'
-              }
-              onClick={() => setConfirming(true)}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-danger-text hover:underline disabled:text-slate-400 disabled:no-underline"
-            >
-              <Icon name="trash" width={16} height={16} />
-              Delete saved section…
-            </button>
-          </div>
-        </aside>
+            )}
+          </section>
+          {error && <p className="text-sm text-danger-text">{error}</p>}
+          <button
+            type="button"
+            disabled={!current.canDelete || busy}
+            title={
+              current.canDelete
+                ? undefined
+                : 'Only a site admin, or whoever saved it, may delete this section.'
+            }
+            onClick={() => setConfirming(true)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-danger-text hover:underline disabled:text-slate-400 disabled:no-underline"
+          >
+            <Icon name="trash" width={16} height={16} />
+            Delete saved section…
+          </button>
+        </DetailsPanel>
       )}
       {confirming && current && (
         <Modal
@@ -224,7 +222,7 @@ export function SavedSectionsTab({ saved, header }: { saved: LibrarySaved[]; hea
           onClose={() => setConfirming(false)}
           onSubmit={() => void remove()}
           actions={
-            <button type="submit" disabled={busy} className={DANGER_BUTTON}>
+            <button type="submit" disabled={busy} className={button({ variant: 'danger' })}>
               {busy ? 'Deleting…' : 'Delete'}
             </button>
           }

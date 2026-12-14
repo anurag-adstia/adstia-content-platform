@@ -17,17 +17,12 @@ import {
 } from '@/studio/lib/ai/types';
 import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
 import { AiUsed } from '@/studio/components/AiUsed';
-import {
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
-import { button } from '@/studio/components/ui';
+import { button, FIELD_SM, FIELD } from '@/studio/components/ui';
 import { Icon } from '@/studio/components/shell/icons';
+import { unreachable } from '@/studio/lib/action-result';
 
 /**
  * Create new → Page → Start with AI (docs/architecture/studio-ai.md §4): a brief, then a plan
@@ -36,13 +31,6 @@ import { Icon } from '@/studio/components/shell/icons';
  */
 
 type Step = 'brief' | 'plan' | 'writing' | 'done';
-
-const SECONDARY_BUTTON = button({ variant: 'secondary' });
-const ICON_BUTTON =
-  'rounded p-1 text-fg-subtle hover:bg-slate-100 hover:text-slate-800 disabled:opacity-30 disabled:hover:bg-transparent';
-const SMALL_CONTROL =
-  'rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm outline-none focus:border-brand focus:ring-4 focus:ring-[var(--ds-focus-ring)]';
-const SMALL_INPUT = `w-full ${SMALL_CONTROL}`;
 
 /** "12 / 60", amber once over: search engines cut longer titles and descriptions. */
 function Count({ value, max }: { value: string; max: number }) {
@@ -170,10 +158,7 @@ export function AiPageDialog({
     setPending(true);
     setError(null);
     setConfirmReplan(false);
-    const result = await planPageWithAi(brief, { siteId: site.id }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await planPageWithAi(brief, { siteId: site.id }).catch(unreachable);
     if (mine !== request.current) return;
     setPending(false);
     if (!result.ok) {
@@ -194,10 +179,9 @@ export function AiPageDialog({
     const mine = ++request.current;
     setPending(true);
     setError(null);
-    const result = await fillTemplateWithAi({ siteId: site.id, folder, from, brief }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await fillTemplateWithAi({ siteId: site.id, folder, from, brief }).catch(
+      unreachable,
+    );
     if (closed.current) {
       if (result.ok) router.refresh();
       return;
@@ -216,10 +200,9 @@ export function AiPageDialog({
     const mine = ++request.current;
     setStep('writing');
     setError(null);
-    const result = await createPageWithAi({ siteId: site.id, folder, brief, plan }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await createPageWithAi({ siteId: site.id, folder, brief, plan }).catch(
+      unreachable,
+    );
     // Closed while writing: the draft exists anyway, so the list shows it.
     if (closed.current) {
       if (result.ok) router.refresh();
@@ -277,7 +260,7 @@ export function AiPageDialog({
         onSubmit={() => router.push(editorHref(site.slug, skipped.id))}
         cancelLabel="Close"
         actions={
-          <button type="submit" className={PRIMARY_BUTTON}>
+          <button type="submit" className={button({ variant: 'primary' })}>
             Open the draft
           </button>
         }
@@ -304,7 +287,7 @@ export function AiPageDialog({
           <button
             type="submit"
             disabled={pending || !aiTemplates.length}
-            className={PRIMARY_BUTTON}
+            className={button({ variant: 'primary' })}
           >
             {from === null
               ? pending
@@ -338,14 +321,14 @@ export function AiPageDialog({
                 rows={2}
                 minLength={3}
                 maxLength={200}
-                className={FORM_INPUT}
+                className={FIELD}
                 value={topic}
                 onChange={(event) => setTopic(event.target.value)}
               />
             </FormField>
             <FormField label="Who is it for?" help="Optional. E.g. first-time drivers, seniors">
               <input
-                className={FORM_INPUT}
+                className={FIELD}
                 maxLength={200}
                 value={audience}
                 onChange={(event) => setAudience(event.target.value)}
@@ -356,7 +339,7 @@ export function AiPageDialog({
               help="Optional, comma separated. The first one matters most."
             >
               <input
-                className={FORM_INPUT}
+                className={FIELD}
                 value={keywords}
                 onChange={(event) => setKeywords(event.target.value)}
               />
@@ -364,7 +347,7 @@ export function AiPageDialog({
             <div className="grid grid-cols-2 gap-3">
               <FormField label="Tone">
                 <select
-                  className={FORM_INPUT}
+                  className={FIELD}
                   value={tone}
                   onChange={(event) => setTone(event.target.value as AiTone)}
                 >
@@ -375,7 +358,7 @@ export function AiPageDialog({
               </FormField>
               <FormField label="Content type">
                 <select
-                  className={FORM_INPUT}
+                  className={FIELD}
                   value={template}
                   onChange={(event) => {
                     setTemplate(event.target.value);
@@ -411,7 +394,7 @@ export function AiPageDialog({
                 help="What the AI should know (Settings → AI knowledge). Starts as the folder’s topic."
               >
                 <select
-                  className={FORM_INPUT}
+                  className={FIELD}
                   value={guide ?? ''}
                   onChange={(event) => {
                     const next = event.target.value ? Number(event.target.value) : null;
@@ -439,7 +422,7 @@ export function AiPageDialog({
                 }
               >
                 <select
-                  className={FORM_INPUT}
+                  className={FIELD}
                   value={from ?? ''}
                   onChange={(event) => {
                     setFromPicked(true);
@@ -491,7 +474,7 @@ export function AiPageDialog({
               setError(null);
               setStep('brief');
             }}
-            className={`${SECONDARY_BUTTON} mr-auto`}
+            className={`${button({ variant: 'secondary' })} mr-auto`}
           >
             <Icon name="arrowLeft" width={16} height={16} /> Brief
           </button>
@@ -499,14 +482,14 @@ export function AiPageDialog({
             type="button"
             disabled={writing || pending}
             onClick={() => (edited && !confirmReplan ? setConfirmReplan(true) : askForPlan())}
-            className={SECONDARY_BUTTON}
+            className={button({ variant: 'secondary' })}
           >
             {pending ? 'Planning…' : confirmReplan ? 'Replace my edits' : 'Plan again'}
           </button>
           <button
             type="submit"
             disabled={writing || pending || !sections.length}
-            className={PRIMARY_BUTTON}
+            className={button({ variant: 'primary' })}
           >
             {writing ? 'Writing…' : 'Write draft and open'}
             {!writing && <Icon name="arrowRight" width={16} height={16} />}
@@ -521,7 +504,7 @@ export function AiPageDialog({
           <FormField label="Page name" help="The address is made from the name.">
             <input
               required
-              className={FORM_INPUT}
+              className={FIELD}
               value={plan.name}
               onChange={(event) => editPlan({ name: event.target.value })}
             />
@@ -530,14 +513,14 @@ export function AiPageDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <FormField label="Hero heading">
               <input
-                className={FORM_INPUT}
+                className={FIELD}
                 value={plan.heroHeading}
                 onChange={(event) => editPlan({ heroHeading: event.target.value })}
               />
             </FormField>
             <FormField label="Hero subheading">
               <input
-                className={FORM_INPUT}
+                className={FIELD}
                 value={plan.heroSubheading}
                 onChange={(event) => editPlan({ heroSubheading: event.target.value })}
               />
@@ -551,7 +534,7 @@ export function AiPageDialog({
                 SEO title <Count value={plan.metaTitle} max={META_TITLE_MAX} />
               </span>
               <input
-                className={FORM_INPUT}
+                className={FIELD}
                 value={plan.metaTitle}
                 onChange={(event) => editPlan({ metaTitle: event.target.value })}
               />
@@ -562,7 +545,7 @@ export function AiPageDialog({
               </span>
               <textarea
                 rows={2}
-                className={FORM_INPUT}
+                className={FIELD}
                 value={plan.metaDescription}
                 onChange={(event) => editPlan({ metaDescription: event.target.value })}
               />
@@ -588,7 +571,7 @@ export function AiPageDialog({
                         required
                         aria-label={`Section ${index + 1} heading`}
                         placeholder="Heading"
-                        className={`min-w-0 flex-1 ${SMALL_CONTROL}`}
+                        className={`min-w-0 flex-1 ${FIELD_SM}`}
                         value={section.heading}
                         onChange={(event) =>
                           editSection(section.id, { heading: event.target.value })
@@ -596,7 +579,7 @@ export function AiPageDialog({
                       />
                       <select
                         aria-label={`Section ${index + 1} kind`}
-                        className={`w-36 shrink-0 ${SMALL_CONTROL}`}
+                        className={`w-36 shrink-0 ${FIELD_SM}`}
                         value={section.kind}
                         onChange={(event) =>
                           editSection(section.id, { kind: event.target.value as AiSectionKind })
@@ -612,7 +595,7 @@ export function AiPageDialog({
                     <input
                       aria-label={`Section ${index + 1} notes`}
                       placeholder="What it should cover (optional)"
-                      className={`${SMALL_INPUT} text-fg-muted`}
+                      className={`${FIELD_SM} text-fg-muted`}
                       value={section.notes}
                       onChange={(event) => editSection(section.id, { notes: event.target.value })}
                     />
@@ -623,7 +606,7 @@ export function AiPageDialog({
                       aria-label={`Move section ${index + 1} up`}
                       disabled={index === 0}
                       onClick={() => moveSection(index, -1)}
-                      className={ICON_BUTTON}
+                      className={button({ variant: 'ghost', size: 'xs', icon: true })}
                     >
                       <Icon name="chevronUp" width={16} height={16} />
                     </button>
@@ -632,7 +615,7 @@ export function AiPageDialog({
                       aria-label={`Move section ${index + 1} down`}
                       disabled={index === sections.length - 1}
                       onClick={() => moveSection(index, 1)}
-                      className={ICON_BUTTON}
+                      className={button({ variant: 'ghost', size: 'xs', icon: true })}
                     >
                       <Icon name="chevronDown" width={16} height={16} />
                     </button>
@@ -640,7 +623,7 @@ export function AiPageDialog({
                       type="button"
                       aria-label={`Remove section ${index + 1}`}
                       onClick={() => removeSection(index)}
-                      className={`${ICON_BUTTON} hover:text-danger-text`}
+                      className={`${button({ variant: 'ghost', size: 'xs', icon: true })} hover:text-danger-text`}
                     >
                       <Icon name="trash" width={16} height={16} />
                     </button>

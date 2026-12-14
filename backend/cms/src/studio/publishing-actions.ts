@@ -4,6 +4,7 @@ import { actionEditor } from '@/studio/lib/cms';
 import { docRefOf, nounOf, type DocRef } from '@/studio/lib/docRef';
 import type { LockResult, Scheduled, VersionRow } from '@/studio/lib/publishing';
 import { editableTopLevel, getSchema } from '@/studio/lib/schema-server';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /**
  * Server actions of milestone 6 (studio.md §5): the lock, history and scheduled publishing of
@@ -11,18 +12,15 @@ import { editableTopLevel, getSchema } from '@/studio/lib/schema-server';
  * again.
  */
 
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
-
 type Failed = { ok: false; signedOut?: boolean };
-const SIGNED_OUT: Failed = { ok: false, signedOut: true };
+const SIGNED_OUT_RESULT: Failed = { ok: false, signedOut: true };
 
 /** Opening the page: the lock, or who holds it. */
 export async function openPageLock(doc: DocRef): Promise<LockResult | Failed> {
   const ref = docRefOf(doc);
   if (!ref) return { ok: false };
   const cms = await actionEditor();
-  if (!cms) return SIGNED_OUT;
+  if (!cms) return SIGNED_OUT_RESULT;
   return (await cms.openLock(ref).catch(() => null)) ?? { ok: false };
 }
 
@@ -39,7 +37,7 @@ export async function checkPageLock(doc: DocRef): Promise<LockResult | Failed> {
   const ref = docRefOf(doc);
   if (!ref) return { ok: false };
   const cms = await actionEditor();
-  if (!cms) return SIGNED_OUT;
+  if (!cms) return SIGNED_OUT_RESULT;
   return cms.checkLock(ref).catch((): Failed => ({ ok: false }));
 }
 
@@ -58,7 +56,7 @@ export async function pageVersions(
   const ref = docRefOf(doc);
   if (!ref) return { ok: false };
   const cms = await actionEditor();
-  if (!cms) return SIGNED_OUT;
+  if (!cms) return SIGNED_OUT_RESULT;
   try {
     return { ok: true, versions: await cms.versions(ref) };
   } catch {
@@ -72,9 +70,9 @@ export async function restorePageVersion(
   versionId: number,
 ): Promise<{ ok: true } | { ok: false; message: string; locked?: boolean }> {
   const ref = docRefOf(doc);
-  if (!ref || !positive(versionId)) return { ok: false, message: 'Bad request.' };
+  if (!ref || !positiveId(versionId)) return { ok: false, message: 'Bad request.' };
   const cms = await actionEditor();
-  if (!cms) return { ok: false, message: 'Your session has ended. Sign in again.' };
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   try {
     const keys = editableTopLevel(await getSchema(cms), ref.collection);
     const result = await cms.restoreVersion(ref, versionId, keys);
@@ -88,7 +86,7 @@ export async function restorePageVersion(
     }
     return { ok: false, message: result.message };
   } catch {
-    return { ok: false, message: 'The CMS cannot be reached. Try again.' };
+    return { ok: false, message: UNREACHABLE };
   }
 }
 
@@ -99,7 +97,7 @@ export async function pageSchedule(
   const ref = docRefOf(doc);
   if (!ref) return { ok: false };
   const cms = await actionEditor();
-  if (!cms) return SIGNED_OUT;
+  if (!cms) return SIGNED_OUT_RESULT;
   try {
     return { ok: true, scheduled: await cms.upcoming(ref) };
   } catch {
@@ -118,18 +116,18 @@ export async function schedulePage(
     return { ok: false, message: 'Bad request.' };
   }
   const cms = await actionEditor();
-  if (!cms) return { ok: false, message: 'Your session has ended. Sign in again.' };
+  if (!cms) return { ok: false, message: SIGNED_OUT };
   try {
     return await cms.schedule(ref, type, new Date(String(at)));
   } catch {
-    return { ok: false, message: 'The CMS cannot be reached. Try again.' };
+    return { ok: false, message: UNREACHABLE };
   }
 }
 
 /** Cancels a scheduled publish or unpublish of the page. */
 export async function cancelPageSchedule(doc: DocRef, jobId: number): Promise<{ ok: boolean }> {
   const ref = docRefOf(doc);
-  if (!ref || !positive(jobId)) return { ok: false };
+  if (!ref || !positiveId(jobId)) return { ok: false };
   const cms = await actionEditor();
   if (!cms) return { ok: false };
   return { ok: await cms.cancelSchedule(ref, jobId).catch(() => false) };

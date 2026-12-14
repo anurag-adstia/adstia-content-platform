@@ -3,9 +3,10 @@
 import type { ContentAction } from '@adstia/sdk';
 import { useState } from 'react';
 
-import { DANGER_BUTTON, FormField, Modal, PRIMARY_BUTTON } from '@/studio/components/shell/Modal';
+import { FormField, Modal } from '@/studio/components/shell/Modal';
 
 import { FolderSelect, type FolderOption } from './FolderSelect';
+import { button } from '@/studio/components/ui';
 
 const TITLES: Record<ContentAction, string> = {
   publish: 'Publish',
@@ -60,7 +61,9 @@ export function BulkDialog({
         <button
           type="submit"
           disabled={pending}
-          className={action === 'delete' ? DANGER_BUTTON : PRIMARY_BUTTON}
+          className={
+            action === 'delete' ? button({ variant: 'danger' }) : button({ variant: 'primary' })
+          }
         >
           {pending ? 'Working…' : TITLES[action]}
         </button>

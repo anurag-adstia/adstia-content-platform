@@ -10,16 +10,11 @@ import {
   saveAiTopic,
   type AiTopicResult,
 } from '@/studio/ai-knowledge-actions';
-import {
-  DANGER_BUTTON,
-  FORM_INPUT,
-  FormError,
-  FormField,
-  Modal,
-  PRIMARY_BUTTON,
-} from '@/studio/components/shell/Modal';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 import { sendUpload } from '@/studio/lib/uploads';
 import { Icon } from '@/studio/components/shell/icons';
+import { unreachable } from '@/studio/lib/action-result';
+import { FIELD, button } from '@/studio/components/ui';
 
 /**
  * Settings → AI knowledge (studio-ai-knowledge.md §3, §7): the site writing guide (edited in
@@ -63,9 +58,6 @@ const STATUS_TEXT: Record<AiDocumentRow['status'], string> = {
   failed: 'The text could not be read. The AI cannot use it.',
 };
 
-const SECONDARY_BUTTON =
-  'rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-fg-muted hover:bg-slate-50';
-
 export function AiKnowledgeSettings({
   siteId,
   writingGuide,
@@ -104,7 +96,7 @@ export function AiKnowledgeSettings({
           <h2 id="writing-guide" className="text-lg font-semibold text-fg">
             Site writing guide
           </h2>
-          <Link href={writingGuideHref} className={SECONDARY_BUTTON}>
+          <Link href={writingGuideHref} className={button({ variant: 'secondary', size: 'sm' })}>
             {writingGuide ? 'Edit' : 'Write the guide'}
           </Link>
         </div>
@@ -128,7 +120,11 @@ export function AiKnowledgeSettings({
           <h2 id="ai-topics" className="text-lg font-semibold text-fg">
             Topics <span className="font-normal text-fg-subtle">· {topics.length}</span>
           </h2>
-          <button type="button" className={PRIMARY_BUTTON} onClick={() => setEditing('new')}>
+          <button
+            type="button"
+            className={button({ variant: 'primary' })}
+            onClick={() => setEditing('new')}
+          >
             <Icon name="plus" width={16} height={16} /> Add topic
           </button>
         </div>
@@ -165,7 +161,7 @@ export function AiKnowledgeSettings({
                 </div>
                 <button
                   type="button"
-                  className={SECONDARY_BUTTON}
+                  className={button({ variant: 'secondary', size: 'sm' })}
                   aria-label={`Edit ${topic.name}`}
                   onClick={() => setEditing(topic)}
                 >
@@ -226,11 +222,7 @@ function TopicDialog({
   const finish = async (outcome: Promise<AiTopicResult>) => {
     setPending(true);
     setResult(null);
-    const done = await outcome.catch((): AiTopicResult => ({
-      ok: false,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    const done = await outcome.catch(unreachable);
     setPending(false);
     if (!done.ok) {
       setResult(done);
@@ -275,7 +267,7 @@ function TopicDialog({
             <button
               type="button"
               disabled={pending}
-              className={`${DANGER_BUTTON} mr-auto`}
+              className={`${button({ variant: 'danger' })} mr-auto`}
               onClick={() =>
                 confirmDelete ? finish(deleteAiTopic(topic.id)) : setConfirmDelete(true)
               }
@@ -283,7 +275,7 @@ function TopicDialog({
               {confirmDelete ? 'Delete for good' : 'Delete'}
             </button>
           )}
-          <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+          <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
             {pending ? 'Saving…' : 'Save topic'}
           </button>
         </>
@@ -294,7 +286,7 @@ function TopicDialog({
           required
           autoFocus
           maxLength={80}
-          className={FORM_INPUT}
+          className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
@@ -307,7 +299,7 @@ function TopicDialog({
         <textarea
           rows={8}
           maxLength={INSTRUCTIONS_MAX}
-          className={FORM_INPUT}
+          className={FIELD}
           value={instructions}
           placeholder={
             'Cover: liability vs. full coverage, state minimums, discounts, how to file a claim.\nAlways say rates vary by driver, vehicle and state.\nAvoid: "cheapest", guaranteed savings.'
@@ -350,7 +342,7 @@ function TopicDialog({
         }
       >
         <select
-          className={FORM_INPUT}
+          className={FIELD}
           value={template ?? ''}
           disabled={!templates.length}
           onChange={(event) => setTemplate(event.target.value ? Number(event.target.value) : null)}
@@ -479,7 +471,7 @@ function ExamplePicker({
         aria-label="Find an example page"
         disabled={full}
         placeholder={full ? `${EXAMPLES_MAX} chosen` : 'Find a page by name or address…'}
-        className={`mt-2 ${FORM_INPUT}`}
+        className={`mt-2 ${FIELD}`}
         value={search}
         onChange={(event) => onSearch(event.target.value)}
       />
@@ -561,11 +553,7 @@ function DocumentsSection({
   const remove = async (id: number) => {
     setBusy(true);
     setMessage(null);
-    const result = await deleteAiDocument(id).catch((): AiTopicResult => ({
-      ok: false,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    const result = await deleteAiDocument(id).catch(unreachable);
     setBusy(false);
     setConfirming(null);
     if (!result.ok) return setMessage(result.message);
@@ -579,7 +567,7 @@ function DocumentsSection({
           Documents <span className="font-normal text-fg-subtle">· {documents.length}</span>
         </h2>
         <label
-          className={`${PRIMARY_BUTTON} cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}
+          className={`${button({ variant: 'primary' })} cursor-pointer ${busy ? 'pointer-events-none opacity-60' : ''}`}
         >
           {busy ? 'Working…' : 'Upload document'}
           <input
@@ -638,7 +626,11 @@ function DocumentsSection({
                 <button
                   type="button"
                   disabled={busy}
-                  className={confirming === doc.id ? DANGER_BUTTON : SECONDARY_BUTTON}
+                  className={
+                    confirming === doc.id
+                      ? button({ variant: 'danger' })
+                      : button({ variant: 'secondary', size: 'sm' })
+                  }
                   aria-label={
                     confirming === doc.id ? `Delete for good: ${doc.title}` : `Delete ${doc.title}`
                   }

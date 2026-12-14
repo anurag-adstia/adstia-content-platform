@@ -4,8 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 
 import { createSite } from '@/studio/actions';
-import { FormError, FormField, Modal, PRIMARY_BUTTON } from '@/studio/components/shell/Modal';
-import { FIELD } from '@/studio/components/ui';
+import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
+import { FIELD, button } from '@/studio/components/ui';
+import { unreachable, fieldMessages } from '@/studio/lib/action-result';
 
 /** "Volt Electricians" → "volt-electricians" */
 const slugify = (name: string) =>
@@ -30,11 +31,7 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
   const submit = async (_event: FormEvent) => {
     setPending(true);
     setError(null);
-    const result = await createSite({ name, slug, domain }).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-      fieldErrors: [],
-    }));
+    const result = await createSite({ name, slug, domain }).catch(unreachable);
     setPending(false);
     if (result.ok) {
       router.push(`/admin/studio/sites/${result.slug}`);
@@ -42,9 +39,7 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
     }
     setError({
       message: result.message,
-      fields: Object.fromEntries(
-        result.fieldErrors.map((field) => [field.path.split('.')[0]!, field.message]),
-      ),
+      fields: fieldMessages(result),
     });
   };
 
@@ -56,7 +51,7 @@ export function AddSiteDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       onSubmit={(event) => void submit(event)}
       actions={
-        <button type="submit" disabled={pending} className={PRIMARY_BUTTON}>
+        <button type="submit" disabled={pending} className={button({ variant: 'primary' })}>
           {pending ? 'Adding…' : 'Add site'}
         </button>
       }

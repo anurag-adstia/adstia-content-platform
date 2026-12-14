@@ -4,14 +4,12 @@ import type { FieldError } from '@adstia/sdk';
 
 import { actionEditor } from '@/studio/lib/cms';
 import { domainsOf } from '@/studio/lib/settings';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /** Settings → General (studio-editor-in-content.md §8). Payload's access decides the rest. */
 
 export type SiteSaveResult =
   { ok: true } | { ok: false; message: string; fieldErrors: FieldError[] };
-
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /**
  * Saves the site record. Site admins send the name; super-admins also the slug, status and
@@ -21,7 +19,7 @@ export async function saveSiteRecord(
   siteId: number,
   input: { name: string; slug?: string; status?: string; domains?: string },
 ): Promise<SiteSaveResult> {
-  if (!positive(siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
+  if (!positiveId(siteId)) return { ok: false, message: 'Bad request.', fieldErrors: [] };
   const name = String(input?.name ?? '').trim();
   if (!name) {
     return {
@@ -31,8 +29,7 @@ export async function saveSiteRecord(
     };
   }
   const cms = await actionEditor();
-  if (!cms)
-    return { ok: false, message: 'Your session has ended. Sign in again.', fieldErrors: [] };
+  if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
   const data: Parameters<typeof cms.updateSite>[1] = { name };
   if (typeof input.slug === 'string') data.slug = input.slug.trim();
   if (input.status === 'active' || input.status === 'inactive') data.status = input.status;
@@ -46,6 +43,6 @@ export async function saveSiteRecord(
       fieldErrors: result.fieldErrors,
     };
   } catch {
-    return { ok: false, message: 'The CMS cannot be reached. Try again.', fieldErrors: [] };
+    return { ok: false, message: UNREACHABLE, fieldErrors: [] };
   }
 }

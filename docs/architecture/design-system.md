@@ -18,6 +18,24 @@ brand frame (sidebars, banners, selection bars). Light and dark follow Payload's
 | Payload's screens mapped onto the tokens                                     | `backend/cms/src/app/(payload)/custom.scss`      |
 | Typeface (Inter, one instance)                                               | `backend/cms/src/fonts.ts`                       |
 
+## Shared studio code
+
+Reach for these before writing the same thing again in a screen.
+
+| Need                                                      | Use                                                                           |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| A server action's result type, messages, id check         | `lib/action-result.ts`: `ActionResult`, `failure`, `positiveId`, `SIGNED_OUT` |
+| Calling an action from the browser                        | `await action(input).catch(unreachable)`                                      |
+| Field errors for a form                                   | `fieldMessages(result)`, keyed by top-level field                             |
+| A menu or popover that closes on outside click and Escape | `hooks/useDismiss.ts`                                                         |
+| A search box whose text lives in the address              | `hooks/useUrlSearch.ts`                                                       |
+| The details panel beside a list                           | `DetailsPanel` in `components/ui`                                             |
+| A dialog with a form, Cancel and actions                  | `Modal`, `FormField`, `FormError` in `components/shell/Modal.tsx`             |
+| Button, field and menu classes                            | `button()`, `FIELD`, `FIELD_SM`, `SELECT`, `MENU_*` in `components/ui`        |
+
+Paths are under `backend/cms/src/studio/`. Feature-only pieces stay beside their feature
+(`content/BulkBar.tsx`, `content/ContentRows.tsx`).
+
 ## Tokens
 
 Two levels. Ramps (`--ds-n-*` neutral, `--ds-teal-*`, `--ds-red-*`, `--ds-amber-*`,

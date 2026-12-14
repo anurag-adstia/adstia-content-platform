@@ -71,6 +71,7 @@ import type { PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
 import { useDraft } from './useDraft';
 import { button, AI_SOFT, cx } from '@/studio/components/ui';
+import { UNREACHABLE, unreachable } from '@/studio/lib/action-result';
 
 type Data = Record<string, unknown>;
 
@@ -428,7 +429,7 @@ export function Editor({
   const insertSaved = async (listPath: string, at: number, row: SavedSectionRow) => {
     const result = await savedSectionThing(row.id).catch(() => null);
     if (!result?.ok) {
-      return report(result?.message ?? 'The CMS cannot be reached. Try again.');
+      return report(result?.message ?? UNREACHABLE);
     }
     const values = draft.current();
     const field = listFieldAt(schema, values, listPath);
@@ -626,7 +627,7 @@ export function Editor({
     } else if (outcome.kind === 'signed-out') {
       setNotice({ tone: 'error', text: 'Your session has ended.', signIn: true });
     } else {
-      setNotice({ tone: 'error', text: 'The CMS cannot be reached. Try again.' });
+      setNotice({ tone: 'error', text: UNREACHABLE });
     }
   };
 
@@ -695,7 +696,7 @@ export function Editor({
       setNotice(
         found.reason === 'signed-out'
           ? { tone: 'error', text: 'Your session has ended.', signIn: true }
-          : { tone: 'error', text: 'The CMS cannot be reached. Try again.' },
+          : { tone: 'error', text: UNREACHABLE },
       );
       return;
     }
@@ -793,10 +794,7 @@ export function Editor({
       });
       return;
     }
-    const result = await restorePageVersion(docRef, versionId).catch(() => ({
-      ok: false as const,
-      message: 'The CMS cannot be reached. Try again.',
-    }));
+    const result = await restorePageVersion(docRef, versionId).catch(unreachable);
     if (result.ok) {
       window.location.reload();
       return;

@@ -35,6 +35,7 @@ import { actionEditor } from '@/studio/lib/cms';
 import { createFromTemplate } from '@/studio/lib/duplicate';
 import { getSchema } from '@/studio/lib/schema-server';
 import { contentTypeOf, resolveContentType, type StudioPageType } from '@/studio/lib/pageTypes';
+import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /**
  * AI server actions (docs/architecture/studio-ai.md §3–§6). Each checks the STUDIO_AI switch
@@ -43,9 +44,7 @@ import { contentTypeOf, resolveContentType, type StudioPageType } from '@/studio
  */
 
 const OFF = 'AI is turned off for this studio.';
-const SIGNED_OUT = 'Your session has ended. Sign in again.';
 const FAILED = 'AI could not answer. Try again.';
-const UNREACHABLE = 'The CMS cannot be reached. Try again.';
 
 /** A provider error: its own message when it is meant for the editor, else a general one. */
 function failed(error: unknown): { ok: false; message: string } {
@@ -53,9 +52,6 @@ function failed(error: unknown): { ok: false; message: string } {
   console.error('[studio ai]', error);
   return { ok: false, message: FAILED };
 }
-
-const positive = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 
 /** The open document a ✨ or AI tab request is about (for its topic and site). */
 type DocInput = { collection: 'pages' | 'authors'; id: number } | null | undefined;
@@ -71,7 +67,7 @@ async function newPageContext(
   guide: number | null | undefined,
   options: { examples?: boolean; query?: string } = {},
 ): Promise<AiContext | undefined> {
-  if (!positive(siteId)) return undefined;
+  if (!positiveId(siteId)) return undefined;
   const { examples = true, query } = options;
   return aiContextFor(
     cms,
@@ -316,7 +312,7 @@ export async function createPageWithAi(input: {
   plan: unknown;
 }): Promise<AiResult<{ id: number; skipped: string[] }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!positive(input?.siteId)) return { ok: false, message: 'Bad request.' };
+  if (!positiveId(input?.siteId)) return { ok: false, message: 'Bad request.' };
   const plan = checkPlan(input.plan);
   if (!plan.ok) return plan;
   const cms = await actionEditor();
@@ -347,7 +343,7 @@ export async function createPageWithAi(input: {
         site: input.siteId,
         name: plan.value.name,
         pageType: onSite.pageType?.id,
-        folder: positive(input.folder) ? input.folder : null,
+        folder: positiveId(input.folder) ? input.folder : null,
         // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
         ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
       },
@@ -463,7 +459,7 @@ export async function fillTemplateWithAi(input: {
   brief: unknown;
 }): Promise<AiResult<{ id: number; rewritten: number; total: number }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
-  if (!positive(input?.siteId) || !positive(input?.from)) {
+  if (!positiveId(input?.siteId) || !positiveId(input?.from)) {
     return { ok: false, message: 'Bad request.' };
   }
   const cms = await actionEditor();
@@ -529,7 +525,7 @@ export async function fillTemplateWithAi(input: {
       from: input.from,
       name,
       template: String(onSite.pageType?.id),
-      folder: positive(input.folder) ? input.folder : null,
+      folder: positiveId(input.folder) ? input.folder : null,
       data: {
         ...filled.fields,
         ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
