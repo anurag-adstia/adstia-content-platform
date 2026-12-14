@@ -9,6 +9,7 @@ import {
   createPage,
   type CreateResult,
 } from '@/studio/content-actions';
+import { joinPath, slugify } from '@/lib/paths';
 import { editorHref, startersFor, type PageStarter } from '@/studio/lib/content';
 import { FormError, FormField, Modal } from '@/studio/components/shell/Modal';
 
@@ -19,8 +20,8 @@ import { unreachable, fieldMessages } from '@/studio/lib/action-result';
 
 type Failure = Extract<CreateResult, { ok: false }>;
 /**
- * Create new → Page: name, content type, start from (blank or a page template, §17), folder;
- * then the editor opens (studio-admin.md §5).
+ * Create new → Page: name, slug (optional: made from the name when empty), content type, start
+ * from (blank or a page template, §17), folder; then the editor opens (studio-admin.md §5).
  */
 export function CreatePageDialog({
   site,
@@ -52,6 +53,8 @@ export function CreatePageDialog({
 }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
+  // Empty: the address is made from the name (the path hook does it, as in the editor).
+  const [slug, setSlug] = useState('');
   const [template, setTemplate] = useState(initialTemplate);
   const [folder, setFolder] = useState(initialFolder);
   // The template page to copy; null for a blank page. On a change of content type, the new
@@ -67,11 +70,15 @@ export function CreatePageDialog({
   const [failure, setFailure] = useState<Failure | null>(null);
   const fields = fieldMessages(failure);
   const offered = startersFor(starters, template);
+  const autoSlug = slugify(name);
+  const shownSlug = slug.trim().replace(/^\/+|\/+$/g, '') || autoSlug;
+  const folderPath = folders.find((option) => option.id === folder)?.path ?? null;
+  const address = shownSlug ? joinPath(folderPath, shownSlug) : null;
 
   const submit = async () => {
     setPending(true);
     setFailure(null);
-    const result = await createPage({ siteId: site.id, name, template, folder, from }).catch(
+    const result = await createPage({ siteId: site.id, name, slug, template, folder, from }).catch(
       unreachable,
     );
     if (result.ok) {
@@ -114,13 +121,35 @@ export function CreatePageDialog({
           </span>
         </button>
       )}
-      <FormField label="Name" error={fields.name} help="The address is made from the name.">
+      <FormField label="Name" error={fields.name} help="Used in the CMS and as the page's title.">
         <input
           required
           autoFocus
           className={FIELD}
           value={name}
           onChange={(event) => setName(event.target.value)}
+        />
+      </FormField>
+      <FormField
+        label="Slug"
+        error={fields.slug ?? fields.path}
+        help={
+          address
+            ? `The last part of the address: ${address}. Left empty, it is made from the name.`
+            : 'The last part of the address. Left empty, it is made from the name.'
+        }
+      >
+        <input
+          className={FIELD}
+          value={slug}
+          placeholder={autoSlug ?? 'made-from-the-name'}
+          spellCheck={false}
+          autoCapitalize="none"
+          onChange={(event) => {
+            setSlug(event.target.value);
+            // A complaint about the old slug no longer applies.
+            if (fields.slug || fields.path) setFailure(null);
+          }}
         />
       </FormField>
       <FormField label="Content type" error={fields.template}>
@@ -163,7 +192,7 @@ export function CreatePageDialog({
           ))}
         </select>
       </FormField>
-      <FormField label="Folder" error={fields.folder ?? fields.slug ?? fields.path}>
+      <FormField label="Folder" error={fields.folder}>
         <FolderSelect folders={folders} value={folder} onChange={setFolder} />
       </FormField>
       {Object.keys(fields).length === 0 && <FormError message={failure?.message ?? null} />}

@@ -229,6 +229,8 @@ export async function createFromTemplate(
     siteId: number;
     from: number;
     name: string;
+    /** The copy's slug; null or left out: made from the name. */
+    slug?: string | null;
     template: string;
     folder: number | null;
     /** Fields to set in the copy instead of the template's (AI fill: the rewritten texts). */
@@ -253,7 +255,7 @@ export async function createFromTemplate(
     ...input.data,
     name: input.name,
     // Empty: the path hook makes it from the name, as for a blank page.
-    slug: null,
+    slug: input.slug ?? null,
     folder: input.folder,
   });
   if (!result.ok) {
