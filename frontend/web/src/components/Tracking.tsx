@@ -4,13 +4,36 @@ import Script from 'next/script';
 /** JSON in an inline script, safe from "</script>" in values. */
 const inlineJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c');
 
+/** Adstia's Jitsu server: what the old site used for every site. */
+export const DEFAULT_JITSU_SCRIPT = 'https://tracking.adstiacms.com/p.js';
+
+/**
+ * The Jitsu script's address from the site's "Jitsu" setting: empty means Adstia's server; a bare
+ * host ("https://tracking.example.com") gets the script's usual path (/p.js). Anything not https
+ * is ignored.
+ */
+export function jitsuScriptUrl(setting: string | null | undefined): string {
+  const value = setting?.trim();
+  if (!value) return DEFAULT_JITSU_SCRIPT;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return DEFAULT_JITSU_SCRIPT;
+  }
+  if (url.protocol !== 'https:') return DEFAULT_JITSU_SCRIPT;
+  if (url.pathname === '/' || url.pathname === '') url.pathname = '/p.js';
+  return url.toString();
+}
+
 /** Only ids made of safe characters reach inline scripts. */
 const safeId = (value: string | null | undefined) =>
   value && /^[A-Za-z0-9_-]+$/.test(value) ? value : undefined;
 
 /**
- * Tracking for one site, from its settings: the Adstia and Jitsu scripts (always), plus GTM,
- * Microsoft Clarity and Ahrefs when enabled (off on local hosts and in previews).
+ * Tracking for one site, from its settings: the Adstia script (always), plus Jitsu, GTM,
+ * Microsoft Clarity and Ahrefs when enabled (off on local hosts and in previews, so test visits
+ * send no events).
  */
 export function TrackingHead({
   tracking,
@@ -23,7 +46,7 @@ export function TrackingHead({
   const clarity = safeId(tracking?.clarityProjectId);
   const ahrefs = safeId(tracking?.ahrefsKey);
   const variables = {
-    JITSU_EVENT_URL: tracking?.jitsuHost ?? '',
+    JITSU_EVENT_URL: enabled ? jitsuScriptUrl(tracking?.jitsuHost) : '',
     GTM_ID: gtm ?? '',
     IP_ADDRESS_API_KEY: process.env.NEXT_PUBLIC_IP_ADDRESS_API_KEY ?? '',
   };
@@ -39,7 +62,7 @@ export function TrackingHead({
         id="cf-variables"
         dangerouslySetInnerHTML={{ __html: `window.cf_variable = ${inlineJson(variables)};` }}
       />
-      <script src="https://adstia-scripts.netlify.app/jitsu-script.js" async />
+      {enabled && <script src="https://adstia-scripts.netlify.app/jitsu-script.js" async />}
       <script src="https://adstia-scripts.netlify.app/adstia-scripts.js" async />
 
       {enabled && gtm && (
