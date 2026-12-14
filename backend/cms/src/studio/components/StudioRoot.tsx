@@ -1,9 +1,7 @@
 import './studio.css';
 
-import { Inter } from 'next/font/google';
+import { inter } from '@/fonts';
 import type { ReactNode } from 'react';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 /**
  * The root of every studio screen inside Payload's admin (studio-in-admin.md §5). The studio's

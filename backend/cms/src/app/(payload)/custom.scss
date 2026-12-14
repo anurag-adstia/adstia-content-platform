@@ -32,6 +32,9 @@ html[data-theme='light'] {
   --theme-elevation-950: #0b1222;
   --theme-elevation-1000: #0f172a;
 
+  --cms-ink: #1b2440; /* headings, as in the studio */
+  --cms-navy: #1b2440; /* sidebar, as in the studio */
+  --theme-input-bg: #ffffff;
   --cms-accent: #0d9488; /* teal-600: buttons, focus, checks */
   --cms-accent-hover: #0f766e;
   --cms-accent-text: #0f766e; /* teal-700: active nav, link hover */
@@ -72,6 +75,9 @@ html[data-theme='dark'] {
   --theme-elevation-950: #f8fafc;
   --theme-elevation-1000: #ffffff;
 
+  --cms-ink: #f8fafc;
+  --cms-navy: #121a31; /* the studio's dark navy */
+  --theme-input-bg: #0c1322;
   --cms-accent: #0f766e; /* teal-700: white text still reads */
   --cms-accent-hover: #0d9488;
   --cms-accent-text: #5eead4; /* teal-300 */
@@ -102,12 +108,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ---- Sidebar ---- */
+/* ---- Sidebar: navy, as in the studio ---- */
 
 .nav {
-  background: var(--theme-elevation-50);
+  background: var(--cms-navy);
   border-inline: 0;
-  border-right: 1px solid var(--theme-elevation-150);
+  border-right: 1px solid rgb(255 255 255 / 0.06);
+  color: #cbd5e1; /* slate-300 */
+  --theme-elevation-100: rgb(255 255 255 / 0.06); /* Payload's dividers inside the nav */
 }
 
 .nav-group__toggle {
@@ -115,30 +123,39 @@ body {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--theme-elevation-400);
+  color: #94a3b8; /* slate-400 */
   margin-bottom: 4px;
+
+  &:hover {
+    color: #e2e8f0;
+  }
+}
+
+.nav-group__indicator .stroke,
+.nav__log-out .stroke {
+  stroke: currentColor;
 }
 
 .nav__link {
   font-size: 14px;
   line-height: 20px;
-  padding: 6px 10px;
+  padding: 7px 10px;
   margin-inline: -10px;
-  border-radius: var(--style-radius-s);
-  color: var(--theme-elevation-600);
+  border-radius: var(--style-radius-m);
+  color: #cbd5e1;
   transition:
     background-color 120ms,
     color 120ms;
 
   &:hover {
-    background: var(--theme-elevation-100);
-    color: var(--theme-elevation-900);
+    background: rgb(255 255 255 / 0.05);
+    color: #ffffff;
   }
 
   &.active,
   &:has(.nav__link-indicator) {
-    background: var(--cms-accent-soft);
-    color: var(--cms-accent-text);
+    background: rgb(255 255 255 / 0.1);
+    color: #ffffff;
     font-weight: 600;
     padding-left: 10px;
   }
@@ -148,17 +165,90 @@ body {
   display: none;
 }
 
-/* ---- Page header ---- */
+.nav__log-out {
+  color: #94a3b8;
 
-.list-header h1 {
-  font-size: 28px;
+  &:hover {
+    color: #ffffff;
+  }
+}
+
+/* The site picker at the top of the nav (multi-tenant plugin) */
+.nav .field-label {
+  color: #94a3b8;
+}
+
+.nav .react-select .rs__control {
+  background: rgb(255 255 255 / 0.05);
+  border-color: rgb(255 255 255 / 0.12);
+  box-shadow: none;
+}
+
+.nav .react-select :is(.rs__single-value, .rs__input-container, .rs__placeholder) {
+  color: #e2e8f0;
+}
+
+.nav .react-select .dropdown-indicator .stroke {
+  stroke: #94a3b8;
+}
+
+/* ---- Brand (src/admin/Brand.tsx): the studio's mark ---- */
+
+.brand-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #0d9488; /* teal-600, as in the studio's sidebar */
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.brand-mark--small {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--cms-ink);
+}
+
+.brand-logo__name {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.brand-logo__suffix {
+  align-self: flex-end;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--theme-elevation-500);
+}
+
+/* ---- Page titles ---- */
+
+.list-header h1,
+.doc-header__title {
+  font-size: 30px;
+  line-height: 36px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--theme-elevation-900);
+  color: var(--cms-ink);
 }
 
 .collection-list__sub-header {
-  color: var(--theme-elevation-50) 0;
+  color: var(--theme-elevation-500);
   font-size: 14px;
 }
 
@@ -250,7 +340,7 @@ body {
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--theme-elevation-50) 0;
+    color: var(--theme-elevation-500);
     padding-block: 12px;
     border-bottom: 1px solid var(--theme-elevation-150);
   }
@@ -358,4 +448,208 @@ body {
   background: var(--cms-draft-bg);
   border-color: var(--cms-draft-border);
   color: var(--cms-draft-text);
+}
+
+/* ---- Dashboard (/admin): cards like the studio's ---- */
+
+.collections__group {
+  gap: 12px;
+}
+
+.collections__label {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--theme-elevation-500);
+}
+
+.card {
+  min-height: 76px;
+  padding: 16px 18px;
+  background: var(--theme-elevation-0);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-l);
+  box-shadow: 0 1px 2px var(--cms-shadow);
+}
+
+.card--has-onclick:hover {
+  background: var(--theme-elevation-0);
+  border-color: var(--cms-accent);
+  box-shadow: 0 6px 16px -6px var(--cms-shadow);
+}
+
+.card__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--cms-ink);
+}
+
+/* ---- Forms: labels, help text and inputs as in the studio's forms ---- */
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--theme-elevation-800);
+}
+
+.field-description {
+  font-size: 13px;
+  color: var(--theme-elevation-500);
+}
+
+.field-type.text:not(.has-many) input,
+.field-type.email input,
+.field-type.password input,
+.field-type.confirm-password input,
+.field-type.number:not(.has-many) input,
+.field-type.textarea textarea,
+.field-type.json .code-editor,
+.field-type.code .code-editor,
+.date-time-picker .react-datepicker__input-container input,
+.point input,
+.auth-fields .field-type.api-key input,
+.react-select .rs__control {
+  background: var(--theme-input-bg);
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: var(--style-radius-s);
+  box-shadow: none;
+  font-size: 14px;
+  color: var(--theme-elevation-900);
+  transition:
+    border-color 120ms,
+    box-shadow 120ms;
+
+  &:hover {
+    border-color: var(--theme-elevation-400);
+    box-shadow: none;
+  }
+
+  &:focus,
+  &:focus-within {
+    border-color: var(--cms-accent);
+    box-shadow: 0 0 0 3px var(--cms-accent-ring);
+    outline: 0;
+  }
+}
+
+/* The header's breadcrumb picker stays plain text */
+.step-nav .dashboard-breadcrumb-select .rs__control {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.react-select .rs__control--is-focused {
+  border-color: var(--cms-accent);
+  box-shadow: 0 0 0 3px var(--cms-accent-ring);
+}
+
+.react-select .rs__menu {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+  box-shadow: 0 10px 24px -8px var(--cms-shadow);
+}
+
+.react-select .rs__option--is-focused {
+  background: var(--theme-elevation-100);
+}
+
+.react-select .rs__option--is-selected {
+  background: var(--cms-accent-soft);
+  color: var(--cms-accent-text);
+}
+
+/* Arrays, blocks and collapsible groups: bordered sections with a soft header */
+.collapsible {
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-m);
+}
+
+.collapsible__toggle-wrap {
+  background: var(--theme-elevation-50);
+  border-top-left-radius: var(--style-radius-m);
+  border-top-right-radius: var(--style-radius-m);
+}
+
+.collapsible--collapsed .collapsible__toggle-wrap {
+  border-radius: var(--style-radius-m);
+}
+
+.array-field__title,
+.blocks-field__title,
+.group-field__title {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--cms-ink);
+}
+
+/* ---- Document tabs (Edit, Versions, API) and the save bar ---- */
+
+.btn--style-tab {
+  --bg-color: transparent;
+  --hover-bg: var(--theme-elevation-100);
+  --color: var(--theme-elevation-600);
+  --hover-color: var(--theme-elevation-900);
+  font-weight: 500;
+}
+
+.btn--style-tab.doc-tab--active {
+  --bg-color: var(--cms-accent-soft);
+  --hover-bg: var(--cms-accent-soft);
+  --color: var(--cms-accent-text);
+  --hover-color: var(--cms-accent-text);
+  font-weight: 600;
+}
+
+.btn--style-secondary {
+  --bg-color: var(--theme-elevation-0);
+  --hover-bg: var(--theme-elevation-50);
+  --color: var(--theme-elevation-800);
+  --hover-color: var(--theme-elevation-900);
+  border: 1px solid var(--theme-elevation-300);
+  box-shadow: none;
+}
+
+.doc-controls__label {
+  color: var(--theme-elevation-500);
+}
+
+.doc-controls__value {
+  color: var(--theme-elevation-800);
+}
+
+/* ---- Login, forgot password, create first user: a card on a soft page ---- */
+
+.template-minimal {
+  background: var(--theme-elevation-50);
+}
+
+.template-minimal__wrap {
+  padding: 36px 36px 32px;
+  background: var(--theme-elevation-0);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -12px var(--cms-shadow);
+}
+
+.login__brand {
+  margin-bottom: 28px;
+}
+
+.login__form .form-submit .btn,
+.template-minimal .form-submit .btn {
+  width: 100%;
+}
+
+.template-minimal a {
+  color: var(--cms-accent-text);
+}
+
+/* The header's home link holds the studio's mark (Payload sizes it for its 16px icon) */
+.step-nav .step-nav__home {
+  width: auto;
+  height: auto;
+  display: inline-flex;
 }
