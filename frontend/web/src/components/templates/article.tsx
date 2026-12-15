@@ -64,13 +64,24 @@ export type ContentGroup = NonNullable<ArticleDoc['contentSections']>[number];
 export const cleanAnchor = (value: unknown): string =>
   typeof value === 'string' ? value.trim().replace(/^#+/, '').trim() : '';
 
-/** "What it's for?" → "what-its-for" (the CMS's slug rules, lib/paths.ts). */
+/**
+ * A year, with the month before it if any ("March 2026"): what {{year}} and {{fullMonth}} put
+ * in a heading. Left out of a made anchor so it stays the same when the year changes.
+ */
+const DATE_IN_HEADING =
+  /\b(?:(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+)?(?:19|20)\d{2}\b/gi;
+
+/**
+ * "What it's for?" → "what-its-for" (the CMS's slug rules, lib/paths.ts), without years:
+ * "Best plans for 2026" → "best-plans-for".
+ */
 const anchorSlug = (text: string): string =>
   text
+    .replace(DATE_IN_HEADING, ' ')
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/['’]/g, '')
+    .replace(/['\u2019]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
@@ -99,7 +110,9 @@ const anchorsCache = new WeakMap<object, TocAnchors>();
  * send the second link to the first section). Made anchors are unique among every anchor on the
  * page. An anchor an editor typed is kept, but for such a repeat. An unlisted section of a group
  * with a listed section's anchor (a continuation block given the same anchor) maps to "": it
- * renders with no id, so the link reaches the heading. `page` is what the page renders (its
+ * renders with no id, so the link reaches the heading. A typed anchor another block of the page
+ * has (in Style, a Quick Facts box, a section outside the groups) or the layout uses is given
+ * "-2" too: the link reaches the section, not that block. `page` is what the page renders (its
  * body, or the old template's sections); populated documents in it are not entered.
  */
 export function tocAnchors(page: unknown): TocAnchors {
@@ -110,20 +123,28 @@ export function tocAnchors(page: unknown): TocAnchors {
   const taken = new Set(LAYOUT_IDS);
   const listed: { block: object; own: string; title: string }[] = [];
   const unlisted: { block: object; own: string }[] = [];
+  // Anchors of blocks other than the groups' content sections, and the layout's ids.
+  const groupSections = new Set<object>();
+  const elsewhere = new Set(LAYOUT_IDS);
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) return node.forEach(visit);
     // Documents have numeric ids (blocks and rows string ones): a populated document is not this
     // page's content.
     if (!isData(node) || typeof node.id === 'number') return;
     if (typeof node.blockType === 'string') {
-      for (const anchor of [node.anchor, isData(node.style) ? node.style.anchor : null]) {
-        const clean = cleanAnchor(anchor);
-        if (clean) taken.add(clean);
+      const own = cleanAnchor(node.anchor);
+      if (own) taken.add(own);
+      if (own && !groupSections.has(node)) elsewhere.add(own);
+      const styled = cleanAnchor(isData(node.style) ? node.style.anchor : null);
+      if (styled) {
+        taken.add(styled);
+        elsewhere.add(styled);
       }
     }
     if (Array.isArray(node.contentSection)) {
       for (const block of node.contentSection) {
         if (!isData(block)) continue;
+        if (block.blockType === 'contentSection') groupSections.add(block);
         const title = tocTitle(block);
         const own = cleanAnchor(block.anchor);
         if (title) listed.push({ block, own, title });
@@ -144,7 +165,9 @@ export function tocAnchors(page: unknown): TocAnchors {
   const anchors = new Map<object, string>();
   for (const { block, own, title } of listed) {
     const anchor =
-      own && !listedAnchors.has(own) ? own : unique(own || anchorSlug(title) || 'section');
+      own && !listedAnchors.has(own) && !elsewhere.has(own)
+        ? own
+        : unique(own || anchorSlug(title) || 'section');
     listedAnchors.add(anchor);
     anchors.set(block, anchor);
   }

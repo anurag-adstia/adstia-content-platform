@@ -206,6 +206,33 @@ describe('tocItems', () => {
     expect(anchors.has(other)).toBe(false);
   });
 
+  it('leaves years out of a made anchor, so it stays the same each year', () => {
+    const year = section({ content: h2('Best plans for March 2026') });
+    const may = section({ content: h2('What you may get in 2027 vs 2026') });
+    const only = section({ content: h2('2026') });
+    const anchors = tocAnchors([{ contentSection: [year, may, only] }]);
+    expect(anchors.get(year)).toBe('best-plans-for');
+    expect(anchors.get(may)).toBe('what-you-may-get-in-vs');
+    expect(anchors.get(only)).toBe('section');
+  });
+
+  it('gives a typed anchor another block already has "-2"', () => {
+    const listed = section({ anchor: 'quickfacts', content: h2('Facts') });
+    const styled = section({ anchor: 'cta', content: h2('Quote') });
+    const page = [
+      { blockType: 'hero', style: { anchor: 'cta' } },
+      {
+        blockType: 'articleBody',
+        groups: [
+          { contentSection: [{ blockType: 'quickFacts', anchor: 'quickfacts' }, listed, styled] },
+        ],
+      },
+    ];
+    const anchors = tocAnchors(page);
+    expect(anchors.get(listed)).toBe('quickfacts-2');
+    expect(anchors.get(styled)).toBe('cta-2');
+  });
+
   it('never gives a section an id the layout uses', () => {
     const block = section({ content: h2('Main content') });
     expect(tocAnchors([{ contentSection: [block] }]).get(block)).toBe('main-content-2');

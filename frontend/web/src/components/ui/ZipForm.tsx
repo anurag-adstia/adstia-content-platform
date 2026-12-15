@@ -45,6 +45,7 @@ export default function ZipForm({
   const [anchored, setAnchored] = useState(primary);
   const fieldId = anchored ? ZIP_ANCHOR : ownId;
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs after every render, see below
   useEffect(() => {
     const holds = holdsZipAnchor(document, inputRef.current, formRef.current, anchored);
     if (holds === anchored) return;
@@ -52,7 +53,9 @@ export default function ZipForm({
     // Opened at /page#zipCode with no hero form: the jump the browser could not make.
     if (holds && window.location.hash === `#${ZIP_ANCHOR}`)
       requestAnimationFrame(() => inputRef.current?.scrollIntoView());
-  }, [anchored]);
+    // After every render, not only when `anchored` changes: a studio refresh can add or remove
+    // forms around this one. Cheap (one lookup), and it settles: no change, no new render.
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
