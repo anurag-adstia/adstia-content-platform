@@ -8,6 +8,7 @@ import {
   relatedArticlesProps,
   relatedCandidates,
   tocItems,
+  withTocAnchors,
   type ArticleDoc,
 } from '@/components/templates/article';
 
@@ -112,6 +113,60 @@ describe('tocItems', () => {
       ],
     } as never;
     expect(tocItems(group)).toEqual([{ anchor: 'what', title: 'What it is' }]);
+  });
+
+  it('gives marked sections with an h2 but no anchor one made from the heading', () => {
+    const groups = [
+      {
+        contentSection: [
+          { blockType: 'quickFacts', anchor: 'quickfacts' },
+          {
+            blockType: 'contentSection',
+            anchor: 'what-its-for',
+            includeTableContent: true,
+            content: h2('Typed'),
+          },
+          { blockType: 'contentSection', includeTableContent: true, content: h2("What it's for?") },
+          {
+            blockType: 'contentSection',
+            anchor: '  ',
+            includeTableContent: true,
+            content: h2('Café costs'),
+          },
+          { blockType: 'contentSection', includeTableContent: false, content: h2('Not listed') },
+          { blockType: 'contentSection', includeTableContent: true, content: null },
+        ],
+      },
+      {
+        contentSection: [
+          { blockType: 'contentSection', includeTableContent: true, content: h2('Café costs') },
+        ],
+      },
+      {
+        contentSection: [
+          { blockType: 'contentSection', includeTableContent: true, content: h2('!!!') },
+        ],
+      },
+    ] as never;
+    const [first, second, third] = withTocAnchors(groups);
+    expect(tocItems(first!)).toEqual([
+      { anchor: 'what-its-for', title: 'Typed' },
+      { anchor: 'what-its-for-2', title: "What it's for?" },
+      { anchor: 'cafe-costs', title: 'Café costs' },
+    ]);
+    expect(tocItems(second!)).toEqual([{ anchor: 'cafe-costs-2', title: 'Café costs' }]);
+    expect(tocItems(third!)).toEqual([{ anchor: 'section', title: '!!!' }]);
+    // unmarked sections and sections without an h2 keep no anchor
+    expect((first!.contentSection![4] as { anchor?: string }).anchor).toBeUndefined();
+    expect((first!.contentSection![5] as { anchor?: string }).anchor).toBeUndefined();
+  });
+
+  it('leaves groups that need no anchor untouched', () => {
+    const group = {
+      contentSection: [{ blockType: 'contentSection', anchor: 'a', includeTableContent: true }],
+    };
+    expect(withTocAnchors([group] as never)[0]).toBe(group);
+    expect(withTocAnchors(null)).toEqual([]);
   });
 });
 

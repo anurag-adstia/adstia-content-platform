@@ -7,6 +7,7 @@ import { RelatedArticles } from '@/components/ui/RelatedArticles';
 
 import {
   tocItems,
+  withTocAnchors,
   type articleDates,
   type ContentGroup,
   type relatedArticlesProps,
@@ -31,7 +32,7 @@ export function ArticleGroups({
   related: ReturnType<typeof relatedArticlesProps>;
   postHeader: { bylines: Bylines; dates: ReturnType<typeof articleDates> } | null;
 }) {
-  return (groups ?? []).map((group, index) =>
+  return withTocAnchors(groups).map((group, index) =>
     group.contentSection?.length ? (
       <StudioRegion key={group.id ?? index} path={`${regionPath}.${index}`} label="Section group">
         <ArticleLayoutView

@@ -60,13 +60,60 @@ export const heroBreadcrumbs = (
 /** A group of content blocks: a page's content section group, or an Article body block's. */
 export type ContentGroup = NonNullable<ArticleDoc['contentSections']>[number];
 
+/** "What it's for?" → "what-its-for" (the CMS's slug rules, lib/paths.ts). */
+const anchorSlug = (text: string): string =>
+  text
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const ownAnchor = (block: object): string =>
+  'anchor' in block && typeof block.anchor === 'string' ? block.anchor.trim() : '';
+
+/**
+ * The groups with an anchor for every section marked for the table of contents that has an h2
+ * but no anchor of its own: made from the heading, unique on the page (an anchor an editor typed
+ * is never changed). The section's id and its contents link both use it.
+ */
+export const withTocAnchors = (
+  groups: readonly ContentGroup[] | null | undefined,
+): ContentGroup[] => {
+  const list = [...(groups ?? [])];
+  const used = new Set(
+    list.flatMap((group) => (group.contentSection ?? []).map(ownAnchor)).filter(Boolean),
+  );
+  const derive = (title: string): string => {
+    const base = anchorSlug(title) || 'section';
+    let anchor = base;
+    for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
+    used.add(anchor);
+    return anchor;
+  };
+  return list.map((group) => {
+    if (!group.contentSection?.length) return group;
+    let changed = false;
+    const contentSection = group.contentSection.map((block) => {
+      if (block.blockType !== 'contentSection' || !block.includeTableContent || ownAnchor(block))
+        return block;
+      const title = richTextHeading(block.content);
+      if (!title) return block;
+      changed = true;
+      return { ...block, anchor: derive(title) };
+    });
+    return changed ? { ...group, contentSection } : group;
+  });
+};
+
 /** Table of contents of one content group: its sections marked for it, titled by their h2. */
 export const tocItems = (group: ContentGroup): TocItem[] =>
   (group.contentSection ?? []).flatMap((block) => {
-    if (block.blockType !== 'contentSection' || !block.includeTableContent || !block.anchor)
-      return [];
+    const anchor = ownAnchor(block);
+    if (block.blockType !== 'contentSection' || !block.includeTableContent || !anchor) return [];
     const title = richTextHeading(block.content);
-    return title ? [{ anchor: block.anchor, title }] : [];
+    return title ? [{ anchor, title }] : [];
   });
 
 const toArticle = (summary: ArticleSummary): Article => {

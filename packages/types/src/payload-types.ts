@@ -395,6 +395,22 @@ export interface Page {
    */
   path?: string | null;
   /**
+   * The layout around the sections: width, background, spacing. Empty: the page type’s setting.
+   */
+  pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
+  /**
+   * What kind of page this is, in the code search engines read. Empty: the page type’s setting.
+   */
+  schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
+  /**
+   * What quote forms and carrier cards learn from this page. Empty: the page type’s setting.
+   */
+  blockContext?: ('none' | 'product' | 'carrier') | null;
+  /**
+   * The extra details Google gets for search results. Empty: the page type’s setting.
+   */
+  structuredData?: ('article' | 'webPage' | 'aboutPage' | 'collectionPage' | 'none') | null;
+  /**
    * Puts the page in tag listings and archives, e.g. "reviews".
    */
   storyTags?: string[] | null;
@@ -415,22 +431,6 @@ export interface Page {
         | PageSectionBlock
       )[]
     | null;
-  /**
-   * The wrapper around the sections. Default: from the page type.
-   */
-  pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
-  /**
-   * Microdata type of the wrapper. Default: from the page type.
-   */
-  schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
-  /**
-   * What carrier cards and forms read from the page. Default: from the page type.
-   */
-  blockContext?: ('none' | 'product' | 'carrier') | null;
-  /**
-   * The JSON-LD search engines get. Default: from the page type.
-   */
-  structuredData?: ('article' | 'webPage' | 'aboutPage' | 'collectionPage' | 'none') | null;
   heroSection?: {
     heroType?: ('hero-1' | 'hero-2' | 'hero-3' | 'hero-4') | null;
     heroStyle?: ('dark' | 'light') | null;
@@ -736,19 +736,19 @@ export interface PageType {
   homepage?: boolean | null;
   defaults?: {
     /**
-     * The wrapper around the sections.
+     * The layout around the sections: width, background, spacing.
      */
     pageStyle?: ('home' | 'about' | 'hub' | 'archive' | 'article' | 'legal') | null;
     /**
-     * Microdata type of the wrapper.
+     * What kind of page this is, in the code search engines read.
      */
     schemaType?: ('Article' | 'AboutPage' | 'WebPage') | null;
     /**
-     * What carrier cards and forms read from the page.
+     * What quote forms and carrier cards learn from this page.
      */
     blockContext?: ('none' | 'product' | 'carrier') | null;
     /**
-     * The JSON-LD search engines get.
+     * The extra details Google gets for search results.
      */
     structuredData?: ('article' | 'webPage' | 'aboutPage' | 'collectionPage' | 'none') | null;
   };
@@ -911,9 +911,12 @@ export interface ArticleBodyBlock {
  */
 export interface ContentSectionBlock {
   /**
-   * Anchor id used by the table of contents.
+   * Link id for the table of contents. Optional: left empty, it is made from the H2 heading.
    */
   anchor?: string | null;
+  /**
+   * Listed by the first H2 heading of the content.
+   */
   includeTableContent?: boolean | null;
   content?: {
     root: {
@@ -2210,9 +2213,12 @@ export interface InsuranceCalculatorBlock {
  */
 export interface NestedContentSectionBlock {
   /**
-   * Anchor id used by the table of contents.
+   * Link id for the table of contents. Optional: left empty, it is made from the H2 heading.
    */
   anchor?: string | null;
+  /**
+   * Listed by the first H2 heading of the content.
+   */
   includeTableContent?: boolean | null;
   content?: {
     root: {
@@ -2910,6 +2916,9 @@ export interface SiteSetting {
   tracking?: {
     gtmContainerId?: string | null;
     clarityProjectId?: string | null;
+    /**
+     * Leave empty to use Adstia’s Jitsu server (https://tracking.adstiacms.com/p.js). A host alone gets /p.js added.
+     */
     jitsuHost?: string | null;
     ahrefsKey?: string | null;
   };
@@ -3236,13 +3245,13 @@ export interface PagesSelect<T extends boolean = true> {
   folder?: T;
   slug?: T;
   path?: T;
-  storyTags?: T;
-  source?: T;
-  body?: T | {};
   pageStyle?: T;
   schemaType?: T;
   blockContext?: T;
   structuredData?: T;
+  storyTags?: T;
+  source?: T;
+  body?: T | {};
   heroSection?:
     | T
     | {

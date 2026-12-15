@@ -28,13 +28,21 @@ const anchorRow: Field = {
     {
       name: 'anchor',
       type: 'text',
-      admin: { width: '50%', description: 'Anchor id used by the table of contents.' },
+      admin: {
+        width: '50%',
+        description:
+          'Link id for the table of contents. Optional: left empty, it is made from the H2 heading.',
+      },
     },
     {
       name: 'includeTableContent',
       label: 'Include in table of contents',
       type: 'checkbox',
-      admin: { width: '50%', style: { alignSelf: 'flex-end' } },
+      admin: {
+        width: '50%',
+        style: { alignSelf: 'flex-end' },
+        description: 'Listed by the first H2 heading of the content.',
+      },
     },
   ],
 };
