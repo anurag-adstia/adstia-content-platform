@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import { RichText } from '@/components/rich-text/RichText';
+import { RichText, richTextTable } from '@/components/rich-text/RichText';
 
 /**
  * The HTML must match what storyblok-rich-text-react-renderer produced, so the site's CSS keeps
@@ -174,6 +174,16 @@ describe('RichText', () => {
     expect(html(p(link({ linkType: 'custom', url: '#faq' })))).toBe('<p><a href="#faq">go</a></p>');
   });
 
+  it('never renders a script address as a link target', () => {
+    const custom = (url: string): Node => ({
+      type: 'link',
+      fields: { linkType: 'custom', url },
+      children: [text('x')],
+    });
+    expect(html(p(custom('javascript:alert(1)')))).toBe('<p><a href="#">x</a></p>');
+    expect(html(p(custom('java\tscript:alert(1)')))).toBe('<p><a href="#">x</a></p>');
+  });
+
   it('renders tables: a first row of header cells as <thead>, header columns as row headers', () => {
     const cell = (value: string, headerState = 0, extra: Record<string, unknown> = {}): Node => ({
       type: 'tablecell',
@@ -228,5 +238,49 @@ describe('RichText', () => {
 
   it('keeps the content of unknown container nodes', () => {
     expect(html({ type: 'mystery', children: [p(text('kept'))] })).toBe('<p>kept</p>');
+  });
+});
+
+describe('richTextTable', () => {
+  const cell = (text: string, extra: Record<string, unknown> = {}) => ({
+    type: 'tablecell',
+    headerState: 0,
+    ...extra,
+    children: [
+      {
+        type: 'paragraph',
+        format: extra.align ?? '',
+        children: [{ type: 'text', text, format: 0 }],
+      },
+    ],
+  });
+  it('keeps each cell’s alignment, header column and spans', () => {
+    const value = {
+      root: {
+        children: [
+          {
+            type: 'table',
+            children: [
+              {
+                type: 'tablerow',
+                children: [cell('H1', { headerState: 1 }), cell('H2', { headerState: 1 })],
+              },
+              {
+                type: 'tablerow',
+                children: [
+                  cell('Row', { headerState: 2 }),
+                  cell('Mid', { align: 'center', colSpan: 2 }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const table = richTextTable(value)!;
+    expect(table.head).toHaveLength(2);
+    expect(table.rows[0]![0]).toMatchObject({ header: true });
+    expect(table.rows[0]![1]).toMatchObject({ align: 'center', colSpan: 2 });
+    expect(table.rows[0]![1]!.rowSpan).toBeUndefined();
   });
 });

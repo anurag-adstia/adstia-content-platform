@@ -1,6 +1,7 @@
 import { isContentBlockSlug } from '@adstia/blocks';
 import type { StudioSchema } from '@adstia/sdk';
 
+import { addableBlocks } from '@/studio/lib/lists';
 import { listFieldAt } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
 
@@ -45,7 +46,8 @@ export function liftPlace(
   if (!isRecord(group) || !isRecord(block) || typeof block.blockType !== 'string') return null;
   if (!isContentBlockSlug(block.blockType)) return null;
   const sections = listFieldAt(schema, doc, 'body');
-  if (!sections?.blocks?.includes(block.blockType)) {
+  // What its page type allows (`addable`), not the blocks merely already there.
+  if (!sections || !addableBlocks(sections).includes(block.blockType)) {
     return { ok: false, reason: 'This page type does not allow it in Page sections' };
   }
   if (typeof article.id !== 'string' || typeof group.id !== 'string') {

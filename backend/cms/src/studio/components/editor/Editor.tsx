@@ -32,7 +32,8 @@ import type { AiPageEditChange } from '@/studio/lib/ai/types';
 import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
-import { blockTools } from '@/studio/lib/blockTools';
+import { blockTools, textBlockAt } from '@/studio/lib/blockTools';
+import { problemPlace } from '@/studio/lib/publishErrors';
 import { desktopFit } from '@/studio/lib/previewFit';
 import {
   clearCopied,
@@ -46,12 +47,18 @@ import {
   readCopied,
   type CopiedThing,
 } from '@/studio/lib/clipboard';
-import { addableBlocks, rowOf } from '@/studio/lib/lists';
+import { addableBlocks, rowIdsAlong, rowOf } from '@/studio/lib/lists';
 import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { listSavedSections, savedSectionThing } from '@/studio/saved-actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
 import type { References } from '@/studio/lib/references';
-import { blockLabel, fieldLabel, pageSelection, resolveSelection } from '@/studio/lib/selection';
+import {
+  blockLabel,
+  fieldLabel,
+  findField,
+  pageSelection,
+  resolveSelection,
+} from '@/studio/lib/selection';
 import { blockLists, buildTree, insertPointFor, listFieldAt } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
 
@@ -269,18 +276,22 @@ export function Editor({
   const draft = useDraft(docRef, initialDoc, onSaved);
   // An add, move, duplicate or delete: the preview is behind until its next re-render.
   const draftChangeList = draft.changeList;
+  /** Rows moved: the preview's paths are behind until it re-renders (it is not used till then). */
+  const markStale = useCallback(() => {
+    previewStale.current = true;
+    refreshedSinceStale.current = false;
+    // Should the save not go through (offline), the preview is used again after a while.
+    clearTimeout(staleTimer.current);
+    staleTimer.current = setTimeout(() => resync.current(), 8000);
+  }, []);
   const changeListStale = useCallback<typeof draftChangeList>(
     (...args) => {
-      previewStale.current = true;
-      refreshedSinceStale.current = false;
+      markStale();
       // An Undo offered before would put things back by the old positions: into another row.
       setNotice((notice) => (notice?.tone === 'undo' ? null : notice));
-      // Should the save not go through (offline), the preview is used again after a while.
-      clearTimeout(staleTimer.current);
-      staleTimer.current = setTimeout(() => resync.current(), 8000);
       draftChangeList(...args);
     },
-    [draftChangeList],
+    [draftChangeList, markStale],
   );
   const { lock, takeOver } = usePageLock(docRef, draft.status.status === 'locked', draft.resume);
   const doc = draft.values;
@@ -465,10 +476,9 @@ export function Editor({
         openSectionChat({ path, label: numbered(path, current.label) });
         return;
       }
-      const hash = path.lastIndexOf('#');
-      if (hash > 0) {
-        const field = path.slice(0, hash);
-        const id = path.slice(hash + 1);
+      const inText = textBlockAt(path);
+      if (inText) {
+        const { field, id } = inText;
         if (action === 'up' || action === 'down')
           lists.text.move(field, id, action === 'up' ? -1 : 1);
         else if (action === 'duplicate') lists.text.duplicate(field, id);
@@ -496,11 +506,16 @@ export function Editor({
 
   /** A copy of a saved section at `at` of `listPath`, if it still fits there. */
   const insertSaved = async (listPath: string, at: number, row: SavedSectionRow) => {
+    // The section loads first: rows moved meanwhile would make `listPath` another block's list.
+    const along = rowIdsAlong(draft.current(), listPath);
     const result = await savedSectionThing(row.id).catch(() => null);
     if (!result?.ok) {
       return report(result?.message ?? UNREACHABLE);
     }
     const values = draft.current();
+    if (rowIdsAlong(values, listPath) !== along) {
+      return report(`“${row.name}” was not added: the page changed while it loaded. Add it again.`);
+    }
     const field = listFieldAt(schema, values, listPath);
     const rows = getIn(values, listPath);
     const problem = field
@@ -652,13 +667,17 @@ export function Editor({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
-      // In a field, Escape belongs to the field.
+      // In a field, a dialog or a menu, Escape belongs to it (it closes the dialog, not that and
+      // the selection too).
       if (
         event.target instanceof Element &&
-        event.target.closest('input, textarea, select, [contenteditable="true"]')
+        event.target.closest(
+          'input, textarea, select, [contenteditable="true"], dialog, [role="dialog"], [role="menu"]',
+        )
       ) {
         return;
       }
+      if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       if (fullScreen) return setFullScreen(false);
       if (tab !== 'edit') return;
       const parent = selection.crumbs.at(-2);
@@ -739,8 +758,16 @@ export function Editor({
       });
     } else if (outcome.kind === 'refused') {
       draft.showErrors(outcome.fieldErrors);
-      if (outcome.fieldErrors.length) setTab('edit');
-      setNotice({ tone: 'error', text: outcome.message });
+      // Show the first field to fix, wherever it is (Config, a block not selected), and what.
+      const place = problemPlace(schema.pages, outcome.fieldErrors);
+      if (place) {
+        setTab(place.tab);
+        if (place.tab === 'edit') select(place.select);
+      }
+      setNotice({
+        tone: 'error',
+        text: place ? `${outcome.message} ${place.summary}` : outcome.message,
+      });
     } else if (outcome.kind === 'locked') {
       setNotice({ tone: 'error', text: 'Another editor has this: nothing was changed.' });
     } else if (outcome.kind === 'signed-out') {
@@ -845,18 +872,46 @@ export function Editor({
   /** ✨ and the AI tab: pages and authors, when AI is on (studio-ai.md §5, §6). */
   const aiCollection =
     ai && (collection === 'pages' || collection === 'authors') ? collection : null;
-  const aiSectionPlace = sectionPlaceOf(doc, selected);
+  // The page type may keep Content Sections out of the page's own sections (§ page types).
+  const bodyField = findField(schema.pages, 'body');
+  const bodyTakesSections = Boolean(
+    bodyField && addableBlocks(bodyField).includes('contentSection'),
+  );
+  const aiSectionPlace = sectionPlaceOf(doc, selected, bodyTakesSections);
   /** The AI tab's chosen changes, applied as edits with one Undo. */
   const applyAi = (changes: AiPageEditChange[], targets: Map<string, EditTarget>) => {
     const current = draft.current();
-    const plan = planApply(schema, current, changes, targets, sectionPlaceOf(current, selected));
+    const plan = planApply(
+      schema,
+      current,
+      changes,
+      targets,
+      sectionPlaceOf(current, selected, bodyTakesSections),
+    );
     if (plan.steps.length === 0) return plan;
     const before = new Map(plan.topKeys.map((key) => [key, current[key] ?? null]));
     for (const step of plan.steps) {
       if (step.kind === 'set') draft.setValue(step.path, step.value);
       else changeListStale(step.listPath, step.list, step.map);
     }
+    // What AI left: Undo puts the fields back only if nobody changed them since (no edit lost).
+    const applied = draft.current();
+    const after = new Map(plan.topKeys.map((key) => [key, applied[key] ?? null]));
+    const moved = plan.steps.some((step) => step.kind !== 'set');
     offerUndo(`Applied ${plan.applied} AI change${plan.applied === 1 ? '' : 's'}.`, () => {
+      const now = draft.current();
+      if ([...after].some(([key, value]) => (now[key] ?? null) !== value)) {
+        setNotice({
+          tone: 'error',
+          text: 'Not undone: the page was edited after the AI changes. Use History to go back.',
+        });
+        return;
+      }
+      if (moved) {
+        // Rows go back: the preview's paths and the selection's are behind.
+        markStale();
+        select(null);
+      }
       for (const [key, value] of before) draft.setValue(key, value);
     });
     if (plan.firstSection) select(plan.firstSection);
@@ -1047,7 +1102,12 @@ export function Editor({
           </span>
           <button
             type="button"
-            onClick={draft.restoreRecovered}
+            onClick={() => {
+              // The whole page is replaced: the preview's paths and the selection's are behind.
+              markStale();
+              select(null);
+              draft.restoreRecovered();
+            }}
             className="rounded-md border border-current px-2.5 py-0.5 font-semibold hover:bg-surface/60"
           >
             Restore them
@@ -1537,7 +1597,7 @@ export function Editor({
                       }
                       sectionPlace={
                         aiSectionPlace.kind === 'list' && aiSectionPlace.after
-                          ? `after the selected section`
+                          ? `after ${aiSectionPlace.after}`
                           : 'at the end'
                       }
                       onApply={applyAi}
@@ -1641,7 +1701,11 @@ const SHORTCUTS: [string, string][] = [
 /** What ✨ is told about the page (studio-ai.md §5): a summary, never the whole page. */
 function pageSummary(values: Data, type: string) {
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
-  const hero = values.heroSection;
+  // A page with sections shows its first hero block; its old `heroSection` is hidden there.
+  const body = Array.isArray(values.body) ? (values.body as Data[]) : [];
+  const hero = body.length
+    ? body.find((block) => block?.blockType === 'hero' || block?.blockType === 'homeHeroSection')
+    : values.heroSection;
   const heroOf = (key: string) =>
     typeof hero === 'object' && hero !== null ? text((hero as Data)[key]) : '';
   return {

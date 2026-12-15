@@ -39,7 +39,8 @@ export async function startBackground(): Promise<void> {
               allQueues: true,
               limit: 100,
               overrideAccess: true,
-              silent: true,
+              // Quiet about each run, but a failing job (a scheduled publish refused) is logged.
+              silent: { info: true, error: false },
             }),
           logger: {
             info: (msg) => payload.logger.info(msg),

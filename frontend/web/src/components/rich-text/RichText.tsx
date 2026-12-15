@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 
 import { BlockRenderer } from '@/components/blocks/BlockRenderer';
 import type { BlockContext, BlockData } from '@/components/blocks/types';
-import { linkTargetProps } from '@/lib/content/links';
+import { linkTargetProps, safeHref } from '@/lib/content/links';
 import { LINKS_CLASS } from '@/lib/content/linkStyle';
 import { mediaAlt, mediaUrl, asMedia } from '@/lib/content/media';
 import { docPath } from '@/lib/content/paths';
@@ -82,18 +82,43 @@ export function inlineNote(value: unknown, context: BlockContext = {}): ReactNod
   return hasInlineContent(value) ? <RichTextInline value={value} context={context} /> : undefined;
 }
 
-/** The first table in rich text, as a header row (if any) and body rows of cell contents. */
+/** A table cell as the site draws it: its content, alignment, header state and span. */
+export type TableCell = {
+  content: ReactNode;
+  align?: 'center' | 'right' | 'justify';
+  /** A cell of a header column (the first column, made a header in the studio): a <th>. */
+  header?: boolean;
+  colSpan?: number;
+  rowSpan?: number;
+};
+
+const HEADER_COLUMN = 2;
+
+/** The first table in rich text, as a header row (if any) and body rows of cells. */
 export function richTextTable(
   value: unknown,
   ctx: BlockContext = {},
-): { head: ReactNode[] | null; rows: ReactNode[][] } | null {
+): { head: TableCell[] | null; rows: TableCell[][] } | null {
   const table = (value as RichTextValue)?.root?.children?.find((node) => node.type === 'table');
   const rows = (table?.children ?? []).filter((row) => row.type === 'tablerow');
   if (!rows.length) return null;
-  const cellsOf = (row: LexicalNode) =>
+  const cellsOf = (row: LexicalNode): TableCell[] =>
     (row.children ?? [])
       .filter((cell) => cell.type === 'tablecell')
-      .map((cell) => renderInline(cell.children, ctx));
+      .map((cell) => {
+        // The cell's alignment is its first paragraph's (the studio aligns the text in it).
+        const first = cell.children?.find((child) => child.type === 'paragraph');
+        const align = first ? alignStyle(first)?.textAlign : undefined;
+        const header =
+          typeof cell.headerState === 'number' && (cell.headerState & HEADER_COLUMN) !== 0;
+        return {
+          content: renderInline(cell.children, ctx),
+          ...(align ? { align } : {}),
+          ...(header ? { header } : {}),
+          ...(span(cell.colSpan) ? { colSpan: span(cell.colSpan) } : {}),
+          ...(span(cell.rowSpan) ? { rowSpan: span(cell.rowSpan) } : {}),
+        };
+      });
   const first = rows[0]!.children ?? [];
   const headRow =
     first.length > 0 &&
@@ -194,7 +219,7 @@ const linkHref = (fields: Record<string, unknown> | undefined): string => {
     if (!anchor) return path ?? '#';
     return `${path ?? ''}#${anchor}`;
   }
-  return typeof fields.url === 'string' && fields.url ? fields.url : '#';
+  return safeHref(typeof fields.url === 'string' ? fields.url : null) ?? '#';
 };
 
 /**

@@ -141,8 +141,12 @@ export function PageBody({ doc, params }: { doc: Page; params: ListingParams }) 
 async function BodyBlocks({ doc, context }: { doc: Page; context: BlockContext }) {
   const parts = contentRuns(doc.body);
   const hasRun = parts.some((part) => 'run' in part);
-  // Only a page with a run reads the article list (related articles).
-  const related = hasRun ? relatedArticlesProps(doc, await getArticleSummaries()) : null;
+  // Only a page with a run reads the article list (related articles). Their settings: the
+  // Article body's (the ones editors see on such a page), else the page's own.
+  const articleBody = doc.body?.find((block) => block.blockType === 'articleBody');
+  const related = hasRun
+    ? relatedArticlesProps(doc, await getArticleSummaries(), articleBody ?? doc)
+    : null;
   // Anchors over the whole body: unique among the runs' and any Article body's sections.
   const anchors = tocAnchors(doc.body);
   // Content blocks read the page's state and product, not the page itself (as in Article body).

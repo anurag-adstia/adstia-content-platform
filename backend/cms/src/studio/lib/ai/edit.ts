@@ -63,13 +63,23 @@ const join = (base: string, name: string) => (base ? `${base}.${name}` : name);
 
 // ── Headings in rich text ────────────────────────────────────────────────────────────────────
 
-/** The heading's text when it is plain text only (no links or other inline nodes), else null. */
+/**
+ * The heading's text when it is plain text only, all of it formatted alike (no links or other
+ * inline nodes, no bold word in it: rewording would lose that), else null.
+ */
 function plainHeadingText(node: unknown): string | null {
   if (!isRecord(node) || node.type !== 'heading' || !Array.isArray(node.children)) return null;
   if (node.children.length === 0) return null;
   let text = '';
+  const first = node.children[0] as Data | undefined;
   for (const child of node.children) {
     if (!isRecord(child) || child.type !== 'text' || typeof child.text !== 'string') return null;
+    if (
+      (child.format ?? 0) !== (first?.format ?? 0) ||
+      (child.style ?? '') !== (first?.style ?? '')
+    ) {
+      return null;
+    }
     text += child.text;
   }
   return text.trim() ? text : null;
@@ -504,13 +514,24 @@ function bodyPlace(
   if (hasGroups) return null;
   let last = body.length - 1;
   while (last >= 0 && !isContent(last)) last -= 1;
-  return { kind: 'list', listPath: 'body', at: last < 0 ? body.length : last + 1, after: null };
+  if (last < 0 || last === body.length - 1) {
+    return { kind: 'list', listPath: 'body', at: body.length, after: null };
+  }
+  return { kind: 'list', listPath: 'body', at: last + 1, after: 'the last content section' };
 }
 
-export function sectionPlaceOf(doc: Data, selected: string | null): SectionPlace {
+/**
+ * `bodyTakesSections`: whether the page's sections may hold Content Sections (its page type
+ * allows them); when not, new sections only go into an Article body.
+ */
+export function sectionPlaceOf(
+  doc: Data,
+  selected: string | null,
+  bodyTakesSections = true,
+): SectionPlace {
   const groupsPath = sectionGroupsPath(doc);
   const body = Array.isArray(doc.body) ? doc.body : [];
-  if (body.length) {
+  if (body.length && bodyTakesSections) {
     // A selected section inside an Article body goes on below (the groups' rules).
     const inGroups = groupsPath !== null && Boolean(selected?.startsWith(`${groupsPath}.`));
     const place = inGroups ? null : bodyPlace(body, selected, groupsPath !== null);

@@ -85,6 +85,15 @@ describe('Move to Page sections', () => {
     ).toEqual({ ok: false, reason: 'This page type does not allow it in Page sections' });
   });
 
+  it('goes by what the page type allows, not by the blocks already there', () => {
+    const schema = withBody(ALL);
+    const body = schema.pages.find((field) => field.name === 'body')!;
+    body.addable = ['hero', 'articleBody'];
+    expect(liftPlace(schema, doc(), 'body.1.groups.0.contentSection', 0)).toMatchObject({
+      ok: false,
+    });
+  });
+
   it('finds the group again by ids after paths moved', () => {
     const moved = doc();
     moved.body.unshift({ id: 'new', blockType: 'hero' });

@@ -34,8 +34,10 @@ import {
   type AssetRow,
 } from '@/studio/lib/assets';
 import {
+  canEdit,
   cancelSchedule,
   checkLock,
+  holdsLock,
   listVersions,
   openLock,
   releaseLock,
@@ -226,12 +228,20 @@ export function studioAs(payload: Payload, user: Editor) {
     /** The document's versions, newest first. */
     versions: (target: DocTarget) => listVersions(payload, user, refOf(target)),
 
-    /** Opening the document: the lock, unless another editor holds it. */
-    openLock: async (target: DocTarget): Promise<LockResult | null> =>
-      (await canRead(refOf(target))) ? openLock(payload, user, refOf(target)) : null,
-    /** Take over: the lock, from whoever holds it. */
+    /**
+     * Opening the document: the lock, unless another editor holds it. Someone who may only read
+     * it (a reviewer) takes no lock: they are told who is editing, nothing more.
+     */
+    openLock: async (target: DocTarget): Promise<LockResult | null> => {
+      const ref = refOf(target);
+      if (!(await canRead(ref))) return null;
+      return (await canEdit(payload, user, ref))
+        ? openLock(payload, user, ref)
+        : checkLock(payload, user, ref);
+    },
+    /** Take over: the lock, from whoever holds it; only for someone who may save the document. */
     takeLock: async (target: DocTarget): Promise<boolean> => {
-      if (!(await canRead(refOf(target)))) return false;
+      if (!(await canEdit(payload, user, refOf(target)))) return false;
       await takeLock(payload, user, refOf(target));
       return true;
     },
@@ -715,18 +725,23 @@ export function studioAs(payload: Payload, user: Editor) {
       data: { name: string; slug: string },
       draft: boolean,
     ) =>
-      refusable(
-        async () =>
-          (await payload.update({
-            collection,
-            id,
-            data: data as never,
-            draft: collection !== 'folders' && draft,
-            depth: 0,
-            overrideLock: false,
-            ...as,
-          })) as unknown as { id: number; path?: string | null },
-      ),
+      refusable(async () => {
+        // The save drops the document's locks: one the renamer held (the page open in another
+        // tab) is taken again, as after any of their saves.
+        const ref = collection === 'folders' ? null : { collection, id };
+        const held = ref ? await holdsLock(payload, user, ref) : false;
+        const doc = (await payload.update({
+          collection,
+          id,
+          data: data as never,
+          draft: collection !== 'folders' && draft,
+          depth: 0,
+          overrideLock: false,
+          ...as,
+        })) as unknown as { id: number; path?: string | null };
+        if (ref && held) await relock(payload, user, ref);
+        return doc;
+      }),
 
     renameSection: (id: number, name: string) =>
       refusable(

@@ -191,6 +191,22 @@ describe('milestone 6: locks, history, schedule', () => {
     expect(await studioAs(payload, editorB).checkLock(page)).toEqual({ ok: true });
   });
 
+  it('let a reviewer see who edits the page, but take no lock and not take it over', async () => {
+    const a = studioAs(payload, editorA);
+    const r = studioAs(payload, reviewer);
+    await a.releaseLock(page);
+    // Nobody edits: the reviewer is told so, and holds nothing.
+    expect(await r.openLock(page)).toEqual({ ok: true });
+    expect(await a.openLock(page)).toEqual({ ok: true });
+    expect(await r.openLock(page)).toMatchObject({ ok: false, by: { name: 'local-a@test.dev' } });
+    expect(await r.takeLock(page)).toBe(false);
+    // The editor still holds the page.
+    expect(await studioAs(payload, editorA2).checkLock(page)).toMatchObject({
+      ok: false,
+      by: { name: 'local-a@test.dev' },
+    });
+  });
+
   it('keep a take-over that happens while the first editor saves', async () => {
     const ref = { collection: 'pages' as const, id: page };
     const b = studioAs(payload, editorA2);
@@ -387,5 +403,67 @@ describe('block library', () => {
     const pages = await studioAs(payload, editorA).sitePagesForBlocks(siteA);
     expect(pages?.map((page) => page.id)).toContain(pageId);
     expect(await studioAs(payload, editorB).sitePagesForBlocks(siteA)).toBeNull();
+  });
+});
+
+describe('rename and the page lock', () => {
+  it('keeps the lock of an editor who renames a page they have open', async () => {
+    const page = (
+      await payload.create({
+        collection: 'pages',
+        data: { site: siteA, name: 'Rename locked', template: 'about' },
+        ...asSuper,
+      })
+    ).id;
+    const a = studioAs(payload, editorA);
+    expect(await a.openLock(page)).toEqual({ ok: true });
+    expect(
+      await a.renameDocument(
+        'pages',
+        page,
+        { name: 'Rename locked 2', slug: 'rename-locked-2' },
+        true,
+      ),
+    ).toMatchObject({ ok: true });
+    const other = (await makeUser(payload, 'local-rename@test.dev', 'member', [
+      { site: siteA, role: 'editor' },
+    ]))!;
+    expect(await studioAs(payload, other).checkLock(page)).toMatchObject({
+      ok: false,
+      by: { name: 'local-a@test.dev' },
+    });
+  });
+});
+
+describe('scheduled changes that failed', () => {
+  it('are listed with why, and can be dismissed', async () => {
+    const page = (
+      await payload.create({
+        collection: 'pages',
+        data: { site: siteA, name: 'Failed schedule', template: 'about' },
+        ...asSuper,
+      })
+    ).id;
+    const job = await payload.create({
+      collection: 'payload-jobs',
+      data: {
+        taskSlug: 'schedulePublish',
+        input: { type: 'publish', doc: { relationTo: 'pages', value: String(page) } },
+        waitUntil: new Date(Date.now() - 3_600_000).toISOString(),
+        hasError: true,
+        error: { message: 'Add a name or slug before publishing.' },
+      } as never,
+      overrideAccess: true,
+    });
+    const a = studioAs(payload, editorA);
+    expect(await a.upcoming(page)).toEqual([
+      expect.objectContaining({
+        id: Number(job.id),
+        type: 'publish',
+        failed: 'Add a name or slug before publishing.',
+      }),
+    ]);
+    expect(await a.cancelSchedule(page, Number(job.id))).toBe(true);
+    expect(await a.upcoming(page)).toEqual([]);
   });
 });

@@ -1,3 +1,4 @@
+import { safeHref, tidyHref } from '@adstia/blocks';
 import type { CollectionSlug, GroupField } from 'payload';
 
 import { showWhen } from '../lib/showWhen';
@@ -53,6 +54,9 @@ export const linkField = ({ name, label }: LinkFieldArgs): GroupField => ({
       name: 'url',
       label: 'URL',
       type: 'text',
+      hooks: { beforeChange: [({ value }) => storedHref(value)] },
+      validate: (value: unknown, { siblingData }: { siblingData: Record<string, unknown> }) =>
+        siblingData?.type !== 'custom' ? true : (linkAddressProblem(value) ?? true),
       admin: { condition: showWhen({ field: 'type', from: 'siblings', in: ['custom'] }) },
     },
     {
@@ -62,3 +66,23 @@ export const linkField = ({ name, label }: LinkFieldArgs): GroupField => ({
     },
   ],
 });
+
+/**
+ * Why a link's address cannot be saved, or null: one that would run script (javascript:,
+ * data:…) never reaches the site (the website refuses it too: safeHref).
+ */
+export const linkAddressProblem = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() && !safeHref(value)
+    ? 'This address is not allowed: use a web address (https://…), a site path (/…), #, mailto: or tel:.'
+    : null;
+
+/**
+ * The address as it is stored: tidied (tidyHref), and "#" for one that would run script. Runs on
+ * every save, drafts too (validation only runs when publishing).
+ */
+export const storedHref = (value: unknown): unknown => {
+  if (typeof value !== 'string' || !value.trim()) return value;
+  // Checked before tidying: tidying writes a tab inside a scheme ("java\tscript:") as %20.
+  const safe = safeHref(value);
+  return safe ? tidyHref(safe) : '#';
+};

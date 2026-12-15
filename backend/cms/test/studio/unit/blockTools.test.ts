@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { blockTools } from '@/studio/lib/blockTools';
+import { blockTools, textBlockAt } from '@/studio/lib/blockTools';
 import { resolveSelection } from '@/studio/lib/selection';
 
 import { homeDoc, schema } from '../fixtures/schema';
@@ -66,5 +66,18 @@ describe('the bar on the selected block (studio-admin.md §24)', () => {
   it('is nothing without a selection, or for a stale one', () => {
     expect(toolsFor(null)).toBeNull();
     expect(blockTools(schema, homeDoc(), 'sections.9', [], () => null)).toBeNull();
+  });
+});
+
+describe('textBlockAt', () => {
+  it('reads a block in text only from the last part of a path', () => {
+    expect(textBlockAt('body.2.text#abc')).toEqual({ field: 'body.2.text', id: 'abc' });
+    // A row of a list inside a block in text is a row, not a block in text.
+    expect(textBlockAt('body.2.text#abc.items.1')).toBeNull();
+    expect(textBlockAt('body.2.text#abc.items.1.answer#def')).toEqual({
+      field: 'body.2.text#abc.items.1.answer',
+      id: 'def',
+    });
+    expect(textBlockAt('body.2')).toBeNull();
   });
 });

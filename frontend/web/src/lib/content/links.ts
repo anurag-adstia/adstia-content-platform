@@ -1,4 +1,8 @@
+import { safeHref } from '@adstia/blocks';
+
 import { docPath } from './paths';
+
+export { safeHref };
 
 /** The shape of the `linkField` group (src/payload/fields/link.ts). */
 export type LinkValue = {
@@ -16,8 +20,7 @@ export type LinkValue = {
  */
 export const linkHref = (link: LinkValue | null | undefined): string => {
   if (!link) return '#';
-  const base =
-    link.type === 'custom' ? link.url?.trim() || null : docPath(link.reference?.value ?? null);
+  const base = link.type === 'custom' ? safeHref(link.url) : docPath(link.reference?.value ?? null);
   const anchor = link.anchor?.trim().replace(/^#/, '');
   if (!base) return anchor ? `#${anchor}` : '#';
   return anchor ? `${base}#${anchor}` : base;

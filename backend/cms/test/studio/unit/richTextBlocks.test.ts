@@ -87,6 +87,27 @@ describe('blocks in text', () => {
     ]);
   });
 
+  it('puts back after its old neighbour when the text changed, and never twice', () => {
+    const removed = removeTextBlock(value(), 'b1')!;
+    // A paragraph typed at the top meanwhile: the block still goes after "Intro".
+    const edited = root(
+      paragraph(text('New')),
+      paragraph(text('Intro')),
+      paragraph(text('Middle')),
+      block({ id: 'b2', blockType: 'cta' }),
+    );
+    expect(outline(restoreTextBlock(edited, removed.index, removed.node, removed.before))).toEqual([
+      'P:New',
+      'P:Intro',
+      'B:b1',
+      'P:Middle',
+      'B:b2',
+    ]);
+    // ⌘Z in the text brought it back already: not a second copy.
+    const back = restoreTextBlock(value(), removed.index, removed.node, removed.before);
+    expect(outline(back)).toEqual(outline(value()));
+  });
+
   it('leaves the original value alone', () => {
     const original = value();
     const before = JSON.stringify(original);

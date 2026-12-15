@@ -12,6 +12,8 @@ import {
   remapPath,
   removeRow,
   rowOf,
+  rowIdsAlong,
+  rowKey,
 } from '@/studio/lib/lists';
 import { findField } from '@/studio/lib/selection';
 import { getIn } from '@/studio/lib/values';
@@ -201,5 +203,32 @@ describe('cannotAdd', () => {
     expect(cannotAdd(one, 1)).toBe('At most 1 row');
     expect(cannotAdd({ ...one, maxRows: 3 }, 3)).toBe('At most 3 rows');
     expect(cannotAdd(sections, 100)).toBeNull();
+  });
+});
+
+describe('rowIdsAlong', () => {
+  it('changes when a row on the path moved, not when the list itself changed', () => {
+    const doc = {
+      body: [
+        { id: 'a', items: [{ id: 'x' }] },
+        { id: 'b', items: [] },
+      ],
+    };
+    const along = rowIdsAlong(doc, 'body.1.items');
+    expect(along).toBe('b');
+    expect(rowIdsAlong({ body: [doc.body[1], doc.body[0]] }, 'body.1.items')).not.toBe(along);
+    expect(
+      rowIdsAlong({ body: [doc.body[0], { id: 'b', items: [{ id: 'y' }] }] }, 'body.1.items'),
+    ).toBe(along);
+  });
+});
+
+describe('rowKey', () => {
+  it('names rows by id, so a moved row keeps its key', () => {
+    const a = { id: 'a', items: [{ id: 'x' }] };
+    const b = { id: 'b', items: [] };
+    expect(rowKey({ body: [a, b] }, 'body.0.items.0')).toBe('body.@a.items.@x');
+    expect(rowKey({ body: [b, a] }, 'body.1.items.0')).toBe('body.@a.items.@x');
+    expect(rowKey({ body: [{ name: 'no id' }] }, 'body.0')).toBe('body.0');
   });
 });

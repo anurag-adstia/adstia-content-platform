@@ -368,6 +368,7 @@ export function useListActions({
               getIn(current(), fieldPath),
               result.index,
               result.node,
+              result.before,
             );
             if (!restored) {
               report(`${label} could not be put back: its text is no longer on the page.`);

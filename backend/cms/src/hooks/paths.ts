@@ -59,37 +59,42 @@ async function assertPathFree(args: {
   path: string;
 }) {
   const { req, collection, ownId, site, path } = args;
-  for (const other of ROUTABLE_COLLECTIONS) {
-    const sameCollection = other === collection && ownId !== undefined;
-    const { docs } = await req.payload.find({
-      collection: other,
-      where: {
-        and: [
-          { site: { equals: site } },
-          { path: { equals: path } },
-          ...(sameCollection ? [{ id: { not_equals: ownId } }] : []),
-        ],
-      },
-      draft: true,
-      depth: 0,
-      limit: 1,
-      pagination: false,
-      overrideAccess: true,
-      req,
-    });
-    const clash = docs[0] as { name?: string } | undefined;
-    if (clash) {
-      throw new ValidationError({
-        collection,
-        errors: [
-          {
-            path: 'slug',
-            message: `${path} is already used on this site by "${clash.name ?? 'untitled'}".`,
-          },
-        ],
+  // Each document's latest draft, and its live row: a page renamed in a draft still holds its
+  // old address on the site (and in the unique (site, path) index) until it is published.
+  for (const other of ROUTABLE_COLLECTIONS)
+    for (const draft of [true, false]) {
+      const sameCollection = other === collection && ownId !== undefined;
+      const { docs } = await req.payload.find({
+        collection: other,
+        where: {
+          and: [
+            { site: { equals: site } },
+            { path: { equals: path } },
+            ...(sameCollection ? [{ id: { not_equals: ownId } }] : []),
+          ],
+        },
+        draft,
+        depth: 0,
+        limit: 1,
+        pagination: false,
+        overrideAccess: true,
+        req,
       });
+      const clash = docs[0] as { name?: string } | undefined;
+      if (clash) {
+        throw new ValidationError({
+          collection,
+          errors: [
+            {
+              path: 'slug',
+              message: draft
+                ? `${path} is already used on this site by "${clash.name ?? 'untitled'}".`
+                : `${path} is still the live address of "${clash.name ?? 'untitled'}" (renamed, not yet published).`,
+            },
+          ],
+        });
+      }
     }
-  }
 }
 
 /**

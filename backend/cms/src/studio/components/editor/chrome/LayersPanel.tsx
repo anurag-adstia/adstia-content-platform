@@ -4,7 +4,7 @@ import type { StudioSchema } from '@adstia/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
-import { cannotAdd } from '@/studio/lib/lists';
+import { cannotAdd, rowKey } from '@/studio/lib/lists';
 import { buildTree, type TreeNode } from '@/studio/lib/tree';
 
 import { ActionMenu, DragHandle, DropLine, onRowKeyDown, RowMenu, useRowDrag } from '../lists/rows';
@@ -38,13 +38,18 @@ export function LayersPanel({
   onClose: () => void;
 }) {
   const tree = useMemo(() => buildTree(schema, doc), [schema, doc]);
-  // Rows start closed; the way to the selection opens.
+  // Rows start closed; the way to the selection opens. Kept by row (rowKey), not by position:
+  // a row that moves stays open or closed, and the row that takes its place does not inherit it.
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const keyOf = (path: string) => rowKey(doc, path);
   const [shownFor, setShownFor] = useState<string | null>(null);
   if (selected !== shownFor) {
     // Adjusting state to a new selection while rendering (React's documented pattern).
     setShownFor(selected);
-    if (selected) setOpen((current) => new Set([...current, ...ancestorsOf(selected)]));
+    if (selected) {
+      const keys = ancestorsOf(selected).map(keyOf);
+      setOpen((current) => new Set([...current, ...keys]));
+    }
   }
   const scope = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -54,12 +59,15 @@ export function LayersPanel({
       ?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
 
-  const toggle = (path: string) =>
+  const toggle = (path: string) => {
+    const key = keyOf(path);
     setOpen((current) => {
       const next = new Set(current);
-      if (!next.delete(path)) next.add(path);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
+  };
+  const isOpen = (path: string) => open.has(keyOf(path));
 
   return (
     <aside
@@ -98,7 +106,7 @@ export function LayersPanel({
         {tree.length === 0 ? (
           <p className="px-4 text-sm text-slate-500">This page has no lists of blocks or rows.</p>
         ) : (
-          <Nodes nodes={tree} depth={0} ctx={{ selected, select, lists, open, toggle }} />
+          <Nodes nodes={tree} depth={0} ctx={{ selected, select, lists, isOpen, toggle }} />
         )}
       </div>
     </aside>
@@ -109,7 +117,7 @@ interface Ctx {
   selected: string | null;
   select: (path: string | null) => void;
   lists: ListActions;
-  open: ReadonlySet<string>;
+  isOpen: (path: string) => boolean;
   toggle: (path: string) => void;
 }
 
@@ -196,7 +204,7 @@ function Line({
   drag?: ReturnType<typeof useRowDrag>;
 }) {
   const expandable = node.children.length > 0;
-  const isOpen = node.kind === 'group' || ctx.open.has(node.path);
+  const isOpen = node.kind === 'group' || ctx.isOpen(node.path);
   const active = ctx.selected === node.path;
   const place =
     node.kind === 'row'

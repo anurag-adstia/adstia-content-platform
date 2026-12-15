@@ -102,6 +102,32 @@ describe('paths', () => {
     expect(other.path).toBe('/about');
   });
 
+  it('keeps a live address taken while its page is renamed in a draft only', async () => {
+    const live = await payload.create({
+      collection: 'pages',
+      data: { site: siteA, name: 'Live renamed', template: 'about', _status: 'published' },
+      ...asSuper,
+    });
+    expect(live.path).toBe('/live-renamed');
+    // Renamed in a draft: the live page is still at /live-renamed.
+    await payload.update({
+      collection: 'pages',
+      id: live.id,
+      data: { slug: 'live-new' },
+      draft: true,
+      ...asSuper,
+    });
+    await expectValidationError(
+      payload.create({
+        collection: 'pages',
+        data: { site: siteA, name: 'Live renamed', template: 'about' },
+        ...asSuper,
+      }),
+      'slug',
+      /still the live address/,
+    );
+  });
+
   it('keeps /authors for author pages: no folder may take it', async () => {
     // So no page can clash with an author's path (/authors/<slug>).
     await expectValidationError(

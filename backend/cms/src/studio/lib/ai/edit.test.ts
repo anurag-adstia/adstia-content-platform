@@ -166,8 +166,10 @@ describe('where new sections go', () => {
       kind: 'list',
       listPath: 'body',
       at: 3,
-      after: null,
+      after: 'the last content section',
     });
+    // Its page type does not allow them there: nowhere.
+    expect(sectionPlaceOf({ body }, null, false)).toEqual({ kind: 'none' });
     expect(sectionPlaceOf({ body }, 'body.1.content#x')).toEqual({
       kind: 'list',
       listPath: 'body',
@@ -175,7 +177,10 @@ describe('where new sections go', () => {
       after: 'the selected section',
     });
     // The hero is not a section: the end of the content blocks still.
-    expect(sectionPlaceOf({ body }, 'body.0')).toMatchObject({ at: 3, after: null });
+    expect(sectionPlaceOf({ body }, 'body.0')).toMatchObject({
+      at: 3,
+      after: 'the last content section',
+    });
     // No content block yet: at the end.
     expect(sectionPlaceOf({ body: [{ blockType: 'hero' }] }, null)).toEqual({
       kind: 'list',
@@ -497,5 +502,18 @@ describe('table cells', () => {
         { body: [{ value: 'See [rules](/texas)' }, { value: 'a\nb' }] },
       ],
     });
+  });
+});
+
+describe('headings AI may reword', () => {
+  const heading = (...children: Record<string, unknown>[]) => ({
+    root: { children: [{ type: 'heading', tag: 'h2', children }] },
+  });
+  it('are only those formatted alike throughout', () => {
+    const t = (text: string, format = 0) => ({ type: 'text', text, format });
+    expect(richHeadings(heading(t('Best '), t('plans')))).toEqual([
+      { index: 0, text: 'Best plans' },
+    ]);
+    expect(richHeadings(heading(t('Best '), t('2025', 1), t(' plans')))).toEqual([]);
   });
 });

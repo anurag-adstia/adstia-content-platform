@@ -71,6 +71,16 @@ async function otherHolder(
   return { name, since: lock.createdAt };
 }
 
+/** Whether `user` holds the document's lock now (has it open in the editor). */
+export async function holdsLock(payload: Payload, user: Editor, ref: DocRef): Promise<boolean> {
+  const { totalDocs } = await payload.count({
+    collection: LOCKS,
+    where: { and: [onDoc(ref), { 'user.value': { equals: user.id } }] },
+    overrideAccess: true,
+  });
+  return totalDocs > 0;
+}
+
 /** Makes `user` the page's lock holder, replacing any lock (Take over does exactly this). */
 export async function takeLock(payload: Payload, user: Editor, ref: DocRef) {
   await payload.delete({ collection: LOCKS, where: onDoc(ref), overrideAccess: true });
@@ -211,10 +221,30 @@ export interface Scheduled {
   id: number;
   type: 'publish' | 'unpublish';
   at: string;
+  /** Set when it ran and failed (the page was not valid then): why. */
+  failed?: string;
 }
+
+/** How long a failed scheduled change stays listed (until dismissed). */
+const FAILED_SHOWN_DAYS = 30;
 
 /** Furthest ahead a change can be scheduled. */
 export const MAX_SCHEDULE_DAYS = 366;
+
+/**
+ * Whether `user` may save the document (update access: a site admin or editor, not a reviewer).
+ * Only such an editor takes its lock: a reader's lock would refuse the editors' saves.
+ */
+export async function canEdit(payload: Payload, user: Editor, { collection, id }: DocRef) {
+  const req = await createLocalReq({ user }, payload);
+  const access = await docAccessOperation({
+    id,
+    collection: payload.collections[collection]!,
+    data: {},
+    req,
+  }).catch(() => null);
+  return Boolean(access?.update);
+}
 
 async function canPublish(payload: Payload, user: Editor, { collection, id }: DocRef) {
   const req = await createLocalReq({ user }, payload);
@@ -236,11 +266,44 @@ const upcomingWhere = ({ collection, id }: DocRef): Where => ({
   ],
 });
 
+/** Scheduled changes of the document that ran and failed lately (not dismissed). */
+const failedWhere = ({ collection, id }: DocRef): Where => ({
+  and: [
+    { taskSlug: { equals: 'schedulePublish' } },
+    { hasError: { equals: true } },
+    {
+      waitUntil: {
+        greater_than: new Date(Date.now() - FAILED_SHOWN_DAYS * 86_400_000).toISOString(),
+      },
+    },
+    { 'input.doc.relationTo': { equals: collection } },
+    { 'input.doc.value': { equals: String(id) } },
+  ],
+});
+
+/** Why a job failed, as its error or last log entry says. */
+function failureOf(job: { error?: unknown; log?: unknown }): string {
+  const message = (value: unknown): string | null => {
+    if (typeof value === 'string' && value) return value;
+    if (value && typeof value === 'object' && 'message' in value) {
+      const text = (value as { message?: unknown }).message;
+      if (typeof text === 'string' && text) return text;
+    }
+    return null;
+  };
+  const log = Array.isArray(job.log) ? (job.log as { error?: unknown }[]) : [];
+  return message(job.error) ?? message(log.at(-1)?.error) ?? 'it could not be done';
+}
+
+/**
+ * The scheduled changes of a document: the coming ones, then those that ran lately and failed
+ * (a publish refused because the draft was not valid then), so no failure goes unseen.
+ */
 export async function upcoming(payload: Payload, user: Editor, ref: DocRef): Promise<Scheduled[]> {
   if (!(await canPublish(payload, user, ref))) return [];
   const { docs } = await payload.find({
     collection: 'payload-jobs',
-    where: upcomingWhere(ref),
+    where: { or: [upcomingWhere(ref), failedWhere(ref)] },
     sort: 'waitUntil',
     limit: 20,
     depth: 0,
@@ -250,6 +313,7 @@ export async function upcoming(payload: Payload, user: Editor, ref: DocRef): Pro
     id: Number(job.id),
     type: (job.input as { type?: unknown } | null)?.type === 'unpublish' ? 'unpublish' : 'publish',
     at: String(job.waitUntil),
+    ...(job.hasError ? { failed: failureOf(job) } : {}),
   }));
 }
 
@@ -298,7 +362,8 @@ export async function cancelSchedule(
   if (!(await canPublish(payload, user, ref))) return false;
   const { docs } = await payload.find({
     collection: 'payload-jobs',
-    where: { and: [{ id: { equals: jobId } }, upcomingWhere(ref)] },
+    // A coming change is cancelled; a failed one is dismissed.
+    where: { and: [{ id: { equals: jobId } }, { or: [upcomingWhere(ref), failedWhere(ref)] }] },
     limit: 1,
     depth: 0,
     overrideAccess: true,
