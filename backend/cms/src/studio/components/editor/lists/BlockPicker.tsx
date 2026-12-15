@@ -47,11 +47,17 @@ export function BlockPicker({
   onPick,
   paste,
   saved,
+  outer,
   onClose,
 }: {
   schema: StudioSchema;
   /** One list (the place is known), or every blocks list on the page to choose from. */
   lists: PickerList[];
+  /**
+   * The page's own list around the place (adding inside a block): its blocks are offered too,
+   * below, going right after the block the place is in (`label` says so).
+   */
+  outer?: PickerList | null;
   initial?: string;
   onPick: (listPath: string, blockType: string) => void;
   /** Paste the copied block here instead (§18); left out where pasting is not offered. */
@@ -83,9 +89,15 @@ export function BlockPicker({
     copied?.kind === 'block' ? schema.blocks[copied.block.blockType]?.labels.singular : undefined;
   const pasteProblem = paste && copied && list ? paste.problem(list.path) : null;
   const groups = list ? pickerGroups(schema, list.blocks, search) : [];
+  const outerGroups = outer ? pickerGroups(schema, outer.blocks, search) : [];
   const savedHere =
     saved && list ? savedFor(saved.rows, { type: 'blocks', blocks: list.blocks }, search) : [];
-  const first = groups[0]?.blocks[0];
+  const firstHere = groups[0]?.blocks[0];
+  const first = firstHere
+    ? { list: listPath, slug: firstHere.slug }
+    : outer && outerGroups[0]?.blocks[0]
+      ? { list: outer.path, slug: outerGroups[0].blocks[0].slug }
+      : null;
 
   return (
     <dialog
@@ -127,7 +139,11 @@ export function BlockPicker({
             <span className="mt-1 block text-xs text-slate-500">The block goes at its end.</span>
           </label>
         ) : (
-          list && <p className="mt-1 text-sm text-slate-500">In {list.label}</p>
+          // With the page's sections offered too, each group carries its own heading below.
+          list &&
+          !(outer && outerGroups.length > 0) && (
+            <p className="mt-1 text-sm text-slate-500">In {list.label}</p>
+          )
         )}
         <label className="mt-3 flex items-center gap-2 rounded-md border border-slate-300 px-2.5 focus-within:border-teal-600">
           <Icon name="search" width={16} height={16} className="text-slate-400" />
@@ -141,7 +157,7 @@ export function BlockPicker({
             onKeyDown={(event) => {
               if (event.key === 'Enter' && first) {
                 event.preventDefault();
-                onPick(listPath, first.slug);
+                onPick(first.list, first.slug);
               }
             }}
             className="w-full py-2 text-sm outline-none"
@@ -168,7 +184,7 @@ export function BlockPicker({
         {lists.length === 0 && (
           <p className="text-sm text-slate-500">This page has no list that takes blocks.</p>
         )}
-        {list && groups.length === 0 && savedHere.length === 0 && (
+        {list && groups.length === 0 && savedHere.length === 0 && outerGroups.length === 0 && (
           <p className="text-sm text-slate-500">No block matches “{search}”.</p>
         )}
         {saved && savedHere.length > 0 && (
@@ -200,33 +216,46 @@ export function BlockPicker({
             </ul>
           </section>
         )}
-        {groups.map(({ group, blocks }) => (
-          <section key={group} className="mb-5 last:mb-0">
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-              {group}
-            </h3>
-            <ul className="grid grid-cols-2 gap-2">
-              {blocks.map((block) => (
-                <li key={block.slug}>
-                  <button
-                    type="button"
-                    onClick={() => onPick(listPath, block.slug)}
-                    className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-brand"
-                  >
-                    <Icon
-                      name="blocks"
-                      width={16}
-                      height={16}
-                      className="shrink-0 text-slate-400"
-                    />
-                    {block.labels.singular}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+        {outer && outerGroups.length > 0 && groups.length > 0 && (
+          <h3 className="mb-3 text-sm font-semibold text-slate-700">In {list?.label}</h3>
+        )}
+        <BlockGroups groups={groups} onPick={(slug) => onPick(listPath, slug)} />
+        {outer && outerGroups.length > 0 && (
+          <div className={groups.length > 0 ? 'mt-6 border-t border-slate-200 pt-5' : undefined}>
+            <h3 className="mb-3 text-sm font-semibold text-slate-700">{outer.label}</h3>
+            <BlockGroups groups={outerGroups} onPick={(slug) => onPick(outer.path, slug)} />
+          </div>
+        )}
       </div>
     </dialog>
   );
+}
+
+/** Blocks by group, as buttons. */
+function BlockGroups({
+  groups,
+  onPick,
+}: {
+  groups: ReturnType<typeof pickerGroups>;
+  onPick: (slug: string) => void;
+}) {
+  return groups.map(({ group, blocks }) => (
+    <section key={group} className="mb-5 last:mb-0">
+      <h3 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{group}</h3>
+      <ul className="grid grid-cols-2 gap-2">
+        {blocks.map((block) => (
+          <li key={block.slug}>
+            <button
+              type="button"
+              onClick={() => onPick(block.slug)}
+              className="flex w-full items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-brand"
+            >
+              <Icon name="blocks" width={16} height={16} className="shrink-0 text-slate-400" />
+              {block.labels.singular}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ));
 }
