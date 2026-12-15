@@ -81,6 +81,7 @@ export async function ArticleBodyBlock({ block, context }: BlockProps<'articleBo
       groups={block.groups}
       regionPath={path ? `${path}.groups` : 'groups'}
       context={inner(context)}
+      page={doc?.body}
       related={related}
       postHeader={
         doc && block.showLastUpdatedBelowHero

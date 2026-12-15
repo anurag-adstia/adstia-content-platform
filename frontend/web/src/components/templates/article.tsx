@@ -60,6 +60,10 @@ export const heroBreadcrumbs = (
 /** A group of content blocks: a page's content section group, or an Article body block's. */
 export type ContentGroup = NonNullable<ArticleDoc['contentSections']>[number];
 
+/** An anchor as the website writes it into an id: trimmed, no leading "#" (as in the studio). */
+export const cleanAnchor = (value: unknown): string =>
+  typeof value === 'string' ? value.trim().replace(/^#+/, '').trim() : '';
+
 /** "What it's for?" → "what-its-for" (the CMS's slug rules, lib/paths.ts). */
 const anchorSlug = (text: string): string =>
   text
@@ -70,50 +74,110 @@ const anchorSlug = (text: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
-const ownAnchor = (block: object): string =>
-  'anchor' in block && typeof block.anchor === 'string' ? block.anchor.trim() : '';
+/** Ids the site's own layout uses, never given to a section. */
+const LAYOUT_IDS = ['main-content', 'zipCode', 'root'];
+
+type Data = Record<string, unknown>;
+const isData = (value: unknown): value is Data =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** The title a table of contents lists a block by: a marked content section's first h2. */
+const tocTitle = (block: unknown): string =>
+  isData(block) && block.blockType === 'contentSection' && block.includeTableContent
+    ? (richTextHeading(block.content) ?? '')
+    : '';
+
+/** Section → anchor, by block object. */
+export type TocAnchors = ReadonlyMap<object, string>;
+
+const anchorsCache = new WeakMap<object, TocAnchors>();
 
 /**
- * The groups with an anchor for every section marked for the table of contents that has an h2
- * but no anchor of its own: made from the heading, unique on the page (an anchor an editor typed
- * is never changed). The section's id and its contents link both use it.
+ * The anchor of every section a table of contents lists on a page (marked, with an h2), keyed
+ * by its block object: its own anchor; when it has none, one made from its h2; when an earlier
+ * listed section has the same anchor already, that anchor with "-2", "-3"… (a repeated id would
+ * send the second link to the first section). Made anchors are unique among every anchor on the
+ * page. An anchor an editor typed is kept, but for such a repeat. An unlisted section of a group
+ * with a listed section's anchor (a continuation block given the same anchor) maps to "": it
+ * renders with no id, so the link reaches the heading. `page` is what the page renders (its
+ * body, or the old template's sections); populated documents in it are not entered.
  */
-export const withTocAnchors = (
-  groups: readonly ContentGroup[] | null | undefined,
-): ContentGroup[] => {
-  const list = [...(groups ?? [])];
-  const used = new Set(
-    list.flatMap((group) => (group.contentSection ?? []).map(ownAnchor)).filter(Boolean),
-  );
-  const derive = (title: string): string => {
-    const base = anchorSlug(title) || 'section';
+export function tocAnchors(page: unknown): TocAnchors {
+  if (page && typeof page === 'object') {
+    const cached = anchorsCache.get(page);
+    if (cached) return cached;
+  }
+  const taken = new Set(LAYOUT_IDS);
+  const listed: { block: object; own: string; title: string }[] = [];
+  const unlisted: { block: object; own: string }[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    // Documents have numeric ids (blocks and rows string ones): a populated document is not this
+    // page's content.
+    if (!isData(node) || typeof node.id === 'number') return;
+    if (typeof node.blockType === 'string') {
+      for (const anchor of [node.anchor, isData(node.style) ? node.style.anchor : null]) {
+        const clean = cleanAnchor(anchor);
+        if (clean) taken.add(clean);
+      }
+    }
+    if (Array.isArray(node.contentSection)) {
+      for (const block of node.contentSection) {
+        if (!isData(block)) continue;
+        const title = tocTitle(block);
+        const own = cleanAnchor(block.anchor);
+        if (title) listed.push({ block, own, title });
+        else if (own && block.blockType === 'contentSection') unlisted.push({ block, own });
+      }
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(page);
+
+  const unique = (base: string): string => {
     let anchor = base;
-    for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
-    used.add(anchor);
+    for (let n = 2; taken.has(anchor); n++) anchor = `${base}-${n}`;
+    taken.add(anchor);
     return anchor;
   };
-  return list.map((group) => {
-    if (!group.contentSection?.length) return group;
-    let changed = false;
-    const contentSection = group.contentSection.map((block) => {
-      if (block.blockType !== 'contentSection' || !block.includeTableContent || ownAnchor(block))
-        return block;
-      const title = richTextHeading(block.content);
-      if (!title) return block;
-      changed = true;
-      return { ...block, anchor: derive(title) };
-    });
-    return changed ? { ...group, contentSection } : group;
-  });
-};
+  const listedAnchors = new Set<string>();
+  const anchors = new Map<object, string>();
+  for (const { block, own, title } of listed) {
+    const anchor =
+      own && !listedAnchors.has(own) ? own : unique(own || anchorSlug(title) || 'section');
+    listedAnchors.add(anchor);
+    anchors.set(block, anchor);
+  }
+  for (const { block, own } of unlisted) if (listedAnchors.has(own)) anchors.set(block, '');
+  if (page && typeof page === 'object') anchorsCache.set(page, anchors);
+  return anchors;
+}
 
-/** Table of contents of one content group: its sections marked for it, titled by their h2. */
-export const tocItems = (group: ContentGroup): TocItem[] =>
+/**
+ * The anchors for some content groups: those of the page they are on when `page` holds them
+ * all, else worked out from the groups alone (a page that does not hold them: a nested render).
+ */
+export function groupAnchors(groups: readonly ContentGroup[], page: unknown): TocAnchors {
+  const listedIn = (anchors: TocAnchors) =>
+    groups.every((group) =>
+      (group.contentSection ?? []).every((block) => !tocTitle(block) || anchors.has(block)),
+    );
+  if (page !== undefined) {
+    const anchors = tocAnchors(page);
+    if (listedIn(anchors)) return anchors;
+  }
+  return tocAnchors(groups);
+}
+
+/**
+ * Table of contents of one content group: its sections marked for it, titled by their h2, linked
+ * by the anchor `anchors` gives them (tocAnchors), else their own.
+ */
+export const tocItems = (group: ContentGroup, anchors?: TocAnchors): TocItem[] =>
   (group.contentSection ?? []).flatMap((block) => {
-    const anchor = ownAnchor(block);
-    if (block.blockType !== 'contentSection' || !block.includeTableContent || !anchor) return [];
-    const title = richTextHeading(block.content);
-    return title ? [{ anchor, title }] : [];
+    const title = tocTitle(block);
+    const anchor = anchors?.get(block) ?? cleanAnchor('anchor' in block ? block.anchor : null);
+    return title && anchor ? [{ anchor, title }] : [];
   });
 
 const toArticle = (summary: ArticleSummary): Article => {

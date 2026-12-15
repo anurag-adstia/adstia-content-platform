@@ -53,6 +53,7 @@ export async function ArticleTemplate({ doc }: { doc: Page }) {
 
       <ArticleGroups
         groups={doc.contentSections}
+        page={[doc.pageSection, doc.contentSections]}
         regionPath="contentSections"
         context={context}
         related={related}

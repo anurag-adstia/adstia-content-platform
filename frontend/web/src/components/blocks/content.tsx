@@ -14,7 +14,7 @@ export function ContentSectionBlock({
 }: BlockProps<'contentSection'> | BlockProps<'nestedContentSection'>) {
   return (
     <ContentSectionView
-      anchor={block.anchor}
+      anchor={context.tocAnchors?.get(block) ?? block.anchor}
       content={
         hasRichText(block.content) ? (
           <RichText value={block.content} context={context} />

@@ -18,7 +18,7 @@ export default function ContentSectionView({
   return (
     <section
       {...editable}
-      id={anchor?.trim() || undefined}
+      id={anchor?.trim().replace(/^#+/, '').trim() || undefined}
       suppressHydrationWarning
       className={`ContentSection ContentSection--${background ?? 'default pb-[32px]'}`}
     >
