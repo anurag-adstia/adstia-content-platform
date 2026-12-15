@@ -1185,7 +1185,7 @@ export interface Author {
    */
   slug?: string | null;
   /**
-   * Generated from the folder and slug.
+   * /authors/ and the slug.
    */
   path?: string | null;
   source?: ('manual' | 'ai' | 'template' | 'migration') | null;

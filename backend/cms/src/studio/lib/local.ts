@@ -269,6 +269,8 @@ export function studioAs(payload: Payload, user: Editor) {
         select?: string[];
         limit?: number;
         sort?: string;
+        /** Read the latest versions (drafts). Default: for pages only. */
+        draft?: boolean;
       },
     ): Promise<Record<string, unknown>[]> {
       const slug = collectionOf(collection);
@@ -279,7 +281,7 @@ export function studioAs(payload: Payload, user: Editor) {
         limit: options.limit ?? 20,
         sort: options.sort,
         depth: 0,
-        draft: slug === 'pages',
+        draft: options.draft ?? slug === 'pages',
         ...as,
       });
       return docs as unknown as Record<string, unknown>[];
@@ -697,11 +699,12 @@ export function studioAs(payload: Payload, user: Editor) {
       ),
 
     /**
-     * Rename (studio-admin.md §29): a page's or folder's name and slug. A page is written to its
-     * draft when `draft`; refused (423) while someone else has it open. No lock is taken.
+     * Rename (studio-admin.md §29): a page's, author's or folder's name and slug. A page or an
+     * author is written to its draft when `draft`; refused (423) while someone else has it open.
+     * No lock is taken.
      */
     renameDocument: (
-      collection: 'pages' | 'folders',
+      collection: 'pages' | 'authors' | 'folders',
       id: number,
       data: { name: string; slug: string },
       draft: boolean,
@@ -712,7 +715,7 @@ export function studioAs(payload: Payload, user: Editor) {
             collection,
             id,
             data: data as never,
-            draft: collection === 'pages' && draft,
+            draft: collection !== 'folders' && draft,
             depth: 0,
             overrideLock: false,
             ...as,
