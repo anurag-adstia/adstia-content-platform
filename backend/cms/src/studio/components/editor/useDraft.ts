@@ -6,7 +6,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { saveDraft } from '@/studio/actions';
 import { Autosave, type AutosaveStatus } from '@/studio/lib/autosave';
-import { backupKeyOf, isStale, readBackup, storeBackup, type Backup } from '@/studio/lib/backup';
+import {
+  backupKeyOf,
+  isStale,
+  readBackup,
+  savedSince,
+  storeBackup,
+  type Backup,
+} from '@/studio/lib/backup';
 import { remapPath, type IndexMap } from '@/studio/lib/lists';
 import { setIn, topKeyOf } from '@/studio/lib/values';
 
@@ -46,16 +53,18 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
   // Unsaved changes are kept in this browser until saved (studio.md §5): a crash, a closed laptop
   // or a lost lock does not lose them. Only the changed top-level fields are kept.
   const backupKey = backupKeyOf(doc);
+  // The version the changes are made on: the page as loaded, then as each save left it.
+  const baseRef = useRef(typeof initial.updatedAt === 'string' ? initial.updatedAt : undefined);
   const backupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const writeBackup = useCallback(() => {
     clearTimeout(backupTimer.current);
     backupTimer.current = setTimeout(() => {
       const keys = autosave.current?.unsavedKeys ?? [];
       const data = Object.fromEntries(keys.map((key) => [key, valuesRef.current[key] ?? null]));
-      storeBackup(backupKey, keys.length ? { at: Date.now(), data } : null);
+      storeBackup(backupKey, keys.length ? { at: Date.now(), data, base: baseRef.current } : null);
     }, 300);
   }, [backupKey]);
-  const [recovered, setRecovered] = useState<Backup | null>(null);
+  const [recovered, setRecovered] = useState<(Backup & { savedSince: boolean }) | null>(null);
   useEffect(() => {
     // The browser's storage exists only after hydration: read it once, against the page as it
     // was loaded, just after the first render.
@@ -63,7 +72,7 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
       const backup = readBackup(backupKey);
       if (!backup) return;
       if (isStale(backup, initial)) storeBackup(backupKey, null);
-      else setRecovered(backup);
+      else setRecovered({ ...backup, savedSince: savedSince(backup, initial) });
     });
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,6 +98,7 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
         }
       },
       onSaved: (doc) => {
+        if (typeof doc.updatedAt === 'string') baseRef.current = doc.updatedAt;
         setMeta({ path: doc.path, _status: doc._status, updatedAt: doc.updatedAt });
         onSavedRef.current();
       },
@@ -157,14 +167,18 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
   /** Save what is pending now: true when everything is saved (studio-admin.md §13). */
   const flush = useCallback(() => autosave.current?.flush() ?? Promise.resolve(true), []);
 
+  /** No save starts until resume (while publishing or restoring); changes made meanwhile wait. */
+  const holdSaves = useCallback(() => autosave.current?.pause(), []);
+  const releaseSaves = useCallback(() => autosave.current?.resume(), []);
+
   /** Errors from elsewhere (publishing) shown on the fields, as autosave's are. */
   const showErrors = useCallback((errors: FieldError[]) => setServerErrors(errors), []);
 
   /** What a publish or unpublish changed on the server. */
-  const updateMeta = useCallback(
-    (doc: Partial<PageMeta>) => setMeta((current) => ({ ...current, ...doc })),
-    [],
-  );
+  const updateMeta = useCallback((doc: Partial<PageMeta>) => {
+    if (typeof doc.updatedAt === 'string') baseRef.current = doc.updatedAt;
+    setMeta((current) => ({ ...current, ...doc }));
+  }, []);
 
   // Closing the tab with a change not saved yet: the browser asks first.
   useEffect(() => {
@@ -205,6 +219,8 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
     retry,
     resume,
     flush,
+    holdSaves,
+    releaseSaves,
     showErrors,
     updateMeta,
     recovered,

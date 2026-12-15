@@ -9,6 +9,8 @@ import { HeadingNode, QuoteNode } from '@lexical/rich-text';
 import {
   $applyNodeReplacement,
   ElementNode,
+  type DOMConversionMap,
+  type DOMExportOutput,
   type EditorConfig,
   type Klass,
   type LexicalNode,
@@ -43,6 +45,26 @@ export type SerializedLinkNode = Spread<
   SerializedElementNode
 >;
 
+/** Addresses a link may have: as the link form allows (https, a site path, #, mailto:, tel:). */
+export const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
+
+/**
+ * The address of a pasted link: Google Docs sends https://www.google.com/url?q=<address>, which
+ * is unwrapped. Null when it is not one a link may have (javascript:, data:…).
+ */
+export function pastedHref(href: string | null): string | null {
+  let address = href?.trim() ?? '';
+  try {
+    const url = new URL(address);
+    if (/(^|\.)google\.[a-z.]+$/i.test(url.hostname) && url.pathname === '/url') {
+      address = url.searchParams.get('q') ?? url.searchParams.get('url') ?? address;
+    }
+  } catch {
+    // A relative address ("/car-insurance", "#faq"): kept as it is.
+  }
+  return address && SAFE_HREF.test(address) ? address : null;
+}
+
 /** Payload's link: an inline element whose target is in `fields`. */
 export class LinkNode extends ElementNode {
   __fields: LinkFields;
@@ -64,6 +86,36 @@ export class LinkNode extends ElementNode {
 
   static override importJSON(json: SerializedLinkNode) {
     return $createLinkNode(json.fields, json.id).updateFromJSON(json);
+  }
+
+  /** Pasted HTML (Google Docs, Word, web pages): a link with a safe address stays a link. */
+  static override importDOM(): DOMConversionMap {
+    return {
+      a: () => ({
+        conversion: (element) => {
+          const anchor = element as HTMLAnchorElement;
+          const url = pastedHref(anchor.getAttribute('href'));
+          return {
+            node: url
+              ? $createLinkNode({ linkType: 'custom', url, newTab: anchor.target === '_blank' })
+              : null,
+          };
+        },
+        priority: 1,
+      }),
+    };
+  }
+
+  /** Copied or exported as HTML: a custom link keeps its address (a page link has none here). */
+  override exportDOM(): DOMExportOutput {
+    const element = document.createElement('a');
+    const { linkType, url, newTab } = this.getFields();
+    if (linkType === 'custom' && url && SAFE_HREF.test(url)) element.setAttribute('href', url);
+    if (newTab) {
+      element.setAttribute('target', '_blank');
+      element.setAttribute('rel', 'noopener noreferrer');
+    }
+    return { element };
   }
 
   override exportJSON(): SerializedLinkNode {
@@ -244,6 +296,12 @@ export class UploadNode extends DecoratorBlockNode {
 
   getData(): UploadData {
     return this.getLatest().__data;
+  }
+
+  setData(data: UploadData) {
+    const writable = this.getWritable();
+    writable.__data = data;
+    return writable;
   }
 
   override decorate() {

@@ -202,4 +202,38 @@ describe('Autosave', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(autosave.unsavedKeys).toEqual(['slug']);
   });
+
+  it('starts no save while paused, and saves what changed meanwhile on resume', async () => {
+    const autosave = make();
+    autosave.pause();
+    autosave.change('name');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(saves).toEqual([]);
+    autosave.resume();
+    await vi.advanceTimersByTimeAsync(800);
+    expect(saves).toEqual([{ name: 'A' }]);
+  });
+
+  it('reports saved to two flushes at once, whichever starts the last save', async () => {
+    let finish!: (outcome: SaveOutcome) => void;
+    outcomes = [new Promise<SaveOutcome>((resolve) => (finish = resolve))];
+    const autosave = make();
+    autosave.change('name');
+    await vi.advanceTimersByTimeAsync(800); // a save is running
+    autosave.change('slug'); // more waits for the next one
+    const first = autosave.flush();
+    const second = autosave.flush();
+    finish({ kind: 'saved', doc: {} });
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(saves).toEqual([{ name: 'A' }, { slug: 'a' }]);
+  });
+
+  it('stops flushing at a failed save, without trying again and again', async () => {
+    outcomes = [{ kind: 'unavailable' }];
+    const autosave = make();
+    autosave.change('name');
+    expect(await autosave.flush()).toBe(false);
+    expect(saves).toHaveLength(1);
+    autosave.dispose();
+  });
 });

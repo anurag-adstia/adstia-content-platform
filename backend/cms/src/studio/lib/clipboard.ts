@@ -1,6 +1,6 @@
 import type { StudioField, StudioSchema } from '@adstia/sdk';
 
-import { cannotAdd } from '@/studio/lib/lists';
+import { addableBlocks, cannotAdd } from '@/studio/lib/lists';
 import { blockLabel, dataFields } from '@/studio/lib/selection';
 
 /**
@@ -165,7 +165,10 @@ export function fitProblem(
   if (thing.kind === 'block') {
     const label = schema.blocks[thing.block.blockType]?.labels.singular;
     if (!label) return 'This block no longer exists.';
-    if (place.list.type !== 'blocks' || !place.list.blocks?.includes(thing.block.blockType)) {
+    if (
+      place.list.type !== 'blocks' ||
+      !addableBlocks(place.list).includes(thing.block.blockType)
+    ) {
       return `${label} cannot go here.`;
     }
   } else if (place.list.type !== 'array' || listShape(place.list) !== thing.shape) {

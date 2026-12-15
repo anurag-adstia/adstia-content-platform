@@ -226,6 +226,10 @@ export function parentOfRow(path: string): string | null {
 export const saveable = ({ field, listPath }: { field: StudioField; listPath: string }) =>
   field.type === 'blocks' || !listPath.includes('.');
 
+/** The blocks that may be added to a blocks field (its page type's, else all it accepts). */
+export const addableBlocks = (field: { blocks?: string[]; addable?: string[] }): string[] =>
+  field.addable ?? field.blocks ?? [];
+
 /** Why a row cannot be added to this list now, or null when it can. */
 export function cannotAdd(field: StudioField, length: number): string | null {
   return field.maxRows !== undefined && length >= field.maxRows

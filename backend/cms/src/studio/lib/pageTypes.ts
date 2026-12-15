@@ -128,11 +128,12 @@ export function withAllowedSections<F extends SchemaField>(
   const narrow = (list: SchemaField[]): SchemaField[] =>
     list.map((field) => {
       if (field.name === 'body' && field.type === 'blocks') {
+        const all = field.blocks ?? [];
         return {
           ...field,
-          blocks: (field.blocks ?? []).filter(
-            (slug) => type.allowedBlocks.includes(slug) || present.has(slug),
-          ),
+          blocks: all.filter((slug) => type.allowedBlocks.includes(slug) || present.has(slug)),
+          // "Add block" and paste offer only what the type allows.
+          addable: all.filter((slug) => type.allowedBlocks.includes(slug)),
         };
       }
       if (field.name) return field;

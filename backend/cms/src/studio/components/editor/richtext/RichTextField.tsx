@@ -13,6 +13,7 @@ import { RichTextPlugin } from '@lexical/react/LexicalRichTextPlugin';
 import { TablePlugin } from '@lexical/react/LexicalTablePlugin';
 import {
   $getRoot,
+  CLEAR_HISTORY_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
   KEY_ESCAPE_COMMAND,
@@ -34,6 +35,8 @@ import { stable } from '@/studio/lib/backup';
 import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
+import { registerHeadingLevels } from '@/studio/lib/richtext/headingLevels';
+import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
 
 import { BlockCard, UploadCard } from './cards';
 import { MARKDOWN } from './markdown';
@@ -185,11 +188,22 @@ export function RichTextField({
         {/* Tables (studio-admin.md §23): plain cells; no merging or cell colours. */}
         <TablePlugin hasCellMerge={false} hasCellBackgroundColor={false} hasHorizontalScroll />
         <MarkdownShortcutPlugin transformers={MARKDOWN} />
+        <UniqueIds />
         {field.tableOnly && <OneTable />}
         <Sync value={value} onChange={onChange} />
       </LexicalComposer>
     </RichTextContext.Provider>
   );
+}
+
+/** A pasted block or file gets an id of its own; pasted headings are h2 to h5. */
+function UniqueIds() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(
+    () => mergeRegister(registerUniqueIds(editor), registerHeadingLevels(editor)),
+    [editor],
+  );
+  return null;
 }
 
 /**
@@ -376,6 +390,9 @@ function Sync({ value, onChange }: { value: unknown; onChange: (value: Data) => 
       ? editor.parseEditorState(JSON.stringify(value))
       : editor.parseEditorState(EMPTY);
     editor.setEditorState(state, { tag: EXTERNAL });
+    // ⌘Z in the text undoes typing in it, never back past a change made elsewhere (a restore,
+    // an AI edit, a move in Layers): that would write the old text over it.
+    editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
   }, [editor, value]);
 
   return null;
