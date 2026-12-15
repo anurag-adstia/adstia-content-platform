@@ -56,6 +56,10 @@ export const contentGroupFields: Field[] = [
     name: 'contentSection',
     label: 'Blocks',
     type: 'blocks',
+    admin: {
+      description:
+        'The table of contents lists the Content Sections with "Include in table of contents" ticked (shown as "Contents ·" here), by their H2 heading. Add a Quick Facts block for a facts box.',
+    },
     blocks: [],
     blockReferences: [...CONTENT_SECTION_BLOCK_SLUGS],
   },

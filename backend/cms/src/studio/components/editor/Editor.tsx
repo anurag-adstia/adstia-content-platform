@@ -33,6 +33,7 @@ import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
 import { blockTools } from '@/studio/lib/blockTools';
+import { desktopFit } from '@/studio/lib/previewFit';
 import {
   clearCopied,
   copiedLabel,
@@ -191,6 +192,22 @@ export function Editor({
   const [device, setDevice] = useState<Device>('desktop');
   const [references, setReferences] = useState(initialReferences);
   const frame = useRef<HTMLIFrameElement>(null);
+  // The canvas the preview sits in, measured for the Desktop frame's scale (desktopFit).
+  const stage = useRef<HTMLDivElement>(null);
+  const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
+  useEffect(() => {
+    const element = stage.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      setStageSize((size) =>
+        size && size.width === width && size.height === height ? size : { width, height },
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   // Read by the preview's message handler, which is set up once.
   const selectedRef = useRef(selected);
   const inPreviewRef = useRef<ReadonlySet<string>>(new Set());
@@ -770,6 +787,7 @@ export function Editor({
       : null,
   };
   const width = DEVICES[device].width;
+  const fit = width ? null : desktopFit(stageSize);
 
   const panelTitle =
     tab === 'edit'
@@ -1209,20 +1227,31 @@ export function Editor({
                 onClear={clearCopied}
               />
             )}
-            <div className="flex min-h-0 flex-1 justify-center overflow-auto p-4">
+            <div ref={stage} className="flex min-h-0 flex-1 justify-center overflow-auto p-4">
               {preview.ok ? (
-                <iframe
-                  ref={frame}
-                  key={preview.url}
-                  src={preview.url}
-                  title="Page preview"
-                  onLoad={onFrameLoad}
-                  // Scripts run (the page and its click-to-edit bridge); the preview cannot
-                  // navigate the studio, open windows or submit forms.
-                  sandbox="allow-scripts allow-same-origin"
-                  className="h-full rounded-md border border-slate-200 bg-surface shadow-sm transition-[width]"
-                  style={{ width: width ? `${width}px` : '100%' }}
-                />
+                <div className="shrink-0" style={fit ? fit.box : { display: 'contents' }}>
+                  <iframe
+                    ref={frame}
+                    key={preview.url}
+                    src={preview.url}
+                    title="Page preview"
+                    onLoad={onFrameLoad}
+                    // Scripts run (the page and its click-to-edit bridge); the preview cannot
+                    // navigate the studio, open windows or submit forms.
+                    sandbox="allow-scripts allow-same-origin"
+                    className="h-full rounded-md border border-slate-200 bg-surface shadow-sm transition-[width]"
+                    style={
+                      fit
+                        ? {
+                            width: `${fit.width}px`,
+                            height: `${fit.height}px`,
+                            transform: `scale(${fit.scale})`,
+                            transformOrigin: '0 0',
+                          }
+                        : { width: width ? `${width}px` : '100%' }
+                    }
+                  />
+                </div>
               ) : (
                 <p role="alert" className="m-auto max-w-md text-center text-sm text-slate-600">
                   {PREVIEW_PROBLEMS[preview.reason]}
