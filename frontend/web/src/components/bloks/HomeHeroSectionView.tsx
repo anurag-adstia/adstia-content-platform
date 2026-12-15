@@ -97,6 +97,7 @@ export default function HomeHeroSectionView({
               <div className="w-full max-w-md">
                 <div className="flex flex-col gap-2 rounded-3xl border bg-[#0A1A31] p-2.5 shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
                   <ZipForm
+                    primary
                     text="Compare"
                     label="Enter your ZIP code"
                     redirectTo={QUIZ_URL_MAPPING[selectedType] ?? '/quiz/car-insurance-quiz'}

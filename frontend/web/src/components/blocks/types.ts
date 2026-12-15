@@ -21,6 +21,11 @@ export type BlockContext = {
   stateList?: string | null;
   /** The page, for the section blocks of its body (dynamic-pages.md §3). Top level only. */
   page?: PageContext;
+  /**
+   * The anchors of the content sections of an article's groups, by block (tocAnchors in
+   * templates/article.tsx): the id each one renders with, as its table of contents links it.
+   */
+  tocAnchors?: ReadonlyMap<object, string>;
 };
 
 /** Search parameters of the request: listings filter by ?tag= and page with ?page=. */

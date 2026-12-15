@@ -8,6 +8,8 @@ import {
   relatedArticlesProps,
   relatedCandidates,
   tocItems,
+  groupAnchors,
+  tocAnchors,
   type ArticleDoc,
 } from '@/components/templates/article';
 
@@ -112,6 +114,125 @@ describe('tocItems', () => {
       ],
     } as never;
     expect(tocItems(group)).toEqual([{ anchor: 'what', title: 'What it is' }]);
+  });
+
+  const section = (fields: Record<string, unknown>) => ({
+    blockType: 'contentSection',
+    includeTableContent: true,
+    ...fields,
+  });
+
+  it('makes a missing anchor from the h2, unique among every anchor on the page', () => {
+    const typed = section({ anchor: 'what-its-for', content: h2('Typed') });
+    const made = section({ content: h2("What it's for?") });
+    const blank = section({ anchor: '  ', content: h2('Café costs') });
+    const unmarked = section({ includeTableContent: false, content: h2('Not listed') });
+    const noHeading = section({ content: null });
+    const later = section({ content: h2('Café costs') });
+    const symbols = section({ content: h2('!!!') });
+    const styled = section({ content: h2('Styled') });
+    const embedded = section({ content: h2('Embedded') });
+    const page = [
+      { blockType: 'hero', style: { anchor: '#styled' } },
+      {
+        blockType: 'articleBody',
+        groups: [
+          {
+            contentSection: [
+              { blockType: 'quickFacts', anchor: 'quickfacts' },
+              typed,
+              made,
+              blank,
+              unmarked,
+              noHeading,
+              {
+                blockType: 'richTextBlock',
+                text: {
+                  root: {
+                    children: [
+                      {
+                        type: 'block',
+                        fields: { blockType: 'cta', style: { anchor: 'embedded' } },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+          { contentSection: [later, symbols] },
+        ],
+      },
+      { blockType: 'articleBody', groups: [{ contentSection: [styled, embedded] }] },
+    ];
+    const anchors = tocAnchors(page);
+    expect(anchors.get(typed)).toBe('what-its-for');
+    expect(anchors.get(made)).toBe('what-its-for-2');
+    expect(anchors.get(blank)).toBe('cafe-costs');
+    expect(anchors.get(later)).toBe('cafe-costs-2');
+    expect(anchors.get(symbols)).toBe('section');
+    expect(anchors.get(styled)).toBe('styled-2');
+    expect(anchors.get(embedded)).toBe('embedded-2');
+    expect(anchors.has(unmarked)).toBe(false);
+    expect(anchors.has(noHeading)).toBe(false);
+    expect(tocItems(page[1]!.groups![0] as never, anchors)).toEqual([
+      { anchor: 'what-its-for', title: 'Typed' },
+      { anchor: 'what-its-for-2', title: "What it's for?" },
+      { anchor: 'cafe-costs', title: 'Café costs' },
+    ]);
+    // the same page gives the same anchors (worked out once per page)
+    expect(tocAnchors(page)).toBe(anchors);
+  });
+
+  it('gives a repeated anchor "-2", keeps the first, and strips a leading "#"', () => {
+    const first = section({ anchor: '#TOC24 ', content: h2('First') });
+    const repeat = section({ anchor: 'TOC24', content: h2('Second') });
+    const third = section({ anchor: 'TOC24', content: h2('Third') });
+    const anchors = tocAnchors([{ contentSection: [first, repeat, third] }]);
+    expect([anchors.get(first), anchors.get(repeat), anchors.get(third)]).toEqual([
+      'TOC24',
+      'TOC24-2',
+      'TOC24-3',
+    ]);
+  });
+
+  it('takes the id from an unlisted section that shares a listed anchor', () => {
+    const continuation = section({ anchor: 'TOC14', content: null });
+    const heading = section({ anchor: 'TOC14', content: h2('Profiles') });
+    const other = section({ anchor: 'TOC9', includeTableContent: false, content: h2('Other') });
+    const anchors = tocAnchors([{ contentSection: [continuation, heading, other] }]);
+    expect(anchors.get(continuation)).toBe('');
+    expect(anchors.get(heading)).toBe('TOC14');
+    expect(anchors.has(other)).toBe(false);
+  });
+
+  it('never gives a section an id the layout uses', () => {
+    const block = section({ content: h2('Main content') });
+    expect(tocAnchors([{ contentSection: [block] }]).get(block)).toBe('main-content-2');
+  });
+
+  it('does not enter populated documents', () => {
+    const own = section({ anchor: 'TOC1', content: h2('Mine') });
+    const page = [
+      {
+        blockType: 'carrierCards',
+        carrier: {
+          id: 7,
+          contentSections: [
+            { contentSection: [section({ anchor: 'TOC1', content: h2('Theirs') })] },
+          ],
+        },
+      },
+      { contentSection: [own] },
+    ];
+    expect(tocAnchors(page).get(own)).toBe('TOC1');
+  });
+
+  it("uses the groups' own anchors when the page does not hold them", () => {
+    const block = section({ content: h2('Alone') });
+    const groups = [{ contentSection: [block] }] as never;
+    expect(groupAnchors(groups, undefined).get(block)).toBe('alone');
+    expect(groupAnchors(groups, [{ blockType: 'hero' }]).get(block)).toBe('alone');
   });
 });
 
