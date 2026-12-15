@@ -177,6 +177,24 @@ export function insertPointFor(
   return null;
 }
 
+/**
+ * The page's own list around a nested one: adding inside a block (a Page Section's Inner
+ * Section, an Article body's group) can also add to the page's top-level list, right after the
+ * row it is in. Null when `listPath` is already a top-level list, or that list takes no blocks.
+ */
+export function outerPlace(
+  schema: StudioSchema,
+  doc: Data,
+  listPath: string,
+): { list: string; at: number; row: string } | null {
+  const [top, index, ...rest] = listPath.split('.');
+  if (!top || index === undefined || !/^\d+$/.test(index) || rest.length === 0) return null;
+  if (listFieldAt(schema, doc, top)?.type !== 'blocks') return null;
+  const rows = getIn(doc, top);
+  if (!Array.isArray(rows) || Number(index) >= rows.length) return null;
+  return { list: top, at: Number(index) + 1, row: `${top}.${index}` };
+}
+
 /** The blocks lists on the page, for choosing where the Blocks rail adds a block. */
 export function blockLists(nodes: TreeNode[]): { path: string; label: string; rows: number }[] {
   const out: { path: string; label: string; rows: number }[] = [];

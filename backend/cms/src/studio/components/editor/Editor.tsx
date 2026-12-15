@@ -59,7 +59,7 @@ import {
   pageSelection,
   resolveSelection,
 } from '@/studio/lib/selection';
-import { blockLists, buildTree, insertPointFor, listFieldAt } from '@/studio/lib/tree';
+import { blockLists, buildTree, insertPointFor, listFieldAt, outerPlace } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
 
 import { AiTab } from './AiTab';
@@ -165,6 +165,8 @@ export function Editor({
   const [picker, setPicker] = useState<{
     lists: PickerList[];
     at: number | null;
+    /** The page's own list around a nested place, offered too: adds after the block it is in. */
+    outer?: (PickerList & { at: number }) | null;
     /** Instead of adding to a list: what to do with the chosen block (a block in text). */
     onPick?: (blockType: string) => void;
   } | null>(null);
@@ -317,6 +319,12 @@ export function Editor({
       const field = listFieldAt(schema, values, listPath);
       if (field?.type !== 'blocks') return;
       const named = blockLists(buildTree(schema, values)).find((list) => list.path === listPath);
+      // Inside a block (a Page Section's Inner Section, an Article body's group): the page's
+      // own sections are offered too, after that block, so any section can be added from there.
+      const around = outerPlace(schema, values, listPath);
+      const outerField = around ? listFieldAt(schema, values, around.list) : null;
+      const row = around ? resolveSelection(schema, values, around.row) : null;
+      const rowLabel = row?.crumbs.at(-1)?.label ?? 'this block';
       setPicker({
         lists: [
           {
@@ -326,6 +334,15 @@ export function Editor({
           },
         ],
         at,
+        outer:
+          around && outerField?.type === 'blocks'
+            ? {
+                path: around.list,
+                label: `In ${fieldLabel(outerField)}, after ${rowLabel}`,
+                blocks: addableBlocks(outerField),
+                at: around.at,
+              }
+            : null,
       });
     },
     [schema, draft],
@@ -544,7 +561,10 @@ export function Editor({
   };
   const pick = (listPath: string, blockType: string) => {
     // No place chosen (the Blocks rail without a selection): the end of the chosen list.
-    const at = picker?.at ?? Number.MAX_SAFE_INTEGER;
+    const at =
+      picker?.outer && listPath === picker.outer.path
+        ? picker.outer.at
+        : (picker?.at ?? Number.MAX_SAFE_INTEGER);
     const onPick = picker?.onPick;
     setPicker(null);
     if (onPick) onPick(blockType);
@@ -1297,6 +1317,7 @@ export function Editor({
           <BlockPicker
             schema={schema}
             lists={picker.lists}
+            outer={picker.onPick ? null : picker.outer}
             onPick={pick}
             saved={
               // Blocks fields only, like Paste: a text field's picker makes new blocks.
