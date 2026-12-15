@@ -168,6 +168,7 @@ export default function HeroSectionView({
                         case 'zipform':
                           return (
                             <ZipForm
+                              primary
                               text={form?.buttonText || ''}
                               label={form?.label || ''}
                               querystring={form?.passQueryString ?? undefined}
@@ -315,6 +316,7 @@ export default function HeroSectionView({
                           case 'zipform':
                             return (
                               <ZipForm
+                                primary
                                 text={form?.buttonText || ''}
                                 label={form?.label || ''}
                                 querystring={form?.passQueryString ?? undefined}
@@ -431,6 +433,7 @@ export default function HeroSectionView({
                           case 'zipform':
                             return (
                               <ZipForm
+                                primary
                                 text={form?.buttonText || ''}
                                 label={form?.label || ''}
                                 querystring={form?.passQueryString ?? undefined}
