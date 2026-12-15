@@ -56,21 +56,53 @@ export function embeddedBlocks(value: unknown): { id: string; blockType: string;
   return found;
 }
 
-/** One line that tells rows apart in a list (Storyblok shows the first text of a block). */
+/** The text of the first top-level heading (of `tag`, e.g. "h2", if given) of a Lexical value. */
+export function richTextHeading(value: unknown, tag?: string): string {
+  if (!isRecord(value) || !isRecord(value.root) || !Array.isArray(value.root.children)) return '';
+  const heading = value.root.children.find(
+    (node) => isRecord(node) && node.type === 'heading' && (!tag || node.tag === tag),
+  );
+  return heading ? richTextExcerpt({ root: heading }, 80) : '';
+}
+
+const cut = (text: string) => (text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text);
+
+/**
+ * One line that tells rows apart in a list (Storyblok shows the first text of a block): its first
+ * text field, else the first heading of its text, else the start of its text.
+ * An anchor ("TOC3") comes last: it tells an editor little. A row the website's table of contents
+ * lists (a Content Section ticked for it, with an H2: frontend article.tsx tocItems) shows
+ * "Contents · <its H2>", the entry it makes.
+ */
 export function rowSummary(fields: StudioField[], row: Data): string | null {
-  for (const field of dataFields(fields)) {
-    if (field.hidden || !field.name) continue;
-    const value = row[field.name];
-    if ((field.type === 'text' || field.type === 'textarea') && typeof value === 'string') {
-      const text = value.trim();
-      if (text) return text.length > 80 ? `${text.slice(0, 79).trimEnd()}…` : text;
-    }
+  const data = dataFields(fields).filter((field) => !field.hidden && field.name);
+  const textOf = (field: StudioField) => {
+    const value = row[field.name!];
+    return (field.type === 'text' || field.type === 'textarea') && typeof value === 'string'
+      ? value.trim()
+      : '';
+  };
+  const richTexts = data.filter((field) => field.type === 'richText');
+  // Only a Content Section of a section group is listed (not one nested in text).
+  if (row.blockType === 'contentSection' && row.includeTableContent === true) {
+    const entry = richTexts.map((field) => richTextHeading(row[field.name!], 'h2')).find(Boolean);
+    if (entry) return `Contents · ${entry}`;
   }
-  for (const field of dataFields(fields)) {
-    if (field.type === 'richText' && field.name) {
-      const text = richTextExcerpt(row[field.name], 80);
-      if (text) return text;
-    }
-  }
-  return null;
+  return (
+    cut(
+      data
+        .filter((field) => field.name !== 'anchor')
+        .map(textOf)
+        .find(Boolean) ?? '',
+    ) ||
+    richTexts.map((field) => richTextHeading(row[field.name!])).find(Boolean) ||
+    richTexts.map((field) => richTextExcerpt(row[field.name!], 80)).find(Boolean) ||
+    cut(
+      data
+        .filter((field) => field.name === 'anchor')
+        .map(textOf)
+        .find(Boolean) ?? '',
+    ) ||
+    null
+  );
 }

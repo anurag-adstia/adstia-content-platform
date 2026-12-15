@@ -581,6 +581,9 @@ export interface Page {
     | {
         bgColor?: ('dark' | 'medium' | 'light') | null;
         padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        /**
+         * The table of contents lists the Content Sections with "Include in table of contents" ticked (shown as "Contents ·" here), by their H2 heading. Add a Quick Facts block for a facts box.
+         */
         contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
         id?: string | null;
       }[]
@@ -878,6 +881,9 @@ export interface ArticleBodyBlock {
     | {
         bgColor?: ('dark' | 'medium' | 'light') | null;
         padding?: ('none' | 'small' | 'medium' | 'large' | 'regular') | null;
+        /**
+         * The table of contents lists the Content Sections with "Include in table of contents" ticked (shown as "Contents ·" here), by their H2 heading. Add a Quick Facts block for a facts box.
+         */
         contentSection?: (ContentSectionBlock | CarrierCardWrapperBlock | SourcesBlock)[] | null;
         id?: string | null;
       }[]
