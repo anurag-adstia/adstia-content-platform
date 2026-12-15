@@ -56,7 +56,10 @@ export const Authors: CollectionConfig = {
       type: 'collapsible',
       label: 'URL',
       admin: { position: 'sidebar' },
-      fields: [slugField, pathField],
+      fields: [
+        slugField,
+        { ...pathField, admin: { ...pathField.admin, description: '/authors/ and the slug.' } },
+      ],
     },
     sourceField,
     {

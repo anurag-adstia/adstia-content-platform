@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { makeSite, makeUser, testPayload } from '../../test/helpers';
 import { studioAs } from './lib/local';
-import { renameFolder, renamePage } from './lib/rename';
+import { renameAuthor, renameFolder, renamePage } from './lib/rename';
 
 const asSuper = { overrideAccess: true } as const;
 
@@ -165,6 +165,70 @@ describe('renaming a folder', () => {
   it('refuses folders of sites the editor has no role on', async () => {
     expect(
       await renameFolder(studioAs(payload, outsider), site, guides, { name: 'X', slug: 'x' }),
+    ).toMatchObject({ ok: false });
+  });
+});
+
+describe('renaming an author', () => {
+  const author = (id: number, draft: boolean) =>
+    payload.findByID({ collection: 'authors', id, draft, depth: 0, ...asSuper });
+  const newAuthor = (name: string, slug: string) =>
+    payload
+      .create({
+        collection: 'authors',
+        data: { site, name, slug, _status: 'published' } as never,
+        ...asSuper,
+      })
+      .then((doc) => doc.id);
+
+  it('moves a live profile to the new slug, leaving a redirect from its old address', async () => {
+    const id = await newAuthor('Jane Doe', 'jane-doe');
+    const result = await renameAuthor(studioAs(payload, editor), site, id, {
+      name: 'Jane Smith',
+      slug: 'jane-smith',
+    });
+    expect(result).toEqual({ ok: true, path: '/authors/jane-smith' });
+    expect(await author(id, false)).toMatchObject({
+      name: 'Jane Smith',
+      slug: 'jane-smith',
+      path: '/authors/jane-smith',
+      _status: 'published',
+    });
+    expect(await redirectFrom('/authors/jane-doe')).toMatchObject({ to: '/authors/jane-smith' });
+  });
+
+  it('renames an author with unpublished changes in the draft only', async () => {
+    const id = await newAuthor('Sam Lee', 'sam-lee');
+    await payload.update({
+      collection: 'authors',
+      id,
+      data: { jobTitle: 'unpublished change' } as never,
+      draft: true,
+      ...asSuper,
+    });
+    const result = await renameAuthor(studioAs(payload, editor), site, id, {
+      name: 'Sam Lee',
+      slug: 'samuel-lee',
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      path: '/authors/samuel-lee',
+      note: expect.any(String),
+    });
+    expect(await author(id, true)).toMatchObject({ path: '/authors/samuel-lee', _status: 'draft' });
+    expect(await author(id, false)).toMatchObject({ path: '/authors/sam-lee' });
+  });
+
+  it('refuses a slug another author has, and authors of sites the editor has no role on', async () => {
+    const id = await newAuthor('Ann Bo', 'ann-bo');
+    expect(
+      await renameAuthor(studioAs(payload, editor), site, id, {
+        name: 'Ann Bo',
+        slug: 'jane-smith',
+      }),
+    ).toMatchObject({ ok: false, fieldErrors: [expect.objectContaining({ path: 'slug' })] });
+    expect(
+      await renameAuthor(studioAs(payload, outsider), site, id, { name: 'X', slug: 'x' }),
     ).toMatchObject({ ok: false });
   });
 });

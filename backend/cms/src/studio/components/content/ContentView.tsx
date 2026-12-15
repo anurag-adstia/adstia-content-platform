@@ -255,8 +255,24 @@ export function ContentView({
       folder: folderOfPath(page.path),
     };
   })();
-  // Rename (§29): one page or one folder; not the home page (always at /), not authors.
+  // Rename (§29): one page, folder or author; not the home page (always at /).
   const renameSource = ((): RenameSource | null => {
+    if (inAuthors) {
+      if (chosen.length !== 1) return null;
+      const author = pages.find(
+        (entry) => entry.id === chosen[0]!.id && entry.collection === 'authors',
+      );
+      return author
+        ? {
+            collection: 'authors',
+            id: author.id,
+            name: author.name,
+            slug: author.slug,
+            path: author.path,
+            status: author.status,
+          }
+        : null;
+    }
     const source = duplicateSource;
     if (!source) return null;
     if (source.collection === 'folders') {
@@ -562,18 +578,16 @@ export function ContentView({
             ...(canDelete ? (['delete'] as const) : []),
           ]}
           onAction={setBulk}
-          rename={
-            inAuthors
+          rename={{
+            blocked: renameSource
               ? null
-              : {
-                  blocked: renameSource
-                    ? null
-                    : selected.size > 1
-                      ? 'Select one page or folder to rename'
-                      : 'The home page is always at /',
-                  run: () => setRenaming(renameSource),
-                }
-          }
+              : inAuthors
+                ? 'Select one author to rename'
+                : selected.size > 1
+                  ? 'Select one page or folder to rename'
+                  : 'The home page is always at /',
+            run: () => setRenaming(renameSource),
+          }}
           duplicate={
             inAuthors
               ? null

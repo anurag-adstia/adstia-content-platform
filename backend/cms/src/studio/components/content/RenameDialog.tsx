@@ -15,12 +15,12 @@ type Failure = Extract<RenameResult, { ok: false }>;
 export type Renamed = Extract<RenameResult, { ok: true }>;
 
 export interface RenameSource {
-  collection: 'pages' | 'folders';
+  collection: 'pages' | 'authors' | 'folders';
   id: number;
   name: string;
   slug: string | null;
   path: string | null;
-  /** Pages only: whether it is on the site (a new slug then leaves a redirect). */
+  /** Pages and authors: whether it is on the site (a new slug then leaves a redirect). */
   status?: ContentStatus;
 }
 
@@ -31,7 +31,7 @@ export function renamedPath(path: string | null, slug: string): string | null {
 }
 
 /**
- * Rename (studio-admin.md §29): a page's or folder's name, and its slug. The slug stays as it is
+ * Rename (studio-admin.md §29): a page's, author's or folder's name, and its slug. The slug stays as it is
  * unless it is edited, or made again from the new name, so a live address never changes by
  * accident.
  */
@@ -135,7 +135,7 @@ export function RenameDialog({
           {isFolder
             ? 'Everything inside this folder moves to the new address. Published pages keep their old address as a redirect.'
             : source.status === 'changed'
-              ? 'This page has unpublished changes: the new address is saved in the draft and goes live, with a redirect from the old one, when it is published.'
+              ? `This ${source.collection === 'authors' ? 'author' : 'page'} has unpublished changes: the new address is saved in the draft and goes live, with a redirect from the old one, when it is published.`
               : 'The old address will redirect to the new one.'}
         </p>
       )}

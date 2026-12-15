@@ -17,7 +17,7 @@ import {
   duplicatePage,
   type DuplicateResult,
 } from '@/studio/lib/duplicate';
-import { renameFolder, renamePage, type RenameResult } from '@/studio/lib/rename';
+import { renameAuthor, renameFolder, renamePage, type RenameResult } from '@/studio/lib/rename';
 import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
 
 /**
@@ -232,12 +232,12 @@ export async function duplicateItem(input: {
 }
 
 /**
- * Rename (studio-admin.md §29): one page's or folder's name and slug. A new slug moves it, and
+ * Rename (studio-admin.md §29): one page's, author's or folder's name and slug. A new slug moves it, and
  * what is inside a folder, to a new address.
  */
 export async function renameItem(input: {
   siteId: number;
-  item: { collection: 'pages' | 'folders'; id: number };
+  item: { collection: 'pages' | 'authors' | 'folders'; id: number };
   name: string;
   slug: string;
 }): Promise<RenameResult> {
@@ -251,13 +251,14 @@ export async function renameItem(input: {
   if (
     !positiveId(input.siteId) ||
     !positiveId(input.item?.id) ||
-    (collection !== 'pages' && collection !== 'folders')
+    (collection !== 'pages' && collection !== 'authors' && collection !== 'folders')
   ) {
     return { ok: false, message: 'Bad request.', fieldErrors: [] };
   }
   const cms = await actionEditor();
   if (!cms) return { ok: false, message: SIGNED_OUT, fieldErrors: [] };
-  const rename = collection === 'pages' ? renamePage : renameFolder;
+  const rename =
+    collection === 'pages' ? renamePage : collection === 'authors' ? renameAuthor : renameFolder;
   try {
     return await rename(cms, input.siteId, input.item.id, { name, slug });
   } catch {
