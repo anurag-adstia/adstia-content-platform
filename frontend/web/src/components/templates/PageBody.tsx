@@ -2,9 +2,14 @@ import { TEMPLATE_BODY_SETTINGS } from '@adstia/blocks';
 import type { Page } from '@adstia/types';
 import type { ReactNode } from 'react';
 
-import { Blocks } from '@/components/blocks/BlockRenderer';
-import { pageTypeOf } from '@/lib/content/pageType';
+import { getArticleSummaries } from '@/cms';
+import { BlockRenderer } from '@/components/blocks/BlockRenderer';
 import type { BlockContext, ListingParams, PageContext } from '@/components/blocks/types';
+import ArticleLayoutView from '@/components/ui/ArticleLayoutView';
+import { RelatedArticles } from '@/components/ui/RelatedArticles';
+import { pageTypeOf } from '@/lib/content/pageType';
+
+import { contentRuns, relatedArticlesProps, tocAnchors, tocItems } from './article';
 
 /**
  * A page built from its body's sections (dynamic-pages.md Phase 2), for any kind of page: no
@@ -123,7 +128,39 @@ export function PageBody({ doc, params }: { doc: Page; params: ListingParams }) 
       style={settings.pageStyle}
       itemType={settings.schemaType ? `https://schema.org/${settings.schemaType}` : undefined}
     >
-      <Blocks blocks={doc.body} context={context} />
+      <BodyBlocks doc={doc} context={context} />
     </Wrapper>
+  );
+}
+
+/**
+ * The body's sections in order. Content blocks next to each other (Content Section, Carrier
+ * Cards, Sources) show together in the article layout: table of contents on the left, related
+ * articles on the right, as an Article body's group does. Each block keeps its own studio path.
+ */
+async function BodyBlocks({ doc, context }: { doc: Page; context: BlockContext }) {
+  const parts = contentRuns(doc.body);
+  const hasRun = parts.some((part) => 'run' in part);
+  // Only a page with a run reads the article list (related articles).
+  const related = hasRun ? relatedArticlesProps(doc, await getArticleSummaries()) : null;
+  // Anchors over the whole body: unique among the runs' and any Article body's sections.
+  const anchors = tocAnchors(doc.body);
+  // Content blocks read the page's state and product, not the page itself (as in Article body).
+  const { page: _page, ...shared } = context;
+  const sectionContext: BlockContext = { ...shared, tocAnchors: anchors };
+  return parts.map((part, index) =>
+    'run' in part ? (
+      <ArticleLayoutView
+        key={part.run[0]?.id ?? index}
+        tocItems={tocItems({ contentSection: part.run }, anchors)}
+        related={related && <RelatedArticles {...related} />}
+      >
+        {part.run.map((block, blockIndex) => (
+          <BlockRenderer key={block.id ?? blockIndex} block={block} context={sectionContext} />
+        ))}
+      </ArticleLayoutView>
+    ) : (
+      <BlockRenderer key={part.block.id ?? index} block={part.block} context={context} />
+    ),
   );
 }

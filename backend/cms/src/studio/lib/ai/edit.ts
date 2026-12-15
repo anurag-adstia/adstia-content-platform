@@ -1,4 +1,4 @@
-import { evaluateShowRule } from '@adstia/blocks';
+import { evaluateShowRule, isContentBlockSlug } from '@adstia/blocks';
 import type { StudioField, StudioSchema } from '@adstia/sdk';
 
 import { embeddedBlocks } from '@/studio/lib/display';
@@ -464,8 +464,10 @@ export function collectTexts(
 /**
  * Where new sections go: after the selected section, else at the end of the last group. A page
  * with sections (`body`, dynamic-pages.md §6) keeps its article sections in its Article body
- * block; the template's `contentSections` are hidden then and not on the site. A page with
- * sections but no Article body has nowhere to put them (`none`).
+ * block, or in the body itself (Content Sections in Page sections); the template's
+ * `contentSections` are hidden then and not on the site. A page with sections but no Article
+ * body takes them in its body: after the selected content block, else after its last one,
+ * else at the end.
  */
 export type SectionPlace =
   | { kind: 'list'; listPath: string; at: number; after: string | null }
@@ -480,8 +482,40 @@ export function sectionGroupsPath(doc: Data): string | null {
   return index < 0 ? null : `body.${index}.groups`;
 }
 
+/** The body's own place for new sections, when the selection or the page puts them there. */
+function bodyPlace(
+  body: unknown[],
+  selected: string | null,
+  hasGroups: boolean,
+): SectionPlace | null {
+  const isContent = (index: number) => {
+    const block = body[index];
+    return isRecord(block) && isContentBlockSlug(block.blockType);
+  };
+  const picked = selected ? /^body\.(\d+)(?:$|[.#])/.exec(selected) : null;
+  if (picked && isContent(Number(picked[1]))) {
+    return {
+      kind: 'list',
+      listPath: 'body',
+      at: Number(picked[1]) + 1,
+      after: 'the selected section',
+    };
+  }
+  if (hasGroups) return null;
+  let last = body.length - 1;
+  while (last >= 0 && !isContent(last)) last -= 1;
+  return { kind: 'list', listPath: 'body', at: last < 0 ? body.length : last + 1, after: null };
+}
+
 export function sectionPlaceOf(doc: Data, selected: string | null): SectionPlace {
   const groupsPath = sectionGroupsPath(doc);
+  const body = Array.isArray(doc.body) ? doc.body : [];
+  if (body.length) {
+    // A selected section inside an Article body goes on below (the groups' rules).
+    const inGroups = groupsPath !== null && Boolean(selected?.startsWith(`${groupsPath}.`));
+    const place = inGroups ? null : bodyPlace(body, selected, groupsPath !== null);
+    if (place) return place;
+  }
   if (!groupsPath) return { kind: 'none' };
   const found = getIn(doc, groupsPath);
   const groups = Array.isArray(found) ? found : [];

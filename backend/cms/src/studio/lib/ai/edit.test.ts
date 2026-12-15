@@ -152,7 +152,53 @@ describe('where new sections go', () => {
       kind: 'new-group',
       groupsPath: 'body.0.groups',
     });
-    expect(sectionPlaceOf({ body: [{ blockType: 'hero' }] }, null)).toEqual({ kind: 'none' });
+  });
+
+  it('on a page with sections and no Article body, in the body itself', () => {
+    const body = [
+      { blockType: 'hero' },
+      { blockType: 'contentSection', id: 'a' },
+      { blockType: 'sources', id: 's' },
+      { blockType: 'articleHub' },
+    ];
+    // After its last content block, not after the hub.
+    expect(sectionPlaceOf({ body }, null)).toEqual({
+      kind: 'list',
+      listPath: 'body',
+      at: 3,
+      after: null,
+    });
+    expect(sectionPlaceOf({ body }, 'body.1.content#x')).toEqual({
+      kind: 'list',
+      listPath: 'body',
+      at: 2,
+      after: 'the selected section',
+    });
+    // The hero is not a section: the end of the content blocks still.
+    expect(sectionPlaceOf({ body }, 'body.0')).toMatchObject({ at: 3, after: null });
+    // No content block yet: at the end.
+    expect(sectionPlaceOf({ body: [{ blockType: 'hero' }] }, null)).toEqual({
+      kind: 'list',
+      listPath: 'body',
+      at: 1,
+      after: null,
+    });
+  });
+
+  it('with an Article body too: after a selected body section, else in the groups', () => {
+    const body = [
+      { blockType: 'contentSection', id: 'a' },
+      { blockType: 'articleBody', groups: [{ contentSection: [{ id: 'b' }] }] },
+    ];
+    expect(sectionPlaceOf({ body }, 'body.0')).toMatchObject({ listPath: 'body', at: 1 });
+    expect(sectionPlaceOf({ body }, null)).toMatchObject({
+      listPath: 'body.1.groups.0.contentSection',
+      at: 1,
+    });
+    expect(sectionPlaceOf({ body }, 'body.1.groups.0.contentSection.0')).toMatchObject({
+      listPath: 'body.1.groups.0.contentSection',
+      after: 'the selected section',
+    });
   });
 });
 

@@ -30,6 +30,7 @@ import {
   removeTextBlock,
   restoreTextBlock,
 } from '@/studio/lib/richtext/blocks';
+import { groupBlocksPath, liftPlace, type LiftPlace } from '@/studio/lib/lift';
 import { blockLabel, fieldLabel } from '@/studio/lib/selection';
 import { listFieldAt } from '@/studio/lib/tree';
 import { getIn } from '@/studio/lib/values';
@@ -60,6 +61,12 @@ export interface ListActions {
   thingAt: (listPath: string, index: number) => CopiedThing | null;
   /** Save as section… (§19.2): opens the editor's dialog for this block or row. */
   saveAs: (listPath: string, index: number) => void;
+  /**
+   * Move to Page sections: whether the block at `index` of an Article body's group can go into
+   * the page's own sections (null: not offered there), and the move itself, with Undo.
+   */
+  liftable: (listPath: string, index: number) => LiftPlace | null;
+  lift: (listPath: string, index: number) => void;
   /**
    * Blocks embedded in rich text (milestone 5), by the text field's path and the block's id.
    * Inserting happens in the text editor, at the cursor.
@@ -267,6 +274,41 @@ export function useListActions({
         const target = listAt(listPath);
         const row = target?.rows[index];
         if (target && row) openSave?.(thingOf(target.field, structuredClone(row)));
+      },
+      liftable: (listPath, index) => liftPlace(schema, current(), listPath, index),
+      lift: (listPath, index) => {
+        const place = liftPlace(schema, current(), listPath, index);
+        if (!place) return;
+        if (!place.ok) return report(place.reason);
+        const source = listAt(listPath);
+        const row = source?.rows[index];
+        if (!source || !row || !listAt('body')) return;
+        const label = blockLabel(schema, place.blockType);
+        // Out of the group first: the Article body stays before `place.at`, so neither path moves.
+        const taken = removeRow(source.rows, index);
+        apply(listPath, taken.list, taken.map);
+        // The body as it is now: read before, it would still hold the block in its group.
+        const body = listAt('body');
+        if (!body) return;
+        const placed = insertRow(body.rows, Math.min(place.at, body.rows.length), row);
+        apply('body', placed.list, placed.map);
+        selectedRef.current = `body.${Math.min(place.at, body.rows.length)}`;
+        select(selectedRef.current);
+        offerUndo(`Moved ${label} to Page sections.`, () => {
+          const doc = current();
+          const back = groupBlocksPath(doc, place.articleId, place.groupId);
+          const now = listAt('body');
+          const at = now?.rows.findIndex((each) => each.id === row.id) ?? -1;
+          if (!back || !now || at === -1) {
+            report(`${label} could not be put back: its section group is no longer on the page.`);
+            return;
+          }
+          const out = removeRow(now.rows, at);
+          apply('body', out.list, out.map);
+          // The group's path again: taking the block out of the body may have moved it.
+          const path = groupBlocksPath(current(), place.articleId, place.groupId);
+          if (path) insert(path, index, out.removed);
+        });
       },
       remove: (listPath, index) => {
         const target = listAt(listPath);

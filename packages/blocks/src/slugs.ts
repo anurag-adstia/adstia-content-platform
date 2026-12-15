@@ -178,10 +178,19 @@ export const INNER_SECTION_BLOCK_SLUGS = [
   'tabs',
 ] as const satisfies readonly BlockSlug[];
 
-/** Allowed in a page's body: the page layout blocks and the homepage's sections. */
+/**
+ * Allowed in a page's body: the page layout blocks, the homepage's sections, and the content
+ * blocks of an article (Content Section, Carrier Cards, Sources). Content blocks next to each
+ * other in a body show together in the article layout, with a table of contents.
+ */
 export const PAGE_BODY_BLOCK_SLUGS = [
   ...PAGE_LAYOUT_BLOCK_SLUGS,
   'homeHeroSection',
   'logoCarousel',
   'pageSection',
+  ...CONTENT_SECTION_BLOCK_SLUGS,
 ] as const satisfies readonly BlockSlug[];
+
+/** Content blocks: in a body, a run of them shows together in the article layout. */
+export const isContentBlockSlug = (slug: unknown): boolean =>
+  (CONTENT_SECTION_BLOCK_SLUGS as readonly unknown[]).includes(slug);

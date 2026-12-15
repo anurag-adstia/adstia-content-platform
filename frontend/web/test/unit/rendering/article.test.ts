@@ -8,6 +8,7 @@ import {
   relatedArticlesProps,
   relatedCandidates,
   tocItems,
+  contentRuns,
   groupAnchors,
   tocAnchors,
   type ArticleDoc,
@@ -350,5 +351,64 @@ describe('relatedArticlesProps', () => {
       summary({ id: 6, pageType: INSURANCE }),
     ]);
     expect(props.related.map((article) => article.uuid)).toEqual(['page-5']);
+  });
+});
+
+describe('content sections in the page body', () => {
+  const h2 = (title: string) => ({
+    root: { children: [{ type: 'heading', tag: 'h2', children: [{ type: 'text', text: title }] }] },
+  });
+  const section = (fields: Record<string, unknown>) => ({
+    blockType: 'contentSection',
+    includeTableContent: true,
+    ...fields,
+  });
+
+  it('gathers content blocks next to each other into runs, in order', () => {
+    const hero = { blockType: 'hero' };
+    const a = section({ content: h2('A') });
+    const cards = { blockType: 'carrierCardWrapper' };
+    const hub = { blockType: 'articleHub' };
+    const sources = { blockType: 'sources' };
+    expect(contentRuns([hero, a, cards, hub, sources] as never)).toEqual([
+      { block: hero },
+      { run: [a, cards] },
+      { block: hub },
+      { run: [sources] },
+    ]);
+    expect(contentRuns(null)).toEqual([]);
+  });
+
+  it('lists body sections with the groups’ ones, unique in page order', () => {
+    const first = section({ content: h2('Costs') });
+    const inGroup = section({ content: h2('Costs') });
+    const after = section({ content: h2('Costs') });
+    const typed = section({ anchor: 'mine', content: h2('Typed') });
+    const clash = section({ anchor: 'styled', content: h2('Clash') });
+    const unmarked = section({ includeTableContent: false, anchor: 'mine' });
+    const groups = [{ contentSection: [inGroup] }];
+    const body = [
+      { blockType: 'hero', style: { anchor: 'styled' } },
+      first,
+      { blockType: 'articleBody', groups },
+      after,
+      typed,
+      unmarked,
+      clash,
+    ];
+    const anchors = tocAnchors(body);
+    expect(anchors.get(first)).toBe('costs');
+    expect(anchors.get(inGroup)).toBe('costs-2');
+    expect(anchors.get(after)).toBe('costs-3');
+    expect(anchors.get(typed)).toBe('mine');
+    // A continuation block with a listed section's anchor renders with no id.
+    expect(anchors.get(unmarked)).toBe('');
+    expect(anchors.get(clash)).toBe('styled-2');
+    // The Article body's groups get the same anchors as the page's.
+    expect(groupAnchors(groups as never, body)).toBe(anchors);
+    expect(tocItems({ contentSection: [after, typed] } as never, anchors)).toEqual([
+      { anchor: 'costs-3', title: 'Costs' },
+      { anchor: 'mine', title: 'Typed' },
+    ]);
   });
 });

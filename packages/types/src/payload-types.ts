@@ -416,7 +416,7 @@ export interface Page {
   storyTags?: string[] | null;
   source?: ('manual' | 'ai' | 'template' | 'migration') | null;
   /**
-   * The page, section by section: hero, article body, lists... With no sections, the page shows its template.
+   * The page, section by section: hero, content sections, lists... Content Sections, Carrier Cards and Sources next to each other show together, with a table of contents and related articles. With no sections, the page shows its template.
    */
   body?:
     | (
@@ -429,6 +429,9 @@ export interface Page {
         | HomeHeroSectionBlock
         | LogoCarouselBlock
         | PageSectionBlock
+        | ContentSectionBlock
+        | CarrierCardWrapperBlock
+        | SourcesBlock
       )[]
     | null;
   heroSection?: {
@@ -769,6 +772,9 @@ export interface PageType {
         | 'homeHeroSection'
         | 'logoCarousel'
         | 'pageSection'
+        | 'contentSection'
+        | 'carrierCardWrapper'
+        | 'sources'
       )[]
     | null;
   /**

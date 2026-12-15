@@ -1,3 +1,4 @@
+import { isContentBlockSlug } from '@adstia/blocks';
 import type { ArticleSummary } from '@adstia/sdk';
 import type { Author, Page } from '@adstia/types';
 
@@ -111,9 +112,10 @@ const anchorsCache = new WeakMap<object, TocAnchors>();
  * page. An anchor an editor typed is kept, but for such a repeat. An unlisted section of a group
  * with a listed section's anchor (a continuation block given the same anchor) maps to "": it
  * renders with no id, so the link reaches the heading. A typed anchor another block of the page
- * has (in Style, a Quick Facts box, a section outside the groups) or the layout uses is given
+ * has (in Style, a Quick Facts box, a section embedded in text) or the layout uses is given
  * "-2" too: the link reaches the section, not that block. `page` is what the page renders (its
- * body, or the old template's sections); populated documents in it are not entered.
+ * body, or the old template's sections); populated documents in it are not entered. A body's
+ * own content blocks (contentRuns) are listed as a group's are.
  */
 export function tocAnchors(page: unknown): TocAnchors {
   if (page && typeof page === 'object') {
@@ -141,19 +143,26 @@ export function tocAnchors(page: unknown): TocAnchors {
         elsewhere.add(styled);
       }
     }
-    if (Array.isArray(node.contentSection)) {
-      for (const block of node.contentSection) {
-        if (!isData(block)) continue;
-        if (block.blockType === 'contentSection') groupSections.add(block);
-        const title = tocTitle(block);
-        const own = cleanAnchor(block.anchor);
-        if (title) listed.push({ block, own, title });
-        else if (own && block.blockType === 'contentSection') unlisted.push({ block, own });
-      }
-    }
+    if (Array.isArray(node.contentSection)) node.contentSection.forEach(section);
     Object.values(node).forEach(visit);
   };
-  visit(page);
+  /** A block a table of contents may list: a group's, or one in the page's body itself. */
+  const section = (block: unknown): void => {
+    if (!isData(block)) return;
+    if (block.blockType === 'contentSection') groupSections.add(block);
+    const title = tocTitle(block);
+    const own = cleanAnchor(block.anchor);
+    if (title) listed.push({ block, own, title });
+    else if (own && block.blockType === 'contentSection') unlisted.push({ block, own });
+  };
+  // A page's body (an array of blocks) holds content sections of its own (contentRuns), listed
+  // in the order the page shows them among the groups'.
+  if (Array.isArray(page)) {
+    for (const block of page) {
+      if (isData(block) && isContentBlockSlug(block.blockType)) section(block);
+      visit(block);
+    }
+  } else visit(page);
 
   const unique = (base: string): string => {
     let anchor = base;
@@ -196,12 +205,40 @@ export function groupAnchors(groups: readonly ContentGroup[], page: unknown): To
  * Table of contents of one content group: its sections marked for it, titled by their h2, linked
  * by the anchor `anchors` gives them (tocAnchors), else their own.
  */
-export const tocItems = (group: ContentGroup, anchors?: TocAnchors): TocItem[] =>
+export const tocItems = (
+  group: Pick<ContentGroup, 'contentSection'>,
+  anchors?: TocAnchors,
+): TocItem[] =>
   (group.contentSection ?? []).flatMap((block) => {
     const title = tocTitle(block);
     const anchor = anchors?.get(block) ?? cleanAnchor('anchor' in block ? block.anchor : null);
     return title && anchor ? [{ anchor, title }] : [];
   });
+
+type BodyBlock = NonNullable<Page['body']>[number];
+type ContentBlock = NonNullable<ContentGroup['contentSection']>[number];
+
+/** A page body's blocks, with each run of content blocks next to each other taken together. */
+export type BodyPart = { run: ContentBlock[] } | { block: BodyBlock };
+
+const isContentBlock = (block: BodyBlock): block is ContentBlock =>
+  isContentBlockSlug(block.blockType);
+
+/**
+ * A body's blocks in the order they show, content blocks (Content Section, Carrier Cards,
+ * Sources) next to each other gathered into one run: the page shows a run in the article
+ * layout, with its table of contents and related articles, as a group of an Article body.
+ */
+export function contentRuns(blocks: readonly BodyBlock[] | null | undefined): BodyPart[] {
+  const parts: BodyPart[] = [];
+  for (const block of blocks ?? []) {
+    const last = parts.at(-1);
+    if (!isContentBlock(block)) parts.push({ block });
+    else if (last && 'run' in last) last.run.push(block);
+    else parts.push({ run: [block] });
+  }
+  return parts;
+}
 
 const toArticle = (summary: ArticleSummary): Article => {
   const imageUrl = asMedia(summary.seoImage)?.url;
