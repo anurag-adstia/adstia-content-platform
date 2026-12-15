@@ -46,7 +46,7 @@ import {
   readCopied,
   type CopiedThing,
 } from '@/studio/lib/clipboard';
-import { rowOf } from '@/studio/lib/lists';
+import { addableBlocks, rowOf } from '@/studio/lib/lists';
 import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { listSavedSections, savedSectionThing } from '@/studio/saved-actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
@@ -193,10 +193,12 @@ export function Editor({
   const [references, setReferences] = useState(initialReferences);
   const frame = useRef<HTMLIFrameElement>(null);
   // The canvas the preview sits in, measured for the Desktop frame's scale (desktopFit).
-  const stage = useRef<HTMLDivElement>(null);
+  // A callback ref: the canvas is mounted again after Form view, and must be watched again.
   const [stageSize, setStageSize] = useState<{ width: number; height: number } | null>(null);
-  useEffect(() => {
-    const element = stage.current;
+  const stageObserver = useRef<ResizeObserver | null>(null);
+  const stage = useCallback((element: HTMLDivElement | null) => {
+    stageObserver.current?.disconnect();
+    stageObserver.current = null;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -206,7 +208,7 @@ export function Editor({
       );
     });
     observer.observe(element);
-    return () => observer.disconnect();
+    stageObserver.current = observer;
   }, []);
   // Read by the preview's message handler, which is set up once.
   const selectedRef = useRef(selected);
@@ -224,16 +226,62 @@ export function Editor({
     [origin],
   );
 
-  // Saved: the preview re-renders the draft on the server (studio.md §4.3).
-  const refreshPreview = useCallback(
-    () => post({ source: 'adstia-studio', type: 'refresh' }),
+  // The preview is told things only once its bridge listens (its first "ready" after loading);
+  // what comes before is sent then. After an add, move, duplicate or delete, the preview shows
+  // the old positions until it re-renders the saved draft: paths mean different blocks there,
+  // so selection and toolbar wait, and its own clicks are ignored, until it has.
+  const frameReady = useRef(false);
+  const refreshWaiting = useRef(false);
+  const previewStale = useRef(false);
+  /** A refresh was sent since the preview went stale: its next "ready" shows the new positions. */
+  const refreshedSinceStale = useRef(false);
+  const staleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    frameReady.current = false;
+  }, [preview]);
+  const resync = useRef<() => void>(() => {});
+  const postToPage = useCallback(
+    (message: StudioMessage) => {
+      if (frameReady.current && !previewStale.current) post(message);
+    },
     [post],
   );
+
+  // Saved: the preview re-renders the draft on the server (studio.md §4.3).
+  const refreshPreview = useCallback(() => {
+    if (!frameReady.current) {
+      refreshWaiting.current = true;
+      return;
+    }
+    post({ source: 'adstia-studio', type: 'refresh' });
+    if (previewStale.current) {
+      refreshedSinceStale.current = true;
+      // Its next "ready" shows the new positions; should none come, catch up anyway.
+      clearTimeout(staleTimer.current);
+      staleTimer.current = setTimeout(() => resync.current(), 4000);
+    }
+  }, [post]);
+  useEffect(() => () => clearTimeout(staleTimer.current), []);
   const onSaved = useCallback(() => {
     setChanged(true);
     refreshPreview();
   }, [refreshPreview]);
   const draft = useDraft(docRef, initialDoc, onSaved);
+  // An add, move, duplicate or delete: the preview is behind until its next re-render.
+  const draftChangeList = draft.changeList;
+  const changeListStale = useCallback<typeof draftChangeList>(
+    (...args) => {
+      previewStale.current = true;
+      refreshedSinceStale.current = false;
+      // An Undo offered before would put things back by the old positions: into another row.
+      setNotice((notice) => (notice?.tone === 'undo' ? null : notice));
+      // Should the save not go through (offline), the preview is used again after a while.
+      clearTimeout(staleTimer.current);
+      staleTimer.current = setTimeout(() => resync.current(), 8000);
+      draftChangeList(...args);
+    },
+    [draftChangeList],
+  );
   const { lock, takeOver } = usePageLock(docRef, draft.status.status === 'locked', draft.resume);
   const doc = draft.values;
 
@@ -246,9 +294,9 @@ export function Editor({
   const select = useCallback(
     (path: string | null) => {
       setSelected(path);
-      post({ source: 'adstia-studio', type: 'select', path });
+      postToPage({ source: 'adstia-studio', type: 'select', path });
     },
-    [post],
+    [postToPage],
   );
 
   /** The picker for the blocks list at `listPath`, adding at `at`. */
@@ -260,7 +308,11 @@ export function Editor({
       const named = blockLists(buildTree(schema, values)).find((list) => list.path === listPath);
       setPicker({
         lists: [
-          { path: listPath, label: named?.label ?? fieldLabel(field), blocks: field.blocks ?? [] },
+          {
+            path: listPath,
+            label: named?.label ?? fieldLabel(field),
+            blocks: addableBlocks(field),
+          },
         ],
         at,
       });
@@ -295,7 +347,7 @@ export function Editor({
   const lists = useListActions({
     schema,
     current: draft.current,
-    changeList: draft.changeList,
+    changeList: changeListStale,
     setValue: draft.setValue,
     selected,
     select,
@@ -394,7 +446,7 @@ export function Editor({
   const toolsKey = JSON.stringify(tools);
   useEffect(() => {
     toolsRef.current = tools;
-    post({ source: 'adstia-studio', type: 'tools', tools });
+    postToPage({ source: 'adstia-studio', type: 'tools', tools });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toolsKey stands for tools
   }, [toolsKey, post]);
 
@@ -470,7 +522,7 @@ export function Editor({
       lists: blockLists(buildTree(schema, values)).map((list) => ({
         path: list.path,
         label: list.label,
-        blocks: listFieldAt(schema, values, list.path)?.blocks ?? [],
+        blocks: addableBlocks(listFieldAt(schema, values, list.path) ?? {}),
       })),
       at: null,
     });
@@ -499,6 +551,17 @@ export function Editor({
       if (!message) return;
       if (message.type === 'ready') {
         if (message.pageId !== pageId) return;
+        const first = !frameReady.current;
+        frameReady.current = true;
+        if (first && refreshWaiting.current) {
+          // A save finished while the preview loaded: it may show the content from before, so
+          // it is refreshed and treated as behind until that re-render.
+          refreshWaiting.current = false;
+          previewStale.current = true;
+          refreshPreview();
+        } else if (first || (previewStale.current && refreshedSinceStale.current)) {
+          resync.current();
+        }
         const paths = new Set(message.blocks.map((block) => block.path));
         // A block added a moment ago is on the page now: scroll to it and outline it.
         const wanted = selectedRef.current;
@@ -509,6 +572,9 @@ export function Editor({
         setInPreview(paths);
       } else if (message.type === 'hover') {
         setHovered(message.block);
+      } else if (previewStale.current && message.type !== 'link') {
+        // Its paths are from before the last add, move or delete: they would hit another block.
+        return;
       } else if (message.type === 'link') {
         openLinkRef.current(message.href);
       } else if (message.type === 'action') {
@@ -524,31 +590,62 @@ export function Editor({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [origin, pageId, post]);
+  }, [origin, pageId, post, refreshPreview]);
 
   useEffect(() => {
     selectedRef.current = selected;
     openPickerRef.current = openPicker;
   }, [selected, openPicker]);
 
-  // A reloaded preview (renewed token) shows the current selection again.
-  const onFrameLoad = () => {
-    if (selected) post({ source: 'adstia-studio', type: 'select', path: selected });
-    post({ source: 'adstia-studio', type: 'tools', tools: toolsRef.current });
-  };
+  // The preview caught up (loaded, or re-rendered after a structural change): it shows the
+  // current selection and toolbar again.
+  useEffect(() => {
+    resync.current = () => {
+      clearTimeout(staleTimer.current);
+      previewStale.current = false;
+      refreshedSinceStale.current = false;
+      if (!frameReady.current) return;
+      post({ source: 'adstia-studio', type: 'select', path: selectedRef.current });
+      post({ source: 'adstia-studio', type: 'tools', tools: toolsRef.current });
+    };
+  }, [post]);
 
-  // Preview tokens last 30 minutes: get a new address before this one stops working.
+  // Preview tokens last 30 minutes: get a new address before this one stops working. A timer
+  // does not count time asleep, so waking the tab (focus, visible) checks the clock too. A failed
+  // request (offline, the CMS restarting) keeps the preview and tries again; only an answer
+  // (signed out, page gone) replaces it.
   useEffect(() => {
     if (!preview.ok) return;
-    const wait = Math.max(0, (preview.exp - RENEW_BEFORE_SECONDS) * 1000 - Date.now());
-    const timer = setTimeout(async () => {
-      const next = await renewPreview(docRef).catch(
-        () => ({ ok: false, reason: 'not-found' }) as const,
-      );
-      // Signed out: the preview says so and offers to sign in (in a new tab, so edits stay).
-      setPreview(next);
-    }, wait);
-    return () => clearTimeout(timer);
+    const renewAt = (preview.exp - RENEW_BEFORE_SECONDS) * 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let renewing = false;
+    let stopped = false;
+    const renew = async () => {
+      if (renewing || stopped) return;
+      renewing = true;
+      clearTimeout(timer);
+      try {
+        const next = await renewPreview(docRef);
+        // Signed out: the preview says so and offers to sign in (in a new tab, so edits stay).
+        if (!stopped) setPreview(next);
+      } catch {
+        if (!stopped) timer = setTimeout(() => void renew(), 30_000);
+      } finally {
+        renewing = false;
+      }
+    };
+    const check = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= renewAt) void renew();
+    };
+    timer = setTimeout(() => void renew(), Math.max(0, renewAt - Date.now()));
+    window.addEventListener('focus', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener('focus', check);
+      document.removeEventListener('visibilitychange', check);
+    };
   }, [preview, docRef]);
 
   // Escape selects the parent (as in Storyblok's breadcrumb).
@@ -617,10 +714,15 @@ export function Editor({
       });
       return;
     }
+    // No save lands while publishing: it would be newer than what goes live, yet show as live.
+    draft.holdSaves();
     const outcome = await setPageStatus(docRef, status).catch(
       () => ({ kind: 'unavailable' }) as const,
     );
     setBusy(false);
+    // Changes typed meanwhile save now (after the 800 ms pause, so after the status below is
+    // set): a publish then shows as changed, as it should.
+    draft.releaseSaves();
     if (outcome.kind === 'saved') {
       const { path, _status, updatedAt } = outcome.doc;
       draft.updateMeta({ path, _status, updatedAt });
@@ -752,7 +854,7 @@ export function Editor({
     const before = new Map(plan.topKeys.map((key) => [key, current[key] ?? null]));
     for (const step of plan.steps) {
       if (step.kind === 'set') draft.setValue(step.path, step.value);
-      else draft.changeList(step.listPath, step.list, step.map);
+      else changeListStale(step.listPath, step.list, step.map);
     }
     offerUndo(`Applied ${plan.applied} AI change${plan.applied === 1 ? '' : 's'}.`, () => {
       for (const [key, value] of before) draft.setValue(key, value);
@@ -812,11 +914,14 @@ export function Editor({
       });
       return;
     }
+    // No save lands while restoring: it would write the old values over the restored version.
+    draft.holdSaves();
     const result = await restorePageVersion(docRef, versionId).catch(unreachable);
     if (result.ok) {
       window.location.reload();
       return;
     }
+    draft.releaseSaves();
     setBusy(false);
     setNotice({ tone: 'error', text: result.message });
   };
@@ -937,6 +1042,8 @@ export function Editor({
           <span className="flex-1">
             Changes made at {new Date(draft.recovered.at).toLocaleString('en-GB')} were not saved.
             They were kept in this browser.
+            {draft.recovered.savedSince &&
+              ' The page has been saved since (maybe by another editor): restoring them replaces what is in those fields now.'}
           </span>
           <button
             type="button"
@@ -1235,7 +1342,6 @@ export function Editor({
                     key={preview.url}
                     src={preview.url}
                     title="Page preview"
-                    onLoad={onFrameLoad}
                     // Scripts run (the page and its click-to-edit bridge); the preview cannot
                     // navigate the studio, open windows or submit forms.
                     sandbox="allow-scripts allow-same-origin"

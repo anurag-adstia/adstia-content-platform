@@ -40,6 +40,7 @@ import {
   openLock,
   releaseLock,
   schedule,
+  relock,
   takeLock,
   upcoming,
   versionData,
@@ -139,10 +140,13 @@ export function studioAs(payload: Payload, user: Editor) {
         .catch(() => null),
     );
 
-  /** A save that went through dropped the document's locks: the editor's is taken again. */
+  /**
+   * A save that went through dropped the document's locks: the editor's is taken again, unless
+   * someone took the page over while it ran (relock).
+   */
   const locked = async <T extends { ok: boolean }>(ref: DocRef, write: () => Promise<T>) => {
     const result = await write();
-    if (result.ok) await takeLock(payload, user, ref);
+    if (result.ok) await relock(payload, user, ref);
     return result;
   };
 
@@ -231,7 +235,9 @@ export function studioAs(payload: Payload, user: Editor) {
       await takeLock(payload, user, refOf(target));
       return true;
     },
-    checkLock: (target: DocTarget) => checkLock(payload, user, refOf(target)),
+    /** Whether someone else holds the lock: only on a document the editor may read. */
+    checkLock: async (target: DocTarget): Promise<LockResult> =>
+      (await canRead(refOf(target))) ? checkLock(payload, user, refOf(target)) : { ok: true },
     releaseLock: (target: DocTarget) => releaseLock(payload, user, refOf(target)),
 
     upcoming: (target: DocTarget) => upcoming(payload, user, refOf(target)),

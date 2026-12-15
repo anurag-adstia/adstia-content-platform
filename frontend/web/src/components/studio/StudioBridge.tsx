@@ -146,8 +146,10 @@ export function StudioBridge({ studioOrigin, pageId }: { studioOrigin: string; p
     window.addEventListener('message', onMessage);
     window.addEventListener('scroll', redraw, true);
     window.addEventListener('resize', redraw);
+    // Text changed in place after a refresh (a longer paragraph) moves the outlines too.
     observer.observe(document.querySelector('main') ?? document.body, {
       childList: true,
+      characterData: true,
       subtree: true,
     });
     announce();

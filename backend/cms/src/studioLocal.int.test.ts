@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest } from 'payload';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { studioAs } from './studio/lib/local';
+import { relock } from './studio/lib/publishing';
 import { makeSite, makeUser, testPayload } from '../test/helpers';
 
 /**
@@ -183,9 +184,28 @@ describe('milestone 6: locks, history, schedule', () => {
     expect(await a.openLock(page)).toEqual({ ok: true });
   });
 
-  it('take no lock on a page the editor cannot read', async () => {
+  it('take no lock on a page the editor cannot read, nor tell who holds it', async () => {
+    await studioAs(payload, editorA).openLock(page);
     expect(await studioAs(payload, editorB).openLock(page)).toBeNull();
     expect(await studioAs(payload, editorB).takeLock(page)).toBe(false);
+    expect(await studioAs(payload, editorB).checkLock(page)).toEqual({ ok: true });
+  });
+
+  it('keep a take-over that happens while the first editor saves', async () => {
+    const ref = { collection: 'pages' as const, id: page };
+    const b = studioAs(payload, editorA2);
+    // A's save has started (Payload dropped the locks); B takes the page over; A's save ends.
+    expect(await b.takeLock(page)).toBe(true);
+    await relock(payload, editorA as never, ref);
+    expect(await studioAs(payload, editorA).checkLock(page)).toMatchObject({
+      ok: false,
+      by: { name: 'local-a2@test.dev' },
+    });
+    await b.releaseLock(page);
+    // With no lock left, the editor's save takes it again.
+    await relock(payload, editorA as never, ref);
+    expect(await b.checkLock(page)).toMatchObject({ ok: false, by: { name: 'local-a@test.dev' } });
+    await studioAs(payload, editorA).releaseLock(page);
   });
 
   it('list versions and restore one as the current draft, leaving the live page alone', async () => {

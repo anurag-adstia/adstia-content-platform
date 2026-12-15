@@ -108,6 +108,37 @@ describe('RichText', () => {
     );
   });
 
+  it('shows no bullet on an item that only holds an indented list, and keeps a list start', () => {
+    const indented: Node = {
+      type: 'list',
+      listType: 'bullet',
+      children: [
+        { type: 'listitem', children: [text('one')] },
+        {
+          type: 'listitem',
+          children: [
+            {
+              type: 'list',
+              listType: 'bullet',
+              children: [{ type: 'listitem', children: [text('x')] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(html(indented)).toBe(
+      '<ul><li><p>one</p></li><li style="list-style-type:none"><ul><li><p>x</p></li></ul></li></ul>',
+    );
+    const fromThree: Node = {
+      type: 'list',
+      listType: 'number',
+      start: 3,
+      children: [{ type: 'listitem', children: [text('c')] }],
+    };
+    expect(html(fromThree)).toBe('<ol start="3"><li><p>c</p></li></ol>');
+    expect(html({ ...fromThree, start: 1 })).toBe('<ol><li><p>c</p></li></ol>');
+  });
+
   it('renders links with href and target only (plus rel on new tabs)', () => {
     const custom: Node = {
       type: 'link',

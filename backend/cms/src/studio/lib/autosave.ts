@@ -49,7 +49,11 @@ export class Autosave {
   /** The save in progress, to wait for. */
   private running: Promise<void> | null = null;
   private failures = 0;
+  /** The last save failed (its fields are changed again): flush stops trying. */
+  private lastFailed = false;
   private stopped = false;
+  /** Paused (publish, restore): changes wait, and no save starts until resume. */
+  private paused = false;
   /** Counts edits, to know whether any came in while a save was running. */
   private edits = 0;
   private readonly delay: number;
@@ -91,18 +95,39 @@ export class Autosave {
 
   /**
    * Saves what is pending now, without waiting for the pause (Save now, ⌘S, publishing, leaving
-   * the page): a save in progress finishes first. True when everything is saved.
+   * the page): a save in progress finishes first, and so does any other flush's save started
+   * meanwhile. True when everything is saved; false as soon as a save fails.
    */
   async flush(): Promise<boolean> {
     if (this.stopped) return !this.unsaved;
     clearTimeout(this.timer);
-    if (this.running) await this.running;
-    if (this.changed.size > 0 && !this.stopped) {
+    for (;;) {
+      if (this.running) {
+        await this.running;
+        continue;
+      }
+      if (this.stopped || this.changed.size === 0) break;
       clearTimeout(this.timer);
       this.failures = 0;
       await this.run();
+      if (this.lastFailed) break;
     }
     return !this.unsaved;
+  }
+
+  /**
+   * Publishing or restoring: no save starts until resume (a save landing in the middle would
+   * undo a restore, or make a publish look newer than it is). Changes made meanwhile are kept
+   * and saved after. Call flush first.
+   */
+  pause() {
+    this.paused = true;
+    clearTimeout(this.timer);
+  }
+
+  resume() {
+    this.paused = false;
+    if (this.changed.size > 0) this.schedule(this.delay);
   }
 
   dispose() {
@@ -112,13 +137,14 @@ export class Autosave {
 
   private schedule(wait: number) {
     clearTimeout(this.timer);
-    // A save in progress schedules the next one when it ends.
-    if (this.saving) return;
+    // A save in progress schedules the next one when it ends; a pause, on resume.
+    if (this.saving || this.paused) return;
     this.timer = setTimeout(() => void this.run(), wait);
   }
 
   private run(): Promise<void> {
-    if (this.stopped || this.saving || this.changed.size === 0) return Promise.resolve();
+    if (this.stopped || this.saving || this.paused || this.changed.size === 0)
+      return Promise.resolve();
     this.running = this.saveOnce().finally(() => {
       this.running = null;
     });
@@ -145,6 +171,7 @@ export class Autosave {
     this.inFlight = [];
     if (this.stopped) return;
 
+    this.lastFailed = outcome.kind !== 'saved';
     if (outcome.kind === 'saved') {
       this.failures = 0;
       this.options.onSaved?.(outcome.doc);

@@ -67,7 +67,12 @@ import {
   type BlockType,
   type CopiedFormat,
 } from '@/studio/lib/richtext/commands';
-import { $createBlockNode, $createUploadNode, type LinkFields } from '@/studio/lib/richtext/nodes';
+import {
+  $createBlockNode,
+  $createUploadNode,
+  SAFE_HREF,
+  type LinkFields,
+} from '@/studio/lib/richtext/nodes';
 import {
   $insertTable,
   $tableAction,
@@ -1513,7 +1518,7 @@ function LinkForm({
       return onApply({ linkType: 'custom', url: `#${section}`, newTab: false });
     }
     const address = url.trim();
-    if (!/^(https?:\/\/|mailto:|tel:|\/|#)/i.test(address)) {
+    if (!SAFE_HREF.test(address)) {
       return setError('Start the address with https://, /, #, mailto: or tel:.');
     }
     onApply({ linkType: 'custom', url: address, newTab });

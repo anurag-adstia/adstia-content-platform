@@ -85,6 +85,29 @@ export async function takeLock(payload: Payload, user: Editor, ref: DocRef) {
   });
 }
 
+/**
+ * After the editor's save: Payload removed the document's locks when the save started, so the
+ * lock is made the editor's again (one count, one create). If a lock exists, someone took the
+ * page over while the save ran: theirs stays, and the editor's next save is refused (423).
+ */
+export async function relock(payload: Payload, user: Editor, ref: DocRef) {
+  const { totalDocs } = await payload.count({
+    collection: LOCKS,
+    where: onDoc(ref),
+    overrideAccess: true,
+  });
+  if (totalDocs > 0) return;
+  await payload.create({
+    collection: LOCKS,
+    data: {
+      document: { relationTo: ref.collection, value: ref.id },
+      globalSlug: null,
+      user: { relationTo: 'users', value: user.id as number },
+    } as never,
+    overrideAccess: true,
+  });
+}
+
 /** Opening the page: the lock, unless someone else holds it (then nothing changes). */
 export async function openLock(payload: Payload, user: Editor, ref: DocRef): Promise<LockResult> {
   const by = await otherHolder(payload, user, ref);

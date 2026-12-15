@@ -65,6 +65,11 @@ export interface StudioField {
   sameSite?: boolean;
   /** Blocks a blocks field, or a rich-text field, accepts (slugs). */
   blocks?: string[];
+  /**
+   * Blocks that may be added or pasted, when fewer than `blocks`: a page type's allowed
+   * sections. `blocks` then also has the sections already on the page, to select and edit.
+   */
+  addable?: string[];
   /** A rich-text field that holds exactly one table and nothing else (the Table block's grid). */
   tableOnly?: boolean;
   labels?: { singular?: string; plural?: string };

@@ -224,7 +224,12 @@ const renderParagraphs = (node: LexicalNode, ctx: BlockContext): ReactNode[] => 
 
 const renderListItem = (node: LexicalNode, ctx: BlockContext): ReactNode => {
   const parts = renderParagraphs(node, ctx);
-  return <li style={alignStyle(node)}>{parts.length ? parts : null}</li>;
+  // An indented list is stored as an item holding only that list (Lexical): the item has no
+  // bullet of its own, or it would show "• •" before the nested items (as Payload renders it).
+  const nested =
+    Boolean(node.children?.length) && node.children!.every((child) => child.type === 'list');
+  const style = nested ? { ...alignStyle(node), listStyleType: 'none' } : alignStyle(node);
+  return <li style={style}>{parts.length ? parts : null}</li>;
 };
 
 // Lexical's header states: 1 a header row, 2 a header column, 3 both.
@@ -336,8 +341,12 @@ function renderNode(node: LexicalNode, ctx: BlockContext): ReactNode {
       return <Heading style={alignStyle(node)}>{children}</Heading>;
     }
     case 'list': {
-      const List = node.listType === 'number' ? 'ol' : 'ul';
-      return <List>{renderNodes(node.children, ctx)}</List>;
+      if (node.listType === 'number') {
+        // A numbered list pasted from 3 on keeps counting from 3.
+        const start = typeof node.start === 'number' && node.start > 1 ? node.start : undefined;
+        return <ol start={start}>{renderNodes(node.children, ctx)}</ol>;
+      }
+      return <ul>{renderNodes(node.children, ctx)}</ul>;
     }
     case 'listitem':
       return renderListItem(node, ctx);

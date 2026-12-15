@@ -19,8 +19,14 @@ import { LINKABLE_COLLECTIONS } from './link';
 const editor = (blocks?: readonly BlockSlug[]) =>
   lexicalEditor({
     features: ({ defaultFeatures }) => [
-      ...defaultFeatures.filter((feature) => feature.key !== 'link'),
+      // Only nodes the studio's editor knows (lib/richtext/nodes.tsx), so text written in the
+      // Payload admin still opens there: no relationship nodes, and no autolink nodes (a typed
+      // URL stays text; links are made with the link button).
+      ...defaultFeatures.filter(
+        (feature) => feature.key !== 'link' && feature.key !== 'relationship',
+      ),
       LinkFeature({
+        disableAutoLinks: true,
         enabledCollections: LINKABLE_COLLECTIONS,
         // A section of the linked page (studio-admin.md §22): the website appends "#anchor".
         fields: ({ defaultFields }) => [

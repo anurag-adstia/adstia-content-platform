@@ -219,8 +219,9 @@ function NumberEditor(props: InputProps) {
     typeof props.value === 'number' && Number.isFinite(props.value) ? String(props.value) : '';
   const [state, setState] = useState({ text: stored, stored });
   if (state.stored !== stored) {
-    // The value changed elsewhere: show it, unless it is what is typed ("1." is 1).
-    const same = state.text.trim() !== '' && Number(state.text) === Number(stored);
+    // The value changed elsewhere: show it, unless it is what is typed ("1." is 1). An empty
+    // value is never "the same" as typed text (Number('') is 0, so "0" would stay shown).
+    const same = state.text.trim() !== '' && stored !== '' && Number(state.text) === Number(stored);
     setState({ text: same ? state.text : stored, stored });
   }
   const valid = state.text.trim() === '' || /^-?(\d+\.?\d*|\.\d+)$/.test(state.text.trim());
