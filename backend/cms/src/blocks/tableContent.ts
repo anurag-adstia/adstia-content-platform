@@ -81,13 +81,23 @@ const linkNode = (text: string, href: string): Json => ({
 });
 
 /** One line's inline nodes: text and links. */
-const lineNodes = (line: string): Json[] =>
-  inlineLinks(line).map((part) =>
-    part.kind === 'text' ? textNode(part.text) : linkNode(part.text, part.href),
-  );
+const lineNodes = (line: string, links: boolean): Json[] =>
+  links
+    ? inlineLinks(line).map((part) =>
+        part.kind === 'text' ? textNode(part.text) : linkNode(part.text, part.href),
+      )
+    : line
+      ? [textNode(line)]
+      : [];
+
+/**
+ * `links: false`: the text stays text, "[a](url)" and addresses too (text written by AI, which
+ * may come from an attached file: no link is made from it without an editor).
+ */
+type TextOptions = { links?: boolean };
 
 /** A paragraph of text; line breaks inside it stay line breaks. */
-const paragraphNode = (text: string): Json => ({
+const paragraphNode = (text: string, links = true): Json => ({
   type: 'paragraph',
   format: '',
   indent: 0,
@@ -99,7 +109,7 @@ const paragraphNode = (text: string): Json => ({
     .split(/\r?\n/)
     .flatMap((line, index) => [
       ...(index > 0 ? [{ type: 'linebreak', version: 1 }] : []),
-      ...lineNodes(line),
+      ...lineNodes(line, links),
     ]),
 });
 
@@ -111,15 +121,18 @@ const rootOf = (children: Json[]): Json => ({
  * Old footnote text as rich text: one paragraph per blank-line-separated block, links kept.
  * Null when there is no text.
  */
-export function plainRichText(text: string | null | undefined): Json | null {
+export function plainRichText(
+  text: string | null | undefined,
+  { links = true }: TextOptions = {},
+): Json | null {
   const value = (text ?? '').trim();
   if (!value) return null;
-  return rootOf(value.split(/\r?\n\s*\r?\n/).map((block) => paragraphNode(block.trim())));
+  return rootOf(value.split(/\r?\n\s*\r?\n/).map((block) => paragraphNode(block.trim(), links)));
 }
 
 const HEADER_ROW = 1;
 
-const cellNode = (text: string, header: boolean): Json => ({
+const cellNode = (text: string, header: boolean, links: boolean): Json => ({
   type: 'tablecell',
   format: '',
   indent: 0,
@@ -129,20 +142,24 @@ const cellNode = (text: string, header: boolean): Json => ({
   rowSpan: 1,
   headerState: header ? HEADER_ROW : 0,
   backgroundColor: null,
-  children: [paragraphNode(text.trim())],
+  children: [paragraphNode(text.trim(), links)],
 });
 
-const rowNode = (cells: string[], header: boolean): Json => ({
+const rowNode = (cells: string[], header: boolean, links = true): Json => ({
   type: 'tablerow',
   format: '',
   indent: 0,
   version: 1,
   direction: null,
-  children: cells.map((cell) => cellNode(cell, header)),
+  children: cells.map((cell) => cellNode(cell, header, links)),
 });
 
 /** Rows of cell text as rich text holding one table; the first row is the header row. */
-export function tableRichText(header: string[], rows: string[][]): Json {
+export function tableRichText(
+  header: string[],
+  rows: string[][],
+  { links = true }: TextOptions = {},
+): Json {
   // The studio's table tools work on a full grid: short rows are padded with empty cells.
   const columns = Math.max(1, header.length, ...rows.map((row) => row.length));
   const pad = (cells: string[]) => [
@@ -150,8 +167,8 @@ export function tableRichText(header: string[], rows: string[][]): Json {
     ...Array.from({ length: columns - cells.length }, () => ''),
   ];
   const tableRows = [
-    ...(header.length ? [rowNode(pad(header), true)] : []),
-    ...rows.map((row) => rowNode(pad(row), false)),
+    ...(header.length ? [rowNode(pad(header), true, links)] : []),
+    ...rows.map((row) => rowNode(pad(row), false, links)),
   ];
   return rootOf([
     {

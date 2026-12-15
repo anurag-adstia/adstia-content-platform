@@ -140,8 +140,9 @@ export function ScheduleDialog({
                 key={item.id}
                 className="flex items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-1.5 text-sm"
               >
-                <span>
+                <span className={item.failed ? 'text-red-700' : undefined}>
                   {item.type === 'publish' ? 'Publish' : 'Unpublish'} · {localTime(item.at)}
+                  {item.failed && <> · failed: {item.failed}</>}
                 </span>
                 <button
                   type="button"
@@ -149,7 +150,7 @@ export function ScheduleDialog({
                   onClick={() => void cancel(item.id)}
                   className="text-xs font-medium text-red-700 hover:underline disabled:opacity-50"
                 >
-                  Cancel
+                  {item.failed ? 'Dismiss' : 'Cancel'}
                 </button>
               </li>
             ))}

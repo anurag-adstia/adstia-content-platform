@@ -1,3 +1,4 @@
+import { safeHref } from '@adstia/blocks';
 import { TableCellNode, TableNode, TableRowNode } from '@lexical/table';
 import {
   DecoratorBlockNode,
@@ -45,8 +46,11 @@ export type SerializedLinkNode = Spread<
   SerializedElementNode
 >;
 
-/** Addresses a link may have: as the link form allows (https, a site path, #, mailto:, tel:). */
-export const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/|#)/i;
+/**
+ * Addresses a link may have: as the link form allows (https, a site path, #, mailto:, tel:).
+ * "//host" (another site without a scheme) is not a site path.
+ */
+export const SAFE_HREF = /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
 
 /**
  * The address of a pasted link: Google Docs sends https://www.google.com/url?q=<address>, which
@@ -84,8 +88,14 @@ export class LinkNode extends ElementNode {
     return new LinkNode(node.__fields, node.__id, node.__key);
   }
 
+  /**
+   * From saved or copied JSON (Lexical's own clipboard data too): an address that would run
+   * script becomes "#" (safeHref), as the server and the website refuse it.
+   */
   static override importJSON(json: SerializedLinkNode) {
-    return $createLinkNode(json.fields, json.id).updateFromJSON(json);
+    const { fields } = json;
+    const unsafe = fields?.linkType === 'custom' && Boolean(fields.url) && !safeHref(fields.url);
+    return $createLinkNode(unsafe ? { ...fields, url: '#' } : fields, json.id).updateFromJSON(json);
   }
 
   /** Pasted HTML (Google Docs, Word, web pages): a link with a safe address stays a link. */

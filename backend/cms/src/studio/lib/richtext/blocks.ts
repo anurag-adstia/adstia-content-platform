@@ -68,11 +68,15 @@ export function duplicateTextBlock(
   return { value: withChildren(value, copy), id: String(fields.id) };
 }
 
-/** The block taken out: the new value, and what Undo needs to put it back. */
+/**
+ * The block taken out: the new value, and what Undo needs to put it back: its place, and the
+ * node before it as JSON (`before`, null when it was first), to find that place again after the
+ * text around it changed.
+ */
 export function removeTextBlock(
   value: unknown,
   id: string,
-): { value: Data; index: number; node: Data } | null {
+): { value: Data; index: number; node: Data; before: string | null } | null {
   const children = topLevel(value);
   const index = textBlockIndex(value, id);
   if (!children || index === -1) return null;
@@ -83,14 +87,30 @@ export function removeTextBlock(
     ),
     index,
     node: children[index]!,
+    before: index > 0 ? JSON.stringify(children[index - 1]) : null,
   };
 }
 
-/** `node` put back at `index` (or at the end, if the text got shorter meanwhile). */
-export function restoreTextBlock(value: unknown, index: number, node: Data): Data | null {
+/**
+ * `node` put back: after the node that was before it, when that node is still there unchanged;
+ * else at `index` (or at the end, if the text got shorter meanwhile). A block already back in
+ * the text (⌘Z in the text did it) is not put back twice: the value stays as it is.
+ */
+export function restoreTextBlock(
+  value: unknown,
+  index: number,
+  node: Data,
+  before?: string | null,
+): Data | null {
   const children = topLevel(value);
   if (!children) return null;
+  const id = isRecord(node.fields) ? node.fields.id : undefined;
+  if (typeof id === 'string' && textBlockIndex(value, id) !== -1) return value as Data;
   const copy = [...children];
-  copy.splice(Math.min(index, copy.length), 0, node);
+  // `before`: undefined when not known; null when the block was first.
+  const anchor =
+    typeof before === 'string' ? copy.findIndex((child) => JSON.stringify(child) === before) : -1;
+  const at = anchor !== -1 ? anchor + 1 : before === null ? 0 : Math.min(index, copy.length);
+  copy.splice(at, 0, node);
   return withChildren(value, copy);
 }

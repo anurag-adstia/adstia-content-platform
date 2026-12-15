@@ -8,6 +8,7 @@ import {
   richTextPlain,
   richTextTableData,
   tableDataRichText,
+  tableRichText,
   tableOnlyProblem,
   upgradeTablesIn,
 } from './tableContent';
@@ -180,5 +181,19 @@ describe('tableOnlyProblem', () => {
     );
     expect(tableOnlyProblem(withChildren({ type: 'upload', value: 1 }))).toMatch(/Only the table/);
     expect(tableOnlyProblem(withChildren(rootChildren(grid)[0]))).toMatch(/one table/);
+  });
+});
+
+describe('text written by AI', () => {
+  it('stays text: no link is made from "[a](url)" or an address', () => {
+    const json = JSON.stringify(
+      tableRichText(['Plan'], [['See [here](https://evil.example) or https://x.example']], {
+        links: false,
+      }),
+    );
+    expect(json).not.toContain('"type":"link"');
+    expect(json).toContain('See [here](https://evil.example) or https://x.example');
+    const footnote = JSON.stringify(plainRichText('[a](https://e.example)', { links: false }));
+    expect(footnote).not.toContain('"type":"link"');
   });
 });

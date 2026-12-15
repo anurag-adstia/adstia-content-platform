@@ -25,10 +25,10 @@ export function blockTools(
   const base = { path, label: here.label, parent: parentCrumb ? parentCrumb.label : null };
 
   // A block in rich text: "<text path>#<block id>".
-  const hash = path.lastIndexOf('#');
-  if (hash > 0) {
-    const value = getIn(doc, path.slice(0, hash));
-    const index = textBlockIndex(value, path.slice(hash + 1));
+  const inText = textBlockAt(path);
+  if (inText) {
+    const value = getIn(doc, inText.field);
+    const index = textBlockIndex(value, inText.id);
     if (index === -1) return { ...base, actions: {} };
     const count = (value as { root: { children: unknown[] } }).root.children.length;
     return {
@@ -62,4 +62,14 @@ export function blockTools(
       delete: true,
     },
   };
+}
+
+/**
+ * The text field and id of a block in rich text, when `path` is one ("body.2.text#abc"); null
+ * for anything else, a row inside such a block too ("body.2.text#abc.items.1": a row of a list).
+ */
+export function textBlockAt(path: string): { field: string; id: string } | null {
+  const hash = path.lastIndexOf('#');
+  if (hash <= 0 || hash < path.lastIndexOf('.')) return null;
+  return { field: path.slice(0, hash), id: path.slice(hash + 1) };
 }

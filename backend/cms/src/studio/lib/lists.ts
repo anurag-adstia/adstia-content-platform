@@ -236,3 +236,35 @@ export function cannotAdd(field: StudioField, length: number): string | null {
     ? `At most ${field.maxRows} ${field.maxRows === 1 ? 'row' : 'rows'}`
     : null;
 }
+
+/**
+ * The ids of the rows a path goes through ("body.2.groups.0.contentSection" → the ids of
+ * body.2 and body.2.groups.0), joined: the same string later means the path still leads to
+ * the same list (rows moved meanwhile change it).
+ */
+export function rowIdsAlong(doc: Data, path: string): string {
+  const ids: string[] = [];
+  let node: unknown = doc;
+  for (const part of path.split('.')) {
+    node = isRecord(node) || Array.isArray(node) ? (node as Data)[part] : undefined;
+    if (/^\d+$/.test(part)) ids.push(isRecord(node) ? String(node.id ?? '?') : '-');
+  }
+  return ids.join('/');
+}
+
+/**
+ * A path with each row's index written as its id ("body.@a1.items.@x9"): the same row keeps
+ * the same key when rows move. A row without an id keeps its index.
+ */
+export function rowKey(doc: Data, path: string): string {
+  let node: unknown = doc;
+  return path
+    .split('.')
+    .map((part) => {
+      node = isRecord(node) || Array.isArray(node) ? (node as Data)[part] : undefined;
+      return /^\d+$/.test(part) && isRecord(node) && typeof node.id === 'string'
+        ? `@${node.id}`
+        : part;
+    })
+    .join('.');
+}

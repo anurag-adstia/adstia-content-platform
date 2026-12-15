@@ -160,7 +160,8 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
   }
   if (kind === 'table' && section.table) {
     block.title = section.table.title;
-    block.table = tableRichText(section.table.header, section.table.rows);
+    // AI text stays text: no link is made from what the model wrote.
+    block.table = tableRichText(section.table.header, section.table.rows, { links: false });
   }
   if (kind === 'quickFacts' && section.quickFacts) {
     block.title = section.quickFacts.title;
@@ -195,7 +196,9 @@ function kindBlock(schema: StudioSchema, section: AiSectionContent, kind: AiSect
       label: bar.label,
       value: barNumber(bar.value),
     }));
-    if (section.barChart.footnote) block.footnote = plainRichText(section.barChart.footnote);
+    if (section.barChart.footnote) {
+      block.footnote = plainRichText(section.barChart.footnote, { links: false });
+    }
   }
   if (kind === 'cta' && section.cta) {
     block.customHeading = section.cta.heading;

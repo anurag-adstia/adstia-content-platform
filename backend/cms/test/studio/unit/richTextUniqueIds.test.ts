@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { headlessEditor } from '@/studio/lib/richtext/serialize';
 import { registerHeadingLevels } from '@/studio/lib/richtext/headingLevels';
+import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
 import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
 import { getIn } from '@/studio/lib/values';
 
@@ -71,5 +72,34 @@ describe('pasted headings', () => {
       getIn(editor.getEditorState().toJSON(), 'root.children') as { tag?: string }[]
     ).map((node) => node.tag);
     expect(tags).toEqual(['h2', 'h3', 'h5']);
+  });
+});
+
+describe('formatting the site does not draw', () => {
+  it('is taken off pasted text: letter case and paragraph indent', async () => {
+    const editor = headlessEditor();
+    registerSiteFormats(editor);
+    editor.setEditorState(editor.parseEditorState(JSON.stringify(root(paragraph(text('A'))))));
+    await new Promise<void>((resolve) =>
+      editor.update(
+        () => {
+          const node = $createTextNode('Shout');
+          node.setFormat(512 | 1); // uppercase + bold
+          const paragraph = $getRoot().getFirstChild() as unknown as {
+            append: (n: unknown) => void;
+            setIndent: (n: number) => void;
+          };
+          paragraph.append(node);
+          paragraph.setIndent(2);
+        },
+        { onUpdate: resolve },
+      ),
+    );
+    const json = editor.getEditorState().toJSON() as unknown as {
+      root: { children: { indent: number; children: { text: string; format: number }[] }[] };
+    };
+    const paragraphNode = json.root.children[0]!;
+    expect(paragraphNode.indent).toBe(0);
+    expect(paragraphNode.children.at(-1)).toMatchObject({ format: 1 });
   });
 });

@@ -41,6 +41,8 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
     _status: initial._status,
     updatedAt: initial.updatedAt,
   });
+  /** The slug the save in progress sent: the server's tidied one replaces only that. */
+  const sentSlug = useRef<unknown>(undefined);
   const onSavedRef = useRef(onSaved);
   useEffect(() => {
     onSavedRef.current = onSaved;
@@ -82,6 +84,7 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
     const instance = new Autosave({
       read: () => valuesRef.current,
       save: async (data) => {
+        sentSlug.current = (data as Data).slug;
         const outcome = await saveDraft(doc, data, sessionStart.current);
         if (outcome.kind === 'saved') sessionStart.current = false;
         return outcome;
@@ -100,6 +103,19 @@ export function useDraft(doc: DocRef, initial: Data, onSaved: () => void) {
       onSaved: (doc) => {
         if (typeof doc.updatedAt === 'string') baseRef.current = doc.updatedAt;
         setMeta({ path: doc.path, _status: doc._status, updatedAt: doc.updatedAt });
+        // The server tidies the slug ("My Page" → "my-page", empty → from the name): the field
+        // shows what is stored, unless it changed since the save or is being typed in.
+        const typing = document.activeElement?.matches('input, textarea, [contenteditable="true"]');
+        if (
+          'slug' in doc &&
+          doc.slug !== undefined &&
+          !typing &&
+          valuesRef.current.slug === sentSlug.current &&
+          (valuesRef.current.slug ?? null) !== (doc.slug ?? null)
+        ) {
+          valuesRef.current = { ...valuesRef.current, slug: doc.slug };
+          setValues(valuesRef.current);
+        }
         onSavedRef.current();
       },
     });

@@ -36,7 +36,10 @@ import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
 import { registerHeadingLevels } from '@/studio/lib/richtext/headingLevels';
+import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
 import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
+
+import { Panel } from '../panel';
 
 import { BlockCard, UploadCard } from './cards';
 import { MARKDOWN } from './markdown';
@@ -127,11 +130,16 @@ export function RichTextField({
 }) {
   const initial = isRichText(value) ? JSON.stringify(value) : undefined;
   const [fullScreen, setFullScreen] = useState(false);
+  // Lexical takes its own clipboard data only within one namespace: the same site (links and
+  // images point at its pages and media) and the same blocks allowed. Elsewhere a paste comes
+  // as HTML, through the checks every paste goes through.
+  const siteId = useContext(Panel)?.siteId ?? null;
+  const namespace = `studio:${siteId ?? '-'}:${(field.blocks ?? []).join(',')}:${path}`;
   return (
     <RichTextContext.Provider value={{ path, field, fullScreen, setFullScreen }}>
       <LexicalComposer
         initialConfig={{
-          namespace: `studio:${path}`,
+          namespace,
           nodes: NODES,
           theme: THEME,
           editable: !field.readOnly,
@@ -200,7 +208,12 @@ export function RichTextField({
 function UniqueIds() {
   const [editor] = useLexicalComposerContext();
   useEffect(
-    () => mergeRegister(registerUniqueIds(editor), registerHeadingLevels(editor)),
+    () =>
+      mergeRegister(
+        registerUniqueIds(editor),
+        registerHeadingLevels(editor),
+        registerSiteFormats(editor),
+      ),
     [editor],
   );
   return null;

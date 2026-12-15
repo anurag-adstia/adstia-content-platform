@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 
+import type { TableCell } from '@/components/rich-text/RichText';
 import { LINKS_CLASS } from '@/lib/content/linkStyle';
 
 export type SimpleTableData = {
   /** Header cells; null when the table has no header row. */
-  head: ReactNode[] | null;
-  rows: ReactNode[][];
+  head: TableCell[] | null;
+  rows: TableCell[][];
 };
+
+/** A cell's attributes: span and (when not left) alignment. */
+const cellProps = (cell: TableCell) => ({
+  ...(cell.colSpan ? { colSpan: cell.colSpan } : {}),
+  ...(cell.rowSpan ? { rowSpan: cell.rowSpan } : {}),
+  ...(cell.align ? { style: { textAlign: cell.align } } : {}),
+});
 
 /** Simple table: a bordered box that scrolls, a sticky header row and striped rows. */
 export default function SimpleTableView({
@@ -38,9 +46,10 @@ export default function SimpleTableView({
                     {table.head.map((cell, index) => (
                       <th
                         key={index}
+                        {...cellProps(cell)}
                         className="border-primary-200 bg-primary-50 paragraphSM-bold text-primary-400 border-r border-b px-[16px] py-[12px] last:border-r-0"
                       >
-                        {cell}
+                        {cell.content}
                       </th>
                     ))}
                   </tr>
@@ -52,14 +61,26 @@ export default function SimpleTableView({
                     key={index}
                     className="odd:bg-neutrals-50 even:bg-neutrals-200 border-b border-neutral-100 last:border-0"
                   >
-                    {row.map((cell, column) => (
-                      <td
-                        key={column}
-                        className="p text-neutrals-600 paragraphSM border-r border-b border-neutral-200 px-[16px] py-[6px]"
-                      >
-                        {cell}
-                      </td>
-                    ))}
+                    {row.map((cell, column) =>
+                      cell.header ? (
+                        <th
+                          key={column}
+                          scope="row"
+                          {...cellProps(cell)}
+                          className="bg-primary-50 paragraphSM-bold text-primary-400 border-r border-b border-neutral-200 px-[16px] py-[6px]"
+                        >
+                          {cell.content}
+                        </th>
+                      ) : (
+                        <td
+                          key={column}
+                          {...cellProps(cell)}
+                          className="p text-neutrals-600 paragraphSM border-r border-b border-neutral-200 px-[16px] py-[6px]"
+                        >
+                          {cell.content}
+                        </td>
+                      ),
+                    )}
                   </tr>
                 ))}
               </tbody>

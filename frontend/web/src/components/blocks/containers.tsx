@@ -116,8 +116,10 @@ export function SimpleTableBlock({ block, context }: BlockProps<'simpleTable'>) 
     richTextTable(block.table, context) ??
     (old
       ? {
-          head: (old.thead ?? []).map((cell) => cell.value ?? null),
-          rows: (old.tbody ?? []).map((row) => (row.body ?? []).map((cell) => cell.value ?? null)),
+          head: (old.thead ?? []).map((cell) => ({ content: cell.value ?? null })),
+          rows: (old.tbody ?? []).map((row) =>
+            (row.body ?? []).map((cell) => ({ content: cell.value ?? null })),
+          ),
         }
       : null);
   return (

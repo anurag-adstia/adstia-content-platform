@@ -352,9 +352,17 @@ function ButtonsEditor(props: InputProps) {
 function MultiSelectEditor(props: InputProps) {
   const { setValue } = usePanel();
   const selected = Array.isArray(props.value) ? (props.value as string[]) : [];
+  // A stored value no longer offered shows, ticked, so it can be taken off (else saving fails).
+  const offered = props.field.options ?? [];
+  const options = [
+    ...offered,
+    ...selected
+      .filter((value) => !offered.some((option) => option.value === value))
+      .map((value) => ({ value, label: `${value} (not an option any more)` })),
+  ];
   return (
     <div className="grid grid-cols-2 gap-1" id={props.id} aria-describedby={props.describedBy}>
-      {(props.field.options ?? []).map((option) => (
+      {options.map((option) => (
         <label key={option.value} className="flex items-center gap-2 text-sm text-slate-800">
           <input
             type="checkbox"
@@ -379,21 +387,34 @@ function MultiSelectEditor(props: InputProps) {
 
 function RadioEditor(props: InputProps) {
   const { setValue } = usePanel();
+  const value = typeof props.value === 'string' ? props.value : '';
+  // "None" clears a field that is neither required nor given a default (a default is its
+  // empty state); a stored value no longer offered shows, so it can be changed (else saving
+  // fails).
+  const offered = props.field.options ?? [];
+  const clearable = !props.field.required && props.field.defaultValue === undefined;
+  const options = [
+    ...(clearable ? [{ value: '', label: '— None —' }] : []),
+    ...offered,
+    ...(value && !offered.some((option) => option.value === value)
+      ? [{ value, label: `${value} (not an option any more)` }]
+      : []),
+  ];
   return (
     <div
       className="flex flex-wrap gap-x-4 gap-y-1"
       id={props.id}
       aria-describedby={props.describedBy}
     >
-      {(props.field.options ?? []).map((option) => (
+      {options.map((option) => (
         <label key={option.value} className="flex items-center gap-2 text-sm text-slate-800">
           <input
             type="radio"
             name={props.id}
             className="size-4 accent-brand"
             disabled={props.field.readOnly}
-            checked={props.value === option.value}
-            onChange={() => setValue(props.path, option.value)}
+            checked={option.value ? value === option.value : !value}
+            onChange={() => setValue(props.path, option.value || null)}
           />
           {option.label}
         </label>

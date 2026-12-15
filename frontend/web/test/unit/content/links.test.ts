@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { linkHref, linkTargetProps } from '@/lib/content/links';
+import { linkHref, linkTargetProps, safeHref } from '@/lib/content/links';
 import { docPath, pagePath } from '@/lib/content/paths';
 
 describe('pagePath', () => {
@@ -63,5 +63,31 @@ describe('linkTargetProps', () => {
     expect(linkTargetProps(true)).toEqual({ target: '_blank', rel: 'noopener noreferrer' });
     expect(linkTargetProps(false)).toEqual({});
     expect(linkTargetProps(null)).toEqual({});
+  });
+});
+
+describe('safeHref', () => {
+  it('keeps web, mail, phone and relative addresses', () => {
+    for (const url of ['https://a.com/x', 'http://a.com', 'mailto:a@b.co', 'tel:+18005550100']) {
+      expect(safeHref(url)).toBe(url);
+    }
+    expect(safeHref(' /quote?src=fb ')).toBe('/quote?src=fb');
+    expect(safeHref('#faq')).toBe('#faq');
+  });
+
+  it('drops script and data addresses, however they are written', () => {
+    for (const url of [
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      'java\tscript:alert(1)',
+      'java\nscript:alert(1)',
+      '\u0001javascript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'vbscript:msgbox(1)',
+    ]) {
+      expect(safeHref(url)).toBeNull();
+    }
+    expect(safeHref('')).toBeNull();
+    expect(linkHref({ type: 'custom', url: 'javascript:alert(1)' })).toBe('#');
   });
 });

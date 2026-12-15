@@ -106,7 +106,9 @@ export function planApply(
     if (!sections.ok) {
       skipped.push(`new sections (${sections.reason})`);
     } else if (place.kind === 'none') {
-      skipped.push('new sections (this page has no Article body section to add them to)');
+      skipped.push(
+        'new sections (this page has no Article body, and its page type keeps Content Sections out of its sections)',
+      );
     } else {
       const blocks = wanted.map((change) => {
         const built = buildSection(schema, sections.value, change.section, {
