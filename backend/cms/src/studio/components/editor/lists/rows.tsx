@@ -161,6 +161,7 @@ export function ActionMenu({
   copy,
   paste,
   save,
+  lift,
   remove,
   align = 'right',
 }: {
@@ -173,6 +174,8 @@ export function ActionMenu({
   paste?: MenuAction;
   /** Save as section… (§19.2). */
   save?: MenuAction;
+  /** Move to Page sections: a block of an Article body's group into the page's sections. */
+  lift?: MenuAction;
   remove: MenuAction;
   align?: 'left' | 'right';
 }) {
@@ -233,6 +236,7 @@ export function ActionMenu({
             {copy && item('Copy', `${mod}C`, copy)}
             {paste && item('Paste after', `${mod}V`, paste)}
             {save && item('Save as section…', '', save)}
+            {lift && item('Move to Page sections', '', lift)}
             <div className="my-1 border-t border-slate-100" />
             {item('Delete', '⌫', remove)}
           </div>
@@ -260,6 +264,7 @@ export function RowMenu({
   align?: 'left' | 'right';
 }) {
   const { listPath, field, index, length } = place;
+  const lift = actions.liftable(listPath, index);
   return (
     <ActionMenu
       label={label}
@@ -278,6 +283,9 @@ export function RowMenu({
       }}
       copy={{ run: () => actions.copy(listPath, index) }}
       {...(saveable(place) && { save: { run: () => actions.saveAs(listPath, index) } })}
+      {...(lift && {
+        lift: { run: () => actions.lift(listPath, index), disabled: !lift.ok && lift.reason },
+      })}
       paste={{
         run: () => actions.paste(listPath, index + 1),
         disabled: () => actions.pasteProblem(listPath),

@@ -38,7 +38,7 @@ export const bodyField: Field = {
   labels: { singular: 'Section', plural: 'Sections' },
   admin: {
     description:
-      'The page, section by section: hero, article body, lists... With no sections, the page shows its template.',
+      'The page, section by section: hero, content sections, lists... Content Sections, Carrier Cards and Sources next to each other show together, with a table of contents and related articles. With no sections, the page shows its template.',
   },
 };
 
