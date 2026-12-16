@@ -2,12 +2,12 @@
 
 import { evaluateShowRule } from '@adstia/blocks';
 import type { StudioField } from '@adstia/sdk';
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { rowSummary } from '@/studio/lib/display';
 import { inLayoutStyle, layoutStyleSummary, partFields } from '@/studio/lib/layoutStyle';
 import { cannotAdd } from '@/studio/lib/lists';
-import { blockLabel, fieldLabel, type Target } from '@/studio/lib/selection';
+import { blockLabel, fieldLabel, findField, type Target } from '@/studio/lib/selection';
 
 import { ValueField } from './fields';
 import {
@@ -19,7 +19,7 @@ import {
   RowMenu,
   useRowDrag,
 } from './lists/rows';
-import { fieldId, Panel, useFieldError, usePanel, type PanelContext } from './panel';
+import { fieldId, Panel, REVEAL_FIELD, useFieldError, usePanel, type PanelContext } from './panel';
 import { RichTextField } from './richtext/RichTextField';
 
 type Data = Record<string, unknown>;
@@ -194,6 +194,25 @@ function TabsView({ field, data, base }: { field: StudioField; data: Data; base:
     tab.showWhen ? evaluateShowRule(tab.showWhen, doc, data) : true,
   );
   const [active, setActive] = useState(0);
+  // "Go to" a field on another tab (the page check): that tab opens.
+  useEffect(() => {
+    const reveal = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail;
+      const inside = !base
+        ? path
+        : path.startsWith(`${base}.`)
+          ? path.slice(base.length + 1)
+          : null;
+      const name = inside?.split(/[.#]/)[0];
+      if (!name) return;
+      const index = tabs.findIndex((tab) =>
+        tab.name ? tab.name === name : findField(tab.fields, name) !== null,
+      );
+      if (index !== -1) setActive(index);
+    };
+    window.addEventListener(REVEAL_FIELD, reveal);
+    return () => window.removeEventListener(REVEAL_FIELD, reveal);
+  }, [tabs, base]);
   const tab = tabs[Math.min(active, tabs.length - 1)];
   if (!tab) return null;
   const value = tab.name ? data[tab.name] : data;

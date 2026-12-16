@@ -2,6 +2,7 @@
 
 import { actionEditor } from '@/studio/lib/cms';
 import { docRefOf, nounOf, type DocRef } from '@/studio/lib/docRef';
+import type { PageCheck } from '@/studio/lib/checklist';
 import type { LockResult, Scheduled, VersionRow } from '@/studio/lib/publishing';
 import { editableTopLevel, getSchema } from '@/studio/lib/schema-server';
 import { SIGNED_OUT, UNREACHABLE, positiveId } from '@/studio/lib/action-result';
@@ -47,6 +48,21 @@ export async function releasePageLock(doc: DocRef): Promise<void> {
   if (!ref) return;
   const cms = await actionEditor();
   await cms?.releaseLock(ref).catch(() => undefined);
+}
+
+/**
+ * The pre-publish checklist (studio-admin.md §32) of the page's latest saved draft. The editor
+ * saves first, so it is what would go live.
+ */
+export async function pageChecklist(
+  doc: DocRef,
+): Promise<{ ok: true; checks: PageCheck[] } | Failed> {
+  const ref = docRefOf(doc);
+  if (!ref) return { ok: false };
+  const cms = await actionEditor();
+  if (!cms) return SIGNED_OUT_RESULT;
+  const checks = await cms.pageChecks(ref).catch(() => null);
+  return checks ? { ok: true, checks } : { ok: false };
 }
 
 /** History: the page's versions, newest first. */

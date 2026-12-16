@@ -49,6 +49,32 @@ export function useFieldError(field: StudioField, path: string, value: unknown):
 }
 
 /** A stable element id for a field path ("a.0.b#x" → "field-a__0__b--x"). */
+/** Asks the panel to open what holds the field at the path (a tab such as SEO). */
+export const REVEAL_FIELD = 'studio:reveal-field';
+
+const FOCUSABLE = 'input, textarea, select, button, [contenteditable="true"], [tabindex="0"]';
+
+/**
+ * Shows a field in the panel once it is rendered: its tab opened (REVEAL_FIELD), then scrolled
+ * into view and focused. For "Go to" in the page check (studio-admin.md §32).
+ */
+export function revealField(path: string) {
+  requestAnimationFrame(() => {
+    window.dispatchEvent(new CustomEvent<string>(REVEAL_FIELD, { detail: path }));
+    // After the tab it is on has rendered.
+    window.setTimeout(() => {
+      const element = document.getElementById(fieldId(path));
+      if (!element) return;
+      element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      // A field drawn as a box (an image picker): its first control.
+      const control = element.matches(FOCUSABLE)
+        ? element
+        : element.querySelector<HTMLElement>(FOCUSABLE);
+      control?.focus({ preventScroll: true });
+    }, 60);
+  });
+}
+
 export const fieldId = (path: string) =>
   `field-${path
     .replace(/\./g, '__')
