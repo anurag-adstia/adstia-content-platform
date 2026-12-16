@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildStudioSchema } from '../lib/studioSchema';
 import { makeSite, testPayload } from '../../test/helpers';
-import { buildArticlePage } from './lib/ai/build';
+import { buildAiPage } from './lib/ai/layout';
 import { planApply } from './lib/ai/apply';
 import { collectTexts, sectionPlaceOf, tidyEdit } from './lib/ai/edit';
 import { mockEdit } from './lib/ai/mock-edit';
@@ -26,6 +26,16 @@ beforeAll(async () => {
   site = (await makeSite(payload, 'ai-site')).id;
 });
 
+/** The default layout of an article type: what a page without a starter gets. */
+const ARTICLE = { body: null, article: true, allowedBlocks: [] };
+type Row = { blockType: string; heading?: string; groups?: { contentSection: Row[] }[] } & Record<
+  string,
+  unknown
+>;
+/** The Content Sections in the page's Article body (its first group). */
+const sectionsIn = (fields: Record<string, unknown>) =>
+  (fields.body as Row[]).find((row) => row.blockType === 'articleBody')!.groups![0]!.contentSection;
+
 const brief = (template: AiPageBrief['template']): AiPageBrief => ({
   topic: template === 'carrier' ? 'Acme Auto Insurance' : 'car insurance for new drivers',
   audience: 'first-time drivers',
@@ -42,7 +52,7 @@ describe.each(['insurance', 'carrier'] as const)('an AI draft for a %s page', (t
       new Set(AI_SECTION_KINDS),
     );
 
-    const built = buildArticlePage(schema, plan, mockContent(brief(template), plan));
+    const built = buildAiPage(schema, plan, mockContent(brief(template), plan), ARTICLE);
     expect(built.skipped).toEqual([]);
 
     const page = await payload.create({
@@ -57,13 +67,17 @@ describe.each(['insurance', 'carrier'] as const)('an AI draft for a %s page', (t
       overrideAccess: true,
     });
 
-    const groups = page.contentSections ?? [];
-    expect(groups).toHaveLength(1);
-    const blocks = groups[0]!.contentSection ?? [];
+    // A Hero, then one Article body group holding every section (as the old fields rendered).
+    const body = page.body as unknown as Row[];
+    expect(body.map((row) => row.blockType)).toEqual(['hero', 'articleBody']);
+    expect(body[0]!.heading).toBe(plan.heroHeading);
+    const blocks = sectionsIn(page as unknown as Record<string, unknown>) as unknown as {
+      blockType: string;
+      content?: { root: { children: unknown[] } };
+    }[];
     expect(blocks).toHaveLength(plan.sections.length);
     expect(blocks.every((block) => block.blockType === 'contentSection')).toBe(true);
     expect(page.metaTitle).toBe(plan.metaTitle);
-    expect(page.heroSection?.heading).toBe(plan.heroHeading);
 
     // Each kind's block sits in its section's text.
     const embedded = blocks.map((block) =>
@@ -102,7 +116,7 @@ describe.each(['insurance', 'carrier'] as const)('an AI draft for a %s page', (t
   it('writes rich text exactly as Lexical stores it', () => {
     const schema = buildStudioSchema(payload.config);
     const plan = mockPlan(brief(template));
-    const built = buildArticlePage(schema, plan, mockContent(brief(template), plan));
+    const built = buildAiPage(schema, plan, mockContent(brief(template), plan), ARTICLE);
     const texts = collectRichText(built.fields, 'page');
     expect(texts.length).toBeGreaterThan(plan.sections.length);
     for (const { where, value } of texts) {
@@ -120,7 +134,7 @@ describe('an AI draft when the schema does not allow a block', () => {
     const rich = narrowed.blocks.contentSection!.fields.find((field) => field.name === 'content');
     rich!.blocks = (rich!.blocks ?? []).filter((slug) => slug !== 'faq');
 
-    const built = buildArticlePage(narrowed, plan, content);
+    const built = buildAiPage(narrowed, plan, content, ARTICLE);
     expect(built.skipped).toEqual([expect.stringContaining('faq')]);
   });
 });
@@ -129,7 +143,7 @@ describe('the AI tab on a real page', () => {
   it('applies text, heading and section changes that Payload saves as published', () => {
     const schema = buildStudioSchema(payload.config);
     const plan = mockPlan(brief('insurance'));
-    const built = buildArticlePage(schema, plan, mockContent(brief('insurance'), plan));
+    const built = buildAiPage(schema, plan, mockContent(brief('insurance'), plan), ARTICLE);
     const doc: Record<string, unknown> = {
       ...built.fields,
       name: plan.name,
@@ -174,9 +188,9 @@ describe('the AI tab on a real page', () => {
         step.kind === 'set' ? step.value : step.list,
       );
     }
-    const sections = (next.contentSections as { contentSection: unknown[] }[])[0]!.contentSection;
+    const sections = sectionsIn(next);
     expect(sections).toHaveLength(plan.sections.length + 1);
-    expect(result.firstSection).toBe(`contentSections.0.contentSection.${plan.sections.length}`);
+    expect(result.firstSection).toBe(`body.1.groups.0.contentSection.${plan.sections.length}`);
 
     for (const { where, value } of collectRichText(next, 'page')) {
       expect(firstDifference(value, roundTrip(value)), where).toBeNull();
@@ -188,7 +202,9 @@ describe('the AI tab on a real page', () => {
         overrideAccess: true,
       })
       .then((page) =>
-        expect(page.contentSections?.[0]?.contentSection).toHaveLength(sections.length),
+        expect(sectionsIn(page as unknown as Record<string, unknown>)).toHaveLength(
+          sections.length,
+        ),
       );
   });
 });

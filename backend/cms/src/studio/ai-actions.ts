@@ -2,7 +2,7 @@
 
 import { env } from '@/env';
 import { checkAssist, tidyOptions } from '@/studio/lib/ai/assist';
-import { buildArticlePage } from '@/studio/lib/ai/build';
+import { buildAiPage, isWritten } from '@/studio/lib/ai/layout';
 import { checkEdit, tidyEdit } from '@/studio/lib/ai/edit';
 import { applyFill, fillBatches, fillTexts, tidyFill } from '@/studio/lib/ai/fill';
 import { checkBrief, checkPlan } from '@/studio/lib/ai/input';
@@ -305,7 +305,32 @@ export async function planPageWithAi(
   }
 }
 
-/** Step 3: write the reviewed plan, build the page fields and create the draft. */
+/**
+ * A template New page may start from: on this site, marked as a template, of the brief's content
+ * type. Its data, or what to tell the editor.
+ */
+async function templatePage(
+  cms: StudioCms,
+  siteId: number,
+  from: number,
+  pageType: StudioPageType | null,
+): Promise<{ ok: true; doc: Record<string, unknown> } | { ok: false; message: string }> {
+  const doc = (await cms.page({ collection: 'pages', id: from })) as Record<string, unknown> | null;
+  const siteOfDoc = typeof doc?.site === 'object' ? (doc.site as { id?: unknown })?.id : doc?.site;
+  if (!doc || doc.isTemplate !== true || siteOfDoc !== siteId) {
+    return { ok: false, message: 'This template can no longer be found. Pick another.' };
+  }
+  if (contentTypeOf(doc.pageType) !== String(pageType?.id)) {
+    return { ok: false, message: 'This template is of another content type.' };
+  }
+  return { ok: true, doc };
+}
+
+/**
+ * Step 3: write the reviewed plan, build the page in real page sections (studio-ai.md §10) and
+ * create the draft. With `from`, the sections go into that template's layout, and (unless
+ * `rewriteOthers` is false) its other texts are rewritten for the brief too.
+ */
 export async function createPageWithAi(input: {
   siteId: number;
   folder: number | null;
@@ -313,6 +338,10 @@ export async function createPageWithAi(input: {
   slug?: string | null;
   brief: unknown;
   plan: unknown;
+  /** The template whose layout the page takes; null or left out: the default layout. */
+  from?: number | null;
+  /** Rewrite the template's texts the plan does not write (CTAs, FAQs…). Default: yes. */
+  rewriteOthers?: boolean;
 }): Promise<AiResult<{ id: number; skipped: string[] }>> {
   if (!aiEnabled()) return { ok: false, message: OFF };
   if (!positiveId(input?.siteId)) return { ok: false, message: 'Bad request.' };
@@ -330,6 +359,10 @@ export async function createPageWithAi(input: {
   // A taken address is said before the AI writes, not after.
   const taken = typed.slug && (await slugAddressTaken(cms, input.siteId, folder, typed.slug));
   if (taken) return { ok: false, message: taken };
+  const template = positiveId(input.from)
+    ? await templatePage(cms, input.siteId, input.from, onSite.pageType)
+    : null;
+  if (template && !template.ok) return template;
 
   const context = await newPageContext(cms, input.siteId, brief.value.guide, {
     query: briefQuery(brief.value, plan.value),
@@ -342,27 +375,86 @@ export async function createPageWithAi(input: {
     return failed(error);
   }
 
+  const schema = await getSchema(cms);
+  const starter = template?.doc ?? null;
+  const built = buildAiPage(schema, plan.value, content, {
+    body:
+      starter && Array.isArray(starter.body) ? (starter.body as Record<string, unknown>[]) : null,
+    article: onSite.pageType?.article ?? true,
+    allowedBlocks: onSite.pageType?.allowedBlocks ?? [],
+  });
+  let fields = built.fields;
+  const skipped = [...built.skipped];
+
+  // The template's other texts (CTAs, FAQs, card intros) rewritten for the brief: the plan
+  // wrote its sections, the Hero and SEO. A failed answer keeps the template's texts.
+  if (starter && input.rewriteOthers !== false) {
+    const doc = { ...starter, ...fields, name: plan.value.name };
+    const { texts, targets } = fillTexts(schema, doc);
+    const others = texts.filter(
+      (text) => !isWritten(targets.get(text.id)?.path ?? '', built.written),
+    );
+    const answers: { id: string; text: string }[] = [];
+    try {
+      const batches = fillBatches(others);
+      for (const [index, batch] of batches.entries()) {
+        const answer = await provider.fillTemplate(
+          {
+            brief: brief.value,
+            template: String(starter.name ?? ''),
+            texts: batch,
+            part: { index: index + 1, of: batches.length },
+          },
+          context,
+        );
+        answers.push(...tidyFill(answer, batch));
+      }
+      fields = { ...fields, ...applyFill(schema, doc, answers, targets).fields };
+    } catch {
+      skipped.push("the template's other texts (CTAs, FAQs…): not rewritten, edit them by hand");
+    }
+  }
+
   try {
-    const built = buildArticlePage(await getSchema(cms), plan.value, content);
+    const own = {
+      // After the built fields: these are never the AI's to set.
+      site: input.siteId,
+      name: plan.value.name,
+      slug: typed.slug,
+      pageType: onSite.pageType?.id,
+      folder,
+      // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
+      ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
+    };
+    if (starter) {
+      const copied = await createFromTemplate(cms, {
+        siteId: input.siteId,
+        from: Number(starter.id),
+        name: own.name,
+        slug: own.slug,
+        template: String(onSite.pageType?.id),
+        folder,
+        data: { ...fields, ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}) },
+      });
+      if (!copied.ok) {
+        return { ok: false, message: copied.fieldErrors[0]?.message ?? copied.message };
+      }
+      return {
+        ok: true,
+        data: { id: copied.id, skipped },
+        sample: provider.sample,
+        models: provider.models(),
+      };
+    }
     const result = await cms.create<{ id: number }>(
       'pages',
-      {
-        ...built.fields,
-        // After the built fields: these are never the AI's to set.
-        site: input.siteId,
-        name: plan.value.name,
-        slug: typed.slug,
-        pageType: onSite.pageType?.id,
-        folder,
-        // The topic chosen in the brief stays with the page (✨ and the AI tab use it).
-        ...(brief.value.guide ? { aiGuide: brief.value.guide } : {}),
-      },
+      { ...fields, ...own },
       { draft: true },
     );
     if (result.ok) {
       return {
         ok: true,
-        data: { id: result.doc.id, skipped: built.skipped },
+        data: { id: result.doc.id, skipped },
         sample: provider.sample,
         models: provider.models(),
       };
@@ -487,17 +579,9 @@ export async function fillTemplateWithAi(input: {
   const taken = typed.slug && (await slugAddressTaken(cms, input.siteId, folder, typed.slug));
   if (taken) return { ok: false, message: taken };
 
-  const doc = (await cms.page({ collection: 'pages', id: input.from })) as Record<
-    string,
-    unknown
-  > | null;
-  const siteOfDoc = typeof doc?.site === 'object' ? (doc.site as { id?: unknown })?.id : doc?.site;
-  if (!doc || doc.isTemplate !== true || siteOfDoc !== input.siteId) {
-    return { ok: false, message: 'This template can no longer be found. Pick another.' };
-  }
-  if (contentTypeOf(doc.pageType) !== String(onSite.pageType?.id)) {
-    return { ok: false, message: 'This template is of another content type.' };
-  }
+  const template = await templatePage(cms, input.siteId, input.from, onSite.pageType);
+  if (!template.ok) return template;
+  const doc = template.doc;
 
   const schema = await getSchema(cms);
   const { texts, targets } = fillTexts(schema, doc);

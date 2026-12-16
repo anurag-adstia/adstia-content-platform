@@ -3,13 +3,7 @@ import type { StudioField, StudioSchema } from '@adstia/sdk';
 import { newBlock, newId, newRow } from '@/studio/lib/lists';
 import { findField } from '@/studio/lib/selection';
 
-import {
-  barNumber,
-  type AiPageContent,
-  type AiPagePlan,
-  type AiSectionContent,
-  type AiSectionKind,
-} from './types';
+import { barNumber, type AiSectionContent, type AiSectionKind } from './types';
 import { plainRichText, tableRichText } from '@/blocks/tableContent';
 
 /**
@@ -260,59 +254,4 @@ export function buildSection(
   if (has(sectionBlock.fields, 'includeTableContent')) block.includeTableContent = true;
   block.content = richTextOf(children);
   return { block, skipped };
-}
-
-// ── The page ─────────────────────────────────────────────────────────────────────────────────
-
-export interface BuiltPage {
-  /** Top-level page fields to create the draft with. */
-  fields: Data;
-  /** What could not be placed (a block the schema does not allow there), to tell the editor. */
-  skipped: string[];
-}
-
-/** The article-layout page (Insurance guide, Carrier review) for a reviewed plan and its text. */
-export function buildArticlePage(
-  schema: StudioSchema,
-  plan: AiPagePlan,
-  content: AiPageContent,
-): BuiltPage {
-  const fields: Data = {};
-  const skipped: string[] = [];
-  const pages = schema.pages;
-
-  if (has(pages, 'metaTitle') && plan.metaTitle.trim()) fields.metaTitle = plan.metaTitle.trim();
-  if (has(pages, 'metaDescription') && plan.metaDescription.trim()) {
-    fields.metaDescription = plan.metaDescription.trim();
-  }
-
-  const hero = findField(pages, 'heroSection');
-  if (hero?.type === 'group') {
-    const heroFields: Data = {};
-    if (has(hero.fields, 'heading') && plan.heroHeading.trim()) {
-      heroFields.heading = plan.heroHeading.trim();
-    }
-    if (has(hero.fields, 'subheading') && plan.heroSubheading.trim()) {
-      heroFields.subheading = plan.heroSubheading.trim();
-    }
-    if (Object.keys(heroFields).length) fields.heroSection = heroFields;
-  }
-
-  const sections = articleSectionsOf(schema);
-  if (!sections.ok) {
-    skipped.push(`the page sections (${sections.reason})`);
-    return { fields, skipped };
-  }
-
-  const textById = new Map(content.sections.map((section) => [section.id, section]));
-  const blocks = plan.sections.map((planned) => {
-    const written = textById.get(planned.id) ?? { id: planned.id, paragraphs: [] };
-    const built = buildSection(schema, sections.value, planned, written);
-    skipped.push(...built.skipped);
-    return built.block;
-  });
-
-  // One group holding every section, as the migrated articles are built.
-  fields.contentSections = [{ ...newRow(schema, sections.value.groups), contentSection: blocks }];
-  return { fields, skipped };
 }

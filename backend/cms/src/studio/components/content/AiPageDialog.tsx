@@ -82,6 +82,7 @@ export function AiPageDialog({
   folders,
   topics,
   starters = [],
+  defaultStarters = {},
   onClose,
   onStartBlank,
 }: {
@@ -94,6 +95,8 @@ export function AiPageDialog({
   topics?: AiTopics;
   /** Pages marked "Use as a template" (any content type): AI can rewrite one's text. */
   starters?: PageStarter[];
+  /** Content type → its starter page (the page type's): the layout AI pages start from. */
+  defaultStarters?: Record<string, number>;
   onClose: () => void;
   /** Back to the normal New page dialog, with what is typed here. */
   onStartBlank: (draft: NewPageDraft) => void;
@@ -125,17 +128,24 @@ export function AiPageDialog({
   const [guidePicked, setGuidePicked] = useState(false);
   const [used, setUsed] = useState<string[] | undefined>(undefined);
   const [models, setModels] = useState<string[] | undefined>(undefined);
-  // Start from: a template whose text AI rewrites (§5), or null for a plan of sections. It
-  // follows the topic's template until one is picked here.
+  // Start from: a template whose layout the page takes (studio-ai.md §10), or null for the
+  // default layout. It follows the topic's template, else the content type's starter page,
+  // until one is picked here.
   const offered = startersFor(starters, template);
   const topicTemplate = (topicId: number | null, type: string) => {
-    const id = topics?.topics.find((option) => option.id === topicId)?.template ?? null;
-    return id !== null && startersFor(starters, type).some((starter) => starter.id === id)
-      ? id
-      : null;
+    const offeredFor = (id: number | null | undefined) =>
+      id != null && startersFor(starters, type).some((starter) => starter.id === id) ? id : null;
+    return (
+      offeredFor(topics?.topics.find((option) => option.id === topicId)?.template) ??
+      offeredFor(defaultStarters[type])
+    );
   };
   const [from, setFrom] = useState<number | null>(topicTemplate(guide, template));
   const [fromPicked, setFromPicked] = useState(false);
+  // With a template: AI plans new sections in its layout, or only rewrites its text (§5).
+  const [mode, setMode] = useState<'plan' | 'rewrite'>('plan');
+  const [rewriteOthers, setRewriteOthers] = useState(true);
+  const planning = from === null || mode === 'plan';
   const followTopic = (topicId: number | null, type: string) => {
     if (!fromPicked) setFrom(topicTemplate(topicId, type));
   };
@@ -208,9 +218,15 @@ export function AiPageDialog({
     const mine = ++request.current;
     setStep('writing');
     setError(null);
-    const result = await createPageWithAi({ siteId: site.id, folder, slug, brief, plan }).catch(
-      unreachable,
-    );
+    const result = await createPageWithAi({
+      siteId: site.id,
+      folder,
+      slug,
+      brief,
+      plan,
+      from,
+      rewriteOthers,
+    }).catch(unreachable);
     // Closed while writing: the draft exists anyway, so the list shows it.
     if (closed.current) {
       if (result.ok) router.refresh();
@@ -290,14 +306,14 @@ export function AiPageDialog({
       <Modal
         title="New page with AI"
         onClose={close}
-        onSubmit={from === null ? askForPlan : fillTemplate}
+        onSubmit={planning ? askForPlan : fillTemplate}
         actions={
           <button
             type="submit"
             disabled={pending || !aiTemplates.length}
             className={button({ variant: 'primary' })}
           >
-            {from === null
+            {planning
               ? pending
                 ? 'Planning…'
                 : 'Plan page'
@@ -442,8 +458,8 @@ export function AiPageDialog({
                 label="Start from"
                 help={
                   from === null
-                    ? 'AI plans the sections; you review the plan first.'
-                    : 'A copy of the template: same blocks and layout, with its text rewritten for this page.'
+                    ? 'A Hero, then the sections AI plans (in an Article body for articles).'
+                    : 'The template’s layout and blocks, copied for this page.'
                 }
               >
                 <select
@@ -454,7 +470,7 @@ export function AiPageDialog({
                     setFrom(event.target.value ? Number(event.target.value) : null);
                   }}
                 >
-                  <option value="">AI plans the sections</option>
+                  <option value="">Default layout</option>
                   {offered.map((starter) => (
                     <option key={starter.id} value={starter.id}>
                       Template: {starter.name}
@@ -463,10 +479,56 @@ export function AiPageDialog({
                 </select>
               </FormField>
             )}
+            {from !== null && (
+              <fieldset className="space-y-2 text-sm text-fg">
+                <legend className="sr-only">How AI uses the template</legend>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="radio"
+                    name="ai-template-mode"
+                    checked={mode === 'plan'}
+                    onChange={() => setMode('plan')}
+                    className="mt-0.5 size-4 accent-brand"
+                  />
+                  <span>
+                    AI plans new sections in this layout
+                    <span className="block text-xs text-fg-muted">
+                      You review the plan; its sections replace the template’s sample sections.
+                    </span>
+                  </span>
+                </label>
+                {mode === 'plan' && (
+                  <label className="ml-6 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={rewriteOthers}
+                      onChange={(event) => setRewriteOthers(event.target.checked)}
+                      className="size-4 accent-brand"
+                    />
+                    Also rewrite the template’s other texts (CTAs, FAQs) for this topic
+                  </label>
+                )}
+                <label className="flex items-start gap-2">
+                  <input
+                    type="radio"
+                    name="ai-template-mode"
+                    checked={mode === 'rewrite'}
+                    onChange={() => setMode('rewrite')}
+                    className="mt-0.5 size-4 accent-brand"
+                  />
+                  <span>
+                    Keep the template’s sections, rewrite the text only
+                    <span className="block text-xs text-fg-muted">
+                      Same sections and order; no plan to review.
+                    </span>
+                  </span>
+                </label>
+              </fieldset>
+            )}
             {pending && (
               <Working
                 text={
-                  from === null
+                  planning
                     ? 'Planning the page…'
                     : 'Rewriting the template for this page… Long templates take a minute.'
                 }

@@ -185,3 +185,15 @@ The AI tab's chat, bound to one block or row, so an editor can work on a section
 - **Quick picks:** Rewrite this section, Shorten, Add more detail, Fix grammar, Make it friendlier.
 - Code: `AiTab` with `section` (`components/editor/AiTab.tsx`), `Editor.tsx` (`sectionChat`), `studio/lib/ai/sectionChat.ts` (following the block), `BlockBar` in the web app's `StudioBridge.tsx`.
 - Not in this step: adding items inside a block (an FAQ question, a card); attaching a file.
+
+## 10. New page with AI builds real page sections (built 2026-12-17)
+
+AI pages are made of the same Page sections as every other page, instead of the old template fields (`heroSection`, `contentSections`).
+
+- **Layout:** "Start from" in New page with AI offers the content type's templates and **Default layout**. It starts at the topic's template, else the page type's starter page, else Default layout. Default layout is a Hero, then (article types) an Article body with one section group, or (other types) the Content Sections: an article page renders as the old fields did.
+- **With a template**, two choices:
+  - **AI plans new sections in this layout** (default): the plan is reviewed as before; its sections take the place of the template's sample Content Sections: in the first Article body group that has some (else its first group), else where the template's own Content Sections are, else right after the Hero. Other blocks (Carrier Cards, Sources, other groups) keep their places. *Also rewrite the template's other texts* (ticked by default) sends the texts the plan did not write (CTAs, FAQs, other groups) to the template fill (§5 of studio-ai-knowledge.md); if that fails, the page is still made and the editor is told.
+  - **Keep the template's sections, rewrite the text only**: the template fill, as before.
+- **Hero and SEO** come from the plan: the first Hero (or Home Hero) block's heading and subheading, the meta title and description. A layout with no Hero says the heading was not placed.
+- **Unchanged:** existing AI pages in the old fields still show and edit as before; the AI tab adds sections to either kind of page.
+- **Code:** `studio/lib/ai/layout.ts` (`buildAiPage`, `placeSections`, `isWritten`), `createPageWithAi` (`from`, `rewriteOthers`), `AiPageDialog`. Tests: `studio/aiLayout.int.test.ts`, `studio/ai.int.test.ts`, `studio/fill.int.test.ts`.
