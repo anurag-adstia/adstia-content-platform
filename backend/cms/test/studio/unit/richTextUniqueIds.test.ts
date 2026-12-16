@@ -3,7 +3,6 @@ import { $createTextNode, $getRoot, $parseSerializedNode } from 'lexical';
 import { describe, expect, it } from 'vitest';
 
 import { headlessEditor } from '@/studio/lib/richtext/serialize';
-import { registerHeadingLevels } from '@/studio/lib/richtext/headingLevels';
 import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
 import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
 import { getIn } from '@/studio/lib/values';
@@ -53,25 +52,6 @@ describe('ids of blocks in text', () => {
       { discrete: true },
     );
     expect(ids(editor)).toEqual(['b2']);
-  });
-});
-
-describe('pasted headings', () => {
-  it('become h2 to h5: an h1 is h2, an h6 is h5', () => {
-    const editor = headlessEditor();
-    registerHeadingLevels(editor);
-    editor.update(
-      () => {
-        for (const tag of ['h1', 'h3', 'h6'] as const) {
-          $getRoot().append($createHeadingNode(tag).append($createTextNode(tag)));
-        }
-      },
-      { discrete: true },
-    );
-    const tags = (
-      getIn(editor.getEditorState().toJSON(), 'root.children') as { tag?: string }[]
-    ).map((node) => node.tag);
-    expect(tags).toEqual(['h2', 'h3', 'h5']);
   });
 });
 

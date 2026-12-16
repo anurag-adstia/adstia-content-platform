@@ -16,7 +16,12 @@ import {
   type TextMatchTransformer,
   type Transformer,
 } from '@lexical/markdown';
-import { $createHeadingNode, $isHeadingNode, HeadingNode } from '@lexical/rich-text';
+import {
+  $createHeadingNode,
+  $isHeadingNode,
+  HeadingNode,
+  type HeadingTagType,
+} from '@lexical/rich-text';
 import { $findMatchingParent } from '@lexical/utils';
 import {
   $createParagraphNode,
@@ -40,7 +45,7 @@ import { $createLinkNode, $isLinkNode, LinkNode } from './nodes';
  * are studio-only and are left out of an export.
  */
 
-/** Headings in a file: "#" is the page's title, so it comes in as h2; h5 and h6 as h4. */
+/** Headings in a file: "#" to "######" come in as h1 to h6. */
 const FILE_HEADING: ElementTransformer = {
   dependencies: [HeadingNode],
   export: (node, exportChildren) =>
@@ -49,8 +54,7 @@ const FILE_HEADING: ElementTransformer = {
       : null,
   regExp: /^(#{1,6})\s/,
   replace: (parent, children, match) => {
-    const level = Math.min(4, Math.max(2, match[1]!.length));
-    const heading = $createHeadingNode(`h${level}` as 'h2' | 'h3' | 'h4');
+    const heading = $createHeadingNode(`h${match[1]!.length}` as HeadingTagType);
     heading.append(...children);
     parent.replace(heading);
   },

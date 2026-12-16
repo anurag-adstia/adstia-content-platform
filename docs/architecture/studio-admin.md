@@ -285,7 +285,7 @@ Goal: the text toolbar covers what editors reach for in Storyblok, without crowd
 ### 20.1 Toolbar
 
 - **In view (2026-12-15: every tool is shown, no More menu).** Groups wrap to the next row together, and the bar stays at the top while the text scrolls:
-  1. Style menu (Text, H2–H4, Quote) and **AI** (Write, Rewrite, Shorten, Expand, Fix grammar, Change tone). AI works on the selected words, or on the cursor's whole block when nothing is selected; the answer replaces that text and can be undone.
+  1. Style menu (Paragraph, Heading 1–6, each with its icon; Quote has its own button) and **AI** (Write, Rewrite, Shorten, Expand, Fix grammar, Change tone). AI works on the selected words, or on the cursor's whole block when nothing is selected; the answer replaces that text and can be undone.
   2. Bulleted list, numbered list, quote, horizontal line, link (⌘K), full screen.
   3. Link to a section of this page (anchor), image, emoji, **+ Block**, and the four alignments.
   4. Bold, italic, strikethrough, underline, superscript, subscript, inline code, highlight, text colour, text size, clear formatting.
