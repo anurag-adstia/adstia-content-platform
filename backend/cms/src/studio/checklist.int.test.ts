@@ -256,9 +256,9 @@ describe('the pre-publish checklist', () => {
       { slug: 'copy-page', metaTitle: 'A shared SEO title for checking pages' },
       'draft',
     );
-    expect(find(await checksOf(page.id), /same SEO title: “Same title page”/)?.level).toBe(
-      'warning',
-    );
+    expect(
+      find(await checksOf(page.id), /Same SEO title as the page “Same title page”/)?.level,
+    ).toBe('warning');
   });
 
   it('a well-made page has no problems or warnings', async () => {
@@ -287,6 +287,73 @@ describe('the pre-publish checklist', () => {
     );
     const checks = await checksOf(page.id);
     expect(checks.filter((check) => check.level !== 'tip')).toEqual([]);
+  });
+
+  it('knows which linked pages are live, gone, or only out of the editor’s reach', async () => {
+    // Published, then edited: a newer draft does not take it off the site.
+    const edited = await makePage('Edited live', { slug: 'edited-live' }, 'published');
+    await payload.update({
+      collection: 'pages',
+      id: edited.id,
+      data: { name: 'Edited live (draft)' },
+      draft: true,
+      ...asSuper,
+    });
+    // Published, then unpublished: off the site.
+    const pulled = await makePage('Pulled', { slug: 'pulled' }, 'published');
+    await payload.update({
+      collection: 'pages',
+      id: pulled.id,
+      data: { _status: 'draft' } as never,
+      ...asSuper,
+    });
+    // A page that was deleted, and one on another site the editor cannot read.
+    const removed = await makePage('Removed', { slug: 'removed' }, 'published');
+    await payload.delete({ collection: 'pages', id: removed.id, ...asSuper });
+    const other = await makeSite(payload, 'checklist-elsewhere');
+    const foreign = await payload.create({
+      collection: 'pages',
+      data: {
+        site: other.id,
+        name: 'Foreign',
+        slug: 'foreign',
+        template: 'insurance',
+        _status: 'published',
+      } as never,
+      ...asSuper,
+    });
+    try {
+      const page = await makePage(
+        'Linking page',
+        {
+          slug: 'linking-page',
+          body: body('Linking page', [
+            section(
+              root(
+                heading('h2', 'Links'),
+                para(
+                  internal(edited.id, 'edited'),
+                  internal(pulled.id, 'pulled'),
+                  internal(removed.id, 'removed'),
+                  internal(foreign.id, 'foreign'),
+                ),
+              ),
+            ),
+          ]),
+        },
+        'draft',
+      );
+      const checks = await checksOf(page.id);
+      expect(find(checks, /“edited”/)).toBeUndefined();
+      expect(find(checks, /“pulled” points to “Pulled”, which is not published/)?.level).toBe(
+        'warning',
+      );
+      expect(find(checks, /“removed” points to a page that is gone/)?.level).toBe('problem');
+      expect(find(checks, /“foreign”/)).toBeUndefined();
+    } finally {
+      await payload.delete({ collection: 'pages', id: foreign.id, ...asSuper });
+      await payload.delete({ collection: 'sites', id: other.id, ...asSuper });
+    }
   });
 
   it('is not given to an editor of another site', async () => {

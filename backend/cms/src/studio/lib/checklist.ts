@@ -219,8 +219,12 @@ export function scanPage(
     const own =
       (url.hostname === 'this.site' && href.startsWith('/') && !href.startsWith('//')) ||
       ((url.protocol === 'https:' || url.protocol === 'http:') && hosts.has(hostOf(url.hostname)));
-    // Files the site serves (/files/…) and assets (a file extension) are not pages.
-    if (own && !url.pathname.startsWith('/files/') && !/\.[a-z0-9]{2,5}$/i.test(url.pathname)) {
+    // Files the site serves (/files/…), its API and assets (a file extension) are not pages.
+    if (
+      own &&
+      !/^\/(?:files|api)\//.test(url.pathname) &&
+      !/\.[a-z0-9]{2,5}$/i.test(url.pathname)
+    ) {
       refs.sitePaths.push({ sitePath: pagePathOf(url.pathname), href, path });
     }
   };
@@ -334,7 +338,7 @@ export function scanPage(
           'Ticked for the table of contents, but has no H2 heading, so it is not listed.',
         );
       }
-    } else if (blockType === 'hero' && !str(row.heading)) {
+    } else if (blockType && HEROES.has(blockType) && !str(row.heading)) {
       add('headings', 'problem', `${path}.heading`, 'The Hero has no heading: the page has no H1.');
     } else if (blockType === 'faq') {
       const items = Array.isArray(row.faqItem) ? row.faqItem : [];
@@ -399,10 +403,9 @@ export function scanPage(
           }
           break;
         case 'group':
-          if (!isRecord(value)) break;
-          if (isLinkGroup(field)) {
-            checkLink(field, value, data, path);
-          } else walkFields(field.fields ?? [], value, path);
+          // A link never set is checked as empty (a Button with nowhere to go).
+          if (isLinkGroup(field)) checkLink(field, isRecord(value) ? value : {}, data, path);
+          else if (isRecord(value)) walkFields(field.fields ?? [], value, path);
           break;
         case 'array':
         case 'blocks':
@@ -428,14 +431,16 @@ export function scanPage(
     if (!rule) return;
     const words = rule.text ? str(siblings[rule.text]) : '';
     const label = words ? `The button “${words.slice(0, 40)}”` : fieldLabel(field);
+    // Only an anchor: a jump within the page (the site renders "#anchor"), which works.
+    const jump = Boolean(str(link.anchor).replace(/^#/, ''));
     if (link.type === 'custom') {
-      if (str(link.url) || rule.needed) checkHref(link.url, `${path}.url`, label);
+      if (str(link.url) || (rule.needed && !jump)) checkHref(link.url, `${path}.url`, label);
     } else if (link.reference !== null && link.reference !== undefined) {
       const reference = link.reference;
       if (isRecord(reference) && 'relationTo' in reference) {
         addDoc(reference.relationTo, reference.value, `${path}.reference`, label);
       } else addDoc('pages', reference, `${path}.reference`, label);
-    } else if (rule.needed) {
+    } else if (rule.needed && !jump) {
       add('links', 'problem', `${path}.reference`, `${label} has no page or address to go to.`);
     }
   };
@@ -577,19 +582,14 @@ export function pageChecks(
     }
   }
   if (facts.duplicates.title) {
-    add(
-      'seo',
-      'warning',
-      'metaTitle',
-      `Another page has the same SEO title: “${facts.duplicates.title}”.`,
-    );
+    add('seo', 'warning', 'metaTitle', `Same SEO title as the page “${facts.duplicates.title}”.`);
   }
   if (facts.duplicates.description) {
     add(
       'seo',
       'warning',
       'metaDescription',
-      `Another page has the same meta description: “${facts.duplicates.description}”.`,
+      `Same meta description as the page “${facts.duplicates.description}”.`,
     );
   }
 
