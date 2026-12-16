@@ -5,6 +5,7 @@ import {
   cannotAdd,
   duplicateRow,
   insertRow,
+  insertRows,
   moveRow,
   newId,
   newRow,
@@ -14,6 +15,7 @@ import {
   rowOf,
   rowIdsAlong,
   rowKey,
+  removeRowsById,
 } from '@/studio/lib/lists';
 import { findField } from '@/studio/lib/selection';
 import { getIn } from '@/studio/lib/values';
@@ -80,6 +82,28 @@ describe('newRow', () => {
       fields: [{ type: 'tabs', tabs: [{ name: 'seo', fields: [{ type: 'text', name: 't' }] }] }],
     };
     expect(newRow(schema, list)).toEqual({ id: expect.any(String), seo: {} });
+  });
+});
+
+describe('insertRows, removeRowsById', () => {
+  const list = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = (rows: { id?: unknown }[]) => rows.map((row) => row.id);
+
+  it('inserts several rows together, and the rows after them move along', () => {
+    const change = insertRows(list, 1, [{ id: 'x' }, { id: 'y' }]);
+    expect(ids(change.list)).toEqual(['a', 'x', 'y', 'b', 'c']);
+    expect([0, 1, 2].map(change.map)).toEqual([0, 3, 4]);
+    expect(ids(insertRows(list, 3, [{ id: 'x' }]).list)).toEqual(['a', 'b', 'c', 'x']);
+    expect(() => insertRows(list, 4, [{ id: 'x' }])).toThrow();
+  });
+
+  it('takes rows out by id, and says where the others went', () => {
+    const change = removeRowsById(
+      [{ id: 'a' }, { id: 'x' }, { id: 'b' }, { id: 'y' }],
+      new Set(['x', 'y']),
+    );
+    expect(ids(change.list)).toEqual(['a', 'b']);
+    expect([0, 1, 2, 3].map(change.map)).toEqual([0, null, 1, null]);
   });
 });
 

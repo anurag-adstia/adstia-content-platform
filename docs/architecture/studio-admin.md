@@ -409,3 +409,15 @@ Undo, redo, full screen, link and the two lists are line icons from `shell/icons
 - **A folder** is saved with its new name and slug; `moveFolderContents` moves its subfolders and pages and adds redirects for published ones. Each saved version of a page now keeps its own slug when its folder moves (before, every version got the live row's path, which could drop a newer draft's slug).
 - A taken address is refused on the Slug field. Access is the editor's own: anyone who may edit the page or folder may rename it.
 - Code: `studio/lib/rename.ts` (tested in `studio/rename.int.test.ts`), the `renameItem` action, `RenameDialog`.
+
+## 30. Paste a document (built 2026-12-16)
+
+A writer's Google Doc or Word file becomes Content Sections in one step, instead of being rebuilt block by block.
+
+- **Where:** "Paste a document" in Add block, wherever the list (or, inside a block, the page's own list around it) takes Content Sections: Page sections, an Article body's Section group. A dialog takes a paste (⌘V) or a Word file (.docx), shows what it makes ("4 Content Sections · 1 table · 1 image", the section headings, the title) and changes nothing until **Insert**. One Undo takes it all out.
+- **Split into sections:** after a paste brings a Content Section's text to two or more H2s, a bar under the text offers to make each H2 its own Content Section (Undo offered). Only a paste offers it: texts with several H2s on purpose are left alone.
+- **Sections:** each H2 starts one; text before the first H2 is an intro section. Sections under an H2 are ticked *Include in table of contents*.
+- **Title and headings:** a Word file's Title, else a document's one H1, is its title: it fills the page's Hero heading when that is empty, else is left out. When the H1s are the sections (several of them, or under a Title, as Word's Heading 1 mostly is), every heading goes one level down: the page has its own H1, and the table of contents lists sections by their H2. Otherwise headings keep their level, as in any paste.
+- **Text:** what any paste keeps (links, with Google's redirects unwrapped and unsafe addresses dropped; bold, italic, underline; lists; quotes; tables), the site's formats only. Word's pasted list paragraphs (`mso-list`) become real lists. A table without a header gets its first row as header. Blank lines go.
+- **Images:** a .docx file's images and a Google Doc's (when the browser can download them) are uploaded to the site's media library, named and described by their alt text (the document's, else the section heading; editable in the dialog). Images Word puts on the clipboard are its own local files and cannot be read: the dialog says so (choose the .docx file instead).
+- **Code:** `studio/lib/richtext/document.ts` (`importDocument`, `splitValue`, `withImages`; .docx read by mammoth, loaded only when a file is chosen), `PasteDocument` dialog, `placeRows` / `splitText` list actions, `SplitOffer` in the text field. Tests: `test/studio/unit/document.test.ts` (Google Docs and Word HTML, a real .docx in `test/studio/fixtures`).

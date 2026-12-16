@@ -47,7 +47,7 @@ import {
   readCopied,
   type CopiedThing,
 } from '@/studio/lib/clipboard';
-import { addableBlocks, rowIdsAlong, rowOf } from '@/studio/lib/lists';
+import { addableBlocks, newRow, rowIdsAlong, rowOf } from '@/studio/lib/lists';
 import { savedFor, type SavedSectionRow } from '@/studio/lib/saved';
 import { listSavedSections, savedSectionThing } from '@/studio/saved-actions';
 import { RENEW_BEFORE_SECONDS, type PreviewResult } from '@/studio/lib/preview';
@@ -60,6 +60,7 @@ import {
   resolveSelection,
 } from '@/studio/lib/selection';
 import { blockLists, buildTree, insertPointFor, listFieldAt, outerPlace } from '@/studio/lib/tree';
+import { sectionHeadingCount } from '@/studio/lib/richtext/document';
 import { getIn } from '@/studio/lib/values';
 
 import { AiTab } from './AiTab';
@@ -72,6 +73,7 @@ import { PublishMenu } from './chrome/PublishMenu';
 import { LockDialog, usePageLock } from './usePageLock';
 import { FieldsPanel } from './FieldsPanel';
 import { BlockPicker, type PickerList } from './lists/BlockPicker';
+import { PasteDocument } from './lists/PasteDocument';
 import { RowMenu } from './lists/rows';
 import { RowChooser, SaveSectionDialog } from './SavedSections';
 import { useListActions } from './lists/useListActions';
@@ -171,6 +173,14 @@ export function Editor({
     onPick?: (blockType: string) => void;
   } | null>(null);
   const [shortcuts, setShortcuts] = useState(false);
+  /** Paste a document (studio-admin.md §30): where its Content Sections go. */
+  const [documentPlace, setDocumentPlace] = useState<{
+    listPath: string;
+    at: number;
+    where: string;
+    /** The rows the list's path goes through: rows moved meanwhile make it another list. */
+    along: string;
+  } | null>(null);
   // Saved sections (studio-admin.md §19.2): the site's list, Save as section, the row chooser.
   const [saved, setSaved] = useState<SavedSectionRow[]>([]);
   const savedRef = useRef(saved);
@@ -569,6 +579,61 @@ export function Editor({
     setPicker(null);
     if (onPick) onPick(blockType);
     else lists.insertBlock(listPath, at, blockType);
+  };
+  /**
+   * Paste document, from the picker: into its list when that takes Content Sections, else into
+   * the page's own list around it (after the block the place is in).
+   */
+  const openPasteDocument = (listPath: string) => {
+    if (!picker) return;
+    const inner = picker.lists.find((list) => list.path === listPath);
+    const outer = picker.outer;
+    const place = inner?.blocks.includes('contentSection')
+      ? { listPath, at: picker.at ?? Number.MAX_SAFE_INTEGER, where: inner.label }
+      : outer?.blocks.includes('contentSection')
+        ? { listPath: outer.path, at: outer.at, where: outer.label.replace(/^In /, '') }
+        : null;
+    setPicker(null);
+    if (place) {
+      setDocumentPlace({ ...place, along: rowIdsAlong(draft.current(), place.listPath) });
+    }
+  };
+  const insertDocument = (contents: Data[], title: string | null, notes: string[]) => {
+    const place = documentPlace;
+    setDocumentPlace(null);
+    if (!place) return;
+    const values = draft.current();
+    const field = listFieldAt(schema, values, place.listPath);
+    if (!field || rowIdsAlong(values, place.listPath) !== place.along) {
+      return report('The document was not added: the page changed meanwhile. Paste it again.');
+    }
+    const rows = contents.map((content): Data => ({
+      ...newRow(schema, field, 'contentSection'),
+      content,
+      // A section under an H2 is listed in the table of contents, as the document's are.
+      includeTableContent: sectionHeadingCount(content) > 0,
+    }));
+    // The title fills an empty Hero heading; Undo empties it again.
+    const hero = title ? emptyHero(values) : null;
+    if (hero && title) draft.setValue(`body.${hero.index}.heading`, title);
+    const count = `${rows.length} Content ${rows.length === 1 ? 'Section' : 'Sections'}`;
+    lists.placeRows(
+      place.listPath,
+      place.at,
+      rows,
+      [`Added ${count}${hero ? ' and the Hero heading' : ''}.`, ...notes].join(' '),
+      hero
+        ? () => {
+            const body = draft.current().body;
+            const at = Array.isArray(body)
+              ? body.findIndex((block) => (block as Data)?.id === hero.id)
+              : -1;
+            if (at !== -1 && getIn(draft.current(), `body.${at}.heading`) === title) {
+              draft.setValue(`body.${at}.heading`, hero.heading);
+            }
+          }
+        : undefined,
+    );
   };
   /** The picker for a text field's blocks; the text editor inserts the choice at its cursor. */
   const pickBlock = useCallback(
@@ -1319,6 +1384,7 @@ export function Editor({
             lists={picker.lists}
             outer={picker.onPick ? null : picker.outer}
             onPick={pick}
+            pasteDocument={picker.onPick ? undefined : openPasteDocument}
             saved={
               // Blocks fields only, like Paste: a text field's picker makes new blocks.
               picker.onPick
@@ -1346,6 +1412,16 @@ export function Editor({
                   }
             }
             onClose={() => setPicker(null)}
+          />
+        )}
+
+        {documentPlace && (
+          <PasteDocument
+            where={documentPlace.where}
+            siteId={site.id}
+            heroEmpty={emptyHero(draft.current()) !== null}
+            onInsert={insertDocument}
+            onClose={() => setDocumentPlace(null)}
           />
         )}
 
@@ -1718,6 +1794,17 @@ const SHORTCUTS: [string, string][] = [
   ['⌘ J', 'AI for the focused text field (when AI is on)'],
   ['⌫', 'Delete the focused row'],
 ];
+
+/** The page's first Hero (or Home Hero) in its sections, when its heading is empty. */
+function emptyHero(values: Data): { index: number; id: unknown; heading: unknown } | null {
+  const body = Array.isArray(values.body) ? (values.body as Data[]) : [];
+  const index = body.findIndex(
+    (block) => block?.blockType === 'hero' || block?.blockType === 'homeHeroSection',
+  );
+  const hero = body[index];
+  if (!hero || (typeof hero.heading === 'string' && hero.heading.trim())) return null;
+  return { index, id: hero.id, heading: hero.heading };
+}
 
 /** What ✨ is told about the page (studio-ai.md §5): a summary, never the whole page. */
 function pageSummary(values: Data, type: string) {

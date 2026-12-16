@@ -48,6 +48,7 @@ export function BlockPicker({
   paste,
   saved,
   outer,
+  pasteDocument,
   onClose,
 }: {
   schema: StudioSchema;
@@ -62,6 +63,11 @@ export function BlockPicker({
   onPick: (listPath: string, blockType: string) => void;
   /** Paste the copied block here instead (§18); left out where pasting is not offered. */
   paste?: { problem: (listPath: string) => string | null; run: (listPath: string) => void };
+  /**
+   * Paste document (§30): a Google Doc, Word page or .docx file as Content Sections; offered
+   * where this list or the page's list around it takes them.
+   */
+  pasteDocument?: (listPath: string) => void;
   /** The site's saved sections (§19.2): those the list accepts are offered first. */
   saved?: { rows: SavedSectionRow[]; pick: (listPath: string, row: SavedSectionRow) => void };
   onClose: () => void;
@@ -163,6 +169,23 @@ export function BlockPicker({
             className="w-full py-2 text-sm outline-none"
           />
         </label>
+        {pasteDocument &&
+          list &&
+          (list.blocks.includes('contentSection') || outer?.blocks.includes('contentSection')) && (
+            <button
+              type="button"
+              onClick={() => pasteDocument(list.path)}
+              className="mt-3 flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm text-slate-800 hover:border-teal-600 hover:bg-teal-50"
+            >
+              <Icon name="fileText" width={14} height={14} className="shrink-0 text-teal-700" />
+              <span className="min-w-0">
+                <strong className="font-semibold">Paste a document</strong>
+                <span className="block truncate text-xs text-slate-500">
+                  A Google Doc or Word file as Content Sections, one per H2
+                </span>
+              </span>
+            </button>
+          )}
         {paste && copied && copiedLabel && list && (
           <button
             type="button"

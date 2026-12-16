@@ -16,6 +16,7 @@ import {
   CLEAR_HISTORY_COMMAND,
   COMMAND_PRIORITY_CRITICAL,
   COMMAND_PRIORITY_HIGH,
+  COMMAND_PRIORITY_LOW,
   KEY_ESCAPE_COMMAND,
   PASTE_COMMAND,
   RootNode,
@@ -31,12 +32,15 @@ import { $isTableSelection } from '@lexical/table';
 import { mergeRegister } from '@lexical/utils';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/studio/components/shell/icons';
 import { stable } from '@/studio/lib/backup';
 import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
+import { sectionHeadingCount } from '@/studio/lib/richtext/document';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
 import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
 import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
+import { getIn } from '@/studio/lib/values';
 
 import { Panel } from '../panel';
 
@@ -188,6 +192,7 @@ export function RichTextField({
             />
           </div>
           <WordCount />
+          {!field.readOnly && <SplitOffer path={path} />}
         </div>
         <FullScreenKeys on={fullScreen} off={() => setFullScreen(false)} />
         <PlainPaste />
@@ -271,6 +276,69 @@ function OneTable() {
     [editor],
   );
   return null;
+}
+
+/**
+ * After a paste brings a Content Section's text to two or more H2 headings: "Split into
+ * sections" (studio-admin.md §30) makes each H2 its own Content Section, with Undo. Only a
+ * paste offers it: texts with several H2s on purpose are left alone.
+ */
+function SplitOffer({ path }: { path: string }) {
+  const [editor] = useLexicalComposerContext();
+  const panel = useContext(Panel);
+  const [count, setCount] = useState(0);
+  const rowPath = path.endsWith('.content') ? path.slice(0, -'.content'.length) : null;
+  const inSection =
+    rowPath !== null &&
+    (getIn(panel?.doc ?? {}, rowPath) as Data | undefined)?.blockType === 'contentSection';
+  useEffect(() => {
+    if (!inSection) return;
+    let pasted = false;
+    return mergeRegister(
+      editor.registerCommand(
+        PASTE_COMMAND,
+        () => {
+          pasted = true;
+          return false;
+        },
+        COMMAND_PRIORITY_LOW,
+      ),
+      editor.registerUpdateListener(({ editorState, tags }) => {
+        const headings = sectionHeadingCount(editorState.toJSON());
+        if (pasted && !tags.has(EXTERNAL)) {
+          pasted = false;
+          setCount(headings >= 2 ? headings : 0);
+        } else if (headings < 2) setCount(0);
+      }),
+    );
+  }, [editor, inSection]);
+  if (!inSection || count < 2 || !panel) return null;
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 border-t border-teal-100 bg-teal-50 px-3 py-1.5 text-xs text-teal-900"
+    >
+      <span className="min-w-0 flex-1">This text has {count} H2 headings.</span>
+      <button
+        type="button"
+        onClick={() => {
+          setCount(0);
+          panel.lists.splitText(path);
+        }}
+        className="font-semibold underline underline-offset-2 hover:text-teal-700"
+      >
+        Split into {count} Content Sections
+      </button>
+      <button
+        type="button"
+        aria-label="Keep as one section"
+        onClick={() => setCount(0)}
+        className="rounded p-0.5 hover:bg-teal-100"
+      >
+        <Icon name="close" width={12} height={12} />
+      </button>
+    </div>
+  );
 }
 
 /** "312 words" under the text: long content is written to a length. */

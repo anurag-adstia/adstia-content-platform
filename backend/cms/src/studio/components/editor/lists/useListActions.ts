@@ -16,11 +16,14 @@ import {
   copyRow,
   duplicateRow,
   insertRow,
+  insertRows,
   moveRow,
   newRow,
   parentOfRow,
   remapPath,
   removeRow,
+  removeRowsById,
+  rowOf,
   type IndexMap,
 } from '@/studio/lib/lists';
 import {
@@ -30,6 +33,7 @@ import {
   removeTextBlock,
   restoreTextBlock,
 } from '@/studio/lib/richtext/blocks';
+import { splitValue } from '@/studio/lib/richtext/document';
 import { groupBlocksPath, liftPlace, type LiftPlace } from '@/studio/lib/lift';
 import { blockLabel, fieldLabel } from '@/studio/lib/selection';
 import { listFieldAt } from '@/studio/lib/tree';
@@ -57,6 +61,22 @@ export interface ListActions {
   pasteProblem: (listPath: string) => string | null;
   /** Insert a copy of `thing` (a saved section, §19.2) at `at`; selected; Undo offered. */
   place: (listPath: string, at: number, thing: CopiedThing, label: string) => void;
+  /**
+   * New rows (a pasted document's sections, §30) at `at`, the first selected; one Undo takes
+   * them all out, and runs `undoAlso` (what else the paste changed).
+   */
+  placeRows: (
+    listPath: string,
+    at: number,
+    rows: Data[],
+    done: string,
+    undoAlso?: () => void,
+  ) => void;
+  /**
+   * Split into sections (§30): a Content Section's text cut at its H2s, the first part kept in
+   * it and one new Content Section after it for each other part. Undo offered.
+   */
+  splitText: (fieldPath: string) => void;
   /** The block or row at `index` as a thing to keep, or null. */
   thingAt: (listPath: string, index: number) => CopiedThing | null;
   /** Save as section… (§19.2): opens the editor's dialog for this block or row. */
@@ -193,6 +213,11 @@ export function useListActions({
       });
     };
 
+    /** Why `adding` more rows do not fit a list of `length` (its most rows), or null. */
+    const tooMany = (field: StudioField, length: number, adding: number) =>
+      field.maxRows !== undefined && length + adding > field.maxRows
+        ? `this list takes at most ${field.maxRows} rows`
+        : null;
     const insert = (listPath: string, at: number, row: Data) => {
       const target = listAt(listPath);
       if (!target) return;
@@ -265,6 +290,57 @@ export function useListActions({
       },
       pasteProblem: problemAt,
       place: (listPath, at, thing, label) => placeThing(listPath, at, thing, `Added ${label}.`),
+      placeRows: (listPath, at, rows, done, undoAlso) => {
+        const target = listAt(listPath);
+        if (!target || !rows.length) return;
+        const full = tooMany(target.field, target.rows.length, rows.length);
+        if (full) return report(`Not added: ${full}.`);
+        const where = Math.min(at, target.rows.length);
+        const change = insertRows(target.rows, where, rows);
+        apply(listPath, change.list, change.map);
+        selectedRef.current = `${listPath}.${where}`;
+        select(selectedRef.current);
+        const ids = new Set(rows.map((row) => row.id));
+        offerUndo(done, () => {
+          const now = listAt(listPath);
+          if (now) {
+            const out = removeRowsById(now.rows, ids);
+            apply(listPath, out.list, out.map, parentOfRow(`${listPath}.${where}`));
+          }
+          undoAlso?.();
+        });
+      },
+      splitText: (fieldPath) => {
+        const rowPath = fieldPath.replace(/\.content$/, '');
+        const row = rowOf(rowPath);
+        const target = row ? listAt(row.list) : null;
+        const block = row ? target?.rows[row.index] : undefined;
+        const value = getIn(current(), fieldPath) as Data | undefined;
+        if (!row || !target || block?.blockType !== 'contentSection' || !value) return;
+        const [first, ...rest] = splitValue(value);
+        if (!first || !rest.length) return;
+        const full = tooMany(target.field, target.rows.length, rest.length);
+        if (full) return report(`Not split: ${full}.`);
+        const rows = rest.map((content): Data => ({
+          ...newRow(schema, target.field, 'contentSection'),
+          content,
+          // Each new section starts with its H2: listed in the table of contents.
+          includeTableContent: true,
+        }));
+        setValue(fieldPath, first);
+        const change = insertRows(target.rows, row.index + 1, rows);
+        apply(row.list, change.list, change.map);
+        const ids = new Set(rows.map((each) => each.id));
+        offerUndo(`Split into ${rows.length + 1} Content Sections.`, () => {
+          const now = listAt(row.list);
+          if (!now) return;
+          const out = removeRowsById(now.rows, ids);
+          apply(row.list, out.list, out.map, rowPath);
+          // The section's own text again, wherever the section now is.
+          const at = out.list.findIndex((each) => each.id === block.id);
+          if (at !== -1) setValue(`${row.list}.${at}.content`, value);
+        });
+      },
       thingAt: (listPath, index) => {
         const target = listAt(listPath);
         const row = target?.rows[index];
