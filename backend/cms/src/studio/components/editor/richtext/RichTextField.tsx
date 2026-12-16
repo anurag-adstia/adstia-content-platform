@@ -35,7 +35,6 @@ import { stable } from '@/studio/lib/backup';
 import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
-import { registerHeadingLevels } from '@/studio/lib/richtext/headingLevels';
 import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
 import { registerUniqueIds } from '@/studio/lib/richtext/uniqueIds';
 
@@ -75,10 +74,12 @@ decorators.upload = (node) => <UploadCard nodeKey={node.getKey()} data={node.get
 const THEME = {
   paragraph: 'mb-2',
   heading: {
+    h1: 'mt-3 mb-2 text-xl font-bold',
     h2: 'mt-3 mb-2 text-lg font-bold',
     h3: 'mt-3 mb-2 text-base font-bold',
     h4: 'mt-2 mb-1 text-sm font-bold',
     h5: 'mt-2 mb-1 text-sm font-semibold uppercase',
+    h6: 'mt-2 mb-1 text-xs font-semibold uppercase',
   },
   quote: 'my-2 border-l-4 border-teal-600 bg-teal-50/50 px-3 py-1',
   list: {
@@ -204,14 +205,13 @@ export function RichTextField({
   );
 }
 
-/** A pasted block or file gets an id of its own; pasted headings are h2 to h5. */
+/** A pasted block or file gets an id of its own. */
 function UniqueIds() {
   const [editor] = useLexicalComposerContext();
   useEffect(
     () =>
       mergeRegister(
         registerUniqueIds(editor),
-        registerHeadingLevels(editor),
         registerSiteFormats(editor),
       ),
     [editor],

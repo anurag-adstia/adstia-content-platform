@@ -32,7 +32,8 @@ import { $createLinkNode, $isLinkNode, type LinkFields, type LinkNode } from './
 /** The brand blue the content already uses for highlighted text (651 of 653 coloured runs). */
 export const BRAND_BLUE = '#077DFF';
 
-export type BlockType = 'paragraph' | 'h2' | 'h3' | 'h4' | 'h5' | 'quote' | 'bullet' | 'number';
+export type HeadingLevel = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+export type BlockType = 'paragraph' | HeadingLevel | 'quote' | 'bullet' | 'number';
 
 /** The top-level node the selection starts in. */
 function $topOfSelection(): LexicalNode | null {
@@ -57,10 +58,7 @@ export function $currentBlockType(): BlockType | null {
     return list.getListType() === 'number' ? 'number' : 'bullet';
   }
   const top = $topOfSelection();
-  if ($isHeadingNode(top)) {
-    const tag = top.getTag();
-    return tag === 'h2' || tag === 'h3' || tag === 'h4' || tag === 'h5' ? tag : 'h2';
-  }
+  if ($isHeadingNode(top)) return top.getTag();
   if ($isQuoteNode(top)) return 'quote';
   return 'paragraph';
 }

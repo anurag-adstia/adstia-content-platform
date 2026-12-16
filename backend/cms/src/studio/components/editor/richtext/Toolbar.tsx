@@ -157,12 +157,15 @@ const ALIGN_KEYS: Record<string, Alignment | undefined> = {
 
 type StyleType = Exclude<BlockType, 'bullet' | 'number'>;
 
-const BLOCK_TYPES: { value: StyleType; label: string; short: string; preview: string }[] = [
-  { value: 'paragraph', label: 'Paragraph', short: 'Text', preview: 'text-sm' },
-  { value: 'h2', label: 'Heading 2', short: 'H2', preview: 'text-lg font-bold' },
-  { value: 'h3', label: 'Heading 3', short: 'H3', preview: 'text-base font-bold' },
-  { value: 'h4', label: 'Heading 4', short: 'H4', preview: 'text-sm font-bold' },
-  { value: 'quote', label: 'Quote', short: 'Quote', preview: 'text-sm italic' },
+/** The text style menu: a paragraph or a heading 1 to 6 (Quote has its own button). */
+const BLOCK_TYPES: { value: StyleType; label: string; short: string; icon: IconName }[] = [
+  { value: 'paragraph', label: 'Paragraph', short: 'Text', icon: 'pilcrow' },
+  { value: 'h1', label: 'Heading 1', short: 'H1', icon: 'heading1' },
+  { value: 'h2', label: 'Heading 2', short: 'H2', icon: 'heading2' },
+  { value: 'h3', label: 'Heading 3', short: 'H3', icon: 'heading3' },
+  { value: 'h4', label: 'Heading 4', short: 'H4', icon: 'heading4' },
+  { value: 'h5', label: 'Heading 5', short: 'H5', icon: 'heading5' },
+  { value: 'h6', label: 'Heading 6', short: 'H6', icon: 'heading6' },
 ];
 
 /** Emoji for the picker: the ones page copy uses most. */
@@ -531,7 +534,7 @@ export function Toolbar() {
             button={
               <span className="flex items-center gap-1 px-0.5 text-xs font-semibold">
                 <span className="min-w-8 text-left">
-                  {inList ? 'List' : state.block === 'h5' ? 'H5' : (style?.short ?? 'Text')}
+                  {inList ? 'List' : state.block === 'quote' ? 'Quote' : (style?.short ?? 'Text')}
                 </span>
                 <Icon name="chevronDown" width={14} height={14} />
               </span>
@@ -542,21 +545,16 @@ export function Toolbar() {
                 <MenuItem
                   key={type.value}
                   radio
+                  icon={type.icon}
                   checked={state.block === type.value}
                   onClick={() => {
                     setBlock(type.value);
                     closeMenu();
                   }}
                 >
-                  <span className={type.preview}>{type.label}</span>
+                  {type.label}
                 </MenuItem>
               ))}
-              {/* An h5 already in the content is kept and shown; new text offers h2 to h4. */}
-              {state.block === 'h5' && (
-                <MenuItem radio checked onClick={closeMenu}>
-                  <span className="text-xs font-bold">Heading 5</span>
-                </MenuItem>
-              )}
             </div>
           </Popover>
           {ai && <AiTool open={open === 'ai'} controls={aiId} onClick={openAi} />}
@@ -997,7 +995,7 @@ function insertAtCursor(node: LexicalNode) {
  * name without its shortcut). A tool that is greyed out shows only why.
  */
 const TIPS: Record<string, string> = {
-  'Text style': 'Make the block a paragraph, a heading (H2–H4) or a quote.',
+  'Text style': 'Make the block a paragraph or a heading (H1–H6).',
   AI: 'Write, rewrite, shorten, expand, fix the grammar or change the tone of the selected words. With nothing selected, AI works on the whole paragraph.',
   'Bulleted list': 'Turn the paragraph into a bulleted list, or back into text.',
   'Numbered list': 'Turn the paragraph into a numbered list, or back into text.',
@@ -1257,6 +1255,7 @@ function MenuItem({
   checked,
   disabled,
   radio,
+  icon,
   keys,
   onClick,
   children,
@@ -1265,6 +1264,8 @@ function MenuItem({
   disabled?: boolean;
   /** One of a set (the alignments), rather than on or off. */
   radio?: boolean;
+  /** Shown before the words in place of the tick; the checked item is shaded instead. */
+  icon?: IconName;
   keys?: string;
   onClick: () => void;
   children: ReactNode;
@@ -1278,11 +1279,19 @@ function MenuItem({
       // Keep the text's selection, as the toolbar's buttons do.
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50 disabled:text-slate-400 disabled:hover:bg-transparent"
+      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm disabled:text-slate-400 disabled:hover:bg-transparent ${
+        icon && checked ? 'bg-slate-100' : 'hover:bg-slate-50'
+      }`}
     >
-      <span className="flex w-4 shrink-0 justify-center text-brand-text">
-        {checked && <Icon name="check" width={14} height={14} />}
-      </span>
+      {icon ? (
+        <span className="flex w-5 shrink-0 justify-center text-slate-600">
+          <Icon name={icon} width={18} height={18} />
+        </span>
+      ) : (
+        <span className="flex w-4 shrink-0 justify-center text-brand-text">
+          {checked && <Icon name="check" width={14} height={14} />}
+        </span>
+      )}
       <span className="flex-1">{children}</span>
       {keys && <kbd className="font-sans text-xs text-slate-500">{keys}</kbd>}
     </button>

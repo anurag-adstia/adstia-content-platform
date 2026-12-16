@@ -147,12 +147,12 @@ describe('import and export', () => {
     );
   });
 
-  it('reads Markdown in at the cursor: # becomes h2, links become address links', () => {
+  it('reads Markdown in at the cursor: headings keep their level, links become address links', () => {
     const editor = editorWith(root(paragraph(text('Start'))), 0, 5, 5);
     run(editor, () =>
       $insertImported(
         $nodesFromFile(
-          '# Title\n\nSome **bold** and a [link](https://example.com).\n\n- one\n- two',
+          '# Title\n\nSome **bold** and a [link](https://example.com).\n\n- one\n- two\n\n###### Small',
           'markdown',
           editor,
         ),
@@ -161,9 +161,10 @@ describe('import and export', () => {
     const blocks = at(editor, 'root.children') as { type: string; tag?: string }[];
     expect(blocks.map((block) => block.tag ?? block.type)).toEqual([
       'paragraph',
-      'h2',
+      'h1',
       'paragraph',
       'ul',
+      'h6',
     ]);
     const words = at(editor, 'root.children.2.children') as Record<string, unknown>[];
     expect(words.find((node) => node.type === 'link')).toMatchObject({
