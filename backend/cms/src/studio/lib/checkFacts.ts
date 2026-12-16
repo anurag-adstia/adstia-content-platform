@@ -16,6 +16,28 @@ type As = { user: PayloadRequest['user']; overrideAccess: false };
 const unique = <T>(values: T[]) => [...new Set(values)];
 const LIMIT = 500;
 
+/**
+ * Of ids the editor could not read, those that exist: they are on another site or out of the
+ * editor's reach, not gone, and are left unchecked. Only the ids are read, with access waived.
+ */
+async function existing(
+  payload: Payload,
+  collection: 'media' | 'pages' | 'authors',
+  ids: number[],
+): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const { docs } = await payload.find({
+    collection,
+    where: { id: { in: ids } },
+    select: {},
+    depth: 0,
+    limit: ids.length,
+    pagination: false,
+    overrideAccess: true,
+  });
+  return new Set(docs.map((doc) => doc.id));
+}
+
 export async function checkFacts(
   payload: Payload,
   as: As,
@@ -39,14 +61,14 @@ export async function checkFacts(
           pagination: false,
           ...as,
         })
-        .then(({ docs }) => {
+        .then(async ({ docs }) => {
           const found = new Map(docs.map((doc) => [doc.id, doc]));
+          const unread = mediaIds.filter((id) => !found.has(id));
+          const elsewhere = await existing(payload, 'media', unread);
           for (const id of mediaIds) {
             const doc = found.get(id);
-            facts.media[id] = doc
-              ? { alt: doc.alt ?? null, filename: doc.filename ?? null }
-              : // Not found: deleted (an editor can read every image of their sites).
-                null;
+            if (doc) facts.media[id] = { alt: doc.alt ?? null, filename: doc.filename ?? null };
+            else if (!elsewhere.has(id)) facts.media[id] = null;
           }
         }),
     );
@@ -71,16 +93,21 @@ export async function checkFacts(
           pagination: false,
           ...as,
         })
-        .then(({ docs }) => {
+        .then(async ({ docs }) => {
           const found = new Map(docs.map((doc) => [doc.id, doc as Data]));
+          const elsewhere = await existing(
+            payload,
+            collection,
+            ids.filter((id) => !found.has(id)),
+          );
           for (const id of ids) {
             const doc = found.get(id);
-            facts.docs[`${collection}:${id}`] = doc
-              ? {
-                  name: typeof doc.name === 'string' ? doc.name : null,
-                  published: doc._status === 'published',
-                }
-              : null;
+            if (doc) {
+              facts.docs[`${collection}:${id}`] = {
+                name: typeof doc.name === 'string' ? doc.name : null,
+                published: doc._status === 'published',
+              };
+            } else if (!elsewhere.has(id)) facts.docs[`${collection}:${id}`] = null;
           }
         }),
     );

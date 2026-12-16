@@ -111,6 +111,7 @@ describe('link addresses', () => {
       '/files/guide.pdf',
       '/logo.png',
       '/car-insurance/',
+      '/api/revalidate',
       'https://www.example.com/quotes?zip=1#top',
     );
     const found = checks.map((check) => `${check.level}: ${check.message}`);
@@ -165,6 +166,33 @@ describe('buttons', () => {
     });
     expect(found).toContain('The button “Get quotes” has no page or address to go to.');
     expect(found.some((message) => message.includes('Compare'))).toBe(false);
+  });
+
+  it('a Button that jumps to an anchor on the page is fine', () => {
+    expect(
+      messages({
+        body: [
+          {
+            id: 'b',
+            blockType: 'button',
+            ButtonText: 'Jump',
+            ButtonUrl: { type: 'reference', anchor: 'faq' },
+          },
+          {
+            id: 'c',
+            blockType: 'button',
+            ButtonText: 'Jump',
+            ButtonUrl: { type: 'custom', anchor: '#faq' },
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('a Button whose link was never set is checked too', () => {
+    expect(
+      messages({ body: [{ id: 'b', blockType: 'button', ButtonText: 'Go', ButtonUrl: null }] }),
+    ).toContain('The button “Go” has no page or address to go to.');
   });
 
   it('checks a Button inside text, and points at it', () => {

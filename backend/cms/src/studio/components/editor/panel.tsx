@@ -61,17 +61,21 @@ const FOCUSABLE = 'input, textarea, select, button, [contenteditable="true"], [t
 export function revealField(path: string) {
   requestAnimationFrame(() => {
     window.dispatchEvent(new CustomEvent<string>(REVEAL_FIELD, { detail: path }));
-    // After the tab it is on has rendered.
-    window.setTimeout(() => {
+    // After the tab it is on has rendered; once more a little later on a slow render.
+    const show = (retry: boolean) => {
       const element = document.getElementById(fieldId(path));
-      if (!element) return;
+      if (!element) {
+        if (retry) window.setTimeout(() => show(false), 250);
+        return;
+      }
       element.scrollIntoView({ block: 'center', behavior: 'smooth' });
       // A field drawn as a box (an image picker): its first control.
       const control = element.matches(FOCUSABLE)
         ? element
         : element.querySelector<HTMLElement>(FOCUSABLE);
       control?.focus({ preventScroll: true });
-    }, 60);
+    };
+    window.setTimeout(() => show(true), 60);
   });
 }
 
