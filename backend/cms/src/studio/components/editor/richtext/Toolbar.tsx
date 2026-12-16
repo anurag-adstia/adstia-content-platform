@@ -61,7 +61,7 @@ import {
   $setSize,
   $textForAi,
   ALIGNMENTS,
-  TEXT_COLORS,
+  MORE_TEXT_COLORS,
   TEXT_SIZES,
   type Alignment,
   type BlockType,
@@ -102,6 +102,7 @@ import { usePanel } from '../panel';
 import { DocumentPicker } from '../ReferenceField';
 import { useRichText } from './RichTextField';
 import { useDismiss } from '@/studio/hooks/useDismiss';
+import { PALETTE } from '@/studio/lib/palette';
 
 /** Text formats the toolbar turns on and off (the website renders each: RichText.tsx). */
 const FORMATS = [
@@ -699,44 +700,13 @@ export function Toolbar() {
               </span>
             }
           >
-            <div role="menu" aria-label="Text colour" className="grid w-44 grid-cols-4 gap-1.5 p-2">
-              {TEXT_COLORS.map((color) => (
-                <button
-                  key={color.value}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={state.color === color.value}
-                  title={color.label}
-                  aria-label={color.label}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => {
-                    editor.update(() => $setColor(color.value));
-                    closeMenu();
-                  }}
-                  className={`size-8 rounded border ${
-                    state.color === color.value
-                      ? 'border-slate-900 ring-2 ring-teal-600'
-                      : 'border-slate-200'
-                  }`}
-                  style={{ background: color.value }}
-                />
-              ))}
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={state.color === ''}
-                title="No colour"
-                aria-label="No colour"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => {
-                  editor.update(() => $setColor(null));
-                  closeMenu();
-                }}
-                className="flex size-8 items-center justify-center rounded border border-slate-200 text-slate-500"
-              >
-                <Icon name="ban" width={16} height={16} />
-              </button>
-            </div>
+            <TextColorMenu
+              current={state.color}
+              onPick={(color) => {
+                editor.update(() => $setColor(color));
+                closeMenu();
+              }}
+            />
           </Popover>
           <Popover
             label="Text size"
@@ -1248,6 +1218,88 @@ function Popover({
         </Floating>
       )}
     </span>
+  );
+}
+
+/**
+ * The text colour menu: a row of swatches per palette scale (Blue, Green, Grey, lightest to
+ * darkest), then the other colours text uses and "No colour". The colour pointed at or
+ * focused is named under the swatches, with its hex.
+ */
+function TextColorMenu({
+  current,
+  onPick,
+}: {
+  current: string | null;
+  onPick: (color: string | null) => void;
+}) {
+  const [shown, setShown] = useState<{ label: string; value: string } | null>(null);
+  const rows = [
+    ...PALETTE.map((scale) => ({ name: scale.name, colors: scale.colors })),
+    { name: 'More', colors: [...MORE_TEXT_COLORS] },
+  ];
+  const chosen = rows.flatMap((row) => row.colors).find((color) => color.value === current);
+  const named = shown ?? chosen ?? null;
+  return (
+    <div role="menu" aria-label="Text colour" className="p-2" onMouseLeave={() => setShown(null)}>
+      {rows.map((row) => (
+        <div
+          key={row.name}
+          role="group"
+          aria-label={row.name}
+          className="mb-1.5 flex items-center gap-2"
+        >
+          <span className="w-11 shrink-0 text-[11px] font-semibold text-slate-500">{row.name}</span>
+          <div className="flex gap-1">
+            {row.colors.map((color) => {
+              const name = 'brand' in color && color.brand ? `${color.label} · Brand` : color.label;
+              const on = current === color.value && chosen === color;
+              return (
+                <button
+                  key={color.label}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={on}
+                  aria-label={`${name} ${color.value}`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseEnter={() => setShown({ label: name, value: color.value })}
+                  onFocus={() => setShown({ label: name, value: color.value })}
+                  onClick={() => onPick(color.value)}
+                  className={`size-5 rounded border ${
+                    on
+                      ? 'border-slate-900 ring-2 ring-teal-600 ring-offset-1'
+                      : 'border-slate-900/15'
+                  }`}
+                  style={{ background: color.value }}
+                />
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <div className="mt-2 flex items-center gap-2 border-t border-slate-200 pt-2">
+        <span className="min-w-0 flex-1 truncate text-xs text-slate-700">
+          {named ? (
+            <>
+              {named.label} <span className="font-mono text-slate-500">{named.value}</span>
+            </>
+          ) : (
+            <span className="text-slate-500">Point at a colour to see its name</span>
+          )}
+        </span>
+        <button
+          type="button"
+          role="menuitemradio"
+          aria-checked={current === ''}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPick(null)}
+          className="flex items-center gap-1 rounded px-1.5 py-1 text-xs text-slate-600 hover:bg-slate-100"
+        >
+          <Icon name="ban" width={14} height={14} />
+          No colour
+        </button>
+      </div>
+    </div>
   );
 }
 

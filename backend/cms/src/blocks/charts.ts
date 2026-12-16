@@ -5,13 +5,14 @@ import { chartLayoutOptions } from '../fields/options';
 import { richText } from '../fields/richText';
 
 /**
- * Chart colors are either a design token (primary_400, secondary_50, neutrals_200, ...) or,
- * where Storyblok's native-color-picker was used, a hex value like #0067FF.
+ * Chart colors are a hex value like #077DFF, picked from the brand palette in the studio
+ * (studio/lib/palette.ts). Older ones may be a design token (primary_400, neutrals_200, ...).
  */
 const colorField = (name: string): Field => ({
   name,
   type: 'text',
-  admin: { description: 'Color token (e.g. primary_400) or hex (#0067FF).' },
+  custom: { studio: { appearance: 'color' } },
+  admin: { description: 'Hex colour (#077DFF) or color token (e.g. primary_400).' },
 });
 
 const chartHeaderFields: Field[] = [

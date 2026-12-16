@@ -140,6 +140,7 @@ function serializeField(
     case 'text':
     case 'textarea':
       if (f.hasMany) out.hasMany = true;
+      if (f.type === 'text' && f.custom?.studio?.appearance === 'color') out.appearance = 'color';
       if (f.minLength !== undefined) out.minLength = f.minLength;
       if (f.maxLength !== undefined) out.maxLength = f.maxLength;
       break;

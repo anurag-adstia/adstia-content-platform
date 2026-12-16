@@ -8,6 +8,7 @@ import { fromInputValue, toInputValue } from '@/studio/lib/dates';
 import { fieldLabel } from '@/studio/lib/selection';
 
 import { AssistButton, AssistPanel, isAssistShortcut } from './AiAssist';
+import { ColorEditor } from './ColorField';
 import { fieldId, useFieldError, usePanel } from './panel';
 import { ReferenceField } from './ReferenceField';
 import { Icon } from '@/studio/components/shell/icons';
@@ -50,7 +51,13 @@ export function ValueField({ field, path, value }: EditorProps) {
   let editor: ReactNode;
   switch (field.type) {
     case 'text':
-      editor = field.hasMany ? <TagsEditor {...props} /> : <TextEditor {...props} />;
+      editor = field.hasMany ? (
+        <TagsEditor {...props} />
+      ) : field.appearance === 'color' ? (
+        <ColorEditor {...props} />
+      ) : (
+        <TextEditor {...props} />
+      );
       break;
     case 'textarea':
       editor = <TextareaEditor {...props} />;
