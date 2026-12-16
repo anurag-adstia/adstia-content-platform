@@ -97,7 +97,24 @@ describe('serializeFields', () => {
       ['hideOn', 'buttons', 'Never'],
     ]);
   });
+
+  it('marks the chart colour fields as colour pickers', async () => {
+    const { ChartBarHorizontal, ChartBarGrouped, ChartCircle } = await import('../blocks/charts');
+    const colours: string[] = [];
+    const walk = (fields: readonly StudioFieldLike[]) => {
+      for (const field of fields) {
+        if (field.appearance === 'color') colours.push(String(field.name));
+        walk(field.fields ?? []);
+      }
+    };
+    for (const block of [ChartBarHorizontal, ChartBarGrouped, ChartCircle]) {
+      walk(serializeFields(block.fields, '', noBlocks));
+    }
+    expect(colours).toEqual(['color', 'seriesOneColor', 'seriesTwoColor', 'color']);
+  });
 });
+
+type StudioFieldLike = { name?: string; appearance?: string; fields?: StudioFieldLike[] };
 
 describe('relationship filters (raw configs, before the multi-tenant plugin wraps them)', () => {
   it('are all recorded for the studio with studioFilter()', async () => {

@@ -22,6 +22,8 @@ import {
   type LexicalNode,
 } from 'lexical';
 
+import { PALETTE } from '../palette';
+
 import { $createLinkNode, $isLinkNode, type LinkFields, type LinkNode } from './nodes';
 
 /**
@@ -157,15 +159,21 @@ export const $inList = () => {
  * Text colours editors may use (studio-admin.md §20): the site's own colour tokens, readable on
  * white. Presets only, as agreed for styling. Brand blue first: the content uses it most.
  */
-export const TEXT_COLORS = [
-  { label: 'Brand blue', value: BRAND_BLUE },
-  { label: 'Navy', value: '#09306A' },
+/**
+ * Text colours outside the brand palette's scales (palette.ts) that the menu has always
+ * offered and the content uses; the palette's own shades come first in the menu.
+ */
+export const MORE_TEXT_COLORS = [
   { label: 'Dark blue', value: '#0660C4' },
   { label: 'Green', value: '#0D944B' },
-  { label: 'Dark green', value: '#044120' },
-  { label: 'Grey', value: '#4F4F4F' },
   { label: 'Red', value: '#C01818' },
 ] as const;
+
+/** Every colour the text colour menu offers, once each (palette shades, then the rest). */
+export const TEXT_COLORS: { label: string; value: string }[] = [
+  ...PALETTE.flatMap((scale) => scale.colors),
+  ...MORE_TEXT_COLORS,
+].filter((color, index, all) => all.findIndex((other) => other.value === color.value) === index);
 
 /** The colour of all the selected text (upper case), '' when it has none, null when mixed. */
 export function $selectionColor(): string | null {

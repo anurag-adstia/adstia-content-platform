@@ -75,8 +75,11 @@ export interface StudioField {
   labels?: { singular?: string; plural?: string };
   pickerAppearance?: string;
   initCollapsed?: boolean;
-  /** A select drawn as a row of buttons, the first one clearing it (studio-admin.md §27). */
-  appearance?: 'buttons';
+  /**
+   * A select drawn as a row of buttons, the first one clearing it (studio-admin.md §27);
+   * a text field holding a colour, drawn as the brand palette's colour picker.
+   */
+  appearance?: 'buttons' | 'color';
   /** Label of the button that clears a button-group select. Default: "Default". */
   emptyLabel?: string;
   /** A collapsible or group gathered into the block's "Layout & style" section (§27). */

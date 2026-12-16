@@ -167,8 +167,8 @@ describe('text tools (studio-admin.md §20)', () => {
     expect(run(editor, () => $selectionColor())).toBe('');
   });
 
-  it('palette colours are distinct hex values, brand blue first', () => {
-    expect(TEXT_COLORS[0].value).toBe(BRAND_BLUE);
+  it('palette colours are distinct hex values, brand blue among them', () => {
+    expect(TEXT_COLORS.some((color) => color.value === BRAND_BLUE)).toBe(true);
     const values = TEXT_COLORS.map((color) => color.value);
     expect(new Set(values).size).toBe(values.length);
     for (const value of values) expect(value).toMatch(/^#[0-9A-F]{6}$/);
