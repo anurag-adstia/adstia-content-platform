@@ -733,6 +733,7 @@ export function ContentView({
           folders={folders}
           topics={aiTopics}
           starters={newPage.starters ?? []}
+          defaultStarters={newPage.defaultStarters}
           onClose={closeCreating}
           onStartBlank={(draft) => switchPageDialog('page', draft)}
         />

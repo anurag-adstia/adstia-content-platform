@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { buildStudioSchema } from '../lib/studioSchema';
 import { makeSite, makeUser, testPayload } from '../../test/helpers';
-import { buildArticlePage } from './lib/ai/build';
+import { buildAiPage } from './lib/ai/layout';
 import { applyFill, fillBatches, fillTexts, tidyFill } from './lib/ai/fill';
 import { mockContent, mockPlan } from './lib/ai/mock';
 import type { AiPageBrief } from './lib/ai/types';
@@ -33,7 +33,7 @@ const brief: AiPageBrief = {
 
 /** Blocks, rows and their settings, in order: what must not change (ids are renewed). */
 const shape = (doc: Record<string, unknown>) =>
-  JSON.stringify(doc.contentSections, (key, value) =>
+  JSON.stringify(doc.body, (key, value) =>
     [
       'text',
       'question',
@@ -46,6 +46,8 @@ const shape = (doc: Record<string, unknown>) =>
       'label',
       'footnote',
       'Title',
+      'heading',
+      'subheading',
     ].includes(key)
       ? undefined
       : value,
@@ -57,7 +59,11 @@ beforeAll(async () => {
   editor = (await makeUser(payload, 'fill-editor@test.dev', 'member', [{ site, role: 'editor' }]))!;
   const schema = buildStudioSchema(payload.config);
   const plan = mockPlan(brief);
-  const built = buildArticlePage(schema, plan, mockContent(brief, plan));
+  const built = buildAiPage(schema, plan, mockContent(brief, plan), {
+    body: null,
+    article: true,
+    allowedBlocks: [],
+  });
   template = (await payload.create({
     collection: 'pages',
     data: {
@@ -109,9 +115,11 @@ describe('filling a template', () => {
     expect(copy.name).toBe('Filled page');
     expect(copy.isTemplate).toBe(false);
     expect(copy._status).toBe('draft');
-    expect((copy.heroSection as { heading: string }).heading).toBe(
-      String((template.heroSection as { heading: string }).heading).toUpperCase(),
-    );
+    const heroOf = (doc: Record<string, unknown>) =>
+      (doc.body as { blockType: string; heading?: string }[]).find(
+        (row) => row.blockType === 'hero',
+      )!;
+    expect(heroOf(copy).heading).toBe(String(heroOf(template).heading).toUpperCase());
     expect(shape(copy)).toBe(shape(template));
     // Every rich text is still exactly what Lexical stores.
     for (const { where, value } of collectRichText(copy, '')) {
