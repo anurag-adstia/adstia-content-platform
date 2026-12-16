@@ -42,6 +42,11 @@ function labelOf(fields: StudioField[], path: string): string {
   return field ? fieldLabel(field) : humanize(name);
 }
 
+/** The editor tab that shows a field: Config for page settings, else Edit. */
+export function tabOf(pageFields: StudioField[], path: string): 'edit' | 'config' {
+  return inSidebar(pageFields, path.split(/[.#]/)[0] ?? '') ? 'config' : 'edit';
+}
+
 export function problemPlace(
   pageFields: StudioField[],
   problems: FieldProblem[],
@@ -49,8 +54,7 @@ export function problemPlace(
 ): ProblemPlace | null {
   const first = problems[0];
   if (!first) return null;
-  const top = first.path.split(/[.#]/)[0] ?? '';
-  const tab = inSidebar(pageFields, top) ? 'config' : 'edit';
+  const tab = tabOf(pageFields, first.path);
   // The deepest row the problem is in ("body.3.groups.0.contentSection.2.content" → its block).
   const row = /^(.*\.\d+)(?:\.|$)/.exec(first.path)?.[1] ?? null;
   const listed = problems

@@ -431,3 +431,22 @@ Every FAQ on the site has its questions as H3s under the section's H2, however i
 - **Typing:** a Content Section whose text is such an FAQ (H2 first) shows a bar under the text: "Make an FAQ block (N questions)", with Undo; ✕ hides it until the number of questions changes.
 - **AI:** AI FAQs are already FAQ blocks.
 - **Code:** `faqOf` / `faqValue` in `studio/lib/richtext/document.ts`, `faqText` list action, `FaqOffer` in the text field, `FaqView` on the site. Tests: `document.test.ts` (FAQ section), `frontend/web/test/unit/faq.test.tsx`.
+
+## 32. Page check before publishing (built 2026-12-17)
+
+Publish checks the page first. If anything is worth fixing, a list opens instead of publishing; each line says what and where, and **Go to** selects its block (or opens its tab, such as SEO) and focuses the field. **Publish anyway** publishes; **Fix first** closes the list. It never blocks: publishing stays the editor's decision, and a check that cannot run lets the publish go ahead. **Check page…** in the Publish menu shows the whole list at any time (tips included), from the latest saved changes. Pages and authors only; bulk publish and scheduled publishing do not check.
+
+Three levels: **To fix** (broken on the live page), **Worth a look** (hurts search or readers), **Tips** (folded before publishing; shown by Check page). What it checks, on what the editor shows (hidden fields and fields whose show rule is off are skipped):
+
+| Group | To fix | Worth a look | Tip |
+|---|---|---|---|
+| SEO | | title over ~60 characters (the name when there is no SEO title); description missing or over ~160; same title or description as another live page of the site; "Hide from search engines" on | no SEO title; short title or description; no share image |
+| Headings | an H1 in the text (the Hero heading is the page's H1); a Hero with no heading | an empty heading; a skipped level (H2 → H4) | a section ticked for the table of contents with no H2 (the site leaves it out) |
+| Images | an image deleted from Assets | no alt text, where the site shows the media's alt (images in text, a Hero's image); logos and icons take theirs from the block | |
+| Links | an empty address; a not-allowed one (javascript:…); "www.…" without https://; a link to a site path with no page or redirect; a link to a deleted page; a Button with text and nowhere to go | a link to an unpublished page or author; `#` alone; http:// | |
+| Content | an empty Content Section; an FAQ with no questions, an empty question or one without an answer; placeholder text ("Lorem ipsum", TODO, TBD, "[insert …]") | | |
+
+Link fields: only those the site renders are checked (`SITE_LINKS`: a Button's, an Insurance calculator's call to action, breadcrumbs); a carrier card's "Button URL" and a table row's "Link" are not used by the site. Outside websites are not fetched (no slow or flaky checks); links inside the site are looked up.
+
+- **How:** `scanPage` (pure) walks the page by the form schema and lists what must be looked up; the server (`checkFacts`, as the editor) looks up media alt text, linked pages' live state, site paths (published pages and authors, redirects) and duplicate titles; `pageChecks` adds those and says where each is (`resolveSelection` crumbs plus the block's summary). About 25 ms a page on the dev data.
+- **Code:** `studio/lib/checklist.ts`, `studio/lib/checkFacts.ts`, `pageChecks` in `studio/lib/local.ts`, the `pageChecklist` action, `ChecklistDialog`, `revealField` (panel) with the tabs' reveal listener. Tests: `test/studio/unit/checklist.test.ts`, `src/studio/checklist.int.test.ts` (real schema and database).

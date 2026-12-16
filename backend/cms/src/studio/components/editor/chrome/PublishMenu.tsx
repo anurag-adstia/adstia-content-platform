@@ -11,8 +11,8 @@ import { useDismiss } from '@/studio/hooks/useDismiss';
 import { button } from '@/studio/components/ui';
 
 /**
- * Publish ▾ (studio-admin.md §13): Publish; in the menu, Schedule (milestone 6) and Unpublish
- * when the page is live.
+ * Publish ▾ (studio-admin.md §13): Publish; in the menu, Check page (§32), Schedule
+ * (milestone 6) and Unpublish when the page is live.
  */
 export function PublishMenu({
   doc,
@@ -21,6 +21,7 @@ export function PublishMenu({
   busy,
   onPublish,
   onUnpublish,
+  onCheck,
   canSchedule = true,
   canUnpublish = true,
 }: {
@@ -30,6 +31,8 @@ export function PublishMenu({
   busy: boolean;
   onPublish: () => void;
   onUnpublish: () => Promise<void>;
+  /** Check page… in the menu (studio-admin.md §32): the pre-publish checklist on its own. */
+  onCheck?: () => void;
   /** Schedule… in the menu (not for site settings). */
   canSchedule?: boolean;
   /** Unpublish in the menu (not for site settings). */
@@ -81,6 +84,19 @@ export function PublishMenu({
           >
             Publish
           </button>
+          {onCheck && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onCheck();
+              }}
+              className="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50"
+            >
+              Check page…
+            </button>
+          )}
           {canSchedule && (
             <button
               type="button"

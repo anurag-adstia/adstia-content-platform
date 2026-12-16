@@ -22,6 +22,8 @@ import { issuePreviewToken, siteSummary, studioSchema } from '@/endpoints/studio
 import { contentFilters, listContent, memberSite, parseContentQuery } from '@/studio/content';
 import { refOf, type DocRef, type DocTarget } from '@/studio/lib/docRef';
 import type { SavedSectionRow } from '@/studio/lib/saved';
+import { checkFacts } from '@/studio/lib/checkFacts';
+import { pageChecks, scanPage, type PageCheck } from '@/studio/lib/checklist';
 import { isSuperAdminUser, sitesWithRole } from '@/access/roles';
 import type { Member, RedirectRow, SiteRecord } from '@/studio/lib/settings';
 import { parseActionRequest, runContentAction } from '@/studio/contentActions';
@@ -194,6 +196,44 @@ export function studioAs(payload: Payload, user: Editor) {
             ...as,
           })) as unknown as Page,
       );
+    },
+
+    /**
+     * The pre-publish checklist (studio-admin.md §32) of a page's or author's latest draft:
+     * what to fix before it goes live. Null if the document cannot be read.
+     */
+    async pageChecks(target: DocTarget): Promise<PageCheck[] | null> {
+      const ref = refOf(target);
+      if (ref.collection !== 'pages' && ref.collection !== 'authors') return [];
+      const doc = (await nullOn([403, 404], () =>
+        payload.findByID({ collection: ref.collection, id: ref.id, draft: true, depth: 0, ...as }),
+      )) as Record<string, unknown> | null;
+      if (!doc) return null;
+      const siteId = typeof doc.site === 'number' ? doc.site : null;
+      const [schema, site] = await Promise.all([
+        studioSchema(payload),
+        siteId
+          ? payload
+              .findByID({
+                collection: 'sites',
+                id: siteId,
+                depth: 0,
+                select: { domains: true },
+                ...as,
+              })
+              .catch(() => null)
+          : null,
+      ]);
+      const domains = ((site as Site | null)?.domains ?? []).map((row) => row.domain);
+      const fields = ref.collection === 'authors' ? schema.authors : schema.pages;
+      const scan = scanPage(schema, fields, doc, domains);
+      const facts = await checkFacts(
+        payload,
+        as,
+        { id: ref.id, collection: ref.collection, site: siteId, doc },
+        scan.refs,
+      );
+      return pageChecks(schema, fields, doc, scan, facts);
     },
 
     /**

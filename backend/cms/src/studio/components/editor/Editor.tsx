@@ -13,7 +13,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 
 import { findPageAtPath, renewPreview } from '@/studio/actions';
 import { setPageStatus } from '@/studio/editor-actions';
-import { restorePageVersion } from '@/studio/publishing-actions';
+import { pageChecklist, restorePageVersion } from '@/studio/publishing-actions';
+import type { PageCheck } from '@/studio/lib/checklist';
 import { Icon, type IconName, AiIcon } from '@/studio/components/shell/icons';
 import { useLeaveGuard } from '@/studio/components/shell/leaveGuard';
 import {
@@ -33,7 +34,7 @@ import { payloadFormHref } from '@/studio/lib/entry';
 import { linkDestination } from '@/studio/lib/links';
 import type { EditedCollection } from '@/studio/lib/docRef';
 import { blockTools, textBlockAt } from '@/studio/lib/blockTools';
-import { problemPlace } from '@/studio/lib/publishErrors';
+import { problemPlace, tabOf } from '@/studio/lib/publishErrors';
 import { desktopFit } from '@/studio/lib/previewFit';
 import {
   clearCopied,
@@ -69,6 +70,7 @@ import { ContentDrawer } from './chrome/ContentDrawer';
 import { HistoryPanel } from './chrome/HistoryPanel';
 import { InfoPanel } from './chrome/InfoPanel';
 import { LayersPanel } from './chrome/LayersPanel';
+import { ChecklistDialog } from './chrome/ChecklistDialog';
 import { PublishMenu } from './chrome/PublishMenu';
 import { LockDialog, usePageLock } from './usePageLock';
 import { FieldsPanel } from './FieldsPanel';
@@ -77,7 +79,7 @@ import { PasteDocument } from './lists/PasteDocument';
 import { RowMenu } from './lists/rows';
 import { RowChooser, SaveSectionDialog } from './SavedSections';
 import { useListActions } from './lists/useListActions';
-import type { PanelContext } from './panel';
+import { revealField, type PanelContext } from './panel';
 import { SaveStatus } from './SaveStatus';
 import { useDraft } from './useDraft';
 import { button, AI_SOFT, cx } from '@/studio/components/ui';
@@ -204,6 +206,11 @@ export function Editor({
   const [tab, setTab] = useState<RightTab>('edit');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  /** The page check's list (studio-admin.md §32): before publishing, or asked for. */
+  const [checklist, setChecklist] = useState<{
+    checks: PageCheck[];
+    mode: 'publish' | 'review';
+  } | null>(null);
   const [preview, setPreview] = useState(initialPreview);
   const [selected, setSelected] = useState<string | null>(null);
   const [hovered, setHovered] = useState<PreviewBlock | null>(null);
@@ -806,7 +813,18 @@ export function Editor({
   // The site's sidebar saves first too (studio-editor-in-content.md §3.2).
   useLeaveGuard((href) => void leave(href));
 
-  const changeStatus = async (status: 'published' | 'draft') => {
+  /** The page check runs on pages and authors (site settings have no page to check). */
+  const checkable = collection !== 'site-settings';
+
+  /**
+   * Publish or unpublish. Publishing checks the page first (studio-admin.md §32): problems or
+   * warnings open the list, and "Publish anyway" comes back here `checked`. A check that cannot
+   * run does not stop the publish.
+   */
+  const changeStatus = async (
+    status: 'published' | 'draft',
+    { checked = false }: { checked?: boolean } = {},
+  ) => {
     setBusy(true);
     setNotice(null);
     const saved = await draft.flush();
@@ -817,6 +835,14 @@ export function Editor({
         text: `Not ${status === 'published' ? 'published' : 'unpublished'}: the latest changes are not saved. See the message beside Save now.`,
       });
       return;
+    }
+    if (status === 'published' && checkable && !checked) {
+      const result = await pageChecklist(docRef).catch(() => null);
+      if (result?.ok && result.checks.some((check) => check.level !== 'tip')) {
+        setBusy(false);
+        setChecklist({ checks: result.checks, mode: 'publish' });
+        return;
+      }
     }
     // No save lands while publishing: it would be newer than what goes live, yet show as live.
     draft.holdSaves();
@@ -860,6 +886,36 @@ export function Editor({
     } else {
       setNotice({ tone: 'error', text: UNREACHABLE });
     }
+  };
+
+  /** Check page…: the list on its own, from the latest saved changes. */
+  const checkPage = async () => {
+    setBusy(true);
+    setNotice(null);
+    const saved = await draft.flush();
+    if (!saved) {
+      setBusy(false);
+      setNotice({
+        tone: 'error',
+        text: 'Not checked: the latest changes are not saved. See the message beside Save now.',
+      });
+      return;
+    }
+    const result = await pageChecklist(docRef).catch(() => ({ ok: false as const }));
+    setBusy(false);
+    if (result.ok) setChecklist({ checks: result.checks, mode: 'review' });
+    else if ('signedOut' in result && result.signedOut) {
+      setNotice({ tone: 'error', text: 'Your session has ended.', signIn: true });
+    } else setNotice({ tone: 'error', text: 'The page could not be checked. Try again.' });
+  };
+
+  /** "Go to" in the list: its tab, its block or row, then the field itself. */
+  const goToCheck = (check: PageCheck) => {
+    setChecklist(null);
+    const place = tabOf(schema.pages, check.path);
+    setTab(place);
+    if (place === 'edit') select(check.select);
+    revealField(check.path);
   };
 
   const target = selection.target;
@@ -1161,6 +1217,7 @@ export function Editor({
           busy={busy}
           onPublish={() => void changeStatus('published')}
           onUnpublish={() => changeStatus('draft')}
+          onCheck={checkable ? () => void checkPage() : undefined}
         />
         <button
           type="button"
@@ -1376,6 +1433,20 @@ export function Editor({
               void insertSaved(rowChooser.listPath, rowChooser.at, row);
             }}
             onClose={() => setRowChooser(null)}
+          />
+        )}
+        {checklist && (
+          <ChecklistDialog
+            checks={checklist.checks}
+            mode={checklist.mode}
+            canPublish={!(live.status === 'published' && !changed)}
+            busy={busy}
+            onGoTo={goToCheck}
+            onPublish={() => {
+              setChecklist(null);
+              void changeStatus('published', { checked: true });
+            }}
+            onClose={() => setChecklist(null)}
           />
         )}
         {picker && (
