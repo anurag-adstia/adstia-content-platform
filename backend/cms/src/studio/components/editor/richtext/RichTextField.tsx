@@ -27,7 +27,9 @@ import {
   DELETE_CHARACTER_COMMAND,
   KEY_BACKSPACE_COMMAND,
   KEY_DELETE_COMMAND,
+  type EditorState,
 } from 'lexical';
+import { $isHeadingNode } from '@lexical/rich-text';
 import { $isTableSelection } from '@lexical/table';
 import { mergeRegister } from '@lexical/utils';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -35,7 +37,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/studio/components/shell/icons';
 import { stable } from '@/studio/lib/backup';
 import { $insertPlainText, wordCount } from '@/studio/lib/richtext/commands';
-import { sectionHeadingCount } from '@/studio/lib/richtext/document';
+import { FAQ_TITLE, faqValue, sectionHeadingCount } from '@/studio/lib/richtext/document';
 import { NODES, decorators } from '@/studio/lib/richtext/nodes';
 import { $clearSelectedCells, $keepOneTable } from '@/studio/lib/richtext/tables';
 import { registerSiteFormats } from '@/studio/lib/richtext/siteFormats';
@@ -193,6 +195,7 @@ export function RichTextField({
           </div>
           <WordCount />
           {!field.readOnly && <SplitOffer path={path} />}
+          {!field.readOnly && <FaqOffer path={path} />}
         </div>
         <FullScreenKeys on={fullScreen} off={() => setFullScreen(false)} />
         <PlainPaste />
@@ -213,14 +216,7 @@ export function RichTextField({
 /** A pasted block or file gets an id of its own. */
 function UniqueIds() {
   const [editor] = useLexicalComposerContext();
-  useEffect(
-    () =>
-      mergeRegister(
-        registerUniqueIds(editor),
-        registerSiteFormats(editor),
-      ),
-    [editor],
-  );
+  useEffect(() => mergeRegister(registerUniqueIds(editor), registerSiteFormats(editor)), [editor]);
   return null;
 }
 
@@ -278,6 +274,55 @@ function OneTable() {
   return null;
 }
 
+/** The Content Section whose text this field is (its `content`), or false. */
+function useInSection(path: string) {
+  const panel = useContext(Panel);
+  const rowPath = path.endsWith('.content') ? path.slice(0, -'.content'.length) : null;
+  return (
+    rowPath !== null &&
+    (getIn(panel?.doc ?? {}, rowPath) as Data | undefined)?.blockType === 'contentSection'
+  );
+}
+
+/** A bar under the text offering one change, with ✕ to keep the text as it is. */
+function OfferBar({
+  text,
+  action,
+  keep,
+  onAction,
+  onKeep,
+}: {
+  text: string;
+  action: string;
+  keep: string;
+  onAction: () => void;
+  onKeep: () => void;
+}) {
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 border-t border-teal-100 bg-teal-50 px-3 py-1.5 text-xs text-teal-900"
+    >
+      <span className="min-w-0 flex-1">{text}</span>
+      <button
+        type="button"
+        onClick={onAction}
+        className="font-semibold underline underline-offset-2 hover:text-teal-700"
+      >
+        {action}
+      </button>
+      <button
+        type="button"
+        aria-label={keep}
+        onClick={onKeep}
+        className="rounded p-0.5 hover:bg-teal-100"
+      >
+        <Icon name="close" width={12} height={12} />
+      </button>
+    </div>
+  );
+}
+
 /**
  * After a paste brings a Content Section's text to two or more H2 headings: "Split into
  * sections" (studio-admin.md §30) makes each H2 its own Content Section, with Undo. Only a
@@ -287,10 +332,7 @@ function SplitOffer({ path }: { path: string }) {
   const [editor] = useLexicalComposerContext();
   const panel = useContext(Panel);
   const [count, setCount] = useState(0);
-  const rowPath = path.endsWith('.content') ? path.slice(0, -'.content'.length) : null;
-  const inSection =
-    rowPath !== null &&
-    (getIn(panel?.doc ?? {}, rowPath) as Data | undefined)?.blockType === 'contentSection';
+  const inSection = useInSection(path);
   useEffect(() => {
     if (!inSection) return;
     let pasted = false;
@@ -314,30 +356,55 @@ function SplitOffer({ path }: { path: string }) {
   }, [editor, inSection]);
   if (!inSection || count < 2 || !panel) return null;
   return (
-    <div
-      role="status"
-      className="flex items-center gap-2 border-t border-teal-100 bg-teal-50 px-3 py-1.5 text-xs text-teal-900"
-    >
-      <span className="min-w-0 flex-1">This text has {count} H2 headings.</span>
-      <button
-        type="button"
-        onClick={() => {
-          setCount(0);
-          panel.lists.splitText(path);
-        }}
-        className="font-semibold underline underline-offset-2 hover:text-teal-700"
-      >
-        Split into {count} Content Sections
-      </button>
-      <button
-        type="button"
-        aria-label="Keep as one section"
-        onClick={() => setCount(0)}
-        className="rounded p-0.5 hover:bg-teal-100"
-      >
-        <Icon name="close" width={12} height={12} />
-      </button>
-    </div>
+    <OfferBar
+      text={`This text has ${count} H2 headings.`}
+      action={`Split into ${count} Content Sections`}
+      keep="Keep as one section"
+      onAction={() => {
+        setCount(0);
+        panel.lists.splitText(path);
+      }}
+      onKeep={() => setCount(0)}
+    />
+  );
+}
+
+/**
+ * A Content Section that is an FAQ written as text (an "FAQ" H2, then H3 or bold questions with
+ * their answers): "Make an FAQ block" (studio-admin.md §31) puts the questions in an FAQ block,
+ * which the site shows as H3s with the FAQ's structured data. Undo offered; ✕ hides it until
+ * the number of questions changes.
+ */
+function FaqOffer({ path }: { path: string }) {
+  const [editor] = useLexicalComposerContext();
+  const panel = useContext(Panel);
+  const [questions, setQuestions] = useState(0);
+  const [kept, setKept] = useState(0);
+  const inSection = useInSection(path);
+  useEffect(() => {
+    if (!inSection) return;
+    const check = (state: EditorState) => {
+      // Only a text starting with an FAQ heading is read in full.
+      const faqHeading = state.read(() => {
+        const first = $getRoot().getFirstChild();
+        return (
+          $isHeadingNode(first) && first.getTag() === 'h2' && FAQ_TITLE.test(first.getTextContent())
+        );
+      });
+      setQuestions(faqHeading ? (faqValue(state.toJSON())?.questions ?? 0) : 0);
+    };
+    check(editor.getEditorState());
+    return editor.registerUpdateListener(({ editorState }) => check(editorState));
+  }, [editor, inSection]);
+  if (!inSection || questions < 2 || questions === kept || !panel) return null;
+  return (
+    <OfferBar
+      text={`This FAQ has ${questions} questions written as text.`}
+      action={`Make an FAQ block (${questions} questions)`}
+      keep="Keep as text"
+      onAction={() => panel.lists.faqText(path)}
+      onKeep={() => setKept(questions)}
+    />
   );
 }
 

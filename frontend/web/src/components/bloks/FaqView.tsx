@@ -25,16 +25,20 @@ export default function FaqView({
             itemProp="mainEntity"
             itemType="https://schema.org/Question"
           >
-            {/* Header */}
-            <button
-              type="button"
-              className="flex w-full cursor-pointer items-center justify-between pt-[24px] text-left font-semibold"
-              onClick={() => setOpenIndex(isOpen ? null : index)}
-              aria-expanded={isOpen}
-            >
-              <span itemProp="name">{item.question}</span>
-              <span>{isOpen ? '−' : '+'}</span>
-            </button>
+            {/* Header: the question is an H3 (under the section's H2), its button inside, the
+                accordion pattern. It looks as before: the site's heading rules (font, margin)
+                are outside Tailwind's layers, so they are overridden with !important. */}
+            <h3 className="m-0! [font-family:inherit]!">
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center justify-between pt-[24px] text-left font-semibold"
+                onClick={() => setOpenIndex(isOpen ? null : index)}
+                aria-expanded={isOpen}
+              >
+                <span itemProp="name">{item.question}</span>
+                <span aria-hidden="true">{isOpen ? '−' : '+'}</span>
+              </button>
+            </h3>
 
             {/* Content */}
             <div

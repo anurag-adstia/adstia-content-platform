@@ -421,3 +421,13 @@ A writer's Google Doc or Word file becomes Content Sections in one step, instead
 - **Text:** what any paste keeps (links, with Google's redirects unwrapped and unsafe addresses dropped; bold, italic, underline; lists; quotes; tables), the site's formats only. Word's pasted list paragraphs (`mso-list`) become real lists. A table without a header gets its first row as header. Blank lines go.
 - **Images:** a .docx file's images and a Google Doc's (when the browser can download them) are uploaded to the site's media library, named and described by their alt text (the document's, else the section heading; editable in the dialog). Images Word puts on the clipboard are its own local files and cannot be read: the dialog says so (choose the .docx file instead).
 - **Code:** `studio/lib/richtext/document.ts` (`importDocument`, `splitValue`, `withImages`; .docx read by mammoth, loaded only when a file is chosen), `PasteDocument` dialog, `placeRows` / `splitText` list actions, `SplitOffer` in the text field. Tests: `test/studio/unit/document.test.ts` (Google Docs and Word HTML, a real .docx in `test/studio/fixtures`).
+
+## 31. FAQ questions as H3s (built 2026-12-17)
+
+Every FAQ on the site has its questions as H3s under the section's H2, however it was made: an FAQ block typed in the editor, a pasted document or .docx, or AI.
+
+- **Website:** `FaqView` wraps each question's button in an `<h3>` (the accordion pattern). It looks as before: the site's heading rules (font, margin) are overridden on it. The FAQPage structured data is unchanged.
+- **Paste a document / .docx (§30):** a section whose H2 starts "FAQ", "FAQs", "Frequently asked questions" or "Common questions", followed by questions, becomes the H2, any intro, then one FAQ block. A question is an H3 or H4, or a bold line ending in "?"; its answer is the paragraphs, lists and quotes up to the next question. Left as text when it does not fit: fewer than two questions, a question with no answer, or a table, image or block in an answer. The dialog's summary says "· FAQ with N questions".
+- **Typing:** a Content Section whose text is such an FAQ (H2 first) shows a bar under the text: "Make an FAQ block (N questions)", with Undo; ✕ hides it until the number of questions changes.
+- **AI:** AI FAQs are already FAQ blocks.
+- **Code:** `faqOf` / `faqValue` in `studio/lib/richtext/document.ts`, `faqText` list action, `FaqOffer` in the text field, `FaqView` on the site. Tests: `document.test.ts` (FAQ section), `frontend/web/test/unit/faq.test.tsx`.

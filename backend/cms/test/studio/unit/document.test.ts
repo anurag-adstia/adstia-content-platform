@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  faqValue,
   importDocument,
   sectionHeadingCount,
   splitValue,
@@ -182,5 +183,93 @@ describe('a Word file (.docx), read by mammoth as the dialog reads it', () => {
     expect(result.images).toHaveLength(1);
     expect(result.images[0]).toMatchObject({ alt: 'A blue car', section: 1 });
     expect(result.images[0]!.src).toMatch(/^data:image\/png;base64,/);
+  });
+});
+
+describe('an FAQ section (studio-admin.md §31)', () => {
+  const faqOfSection = (content: Data) =>
+    childrenOf(content).find((node) => node.type === 'block')?.fields as Data | undefined;
+
+  it('makes H3 questions under an FAQ H2 one FAQ block, keeping the heading and intro', () => {
+    const result = importDocument({
+      html: '<h2>Intro part</h2><p>Hello.</p><h2>Frequently asked questions</h2><p>Quick answers.</p><h3>Is PIP required?</h3><p>In some states.</p><ul><li>FL</li><li>NY</li></ul><h3>How much is it?</h3><p>It varies.</p>',
+    });
+    expect(result.faqs).toEqual([2]);
+    const faq = result.sections[1]!;
+    const nodes = childrenOf(faq.content);
+    expect(nodes.map((node) => node.type)).toEqual(['heading', 'paragraph', 'block']);
+    expect(textOf(nodes[1]!)).toBe('Quick answers.');
+    const fields = faqOfSection(faq.content)!;
+    expect(fields.blockType).toBe('faq');
+    const items = fields.faqItem as Data[];
+    expect(items.map((item) => item.question)).toEqual(['Is PIP required?', 'How much is it?']);
+    expect(childrenOf(items[0]!.answer as Data).map((node) => node.type)).toEqual([
+      'paragraph',
+      'list',
+    ]);
+    // The other section is left as it was.
+    expect(faqOfSection(result.sections[0]!.content)).toBeUndefined();
+  });
+
+  it('takes bold lines ending in "?" as questions', () => {
+    const result = importDocument({
+      html: '<h2>FAQs</h2><p><b>Can I drive?</b></p><p>Yes.</p><p><b>Who pays?</b></p><p>The insurer.</p>',
+    });
+    expect(result.faqs).toEqual([2]);
+    const items = faqOfSection(result.sections[0]!.content)!.faqItem as Data[];
+    expect(items.map((item) => item.question)).toEqual(['Can I drive?', 'Who pays?']);
+  });
+
+  it('leaves alone what is not an FAQ it can carry over', () => {
+    const cases = [
+      // One question only.
+      '<h2>FAQ</h2><h3>Q1?</h3><p>A1.</p>',
+      // Not an FAQ heading.
+      '<h2>Details</h2><h3>Q1?</h3><p>A1.</p><h3>Q2?</h3><p>A2.</p>',
+      // A table in an answer.
+      '<h2>FAQ</h2><h3>Q1?</h3><table><tr><td>a</td></tr></table><h3>Q2?</h3><p>A2.</p>',
+      // A question without an answer.
+      '<h2>FAQ</h2><h3>Q1?</h3><h3>Q2?</h3><p>A2.</p>',
+      // An image in an answer.
+      '<h2>FAQ</h2><h3>Q1?</h3><p><img src="https://example.com/a.png"></p><h3>Q2?</h3><p>A2.</p>',
+    ];
+    for (const html of cases) {
+      const result = importDocument({ html });
+      expect(result.faqs, html).toEqual([]);
+      expect(faqOfSection(result.sections[0]!.content), html).toBeUndefined();
+    }
+  });
+
+  it('makes typed text an FAQ block (empty lines left out), or returns null', () => {
+    const text = (value: string, format = 0) => ({ type: 'text', text: value, format });
+    const heading = (tag: string, value: string) => ({
+      type: 'heading',
+      tag,
+      children: [text(value)],
+    });
+    const para = (...children: Data[]) => ({ type: 'paragraph', children });
+    const value = {
+      root: {
+        type: 'root',
+        children: [
+          heading('h2', 'Common questions'),
+          heading('h3', 'First?'),
+          para(text('One.')),
+          para(),
+          heading('h3', 'Second?'),
+          para(text('Two.')),
+        ],
+      },
+    };
+    const made = faqValue(value)!;
+    expect(made.questions).toBe(2);
+    const nodes = childrenOf(made.value);
+    expect(nodes.map((node) => node.type)).toEqual(['heading', 'block']);
+    const items = (nodes[1]!.fields as Data).faqItem as Data[];
+    expect(childrenOf(items[0]!.answer as Data).map(textOf)).toEqual(['One.']);
+    expect(
+      faqValue({ root: { type: 'root', children: [heading('h2', 'Other'), para(text('x'))] } }),
+    ).toBeNull();
+    expect(faqValue(null)).toBeNull();
   });
 });

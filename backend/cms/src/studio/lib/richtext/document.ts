@@ -41,6 +41,8 @@ export interface ImportedDocument {
   /** Images the browser cannot read (Word's own files when pasted): left out. */
   lostImages: number;
   tables: number;
+  /** Each FAQ section made an FAQ block: its number of questions. */
+  faqs: number[];
 }
 
 /** Where an image stands in the text until it is uploaded: alone in a paragraph. */
@@ -230,6 +232,90 @@ export function splitAtHeadings(children: Data[]): { heading: string | null; chi
   );
 }
 
+// ── FAQ ──────────────────────────────────────────────────────────────────────────────────────
+
+/** An FAQ section's H2: "FAQ", "FAQs", "Frequently asked questions (about …)". */
+export const FAQ_TITLE = /^\s*(faqs?\b|frequently asked questions\b|common questions\b)/i;
+/** What an answer may hold: what the FAQ block's answer text takes. */
+const ANSWER_TYPES = new Set(['paragraph', 'list', 'quote']);
+
+/** Every bit of text in the node is bold (a question written as a bold line). */
+const allBold = (node: Data): boolean => {
+  const texts: Data[] = [];
+  const walk = (each: Data) => {
+    if (each.type === 'text') {
+      if (String(each.text).trim()) texts.push(each);
+    } else ((each.children as Data[] | undefined) ?? []).forEach(walk);
+  };
+  walk(node);
+  return texts.length > 0 && texts.every((text) => (Number(text.format) & 1) === 1);
+};
+
+/** A question: an H3 (or H4), or a bold line ending in "?". */
+const isQuestion = (node: Data) =>
+  (node.type === 'heading' && (node.tag === 'h3' || node.tag === 'h4')) ||
+  (node.type === 'paragraph' && textOf(node).trim().endsWith('?') && allBold(node));
+
+/** Holds a block, a file or an image still to upload: not for an FAQ answer. */
+const holdsMore = (node: Data): boolean =>
+  node.type === 'block' ||
+  node.type === 'inlineBlock' ||
+  node.type === 'upload' ||
+  imageKeyOf(node) !== null ||
+  ((node.children as Data[] | undefined) ?? []).some(holdsMore);
+
+/**
+ * An FAQ section made an FAQ block (studio-admin.md §31): its H2 ("FAQ", "Frequently asked
+ * questions"…), any intro, then questions (H3s, or bold lines ending in "?"), each followed by
+ * its answer. The H2 and intro stay; the questions and answers become one FAQ block, whose
+ * questions the site shows as H3s. Null when the text is not such a section: at least two
+ * questions, each with an answer of paragraphs, lists or quotes, and nothing else after the first.
+ */
+export function faqOf(children: Data[]): { children: Data[]; questions: number } | null {
+  const [heading, ...rest] = children;
+  if (!heading || !isSectionHeading(heading) || !FAQ_TITLE.test(textOf(heading))) return null;
+  const first = rest.findIndex(isQuestion);
+  if (first === -1) return null;
+  const items: { question: string; answer: Data[] }[] = [];
+  for (const node of rest.slice(first)) {
+    if (isQuestion(node)) {
+      items.push({ question: textOf(node).replace(/\s+/g, ' ').trim(), answer: [] });
+    } else if (ANSWER_TYPES.has(String(node.type)) && !holdsMore(node)) {
+      // Empty lines between questions are left out.
+      if (!isBlank(node)) items.at(-1)!.answer.push(node);
+    } else return null;
+  }
+  if (items.length < 2 || items.some((item) => !item.question || !item.answer.length)) return null;
+  const faq = {
+    type: 'block',
+    format: '',
+    version: 2,
+    fields: {
+      id: newId(),
+      blockName: '',
+      blockType: 'faq',
+      faqItem: items.map((item) => ({
+        id: newId(),
+        question: item.question,
+        answer: rootOf(item.answer),
+      })),
+    },
+  };
+  return { children: [heading, ...rest.slice(0, first), faq], questions: items.length };
+}
+
+/** A rich-text value with its FAQ section made an FAQ block (see faqOf), or null. */
+export function faqValue(value: unknown): { value: Data; questions: number } | null {
+  const root = (value as { root?: Data } | null)?.root;
+  const made = faqOf((root?.children as Data[] | undefined) ?? []);
+  return made && root
+    ? {
+        value: { ...(value as Data), root: { ...root, children: made.children } },
+        questions: made.questions,
+      }
+    : null;
+}
+
 /** How many top-level H2s a rich-text value has. */
 export function sectionHeadingCount(value: unknown): number {
   const children = (value as { root?: { children?: Data[] } } | null)?.root?.children ?? [];
@@ -279,7 +365,13 @@ export function importDocument(input: {
   )
     .filter((node) => !isBlank(node))
     .map((node) => (node.type === 'table' ? withHeaderRow(node) : node));
-  const parts = splitAtHeadings(children);
+  const faqs: number[] = [];
+  const parts = splitAtHeadings(children).map((part) => {
+    const made = faqOf(part.children);
+    if (!made) return part;
+    faqs.push(made.questions);
+    return { ...part, children: made.children };
+  });
   const sectionOfImage = new Map<number, number>();
   parts.forEach((part, index) => {
     for (const node of part.children) {
@@ -295,6 +387,7 @@ export function importDocument(input: {
       .map((image) => ({ ...image, section: sectionOfImage.get(image.key)! })),
     lostImages: lost,
     tables: children.filter((node) => node.type === 'table').length,
+    faqs,
   };
 }
 
