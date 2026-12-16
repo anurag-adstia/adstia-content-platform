@@ -149,6 +149,25 @@ export function insertRow(list: Data[], at: number, row: Data): ListChange {
   };
 }
 
+/** `rows` inserted together at `at` (0 … length), in their order. */
+export function insertRows(list: Data[], at: number, rows: Data[]): ListChange {
+  check(list, at, list.length);
+  return {
+    list: [...list.slice(0, at), ...rows, ...list.slice(at)],
+    map: (index) => (index >= at ? index + rows.length : index),
+  };
+}
+
+/** The rows whose ids are in `ids` taken out. */
+export function removeRowsById(list: Data[], ids: ReadonlySet<unknown>): ListChange {
+  const kept: number[] = [];
+  list.forEach((row, index) => {
+    if (!ids.has(row.id)) kept.push(index);
+  });
+  const next = new Map(kept.map((old, index) => [old, index]));
+  return { list: kept.map((index) => list[index]!), map: (index) => next.get(index) ?? null };
+}
+
 /** The row at `from` moved so that it ends up at `to`. */
 export function moveRow(list: Data[], from: number, to: number): ListChange {
   check(list, from);

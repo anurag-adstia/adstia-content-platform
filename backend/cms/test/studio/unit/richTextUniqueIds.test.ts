@@ -1,4 +1,3 @@
-import { $createHeadingNode } from '@lexical/rich-text';
 import { $createTextNode, $getRoot, $parseSerializedNode } from 'lexical';
 import { describe, expect, it } from 'vitest';
 
