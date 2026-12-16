@@ -33,7 +33,7 @@ import {
   removeTextBlock,
   restoreTextBlock,
 } from '@/studio/lib/richtext/blocks';
-import { splitValue } from '@/studio/lib/richtext/document';
+import { faqValue, splitValue } from '@/studio/lib/richtext/document';
 import { groupBlocksPath, liftPlace, type LiftPlace } from '@/studio/lib/lift';
 import { blockLabel, fieldLabel } from '@/studio/lib/selection';
 import { listFieldAt } from '@/studio/lib/tree';
@@ -77,6 +77,11 @@ export interface ListActions {
    * it and one new Content Section after it for each other part. Undo offered.
    */
   splitText: (fieldPath: string) => void;
+  /**
+   * Make an FAQ block (§31): a Content Section's FAQ written as text (an FAQ H2, then H3 or bold
+   * questions with their answers) gets its questions in one FAQ block. Undo offered.
+   */
+  faqText: (fieldPath: string) => void;
   /** The block or row at `index` as a thing to keep, or null. */
   thingAt: (listPath: string, index: number) => CopiedThing | null;
   /** Save as section… (§19.2): opens the editor's dialog for this block or row. */
@@ -338,6 +343,21 @@ export function useListActions({
           apply(row.list, out.list, out.map, rowPath);
           // The section's own text again, wherever the section now is.
           const at = out.list.findIndex((each) => each.id === block.id);
+          if (at !== -1) setValue(`${row.list}.${at}.content`, value);
+        });
+      },
+      faqText: (fieldPath) => {
+        const rowPath = fieldPath.replace(/\.content$/, '');
+        const row = rowOf(rowPath);
+        const block = row ? listAt(row.list)?.rows[row.index] : undefined;
+        const value = getIn(current(), fieldPath) as Data | undefined;
+        if (!row || block?.blockType !== 'contentSection' || !value) return;
+        const made = faqValue(value);
+        if (!made) return;
+        setValue(fieldPath, made.value);
+        offerUndo(`Made an FAQ block with ${made.questions} questions.`, () => {
+          // The section's own text again, wherever the section now is.
+          const at = listAt(row.list)?.rows.findIndex((each) => each.id === block.id) ?? -1;
           if (at !== -1) setValue(`${row.list}.${at}.content`, value);
         });
       },

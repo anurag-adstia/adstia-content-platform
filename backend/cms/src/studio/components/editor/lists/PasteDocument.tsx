@@ -232,6 +232,7 @@ export function PasteDocument({
               {result.images.length
                 ? ` · ${result.images.length} ${result.images.length === 1 ? 'image' : 'images'}`
                 : ''}
+              {result.faqs.map((questions) => ` · FAQ with ${questions} questions`).join('')}
             </p>
             {result.title && (
               <p className="mt-1 text-sm text-slate-600">
