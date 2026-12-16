@@ -72,6 +72,16 @@
       margin-bottom: 1rem;
     }
 
+    /* The heading right above an FAQ block (in the studio preview the block has a wrapper):
+       centred, with a little more room before the question cards. */
+    h2:has(
+        + [itemtype='https://schema.org/FAQPage'],
+        + [data-studio-kind] > [itemtype='https://schema.org/FAQPage']
+      ) {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+
     h3,
     h4,
     h5,
