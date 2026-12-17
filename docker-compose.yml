@@ -1,0 +1,36 @@
+# Local infrastructure. Ports are offset so this can run next to affordableplans-payload (5433).
+# A local S3 (for media) is added in phase 1.
+name: adstia-content-platform
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: adstia
+      POSTGRES_PASSWORD: adstia
+      POSTGRES_DB: adstia_platform
+    ports:
+      - '5434:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U adstia -d adstia_platform']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - '6380:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:

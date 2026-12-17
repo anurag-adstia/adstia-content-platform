@@ -1,0 +1,28 @@
+node_modules/
+dist/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# pnpm only
+package-lock.json
+yarn.lock
+
+# Local media uploads (S3 in deployed environments)
+backend/cms/media/
+backend/cms/ai-documents/
+
+# Legacy migration snapshots and reports (content copies, not code)
+backend/cms/.migration/
+# PDF.js run-time files, copied from pdfjs-dist by frontend/web/scripts/copy-pdfjs.ts
+frontend/web/public/pdfjs/
+# Parity check output
+frontend/web/.parity/
+# Studio checks against the parity stack

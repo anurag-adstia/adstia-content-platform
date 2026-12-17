@@ -1,0 +1,13 @@
+packages:
+  - backend/*
+  - frontend/*
+  - packages/*
+
+# Packages allowed to run install scripts (pnpm blocks all others).
+allowBuilds:
+  '@parcel/watcher': true
+  '@swc/core': true
+  esbuild: true
+  msgpackr-extract: true
+  sharp: true
+  '@scarf/scarf': false

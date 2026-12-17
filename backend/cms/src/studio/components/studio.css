@@ -1,0 +1,234 @@
+/*
+ * The studio's styles inside Payload's admin (studio-in-admin.md §5). Tailwind's theme and reset
+ * are moved from the page root to `.studio` by @adstia/config/postcss-studio-scope, so they never reach
+ * Payload's screens; utilities are plain classes Payload does not use.
+ */
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+
+@source '..';
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /*
+   * Type scale (design-system.md §Typography). Use these names, not pixel values:
+   * 2xs badges and eyebrows · xs meta · label form labels, help, secondary rows · sm body ·
+   * md card titles · lg/xl section titles · title page titles.
+   */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-2xs--letter-spacing: 0.01em;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-md: 15px;
+  --text-md--line-height: 22px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-lg--letter-spacing: -0.01em;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-xl--letter-spacing: -0.012em;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-2xl--letter-spacing: -0.016em;
+  --text-title: 28px;
+  --text-title--line-height: 36px;
+  --text-title--letter-spacing: -0.02em;
+
+  /*
+   * Colours come from the design tokens (src/styles/tokens.css), which switch with the theme.
+   * Semantic names first: use these in new code.
+   */
+  --color-canvas: var(--ds-canvas);
+  --color-surface: var(--ds-surface);
+  --color-sunken: var(--ds-sunken);
+  --color-raised: var(--ds-raised);
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+  --color-fg: var(--ds-text);
+  --color-fg-muted: var(--ds-text-muted);
+  --color-fg-subtle: var(--ds-text-subtle);
+  --color-fg-placeholder: var(--ds-text-placeholder);
+  --color-ink: var(--ds-heading);
+  --color-navy: var(--ds-chrome);
+  --color-chrome-text: var(--ds-chrome-text);
+  --color-chrome-muted: var(--ds-chrome-muted);
+  --color-brand: var(--ds-primary);
+  --color-brand-hover: var(--ds-primary-hover);
+  --color-on-brand: var(--ds-on-primary);
+  --color-brand-soft: var(--ds-primary-soft);
+  --color-brand-line: var(--ds-primary-soft-line);
+  --color-brand-text: var(--ds-primary-text);
+  --color-success: var(--ds-success);
+  --color-success-soft: var(--ds-success-soft);
+  --color-success-line: var(--ds-success-line);
+  --color-success-text: var(--ds-success-text);
+  --color-warning: var(--ds-warning);
+  --color-warning-soft: var(--ds-warning-soft);
+  --color-warning-line: var(--ds-warning-line);
+  --color-warning-text: var(--ds-warning-text);
+  --color-danger: var(--ds-danger);
+  --color-danger-soft: var(--ds-danger-soft);
+  --color-danger-line: var(--ds-danger-line);
+  --color-danger-text: var(--ds-danger-text);
+  --color-info: var(--ds-info);
+  --color-info-soft: var(--ds-info-soft);
+  --color-info-line: var(--ds-info-line);
+  --color-info-text: var(--ds-info-text);
+  --color-danger-hover: var(--ds-danger-hover);
+  --color-strong: var(--ds-strong);
+  --color-on-strong: var(--ds-on-strong);
+  --color-scrim: var(--ds-scrim-base);
+  --color-ai: var(--ds-ai-from);
+  --color-ai-to: var(--ds-ai-to);
+  --color-ai-soft: var(--ds-ai-soft);
+  --color-ai-line: var(--ds-ai-line);
+  --color-ai-text: var(--ds-ai-text);
+
+  /* The palette the existing classes name (bg-slate-50, text-teal-700 …), on the same ramps. */
+  --color-slate-50: var(--ds-n-50);
+  --color-slate-100: var(--ds-n-100);
+  --color-slate-200: var(--ds-n-200);
+  --color-slate-300: var(--ds-n-300);
+  --color-slate-400: var(--ds-n-400);
+  --color-slate-500: var(--ds-n-500);
+  --color-slate-600: var(--ds-n-600);
+  --color-slate-700: var(--ds-n-700);
+  --color-slate-800: var(--ds-n-800);
+  --color-slate-900: var(--ds-n-900);
+  --color-slate-950: var(--ds-n-950);
+  --color-teal-50: var(--ds-teal-50);
+  --color-teal-100: var(--ds-teal-100);
+  --color-teal-200: var(--ds-teal-200);
+  --color-teal-300: var(--ds-teal-300);
+  --color-teal-400: var(--ds-teal-400);
+  --color-teal-500: var(--ds-teal-500);
+  --color-teal-600: var(--ds-teal-600);
+  --color-teal-700: var(--ds-teal-700);
+  --color-teal-800: var(--ds-teal-800);
+  --color-teal-900: var(--ds-teal-900);
+  --color-teal-950: var(--ds-teal-950);
+  --color-red-50: var(--ds-red-50);
+  --color-red-100: var(--ds-red-100);
+  --color-red-200: var(--ds-red-200);
+  --color-red-300: var(--ds-red-300);
+  --color-red-400: var(--ds-red-400);
+  --color-red-500: var(--ds-red-500);
+  --color-red-600: var(--ds-red-600);
+  --color-red-700: var(--ds-red-700);
+  --color-red-800: var(--ds-red-800);
+  --color-red-900: var(--ds-red-900);
+  --color-amber-50: var(--ds-amber-50);
+  --color-amber-100: var(--ds-amber-100);
+  --color-amber-200: var(--ds-amber-200);
+  --color-amber-300: var(--ds-amber-300);
+  --color-amber-400: var(--ds-amber-400);
+  --color-amber-500: var(--ds-amber-500);
+  --color-amber-600: var(--ds-amber-600);
+  --color-amber-700: var(--ds-amber-700);
+  --color-amber-800: var(--ds-amber-800);
+  --color-amber-900: var(--ds-amber-900);
+  --color-emerald-50: var(--ds-green-50);
+  --color-emerald-100: var(--ds-green-100);
+  --color-emerald-200: var(--ds-green-200);
+  --color-emerald-300: var(--ds-green-300);
+  --color-emerald-400: var(--ds-green-400);
+  --color-emerald-500: var(--ds-green-500);
+  --color-emerald-600: var(--ds-green-600);
+  --color-emerald-700: var(--ds-green-700);
+  --color-emerald-800: var(--ds-green-800);
+  --color-emerald-900: var(--ds-green-900);
+}
+
+/* `dark:` follows Payload's theme (html[data-theme]), not the OS: Payload decides. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Payload styles some elements globally (layer payload-default); Tailwind's reset above covers
+ * most, these are the rest (checked against @payloadcms/next 3.94 styles.css).
+ */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+  a:focus,
+  a:active {
+    outline: revert;
+    opacity: 1;
+  }
+  dialog {
+    width: revert;
+    /* The studio's surface and text, not the browser's Canvas (grey in a dark color-scheme). */
+    color: inherit;
+    background-color: var(--color-raised);
+  }
+}
+
+/*
+ * What a page's root has in a browser of its own (Payload sets 13px and its own text colour).
+ * Outside the layers, so the plugin leaves it on `.studio` itself.
+ */
+.studio {
+  font-size: 16px;
+  color: var(--ds-text);
+  /* Inter's single-storey a (cv11) is calmer in dense UI; ss03 rounds the quotes and commas. */
+  font-feature-settings: 'cv11', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Figures line up in tables and counters. */
+.studio table,
+.studio time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A visible, on-brand focus ring for keyboard users everywhere; utilities can still override. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--ds-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* A dialog on a dark page: a hairline edge and a deeper shadow instead of a light frame. */
+[data-theme='dark'] .studio dialog[open] {
+  box-shadow:
+    0 0 0 1px var(--ds-line),
+    var(--ds-shadow-xl);
+}
+
+/*
+ * Navy areas (sidebar, banners, selection bar) stay navy in both themes, so the light greys
+ * their text uses keep their light values there.
+ */
+[data-theme='dark'] .studio .bg-navy {
+  --color-slate-200: #e4e7ec;
+  --color-slate-300: #d0d5dd;
+  --color-slate-400: #98a2b3;
+}
+
+/* The rarely used hues without a ramp of their own: dark tints and light text in dark mode. */
+[data-theme='dark'] .studio {
+  --color-sky-50: rgb(14 165 233 / 0.12);
+  --color-sky-700: #7dd3fc;
+  --color-violet-50: rgb(139 92 246 / 0.14);
+  --color-violet-700: #c4b5fd;
+  --color-yellow-200: rgb(250 204 21 / 0.35);
+}

@@ -1,0 +1,55 @@
+[
+  { "from": "/home", "to": "/" },
+  { "from": "/homepage", "to": "/" },
+  { "from": "/terms", "to": "/terms-condition" },
+  {
+    "from": "/how-home-insurance-rates-are-calculated",
+    "to": "/homeowners-insurance/how-home-insurance-rates-are-calculated"
+  },
+  {
+    "from": "/how-car-insurance-rates-are-calculated",
+    "to": "/car-insurance/how-car-insurance-rates-are-calculated"
+  },
+  {
+    "from": "/health-insurance-plan-types-explained",
+    "to": "/health-insurance/health-insurance-plan-types-explained"
+  },
+  { "from": "/car-insurance-discounts-2025", "to": "/car-insurance/car-insurance-discounts" },
+  {
+    "from": "/compare-home-insurance-quotes",
+    "to": "/homeowners-insurance/compare-home-insurance-quotes"
+  },
+  {
+    "from": "/compare-health-insurance-plans-2025",
+    "to": "/health-insurance/compare-health-insurance-plans"
+  },
+  { "from": "/compare-car-insurance", "to": "/car-insurance/compare-car-insurance" },
+  {
+    "from": "/car-insurance-for-different-driver-profiles",
+    "to": "/car-insurance/car-insurance-for-different-driver-profiles"
+  },
+  {
+    "from": "/car-insurance-comparison-by-provider",
+    "to": "/car-insurance/car-insurance-comparison-by-provider"
+  },
+  {
+    "from": "/best-home-insurance-providers",
+    "to": "/homeowners-insurance/best-home-insurance-providers"
+  },
+  {
+    "from": "/best-car-insurance-companies-in-2025-2",
+    "to": "/car-insurance/best-car-insurance-companies"
+  },
+  {
+    "from": "/best-car-insurance-companies-in-2025",
+    "to": "/car-insurance/best-car-insurance-companies"
+  },
+  {
+    "from": "/types-of-homeowners-insurance-ho-1-to-ho-8",
+    "to": "/homeowners-insurance/types-of-homeowners-insurance-ho-1-to-ho-8"
+  },
+  {
+    "from": "/types-of-car-insurance-coverage",
+    "to": "/car-insurance/types-of-car-insurance-coverage"
+  }
+]
