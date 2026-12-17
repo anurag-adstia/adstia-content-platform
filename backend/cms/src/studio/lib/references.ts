@@ -71,10 +71,14 @@ export function referenceOf(
   return isRecord(value) && isId(value.id) ? { collection: field.relationTo, id: value.id } : null;
 }
 
-/** Every document the page's fields point to, grouped by collection. */
+/**
+ * Every document the page's fields point to, grouped by collection. `fields` reads another
+ * document's fields instead (an author, the site settings, a saved row).
+ */
 export function collectReferences(
   schema: StudioSchema,
   doc: Data,
+  fields: StudioField[] = schema.pages,
 ): Map<string, Set<string | number>> {
   const found = new Map<string, Set<string | number>>();
   const add = (field: Pick<StudioField, 'relationTo'>, value: unknown) => {
@@ -140,6 +144,6 @@ export function collectReferences(
     if (Array.isArray(node.children)) node.children.forEach(walkRichText);
   };
 
-  walkFields(schema.pages, doc);
+  walkFields(fields, doc);
   return found;
 }

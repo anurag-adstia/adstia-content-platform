@@ -1,11 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 
 import { Icon } from '@/studio/components/shell/icons';
 import { FormError, Modal } from '@/studio/components/shell/Modal';
-import { loadMoreAssets, saveAsset } from '@/studio/assets-actions';
+import { assetUsage, deleteAsset, loadMoreAssets, saveAsset } from '@/studio/assets-actions';
+import { confirmsDelete, usageSummary, type AssetUser } from '@/studio/lib/assetUsage';
+import { editorHref } from '@/studio/lib/content';
+import { settingsHref } from '@/studio/lib/settings';
 import { utcDateTime } from '@/studio/lib/activity';
 import {
   ASSETS_PAGE_SIZE,
@@ -55,12 +58,15 @@ export function AssetsView({
   query,
   initial,
   total: initialTotal,
+  canDelete = false,
 }: {
   site: { id: number; slug: string };
   base: string;
   query: AssetQuery;
   initial: AssetRow[];
   total: number;
+  /** Site admins and super-admins (Payload's Media delete access says the same). */
+  canDelete?: boolean;
 }) {
   const router = useRouter();
   const [assets, setAssets] = useState(initial);
@@ -70,6 +76,7 @@ export function AssetsView({
   const [dragging, setDragging] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Search: typed text goes to the address after a pause.
   const [search, setSearch] = useUrlSearch(query.q ?? '', (q) => assetsHref(base, { ...query, q }));
@@ -126,6 +133,11 @@ export function AssetsView({
           }
         />
 
+        {notice && (
+          <p role="status" className="mb-3 text-sm text-brand-text">
+            {notice}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <label className={cx(INPUT_GROUP, 'min-w-56 flex-1 basis-64')}>
             <Icon name="search" width={16} height={16} className="shrink-0 text-fg-subtle" />
@@ -209,8 +221,16 @@ export function AssetsView({
       {selected && (
         <Details
           key={selected.id}
+          site={site}
           asset={selected}
+          canDelete={canDelete}
           onSaved={replace}
+          onDeleted={(asset) => {
+            setAssets((current) => current.filter((item) => item.id !== asset.id));
+            setTotal((count) => Math.max(0, count - 1));
+            setSelected(null);
+            setNotice(`Deleted ${asset.filename}.`);
+          }}
           onClose={() => setSelected(null)}
         />
       )}
@@ -251,14 +271,40 @@ function Preview({ asset, className }: { asset: AssetRow; className: string }) {
 
 /** A file's details; its alt text and title can be changed. */
 function Details({
+  site,
   asset,
+  canDelete,
   onSaved,
+  onDeleted,
   onClose,
 }: {
+  site: { id: number; slug: string };
   asset: AssetRow;
+  canDelete: boolean;
   onSaved: (asset: AssetRow) => void;
+  onDeleted: (asset: AssetRow) => void;
   onClose: () => void;
 }) {
+  const [usage, setUsage] = useState<
+    { state: 'loading' } | { state: 'ok'; users: AssetUser[] } | { state: 'error'; message: string }
+  >({ state: 'loading' });
+  const [deleting, setDeleting] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void assetUsage(site.id, asset.id)
+      .catch(unreachable)
+      .then((result) => {
+        if (!current) return;
+        setUsage(
+          result.ok
+            ? { state: 'ok', users: result.users }
+            : { state: 'error', message: result.message },
+        );
+      });
+    return () => {
+      current = false;
+    };
+  }, [site.id, asset.id]);
   const [alt, setAlt] = useState(asset.alt ?? '');
   const [title, setTitle] = useState(asset.title ?? '');
   const [state, setState] = useState<{ busy: boolean; error: string | null; saved: boolean }>({
@@ -359,17 +405,177 @@ function Details({
           )}
         </div>
       </form>
+      <section aria-label="Where it is used" className="space-y-2 border-t border-line pt-3">
+        <h3 className="text-xs font-semibold text-fg-muted">Where it is used</h3>
+        {usage.state === 'loading' ? (
+          <p className="text-sm text-fg-subtle">Checking where it is used…</p>
+        ) : usage.state === 'error' ? (
+          <p className="text-sm text-danger-text">{usage.message}</p>
+        ) : (
+          <>
+            <p className="text-sm text-fg-muted">{usageSummary(usage.users)}</p>
+            <UsageList site={site} users={usage.users} />
+          </>
+        )}
+      </section>
+      {canDelete && (
+        <div className="border-t border-line pt-3">
+          <button
+            type="button"
+            disabled={usage.state === 'loading'}
+            onClick={() => setDeleting(true)}
+            className={button({ variant: 'danger-ghost', size: 'xs' })}
+          >
+            <Icon name="trash" width={14} height={14} /> Delete file…
+          </button>
+        </div>
+      )}
       <p className="border-t border-line pt-3 text-xs text-fg-subtle">
-        To replace the file, set its focal point or delete it, open it in{' '}
+        To replace the file or set its focal point, open it in{' '}
         <a
           href={`/admin/collections/media/${asset.id}`}
           className="font-semibold text-brand-text underline"
         >
           Payload’s form
         </a>
-        . Deleting a file removes it from every page that uses it.
+        .
       </p>
+      {deleting && usage.state !== 'loading' && (
+        <DeleteDialog
+          site={site}
+          asset={asset}
+          users={usage.state === 'ok' ? usage.users : null}
+          onClose={() => setDeleting(false)}
+          onDeleted={() => onDeleted(asset)}
+        />
+      )}
     </DetailsPanel>
+  );
+}
+
+const KIND_LABELS: Record<AssetUser['kind'], string> = {
+  page: 'Page',
+  author: 'Author',
+  settings: 'Settings',
+  saved: 'Saved section',
+};
+
+function userHref(site: { slug: string }, user: AssetUser): string {
+  if (user.kind === 'page') return editorHref(site.slug, user.id, user.path);
+  if (user.kind === 'author') return editorHref(site.slug, user.id, user.path, 'authors');
+  if (user.kind === 'settings') return settingsHref(site.slug, 'site');
+  return `/admin/studio/sites/${site.slug}/blocks?tab=saved`;
+}
+
+/** The places a file is used, each opening where it can be changed. */
+function UsageList({ site, users }: { site: { slug: string }; users: AssetUser[] }) {
+  if (users.length === 0) return null;
+  return (
+    <ul className="max-h-60 space-y-1 overflow-y-auto text-sm">
+      {users.map((user) => (
+        <li key={`${user.kind}:${user.id}`} className="flex items-baseline gap-2">
+          <a
+            href={userHref(site, user)}
+            className="min-w-0 flex-1 truncate text-brand-text hover:underline"
+            title={user.path ?? undefined}
+          >
+            {user.name}
+          </a>
+          <span className="shrink-0 text-xs text-fg-subtle">
+            {KIND_LABELS[user.kind]}
+            {user.live ? ' · live' : ''}
+            {user.draft && !user.live ? ' · draft' : ''}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Confirms a delete. A file in use needs its name typed; the server checks the places again and
+ * answers with them when the file came into use meanwhile.
+ */
+function DeleteDialog({
+  site,
+  asset,
+  users: initialUsers,
+  onClose,
+  onDeleted,
+}: {
+  site: { id: number; slug: string };
+  asset: AssetRow;
+  /** Null when where it is used could not be found out: treated as in use. */
+  users: AssetUser[] | null;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const [users, setUsers] = useState(initialUsers);
+  const [typed, setTyped] = useState('');
+  const [state, setState] = useState<{ busy: boolean; error: string | null }>({
+    busy: false,
+    error: null,
+  });
+  const inUse = users === null || users.length > 0;
+  const ready = !inUse || confirmsDelete(asset.filename, typed);
+
+  const remove = async () => {
+    if (!ready) return;
+    setState({ busy: true, error: null });
+    const result = await deleteAsset(site.id, asset.id, inUse ? typed : null).catch(unreachable);
+    if (result.ok) return onDeleted();
+    if ('users' in result && result.users) setUsers(result.users);
+    setState({ busy: false, error: result.message });
+  };
+
+  return (
+    <Modal
+      title={`Delete ${asset.filename}?`}
+      onClose={onClose}
+      onSubmit={() => void remove()}
+      size={inUse ? 'lg' : 'md'}
+      actions={
+        <button
+          type="submit"
+          disabled={state.busy || !ready}
+          className={button({ variant: 'danger' })}
+        >
+          {state.busy ? 'Deleting…' : 'Delete file'}
+        </button>
+      }
+    >
+      {inUse ? (
+        <>
+          <p className="text-sm text-fg">
+            {users === null
+              ? 'Where this file is used could not be checked. '
+              : `${usageSummary(users)} `}
+            Deleting it removes it from {users === null ? 'any place' : 'every place'} that uses it,
+            live pages included. Images and files there will be empty until someone picks another.
+            This cannot be undone.
+          </p>
+          {users && <UsageList site={site} users={users} />}
+          <label className="block">
+            <span className="mb-1 block text-xs font-semibold text-fg-muted">
+              Type <span className="font-mono">{asset.filename}</span> to confirm
+            </span>
+            <input
+              autoFocus
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              className={FIELD}
+            />
+          </label>
+        </>
+      ) : (
+        <p className="text-sm text-fg">
+          It is not used on any page, author, setting or saved section. This cannot be undone.
+        </p>
+      )}
+      <FormError message={state.error} />
+    </Modal>
   );
 }
 

@@ -1,4 +1,5 @@
 import { asPdf, downloadHref, formatFileSize, viewHref } from '@/lib/content/files';
+import { studioRequest } from '@/lib/studio/store';
 
 import { DownloadIcon, PdfBadgeIcon, PreviewIcon, fileDetails } from './fileParts';
 import type { BlockProps } from './types';
@@ -18,7 +19,9 @@ const CARD_PRIMARY = `${CARD_BUTTON} border border-neutral-900 bg-neutral-900 te
 export function FileBlock({ block }: BlockProps<'file'>) {
   const file = asPdf(block.file);
   if (!file) {
-    // Only a draft can lack its file (publishing requires one): the editor sees what to do.
+    // A draft without its file yet, or a live page whose file was deleted from Assets: the
+    // editor sees what to do in the preview, readers see nothing.
+    if (!studioRequest().paths) return null;
     return (
       <div className="my-4 rounded-2xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500">
         File: choose a PDF in the editor.

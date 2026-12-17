@@ -27,6 +27,7 @@ export async function AssetsPage(props: AdminViewServerProps) {
         query={query}
         initial={result.assets}
         total={result.total}
+        canDelete={site.role === 'super-admin' || site.role === 'site-admin'}
       />
     </SiteFrame>
   );

@@ -34,6 +34,13 @@ import {
   type AssetRow,
 } from '@/studio/lib/assets';
 import {
+  savedUsesMedia,
+  sortUsers,
+  usersOf,
+  type AssetUser,
+  type DocCopies,
+} from '@/studio/lib/assetUsage';
+import {
   cancelSchedule,
   checkLock,
   listVersions,
@@ -599,6 +606,101 @@ export function studioAs(payload: Payload, user: Editor) {
           })) as unknown as Record<string, unknown>,
         ),
       ),
+
+    /**
+     * Where a file of the site is used (studio-admin.md §14.1): pages, authors and the site
+     * settings (latest draft and stored row) and saved sections. Null if the editor has no role
+     * on the site or the file is not the site's.
+     */
+    async assetUsage(
+      siteId: number,
+      id: number,
+    ): Promise<{ asset: AssetRow; users: AssetUser[] } | null> {
+      if ((await member(siteId)) === null) return null;
+      const media = await nullOn([403, 404], () =>
+        payload.findByID({ collection: 'media', id, depth: 0, ...as }),
+      );
+      const mediaSite = media ? (media as unknown as { site?: unknown }).site : null;
+      const siteOf = (value: unknown) =>
+        typeof value === 'object' && value !== null ? (value as { id: unknown }).id : value;
+      if (!media || Number(siteOf(mediaSite)) !== siteId) return null;
+
+      // Every document of the site, as for the Block library's usage (sitePagesForBlocks): any
+      // member may read all of them, which member() just checked, so Payload's per-row access
+      // check adds only cost. Drafts and stored rows both, because deleting the file empties it
+      // in both (and in the live page).
+      const read = async (collection: 'pages' | 'authors' | 'site-settings') => {
+        const copies = new Map<number, DocCopies>();
+        for (const draft of [true, false]) {
+          const { docs } = await payload.find({
+            collection,
+            where: { site: { equals: siteId } },
+            draft,
+            depth: 0,
+            pagination: false,
+            user,
+            overrideAccess: true,
+          });
+          for (const doc of docs as unknown as Record<string, unknown>[]) {
+            const key = Number(doc.id);
+            const entry = copies.get(key) ?? { draft: null, stored: null };
+            entry[draft ? 'draft' : 'stored'] = doc;
+            copies.set(key, entry);
+          }
+        }
+        return copies;
+      };
+      const [schema, pages, authors, settings, saved] = await Promise.all([
+        studioSchema(payload),
+        read('pages'),
+        read('authors'),
+        read('site-settings'),
+        payload.find({
+          collection: 'saved-sections',
+          where: { site: { equals: siteId } },
+          depth: 0,
+          pagination: false,
+          user,
+          overrideAccess: true,
+        }),
+      ]);
+      const savedUsers: AssetUser[] = (saved.docs as unknown as Record<string, unknown>[])
+        .filter((doc) =>
+          savedUsesMedia(
+            schema,
+            {
+              kind: String(doc.kind),
+              listShape: typeof doc.listShape === 'string' ? doc.listShape : null,
+              data: doc.data,
+            },
+            id,
+          ),
+        )
+        .map((doc) => ({
+          kind: 'saved',
+          id: Number(doc.id),
+          name: typeof doc.name === 'string' && doc.name ? doc.name : `Saved section #${doc.id}`,
+          path: null,
+          live: false,
+          draft: true,
+        }));
+      return {
+        asset: assetRowOf(media as unknown as Record<string, unknown>),
+        users: sortUsers([
+          ...usersOf(schema, 'page', pages, id),
+          ...usersOf(schema, 'author', authors, id),
+          ...usersOf(schema, 'settings', settings, id),
+          ...savedUsers,
+        ]),
+      };
+    },
+
+    /** Deletes a file of the media library; refusals (site-admins only) are results. */
+    deleteAsset: (id: number) =>
+      refusable(async () => {
+        await payload.delete({ collection: 'media', id, depth: 0, ...as });
+        return id;
+      }),
 
     /**
      * The site's pages (latest drafts, whole) for the Block library's usage counts; null if the

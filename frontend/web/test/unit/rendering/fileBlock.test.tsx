@@ -1,11 +1,18 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FileBlock } from '@/components/blocks/file';
 import { fileDetails } from '@/components/blocks/fileParts';
 import type { BlockProps } from '@/components/blocks/types';
 
 /** The File block as the server sends it: a card, never the PDF itself. */
+
+/** In a studio preview the page sets the block paths; outside one they are null. */
+const studio = vi.hoisted(() => ({ paths: null as WeakMap<object, string> | null }));
+vi.mock('@/lib/studio/store', () => ({ studioRequest: () => studio }));
+afterEach(() => {
+  studio.paths = null;
+});
 
 type Block = BlockProps<'file'>['block'];
 
@@ -50,8 +57,16 @@ describe('FileBlock', () => {
     expect(render({ title: '' })).toContain('>Plan Guide 2026.pdf</span>');
   });
 
-  it('asks the editor for a file when a draft has none', () => {
+  it('asks the editor for a file in the preview when the block has none', () => {
+    studio.paths = new WeakMap();
     expect(render({ file: null })).toContain('File: choose a PDF in the editor.');
+    // A file deleted from Assets leaves only its id behind.
+    expect(render({ file: 91 })).toContain('File: choose a PDF in the editor.');
+  });
+
+  it('shows readers nothing when the file is gone', () => {
+    expect(render({ file: null })).toBe('');
+    expect(render({ file: 91 })).toBe('');
   });
 });
 

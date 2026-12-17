@@ -2910,6 +2910,9 @@ export interface SiteSetting {
   tracking?: {
     gtmContainerId?: string | null;
     clarityProjectId?: string | null;
+    /**
+     * Leave empty to use Adstia’s Jitsu server (https://tracking.adstiacms.com/p.js). A host alone gets /p.js added.
+     */
     jitsuHost?: string | null;
     ahrefsKey?: string | null;
   };
