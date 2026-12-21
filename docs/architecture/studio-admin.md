@@ -460,3 +460,9 @@ A link with only an anchor (a jump within the page) counts as set. An image or p
 - Both are code fields (monospace, no spell check, no AI ✨).
 - **Site-wide** code stays in Site settings → Head → Custom head code; the Organization in Site settings → Organization.
 
+
+## 34. Folder root pages (built 2026-12-22)
+
+- A folder's own address (/car-insurance/types) gets a page: Archive type, a Hero with breadcrumbs, and an Article archive with **"Only articles inside this page's address"** ticked (`onlyUnder`). It lists the published articles under that address, subfolders included (`isUnder` in `lib/content/listings.ts`), so new articles appear by themselves.
+- The archive list has no page links yet, so root pages use 50 per page (the most) and show the whole folder at once. /archive itself still shows only its first page; page links are a follow-up.
+- A folder with nothing published gets its root page as a draft (an empty list is a thin page).

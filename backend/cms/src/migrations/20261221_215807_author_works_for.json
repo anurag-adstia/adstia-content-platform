@@ -3168,6 +3168,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "only_under": {
+          "name": "only_under",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
         "style_space_above": {
           "name": "style_space_above",
           "type": "enum_pages_b_archive_style_space_above",
@@ -9683,6 +9690,13 @@
           "typeSchema": "payload",
           "primaryKey": false,
           "notNull": false
+        },
+        "only_under": {
+          "name": "only_under",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
         },
         "style_space_above": {
           "name": "style_space_above",
@@ -24758,6 +24772,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "f753be14-c58d-4a0a-998d-bf9512be19fd",
+  "id": "4a7e7670-ea92-4c43-a6ff-e0e339127d9e",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
