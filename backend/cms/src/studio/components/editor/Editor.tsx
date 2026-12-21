@@ -864,7 +864,10 @@ export function Editor({
         tone: 'success',
         text:
           status === 'published'
-            ? `Published at ${String(path)}.`
+            ? typeof path === 'string' && path
+              ? `Published at ${path}.`
+              : // Site settings have no address: they show on every page of the site.
+                'Published: every page of the site now uses these settings.'
             : `Unpublished: the ${collection === 'authors' ? 'author page' : 'page'} is off the site.`,
       });
     } else if (outcome.kind === 'refused') {
