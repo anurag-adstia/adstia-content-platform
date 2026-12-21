@@ -39,7 +39,6 @@ export function blockContextFor(
 
 type Settings = {
   pageStyle: PageStyle;
-  schemaType?: NonNullable<Page['schemaType']>;
   blockContext: BlockContextKind;
 };
 
@@ -54,7 +53,6 @@ export function bodySettings(doc: Page): Settings {
   const legacy = TEMPLATE_BODY_SETTINGS[doc.template ?? ''] ?? FALLBACK;
   return {
     pageStyle: doc.pageStyle ?? type?.pageStyle ?? legacy.pageStyle,
-    schemaType: doc.schemaType ?? type?.schemaType ?? legacy.schemaType,
     blockContext: doc.blockContext ?? type?.blockContext ?? legacy.blockContext,
   };
 }
@@ -70,50 +68,22 @@ const HERO_WRAP: Record<PageStyle, NonNullable<PageContext['heroWrap']>> = {
 
 /**
  * The wrapper of each page style, with the markup the old templates gave it, so a page moved
- * onto a body keeps its HTML. `itemType` is the page's schema type.
+ * onto a body keeps its HTML. No microdata: the page's structured data is its JSON-LD
+ * (lib/content/pageSchemas.ts), which describes it fully.
  */
-function Wrapper({
-  style,
-  itemType,
-  children,
-}: {
-  style: PageStyle;
-  itemType: string | undefined;
-  children: ReactNode;
-}) {
-  const scope = itemType ? { itemScope: true, itemType } : {};
+function Wrapper({ style, children }: { style: PageStyle; children: ReactNode }) {
   switch (style) {
     case 'home':
-      return (
-        <div {...scope} className="homePage">
-          {children}
-        </div>
-      );
+      return <div className="homePage">{children}</div>;
     case 'about':
-      return (
-        <article itemScope itemType={itemType} className="aboutPage">
-          {children}
-        </article>
-      );
+      return <article className="aboutPage">{children}</article>;
     case 'hub':
     case 'archive':
-      return (
-        <article {...scope} className="archivePage">
-          {children}
-        </article>
-      );
+      return <article className="archivePage">{children}</article>;
     case 'legal':
-      return (
-        <article className="legalPage" itemScope itemType={itemType}>
-          {children}
-        </article>
-      );
+      return <article className="legalPage">{children}</article>;
     default:
-      return (
-        <article itemScope itemType={itemType} className="insurance-page">
-          {children}
-        </article>
-      );
+      return <article className="insurance-page">{children}</article>;
   }
 }
 
@@ -124,10 +94,7 @@ export function PageBody({ doc, params }: { doc: Page; params: ListingParams }) 
     page: { doc, params, heroWrap: HERO_WRAP[settings.pageStyle] },
   };
   return (
-    <Wrapper
-      style={settings.pageStyle}
-      itemType={settings.schemaType ? `https://schema.org/${settings.schemaType}` : undefined}
-    >
+    <Wrapper style={settings.pageStyle}>
       <BodyBlocks doc={doc} context={context} />
     </Wrapper>
   );

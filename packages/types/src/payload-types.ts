@@ -702,6 +702,14 @@ export interface Page {
    */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * schema.org JSON-LD for this page only, e.g. a HowTo or a VideoObject: a JSON object or a list of them, with or without its <script type="application/ld+json"> tag. Added next to the automatic structured data; to replace that, set Structured data to None in Layout & SEO. Check it with Google’s Rich Results Test.
+   */
+  extraSchema?: string | null;
+  /**
+   * HTML added to the <head> of this page only, after the site’s own head code, e.g. a conversion pixel. Only <script>, <meta>, <link>, <style> and <noscript>. It runs on the live page, so add only code you trust. Not run in the studio preview.
+   */
+  headCode?: string | null;
   firstPublishedAt?: string | null;
   publishedAt?: string | null;
   legacyId?: string | null;
@@ -3399,6 +3407,8 @@ export interface PagesSelect<T extends boolean = true> {
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  extraSchema?: T;
+  headCode?: T;
   firstPublishedAt?: T;
   publishedAt?: T;
   legacyId?: T;

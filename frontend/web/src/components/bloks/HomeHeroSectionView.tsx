@@ -61,17 +61,11 @@ export default function HomeHeroSectionView({
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div className="max-w-2xl lg:pr-16">
             <div className="flex flex-col items-center justify-center lg:items-start lg:justify-start">
-              <h1
-                itemProp="headline"
-                className="mb-6 max-w-xl text-center text-4xl leading-[1.1] font-extrabold tracking-tight text-white md:text-5xl lg:text-left lg:text-6xl"
-              >
+              <h1 className="mb-6 max-w-xl text-center text-4xl leading-[1.1] font-extrabold tracking-tight text-white md:text-5xl lg:text-left lg:text-6xl">
                 {heading}
               </h1>
               {subheading && (
-                <p
-                  itemProp="description"
-                  className="paragraph text-neutrals-50 mb-6 max-w-lg text-center leading-relaxed lg:text-left"
-                >
+                <p className="paragraph text-neutrals-50 mb-6 max-w-lg text-center leading-relaxed lg:text-left">
                   {subheading}
                 </p>
               )}

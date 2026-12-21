@@ -205,11 +205,17 @@ function TextEditor(props: InputProps) {
 function TextareaEditor(props: InputProps) {
   const { setValue } = usePanel();
   const text = typeof props.value === 'string' ? props.value : '';
+  const code = props.field.appearance === 'code';
   return (
     <textarea
       {...common(props)}
-      className={`${INPUT} min-h-20 resize-y`}
-      rows={Math.min(12, Math.max(3, Math.ceil(text.length / 48)))}
+      className={`${INPUT} min-h-20 resize-y ${code ? 'font-mono text-xs leading-5' : ''}`}
+      spellCheck={code ? false : undefined}
+      rows={
+        code
+          ? Math.min(20, Math.max(6, text.split('\n').length + 1))
+          : Math.min(12, Math.max(3, Math.ceil(text.length / 48)))
+      }
       value={text}
       onChange={(event) => setValue(props.path, event.target.value)}
     />

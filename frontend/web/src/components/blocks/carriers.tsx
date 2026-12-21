@@ -10,7 +10,6 @@ import CarrierCardWrapperView from '@/components/bloks/CarrierCardWrapperView';
 import type { ComparedCarrier } from '@/components/bloks/ComparisonCarrierCardView';
 import SmallCarrierCardGridView from '@/components/bloks/SmallCarrierCardGridView';
 import { RichText } from '@/components/rich-text/RichText';
-import JsonLd from '@/components/ui/JsonLd';
 import {
   fetchCarrierQuoteCard,
   fetchCarrierReviews,
@@ -18,7 +17,6 @@ import {
   fetchCarrierStats,
 } from '@/lib/carriers/api';
 import { linesOf, prosConsOf } from '@/lib/carriers/cards';
-import { detailedCardSchema, reviewsCardSchema, shortCardSchema } from '@/lib/carriers/schema';
 import { mediaUrl } from '@/lib/content/media';
 import { hasRichText } from '@/lib/content/richText';
 import type { Page } from '@adstia/types';
@@ -29,7 +27,8 @@ import { nestedContext, type BlockContext, type BlockProps } from './types';
 /**
  * Carrier card blocks. Each is a server component that fetches the carrier data (stats, reviews,
  * prices) from the carrier API and passes it to the card's view, so the browser renders the same
- * card as the server and does not fetch it again (known issue K1, design doc §6.2).
+ * card as the server and does not fetch it again (known issue K1, design doc §6.2). Cards write no
+ * structured data: the carrier's own review page has its one Product (lib/carriers/pageProduct).
  *
  * Cards get the context of the block they are in: the wrappers pass theirs through unchanged,
  * as the Storyblok wrappers passed their props.
@@ -114,36 +113,24 @@ export async function DetailedCarrierCardBlock({
   const widget = carrierPage?.widgetContent;
   const prosCons = prosConsOf(widget?.prosCons?.[0]);
   const logoUrl = mediaUrl(block.carrierLogo);
-  const productSchema = detailedCardSchema({
-    reviews,
-    vertical: vertical || 'auto',
-    stats,
-    description: carrierPage?.metaDescription,
-    logoUrl,
-    pros: prosCons?.pros ?? [],
-    cons: prosCons?.cons ?? [],
-  });
 
   return (
-    <>
-      {productSchema && <JsonLd data={productSchema} id={`product-schema-${carrier}`} />}
-      <DetailedCarrierCardView
-        uid={block.id ?? carrier}
-        carrier={carrier}
-        vertical={vertical}
-        logoUrl={logoUrl}
-        cardExpanded={!!block.cardExpanded}
-        bestForTags={linesOf(block.bestForTags)}
-        driverFeel={widget?.howDriverFeelContent}
-        prosCons={prosCons}
-        editorialReview={richText(widget?.editorialReview, context)}
-        productType={context.productType}
-        isCarrierPage={context.isCarrierPage}
-        initialStats={stats}
-        initialReviews={reviews}
-        initialTotalReviews={total}
-      />
-    </>
+    <DetailedCarrierCardView
+      uid={block.id ?? carrier}
+      carrier={carrier}
+      vertical={vertical}
+      logoUrl={logoUrl}
+      cardExpanded={!!block.cardExpanded}
+      bestForTags={linesOf(block.bestForTags)}
+      driverFeel={widget?.howDriverFeelContent}
+      prosCons={prosCons}
+      editorialReview={richText(widget?.editorialReview, context)}
+      productType={context.productType}
+      isCarrierPage={context.isCarrierPage}
+      initialStats={stats}
+      initialReviews={reviews}
+      initialTotalReviews={total}
+    />
   );
 }
 
@@ -152,26 +139,22 @@ export async function ShortCarrierCardBlock({
   block,
   context,
 }: BlockProps<'shortCarrierCardItem'>) {
-  const { carrier, vertical } = block.carrier_config ?? {};
+  const carrier = block.carrier_config?.carrier;
   if (!carrier) return null;
 
   const stats = await fetchCarrierStats(carrier);
   const widget = carrierPageOf(block.carrierReference)?.widgetContent;
-  const productSchema = shortCardSchema(vertical || 'auto', stats);
 
   return (
-    <>
-      {productSchema && <JsonLd data={productSchema} id={`product-schema-short-${carrier}`} />}
-      <ShortCarrierCardView
-        carrier={carrier}
-        logoUrl={mediaUrl(block.carrierLogo)}
-        carrierDescription={richText(widget?.carrierDescription, context)}
-        prosCons={prosConsOf(widget?.prosCons?.[0])}
-        productType={context.productType}
-        isCarrierPage={context.isCarrierPage}
-        stats={stats}
-      />
-    </>
+    <ShortCarrierCardView
+      carrier={carrier}
+      logoUrl={mediaUrl(block.carrierLogo)}
+      carrierDescription={richText(widget?.carrierDescription, context)}
+      prosCons={prosConsOf(widget?.prosCons?.[0])}
+      productType={context.productType}
+      isCarrierPage={context.isCarrierPage}
+      stats={stats}
+    />
   );
 }
 
@@ -182,25 +165,17 @@ export async function ReviewsCarrierCardBlock({
   const { carrier, vertical } = block.carrier_config ?? {};
   if (!carrier) return null;
 
-  // Stats give the carrier's real name for the JSON-LD.
-  const [{ reviews, total }, stats] = await Promise.all([
-    fetchCarrierReviews(carrier, vertical, context.stateList),
-    fetchCarrierStats(carrier),
-  ]);
-  const reviewsSchema = reviewsCardSchema(reviews, vertical || 'auto', stats);
+  const { reviews, total } = await fetchCarrierReviews(carrier, vertical, context.stateList);
 
   return (
-    <>
-      {reviewsSchema && <JsonLd data={reviewsSchema} id={`reviews-schema-${carrier}`} />}
-      <ReviewsCarrierCardView
-        uid={block.id ?? carrier}
-        carrier={carrier}
-        vertical={vertical}
-        stateList={context.stateList}
-        initialReviews={reviews}
-        initialTotal={total}
-      />
-    </>
+    <ReviewsCarrierCardView
+      uid={block.id ?? carrier}
+      carrier={carrier}
+      vertical={vertical}
+      stateList={context.stateList}
+      initialReviews={reviews}
+      initialTotal={total}
+    />
   );
 }
 

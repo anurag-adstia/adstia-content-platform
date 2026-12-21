@@ -264,7 +264,6 @@ describe('a page built from its body gives its template’s HTML', () => {
     expect(unset).toBe(await html(<LegalTemplate doc={doc} />));
     expect(bodySettings(page({ template: 'carrier' }))).toEqual({
       pageStyle: 'article',
-      schemaType: 'Article',
       blockContext: 'carrier',
     });
     expect(bodySettings(page({ template: 'about', pageStyle: 'article' })).pageStyle).toBe(

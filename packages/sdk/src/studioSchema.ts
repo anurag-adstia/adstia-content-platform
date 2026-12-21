@@ -77,9 +77,15 @@ export interface StudioField {
   initCollapsed?: boolean;
   /**
    * A select drawn as a row of buttons, the first one clearing it (studio-admin.md §27);
-   * a text field holding a colour, drawn as the brand palette's colour picker.
+   * a text field holding a colour, drawn as the brand palette's colour picker; a textarea
+   * holding code (JSON, HTML), drawn in a fixed-width font without spell checking.
    */
-  appearance?: 'buttons' | 'color';
+  appearance?: 'buttons' | 'color' | 'code';
+  /**
+   * Only site admins and super-admins may change it (the field's update access says so); the
+   * studio shows it to others read-only.
+   */
+  adminOnly?: boolean;
   /** Label of the button that clears a button-group select. Default: "Default". */
   emptyLabel?: string;
   /** A collapsible or group gathered into the block's "Layout & style" section (§27). */

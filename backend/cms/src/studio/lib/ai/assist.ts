@@ -75,6 +75,8 @@ export function assistable(
 ): boolean {
   if (field.readOnly || field.hidden || field.system || !field.name) return false;
   if (field.type === 'text' ? field.hasMany : field.type !== 'textarea') return false;
+  // Code (structured data, head code) is not prose to write.
+  if (field.appearance === 'code') return false;
   // The page's name is prose (its title); any other name is a person's, a file's or a company's.
   if (field.name === 'name') return collection === 'pages' && path === 'name';
   // A table cell or similar: data, however it reads.

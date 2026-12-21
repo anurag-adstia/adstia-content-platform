@@ -11,6 +11,10 @@
     "./head-code": {
       "types": "./dist/headCode.d.ts",
       "default": "./dist/headCode.js"
+    },
+    "./json-ld": {
+      "types": "./dist/jsonLd.d.ts",
+      "default": "./dist/jsonLd.js"
     }
   },
   "files": [

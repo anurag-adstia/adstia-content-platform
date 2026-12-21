@@ -25,6 +25,7 @@ const idOf = (value: unknown): number | null => {
  */
 const TEMPLATE_STRUCTURED_DATA: Record<string, string> = {
   insurance: 'article',
+  carrier: 'article',
   legal: 'webPage',
   about: 'aboutPage',
   blog: 'collectionPage',

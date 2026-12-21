@@ -41,7 +41,7 @@ export function AboutTemplate({ doc }: { doc: Page }) {
   const hero = doc.heroSection;
 
   return (
-    <article itemScope itemType="https://schema.org/AboutPage" className="aboutPage">
+    <article className="aboutPage">
       {hero && (
         <header className="heroSection">
           <PageHero

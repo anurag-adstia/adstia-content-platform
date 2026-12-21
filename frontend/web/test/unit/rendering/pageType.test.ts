@@ -24,7 +24,6 @@ describe('page type defaults', () => {
   it('fill the settings a page leaves empty', () => {
     expect(bodySettings(page({ pageType: landing }))).toEqual({
       pageStyle: 'legal',
-      schemaType: 'WebPage',
       blockContext: 'none',
     });
     expect(structuredDataOf(page({ pageType: landing }))).toBe('collectionPage');
@@ -39,10 +38,11 @@ describe('page type defaults', () => {
   it('fall back on the old template for a page whose type is not populated', () => {
     expect(bodySettings(page({ pageType: 3, template: 'carrier' }))).toMatchObject({
       pageStyle: 'article',
-      schemaType: 'Article',
       blockContext: 'carrier',
     });
     expect(structuredDataOf(page({ pageType: 3, template: 'insurance' }))).toBe('article');
+    // Carrier reviews are articles too (their Product comes with them: lib/carriers/pageProduct).
+    expect(structuredDataOf(page({ pageType: 3, template: 'carrier' }))).toBe('article');
     expect(structuredDataOf(page({}))).toBe('none');
   });
 
