@@ -186,6 +186,36 @@ describe('buildPageSchemas', () => {
     expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual(['Article']);
   });
 
+  it("names an outside expert's own employer, else the site's organization", () => {
+    const expert = {
+      ...author,
+      worksForName: ' Insurance Information Institute ',
+      worksForUrl: 'https://www.iii.org',
+    };
+    const [article] = schemasOf(
+      page('insurance', { path: '/x', author: [expert], reviewer: [author] }),
+    );
+    expect((article?.author as Record<string, unknown>[])[0]?.worksFor).toEqual({
+      '@type': 'Organization',
+      name: 'Insurance Information Institute',
+      url: 'https://www.iii.org',
+    });
+    const reviewer = (article?.mainEntityOfPage as { reviewedBy: Record<string, unknown>[] })
+      .reviewedBy[0];
+    expect(reviewer?.worksFor).toEqual({ '@id': 'https://affordableplans.net/#organization' });
+    // A name alone is enough; a web address that is not one is left out.
+    const [page2] = schemasOf(
+      page('insurance', {
+        path: '/x',
+        author: [{ ...author, worksForName: 'Triple-I', worksForUrl: 'iii.org' }],
+      }),
+    );
+    expect((page2?.author as Record<string, unknown>[])[0]?.worksFor).toEqual({
+      '@type': 'Organization',
+      name: 'Triple-I',
+    });
+  });
+
   it('gives people their own job title, profiles and one @id, else their role', () => {
     const titled = {
       ...author,

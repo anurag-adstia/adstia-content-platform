@@ -1206,6 +1206,11 @@ export interface Author {
   jobTitle?: string | null;
   profileImage?: (number | null) | Media;
   /**
+   * Only for someone who does not work for this site, e.g. an outside expert. Empty: the site’s organization.
+   */
+  worksForName?: string | null;
+  worksForUrl?: string | null;
+  /**
    * One or two sentences, shown in author boxes on articles.
    */
   shortBio?: {
@@ -3473,6 +3478,8 @@ export interface AuthorsSelect<T extends boolean = true> {
   source?: T;
   jobTitle?: T;
   profileImage?: T;
+  worksForName?: T;
+  worksForUrl?: T;
   shortBio?: T;
   fullBio?: T;
   credentials?: T;
