@@ -48,6 +48,13 @@ describe('which fields get ✨', () => {
     expect(assistable(text('heading', { readOnly: true }), 'heading', 'pages')).toBe(false);
     expect(assistable({ type: 'number', name: 'heading' }, 'heading', 'pages')).toBe(false);
     expect(assistable({ type: 'richText', name: 'content' }, 'content', 'pages')).toBe(false);
+    expect(
+      assistable(
+        { type: 'textarea', name: 'extraSchema', appearance: 'code' },
+        'extraSchema',
+        'pages',
+      ),
+    ).toBe(false);
   });
 
   it("offers it on the page's name, not on a person's or a file's", () => {

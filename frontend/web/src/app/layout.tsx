@@ -24,6 +24,7 @@ import { TrackingBody, TrackingHead } from '@/components/Tracking';
 import JsonLd from '@/components/ui/JsonLd';
 import SchemaJson from '@/components/ui/SchemaJson';
 import { buildNavigation } from '@/lib/content/navigation';
+import { carrierPageProduct } from '@/lib/carriers/pageProduct';
 import { buildPageSchemas } from '@/lib/content/pageSchemas';
 import { siteMetadata } from '@/lib/seo.config';
 import { getPreview, STUDIO_PREVIEW_HEADER } from '@/lib/studio/preview';
@@ -72,7 +73,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   ]);
   const navigation = buildNavigation(settings, site.name);
   const schemaSite = { name: site.name, origin };
-  const pageSchemas = match ? buildPageSchemas(match, schemaSite) : [];
+  // A carrier review page's Product (its rating and reviews) comes from the carrier API.
+  const product = match?.collection === 'pages' ? await carrierPageProduct(match.doc) : null;
+  const pageSchemas = match
+    ? [...buildPageSchemas(match, schemaSite), ...(product ? [product] : [])]
+    : [];
   const tracking = settings?.tracking;
   const trackingEnabled = !preview && !isLocalHost(hostnameOf(host));
 
@@ -89,6 +94,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           customCode={settings?.head?.customCode}
           includeCode={!preview}
         />
+        {/* The page's own head code (pages → SEO), after the site's. None in a preview. */}
+        {match?.collection === 'pages' && (
+          <HeadCode customCode={match.doc.headCode} includeCode={!preview} />
+        )}
       </head>
       <body id="root" className={`${inter.variable} ${roboto.variable}`}>
         <TrackingBody tracking={tracking} enabled={trackingEnabled} />

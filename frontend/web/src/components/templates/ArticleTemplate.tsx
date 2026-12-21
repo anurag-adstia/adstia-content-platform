@@ -28,11 +28,7 @@ export async function ArticleTemplate({ doc }: { doc: Page }) {
   const hero = doc.heroSection;
 
   return (
-    <article
-      itemScope
-      itemType={doc.template === 'carrier' ? 'https://schema.org/Article' : undefined}
-      className="insurance-page"
-    >
+    <article className="insurance-page">
       <header>
         <section className="heroSection" data-section="heroSection">
           {hero && (

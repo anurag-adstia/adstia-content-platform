@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CarrierStats, Review } from '@/lib/db_queries';
-import {
-  absoluteImageUrl,
-  detailedCardSchema,
-  reviewsCardSchema,
-  shortCardSchema,
-} from '@/lib/carriers/schema';
+import { absoluteImageUrl, carrierProductSchema, carrierRatingSchema } from '@/lib/carriers/schema';
 
 /** Product JSON-LD of the carrier cards (src/lib/carriers/schema.ts). */
 
@@ -42,7 +37,7 @@ describe('absoluteImageUrl (carrier JSON-LD)', () => {
 
 describe('carrier Product schemas', () => {
   it('names the product after the carrier and vertical', () => {
-    const detailed = detailedCardSchema({
+    const detailed = carrierProductSchema({
       reviews: [review],
       vertical: 'auto',
       stats,
@@ -61,18 +56,14 @@ describe('carrier Product schemas', () => {
     expect(detailed).not.toHaveProperty('offers');
     expect(detailed?.aggregateRating).not.toHaveProperty('@id');
 
-    expect(shortCardSchema('home', stats)).toMatchObject({ name: 'GEICO Home Insurance' });
-    const reviews = reviewsCardSchema([review], 'auto', stats);
-    expect(reviews).toMatchObject({ name: 'GEICO Auto Insurance' });
-    expect(reviews?.aggregateRating).not.toHaveProperty('@id');
+    expect(carrierRatingSchema('home', stats)).toMatchObject({ name: 'GEICO Home Insurance' });
   });
 
   it('leaves a carrier without reviews out', () => {
     const none = { ...stats, total_reviews: 0 };
-    expect(shortCardSchema('auto', none)).toBeNull();
-    expect(reviewsCardSchema([], 'auto', stats)).toBeNull();
+    expect(carrierRatingSchema('auto', none)).toBeNull();
     expect(
-      detailedCardSchema({ reviews: [], vertical: 'auto', stats, pros: [], cons: [] }),
+      carrierProductSchema({ reviews: [], vertical: 'auto', stats, pros: [], cons: [] }),
     ).toBeNull();
   });
 });

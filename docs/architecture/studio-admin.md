@@ -451,3 +451,12 @@ A link with only an anchor (a jump within the page) counts as set. An image or p
 
 - **How:** `scanPage` (pure) walks the page by the form schema and lists what must be looked up; the server (`checkFacts`, as the editor) looks up media alt text, linked pages' live state, site paths (published pages and authors, redirects), duplicate titles, the page's structured data kind and the site's live organization name; `pageChecks` adds those and says where each is (`resolveSelection` crumbs plus the block's summary). About 25 ms a page on the dev data.
 - **Code:** `studio/lib/checklist.ts`, `studio/lib/checkFacts.ts`, `pageChecks` in `studio/lib/local.ts`, the `pageChecklist` action, `ChecklistDialog`, `revealField` (panel) with the tabs' reveal listener. Tests: `test/studio/unit/checklist.test.ts`, `src/studio/checklist.int.test.ts` (real schema and database).
+
+## 33. Page structured data and head code (built 2026-12-21)
+
+- **Where:** SEO tab → "Structured data & code (advanced)", collapsed.
+- **Extra JSON-LD:** every editor. Plain JSON or `<script type="application/ld+json">` blocks; invalid JSON, other tags or items without `@type` are refused on save. Added to the page's own structured data.
+- **Page head code:** site admins only. Editors see it read-only with "Only site admins can change this." (`lockAdminOnly`, from the schema's `adminOnly`); the server ignores their value either way (`siteAdminField`).
+- Both are code fields (monospace, no spell check, no AI ✨).
+- **Site-wide** code stays in Site settings → Head → Custom head code; the Organization in Site settings → Organization.
+

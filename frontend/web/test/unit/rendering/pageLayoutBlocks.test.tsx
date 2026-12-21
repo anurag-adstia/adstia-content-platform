@@ -105,7 +105,7 @@ describe('section blocks render what the templates render', () => {
     const context: BlockContext = { page: { doc, params: { page: 1 } } };
 
     const fromBlocks = await html(
-      <article itemScope itemType="https://schema.org/AboutPage" className="aboutPage">
+      <article className="aboutPage">
         <HeroBlock block={block('hero', hero)} context={context} />
         {columns.map((group) => (
           <ColumnSectionBlock
@@ -130,7 +130,7 @@ describe('section blocks render what the templates render', () => {
     };
     const doc = page({ template: 'legal', ...fields });
     const fromBlocks = await html(
-      <article className="legalPage" itemScope itemType="https://schema.org/WebPage">
+      <article className="legalPage">
         <LegalTextBlock
           block={block('legalText', fields)}
           context={{ page: { doc, params: { page: 1 } } }}

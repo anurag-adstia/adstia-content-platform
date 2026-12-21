@@ -92,11 +92,13 @@ describe('buildPageSchemas', () => {
     expect(schemas[0]).not.toHaveProperty('image');
     expect(schemas[1]).toMatchObject({
       itemListElement: [
+        // "Home" first, as the page's breadcrumbs show it.
+        { position: 1, name: 'Home', item: 'https://affordableplans.net/' },
         // The known label mix-up is corrected, as before.
-        { position: 1, name: 'Car Insurance', item: 'https://affordableplans.net/car-insurance' },
-        { position: 2, name: 'Gap', item: 'https://affordableplans.net/car-insurance/types/gap' },
+        { position: 2, name: 'Car Insurance', item: 'https://affordableplans.net/car-insurance' },
+        { position: 3, name: 'Gap', item: 'https://affordableplans.net/car-insurance/types/gap' },
         {
-          position: 3,
+          position: 4,
           name: 'Gap insurance',
           item: 'https://affordableplans.net/car-insurance/types/gap',
         },
@@ -180,7 +182,73 @@ describe('buildPageSchemas', () => {
         url: 'https://affordableplans.net/knowledge',
       }),
     ]);
-    expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual([]);
+    // A carrier review is an article (its Product: lib/carriers/pageProduct).
+    expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual(['Article']);
+  });
+
+  it('gives people their own job title, profiles and one @id, else their role', () => {
+    const titled = {
+      ...author,
+      jobTitle: ' Licensed agent ',
+      linkedInURL: { type: 'custom', url: 'https://www.linkedin.com/in/john' },
+      // Not a full web address: left out.
+      twitterURL: { type: 'custom', url: '/twitter' },
+    };
+    const [article] = schemasOf(
+      page('insurance', { path: '/x', author: [titled], reviewer: [author] }),
+    );
+    expect(article?.author).toEqual([
+      expect.objectContaining({
+        '@id': 'https://affordableplans.net/authors/john-marshall#person',
+        jobTitle: 'Licensed agent',
+        sameAs: ['https://www.linkedin.com/in/john'],
+      }),
+    ]);
+    const reviewer = (article?.mainEntityOfPage as { reviewedBy: Record<string, unknown>[] })
+      .reviewedBy[0];
+    expect(reviewer).toMatchObject({ jobTitle: 'Reviewer' });
+    expect(reviewer).not.toHaveProperty('sameAs');
+    // The author page names the same person.
+    expect(schemasOf(match('authors', titled))[0]?.['@id']).toBe(
+      'https://affordableplans.net/authors/john-marshall#person',
+    );
+  });
+
+  it('matches the page’s breadcrumb labels, and does not repeat a Home it was given', () => {
+    const crumbs = (items: Record<string, unknown>[]) =>
+      schemasOf(page('legal', { path: '/p', breadcrumbs: { items } })).at(-1)?.itemListElement;
+    expect(
+      crumbs([
+        { label: 'Car Insurance', link: { type: 'custom', url: '/homeowners-insurance' } },
+        { label: 'Policy' },
+      ]),
+    ).toEqual([
+      expect.objectContaining({ name: 'Home' }),
+      expect.objectContaining({ name: 'Homeowners Insurance' }),
+      expect.objectContaining({ name: 'Policy', item: 'https://affordableplans.net/p' }),
+    ]);
+    expect(crumbs([{ label: 'Start', link: { type: 'custom', url: '/' } }])).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Start', item: 'https://affordableplans.net/' },
+    ]);
+    // No breadcrumbs: no list.
+    expect(types(schemasOf(page('legal', { path: '/p' })))).toEqual(['WebPage']);
+  });
+
+  it('adds the page’s extra JSON-LD last, and leaves out what cannot be read', () => {
+    const extra = JSON.stringify([{ '@type': 'HowTo', name: 'File a claim' }]);
+    const schemas = schemasOf(page('legal', { path: '/p', extraSchema: extra }));
+    expect(schemas.at(-1)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'HowTo',
+      name: 'File a claim',
+    });
+    expect(types(schemasOf(page('legal', { path: '/p', extraSchema: '{ broken' })))).toEqual([
+      'WebPage',
+    ]);
+    // With the automatic data turned off, it is all the page has.
+    expect(
+      types(schemasOf(page('legal', { path: '/p', structuredData: 'none', extraSchema: extra }))),
+    ).toEqual(['HowTo']);
   });
 
   it('reads short bios as plain text', () => {

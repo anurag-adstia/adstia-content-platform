@@ -1,4 +1,5 @@
 import type { PageMatch } from '@adstia/sdk';
+import { parseJsonLd } from '@adstia/sdk/json-ld';
 import type { Author, Page } from '@adstia/types';
 
 import { absoluteImageUrl } from '@/lib/carriers/schema';
@@ -43,25 +44,40 @@ const heroImage = (doc: Page): string | undefined =>
       : doc.heroSection?.image,
   );
 
-/** A person (author, editor, reviewer) as schema.org Person. */
-const person = (author: Author, jobTitle: string, origin: string): Schema => ({
-  '@type': 'Person',
-  name: author.name,
-  url: pageUrl(origin, author.path),
-  image: image(author.profileImage),
-  jobTitle,
-  description: richTextPlainText(author.shortBio),
-  worksFor: organization(origin),
-});
+/** The author's profiles elsewhere (LinkedIn, X): full web addresses only. */
+const profilesOf = (author: Author): string[] =>
+  [author.linkedInURL, author.twitterURL]
+    .map((link) => linkHref(link as LinkValue | undefined))
+    .filter((href) => /^https?:\/\//i.test(href));
+
+/**
+ * A person (author, editor, reviewer) as schema.org Person: their own job title, else what they
+ * did on the page (`role`); their profiles; one `@id` (their author page) wherever they appear.
+ */
+const person = (author: Author, role: string, origin: string): Schema => {
+  const url = pageUrl(origin, author.path);
+  const profiles = profilesOf(author);
+  return {
+    '@type': 'Person',
+    ...(author.path ? { '@id': `${url}#person` } : {}),
+    name: author.name,
+    url,
+    image: image(author.profileImage),
+    jobTitle: author.jobTitle?.trim() || role,
+    description: richTextPlainText(author.shortBio),
+    ...(profiles.length ? { sameAs: profiles } : {}),
+    worksFor: organization(origin),
+  };
+};
 
 const people = (
   list: (number | Author)[] | null | undefined,
-  jobTitle: string,
+  role: string,
   origin: string,
 ): Schema[] =>
   (list ?? [])
     .filter((item): item is Author => typeof item === 'object' && item !== null)
-    .map((author) => person(author, jobTitle, origin));
+    .map((author) => person(author, role, origin));
 
 /** "/car-insurance/" → "car-insurance" */
 const bare = (path: string) => path.replace(/^\/+|\/+$/g, '');
@@ -70,15 +86,21 @@ const breadcrumbList = (doc: Page, origin: string): Schema | null => {
   const items: BreadcrumbItem[] = (doc.breadcrumbs?.items ?? []).map((item) => {
     const href = linkHref(item.link as LinkValue | undefined);
     let label = item.label ?? '';
-    // Kept from the legacy layout: fixes two known label mix-ups.
+    // Fixes two known label mix-ups, as the page's breadcrumbs do (ui/Breadcrumbs.tsx).
     if (bare(href) === 'car-insurance' && label.includes('Homeowners')) label = 'Car Insurance';
-    else if (bare(href) === 'home-insurance' && label.includes('Car')) label = 'Home Insurance';
+    else if (bare(href) === 'homeowners-insurance' && label.includes('Car')) {
+      label = 'Homeowners Insurance';
+    }
     // An item without a link is the page itself (usually the last crumb); "/" is the site root.
     const url =
       href === '/' ? `${origin}/` : href === '#' || !href ? pageUrl(origin, doc.path) : href;
     return { label, url: url.startsWith('/') ? `${origin}${url}` : url };
   });
-  return items.length ? generateBreadcrumbSchema(items, origin) : null;
+  if (!items.length) return null;
+  // The page shows "Home" first, before the trail it was given: so does its structured data.
+  const home = `${origin}/`;
+  const trail = items[0]?.url === home ? items : [{ label: 'Home', url: home }, ...items];
+  return generateBreadcrumbSchema(trail, origin);
 };
 
 type StructuredData = NonNullable<Page['structuredData']>;
@@ -86,6 +108,7 @@ type StructuredData = NonNullable<Page['structuredData']>;
 /** What the old templates gave, for pages saved before page types (until Phase 4b). */
 const TEMPLATE_STRUCTURED_DATA: Record<string, StructuredData> = {
   insurance: 'article',
+  carrier: 'article',
   legal: 'webPage',
   about: 'aboutPage',
   blog: 'collectionPage',
@@ -180,5 +203,8 @@ export function buildPageSchemas(match: PageMatch, site: SchemaSite): Schema[] {
   // The home page names the site (Google's site name), published by the Organization.
   if (pagePath(match.doc.path) === '/') schemas.unshift(webSite(site));
   const list = breadcrumbList(match.doc, site.origin);
-  return list ? [...schemas, list] : schemas;
+  if (list) schemas.push(list);
+  // The page's own extra JSON-LD (SEO → Structured data & code); one that cannot be read is
+  // left out (the CMS refuses it on publish).
+  return [...schemas, ...parseJsonLd(match.doc.extraSchema).items];
 }

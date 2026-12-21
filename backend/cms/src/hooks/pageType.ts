@@ -130,7 +130,8 @@ export const STARTER_PAGE_TYPES = [
       pageStyle: 'article',
       schemaType: 'Article',
       blockContext: 'carrier',
-      structuredData: 'none',
+      // An Article (its author, dates, image); the carrier's Product is added by the site.
+      structuredData: 'article',
     },
   },
   {

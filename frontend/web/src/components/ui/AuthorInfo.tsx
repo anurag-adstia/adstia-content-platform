@@ -20,7 +20,6 @@ export default function AuthorInfo({
   return (
     <Link
       rel="author"
-      itemProp="author"
       href={person.href}
       className={`bg-neutrals-50 flex items-center gap-[8px] self-start rounded-2xl px-[16px] py-[8px] transition-opacity hover:opacity-80 md:self-auto ${className}`}
     >
