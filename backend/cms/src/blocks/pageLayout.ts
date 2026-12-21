@@ -114,6 +114,17 @@ export const ArticleArchive: Block = {
         },
       ],
     },
+    {
+      // A folder's root page (/car-insurance/types) lists what is inside it.
+      name: 'onlyUnder',
+      label: 'Only articles inside this page’s address',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description:
+          'For a folder’s main page: on /car-insurance/types it lists /car-insurance/types/… only (subfolders too). New articles there appear by themselves.',
+      },
+    },
   ],
 };
 

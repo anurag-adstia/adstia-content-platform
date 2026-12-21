@@ -1601,6 +1601,10 @@ export interface ArticleArchiveBlock {
   onlyType?: (number | null) | PageType;
   onlyTemplate?: ('insurance' | 'carrier') | null;
   /**
+   * For a folder’s main page: on /car-insurance/types it lists /car-insurance/types/… only (subfolders too). New articles there appear by themselves.
+   */
+  onlyUnder?: boolean | null;
+  /**
    * Default: as the block always looks.
    */
   style?: {
