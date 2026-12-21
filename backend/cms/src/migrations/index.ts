@@ -25,6 +25,7 @@ import * as migration_20261214_174848_table_rich_cells from './20261214_174848_t
 import * as migration_20261215_090000_texts_parent_index from './20261215_090000_texts_parent_index';
 import * as migration_20261215_193011_content_in_body from './20261215_193011_content_in_body';
 import * as migration_20261221_185452_page_schema_and_code from './20261221_185452_page_schema_and_code';
+import * as migration_20261221_205134_author_works_for from './20261221_205134_author_works_for';
 
 export const migrations = [
   {
@@ -160,6 +161,11 @@ export const migrations = [
   {
     up: migration_20261221_185452_page_schema_and_code.up,
     down: migration_20261221_185452_page_schema_and_code.down,
-    name: '20261221_185452_page_schema_and_code'
+    name: '20261221_185452_page_schema_and_code',
+  },
+  {
+    up: migration_20261221_205134_author_works_for.up,
+    down: migration_20261221_205134_author_works_for.down,
+    name: '20261221_205134_author_works_for'
   },
 ];

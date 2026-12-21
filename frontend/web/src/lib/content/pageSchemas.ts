@@ -66,7 +66,19 @@ const person = (author: Author, role: string, origin: string): Schema => {
     jobTitle: author.jobTitle?.trim() || role,
     description: richTextPlainText(author.shortBio),
     ...(profiles.length ? { sameAs: profiles } : {}),
-    worksFor: organization(origin),
+    worksFor: employerOf(author, origin),
+  };
+};
+
+/** Who the person works for: their own employer when set (an outside expert), else the site. */
+const employerOf = (author: Author, origin: string): Schema => {
+  const name = author.worksForName?.trim();
+  if (!name) return organization(origin);
+  const url = author.worksForUrl?.trim();
+  return {
+    '@type': 'Organization',
+    name,
+    ...(url && /^https?:\/\//i.test(url) ? { url } : {}),
   };
 };
 
