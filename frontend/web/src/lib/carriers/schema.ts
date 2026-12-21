@@ -30,6 +30,10 @@ const reviewData = (review: Review) => ({
   dateCreated: review.submitted_at,
 });
 
+/** "GEICO Auto Insurance": the carrier's product, not the bare vertical. */
+const productName = (vertical: string, carrier: string) =>
+  `${carrier} ${getVerticalName(vertical)}`;
+
 const notesReview = (key: 'negativeNotes' | 'positiveNotes', items: Notes, author: string) => ({
   '@type': 'Review',
   [key]: {
@@ -74,39 +78,26 @@ export function detailedCardSchema({
   if (pros.length > 0) review.push(notesReview('positiveNotes', pros, editorName));
 
   const logo = logoUrl || stats.logo_url || undefined;
-  const price = stats.avg_liability_price
-    ? Math.round(Number(stats.avg_liability_price))
-    : undefined;
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: getVerticalName(vertical),
+    name: productName(vertical, stats.name),
     description: description ?? undefined,
-    brand: stats.name,
+    brand: { '@type': 'Brand', name: stats.name },
     ...(logo ? { image: absoluteImageUrl(logo) } : {}),
     aggregateRating:
       (stats.total_reviews ?? 0) > 0
         ? {
             '@type': 'AggregateRating',
-            '@id': stats.page_slug,
             ratingValue: Number(stats.avg_experience_rating || 0).toFixed(1),
             bestRating: 5,
             ratingCount: stats.total_reviews,
             reviewCount: stats.total_reviews,
           }
         : undefined,
+    // No Offer: an average liability premium is not a price anyone can buy at ("InStock").
     review,
-    ...(price
-      ? {
-          offers: {
-            '@type': 'Offer',
-            price,
-            priceCurrency: 'USD',
-            availability: 'https://schema.org/InStock',
-          },
-        }
-      : {}),
   };
 }
 
@@ -120,7 +111,7 @@ export function shortCardSchema(vertical: string, stats: CarrierStats | null) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: getVerticalName(vertical),
+    name: productName(vertical, stats.name),
     brand: {
       '@type': 'Brand',
       name: stats.name,
@@ -141,7 +132,7 @@ export function reviewsCardSchema(reviews: Review[], vertical: string, stats: Ca
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: getVerticalName(vertical),
+    name: productName(vertical, stats.name),
     brand: {
       '@type': 'Brand',
       name: stats.name,
@@ -150,7 +141,6 @@ export function reviewsCardSchema(reviews: Review[], vertical: string, stats: Ca
       (stats.total_reviews ?? 0) > 0
         ? {
             '@type': 'AggregateRating',
-            '@id': stats.name,
             ratingValue: Number(stats.avg_experience_rating || 0).toFixed(1),
             bestRating: 5,
             ratingCount: stats.total_reviews,

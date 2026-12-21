@@ -26,7 +26,7 @@ let payload: Payload;
 let schema: StudioSchema;
 let user: PayloadRequest['user'];
 let site: number;
-const made: { collection: 'pages' | 'media' | 'redirects'; id: number }[] = [];
+const made: { collection: 'pages' | 'media' | 'redirects' | 'site-settings'; id: number }[] = [];
 const ids: Record<string, number> = {};
 
 const text = (value: string, format = 0) => ({ type: 'text', text: value, format, version: 1 });
@@ -287,6 +287,66 @@ describe('the pre-publish checklist', () => {
     );
     const checks = await checksOf(page.id);
     expect(checks.filter((check) => check.level !== 'tip')).toEqual([]);
+  });
+
+  it('checks what the page’s structured data needs, as the site works it out', async () => {
+    // An insurance page is an article (its template's structured data): it needs an image.
+    const page = await makePage(
+      'Bare article',
+      { slug: 'bare-article', body: body('Bare article', [section(root(para(text('Hi.'))))]) },
+      'draft',
+    );
+    const before = await checksOf(page.id);
+    expect(find(before, /An article with no image/)).toMatchObject({
+      group: 'structuredData',
+      level: 'warning',
+      path: 'seoImage',
+    });
+    expect(find(before, /No author/)?.level).toBe('tip');
+    expect(find(before, /no organization name/)).toMatchObject({
+      path: '',
+      where: 'Site settings',
+    });
+
+    // The site names its Organization (live settings), and the Hero has an image.
+    const { docs } = await payload.find({
+      collection: 'site-settings',
+      where: { site: { equals: site } },
+      limit: 1,
+      ...asSuper,
+    });
+    const organization = { name: 'Checklist Co' };
+    if (docs[0]) {
+      await payload.update({
+        collection: 'site-settings',
+        id: docs[0].id,
+        data: { organization, _status: 'published' } as never,
+        ...asSuper,
+      });
+    } else {
+      const created = await payload.create({
+        collection: 'site-settings',
+        data: { site, organization, _status: 'published' } as never,
+        ...asSuper,
+      });
+      made.push({ collection: 'site-settings', id: created.id });
+    }
+    await payload.update({
+      collection: 'pages',
+      id: page.id,
+      data: {
+        body: body('Bare article', [section(root(para(text('Hi.'))))], { image: ids.withAlt }),
+      } as never,
+      draft: true,
+      ...asSuper,
+    });
+    const after = await checksOf(page.id);
+    expect(find(after, /An article with no image/)).toBeUndefined();
+    expect(find(after, /no organization name/)).toBeUndefined();
+
+    // A legal page is no article: no image needed.
+    const legal = await makePage('Terms', { slug: 'terms-check', template: 'legal' }, 'draft');
+    expect(find(await checksOf(legal.id), /An article with no image/)).toBeUndefined();
   });
 
   it('knows which linked pages are live, gone, or only out of the editor’s reach', async () => {

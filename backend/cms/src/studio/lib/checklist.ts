@@ -30,13 +30,16 @@ export type CheckLevel =
   /** Worth doing; not shown before publishing, only when the editor checks the page. */
   | 'tip';
 
-export type CheckGroup = 'seo' | 'headings' | 'images' | 'links' | 'content';
+export type CheckGroup = 'seo' | 'structuredData' | 'headings' | 'images' | 'links' | 'content';
 
 export interface PageCheck {
   group: CheckGroup;
   level: CheckLevel;
   message: string;
-  /** The field the check is about (a Payload field path; `#id` for a block in rich text). */
+  /**
+   * The field the check is about (a Payload field path; `#id` for a block in rich text); empty
+   * when it is about the site, not the page (its settings).
+   */
   path: string;
   /** What to select to show it: a block or row, or null for the page's own fields. */
   select: string | null;
@@ -68,6 +71,11 @@ export interface CheckFacts {
   sitePaths: Record<string, boolean>;
   /** Another published page of the site with the same SEO title or meta description. */
   duplicates: { title?: string | null; description?: string | null };
+  /**
+   * The page's structured data: its kind ("article", "none", … as the site works it out) and
+   * whether the site's settings name its Organization (null: not known). Pages only.
+   */
+  structuredData?: { kind: string; organization: boolean | null };
 }
 
 export const EMPTY_FACTS: CheckFacts = { media: {}, docs: {}, sitePaths: {}, duplicates: {} };
@@ -185,6 +193,7 @@ export function scanPage(
   const checks: Scan['checks'] = [];
   const refs: PageRefs = { media: [], docs: [], sitePaths: [] };
   const hosts = new Set(domains.map(hostOf).filter(Boolean));
+  let faqs = 0;
   const add = (group: CheckGroup, level: CheckLevel, path: string, message: string) =>
     checks.push({ group, level, path, message });
 
@@ -341,6 +350,15 @@ export function scanPage(
     } else if (blockType && HEROES.has(blockType) && !str(row.heading)) {
       add('headings', 'problem', `${path}.heading`, 'The Hero has no heading: the page has no H1.');
     } else if (blockType === 'faq') {
+      // Each FAQ is an FAQPage in the page's structured data; Google wants one per page.
+      if (++faqs === 2) {
+        add(
+          'structuredData',
+          'warning',
+          path,
+          'A second FAQ: the page then has two FAQ lists in its search data, which Google reports as an error. Put the questions in one FAQ.',
+        );
+      }
       const items = Array.isArray(row.faqItem) ? row.faqItem : [];
       if (!items.length) add('content', 'problem', path, 'An FAQ with no questions.');
       items.forEach((item, index) => {
@@ -525,6 +543,52 @@ function seoChecks(
   }
 }
 
+/** The page's Hero image (as the site finds it): its body's first Hero's, else its hero group's. */
+const heroImageOf = (doc: Data): number | null => {
+  const body = Array.isArray(doc.body) ? doc.body : [];
+  const hero = body.length
+    ? body.find((block) => isRecord(block) && block.blockType === 'hero')
+    : doc.heroSection;
+  return isRecord(hero) ? idOf(hero.image) : null;
+};
+
+/** What the page's structured data (JSON-LD) needs: an article's image and author, the site's name. */
+function structuredDataChecks(
+  fields: StudioField[],
+  doc: Data,
+  facts: CheckFacts,
+  add: (group: CheckGroup, level: CheckLevel, path: string, message: string) => void,
+) {
+  const data = facts.structuredData;
+  if (!data) return;
+  if (data.kind === 'article') {
+    if (findField(fields, 'seoImage') && !idOf(doc.seoImage) && !heroImageOf(doc)) {
+      add(
+        'structuredData',
+        'warning',
+        'seoImage',
+        'An article with no image: Google needs one to show it as an article. Add a social share image or a Hero image.',
+      );
+    }
+    if (findField(fields, 'author') && !(Array.isArray(doc.author) && doc.author.length)) {
+      add(
+        'structuredData',
+        'tip',
+        'author',
+        'No author: search engines see the site as the article’s author.',
+      );
+    }
+  }
+  if (data.organization === false) {
+    add(
+      'structuredData',
+      'tip',
+      '',
+      'The site has no organization name (Site settings › Organization): search engines get no details about who publishes it.',
+    );
+  }
+}
+
 const ORDER: Record<CheckLevel, number> = { problem: 0, warning: 1, tip: 2 };
 
 /**
@@ -581,6 +645,7 @@ export function pageChecks(
       add('links', 'problem', path, `“${href}” is not a page of this site (and no redirect).`);
     }
   }
+  structuredDataChecks(fields, doc, facts, add);
   if (facts.duplicates.title) {
     add('seo', 'warning', 'metaTitle', `Same SEO title as the page “${facts.duplicates.title}”.`);
   }
@@ -606,6 +671,7 @@ function placeOf(
   doc: Data,
   path: string,
 ): Pick<PageCheck, 'select' | 'where'> {
+  if (!path) return { select: null, where: 'Site settings' };
   let select = selectPathOf(path);
   // A top-level group's field (the hero section's heading): the group.
   if (select === null && path.includes('.')) select = path.split('.')[0]!;

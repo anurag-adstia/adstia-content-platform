@@ -7,10 +7,11 @@ export interface BreadcrumbItem {
   url: string;
 }
 
-export function generateBreadcrumbSchema(items: BreadcrumbItem[]) {
-  const baseUrl = 'https://affordableplans.net';
-
-  // Always ensure Home is the first item
+/** `baseUrl`: the site origin, for relative item URLs. */
+export function generateBreadcrumbSchema(
+  items: BreadcrumbItem[],
+  baseUrl = 'https://affordableplans.net',
+) {
   const breadcrumbs = items.map((item, index) => ({
     '@type': 'ListItem',
     position: index + 1,

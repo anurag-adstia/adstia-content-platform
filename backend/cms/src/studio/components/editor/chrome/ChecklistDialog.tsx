@@ -14,6 +14,7 @@ import type { CheckGroup, CheckLevel, PageCheck } from '@/studio/lib/checklist';
 
 const GROUPS: Record<CheckGroup, string> = {
   seo: 'SEO',
+  structuredData: 'Structured data',
   headings: 'Headings',
   images: 'Images',
   links: 'Links',
@@ -76,7 +77,7 @@ export function ChecklistDialog({
       {problems + warnings === 0 ? (
         <p className="flex items-center gap-2 text-sm text-emerald-800">
           <Icon name="check" width={16} height={16} />
-          Nothing to fix: SEO, headings, images, links and content look right.
+          Nothing to fix: SEO, structured data, headings, images, links and content look right.
         </p>
       ) : (
         <p className="text-sm text-slate-600">
@@ -100,14 +101,17 @@ export function ChecklistDialog({
                     {check.where}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onGoTo(check)}
-                  className={button({ size: 'sm' })}
-                  aria-label={`Go to: ${check.message}`}
-                >
-                  Go to
-                </button>
+                {/* A site setting (empty path) is not on the page: nothing to go to. */}
+                {check.path ? (
+                  <button
+                    type="button"
+                    onClick={() => onGoTo(check)}
+                    className={button({ size: 'sm' })}
+                    aria-label={`Go to: ${check.message}`}
+                  >
+                    Go to
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
