@@ -109,13 +109,17 @@ const onlyTypeOf = (block: BlockProps<'articleArchive'>['block']): string[] | un
   return key ? [key] : undefined;
 };
 
-/** Articles (of one type, or all), a page at a time, optionally filtered by ?tag=. */
+/**
+ * Articles (of one type, or all; optionally only those inside this page's address), a page at a
+ * time, optionally filtered by ?tag=.
+ */
 export async function ArticleArchiveBlock({ block, context }: BlockProps<'articleArchive'>) {
   const props = await archiveBodyProps({
     basePath: basePathOf(context),
     params: context.page?.params ?? FIRST_PAGE,
     types: onlyTypeOf(block),
     perPage: block.perPage ?? 10,
+    onlyUnder: block.onlyUnder ?? false,
   });
   return <ArchiveBody {...props} />;
 }

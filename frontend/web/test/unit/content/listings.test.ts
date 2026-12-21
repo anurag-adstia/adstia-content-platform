@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   humanizeTag,
+  isUnder,
   listingHref,
   pageParam,
   selectListing,
@@ -78,6 +79,36 @@ describe('selectListing', () => {
       imageAlt: undefined,
       lastUpdated: undefined,
     });
+  });
+});
+
+describe("a folder's root page", () => {
+  it('lists only the articles inside its address, subfolders included', () => {
+    const inFolder: ListingSource[] = [
+      article('gap', '2026-02-01T00:00:00Z', { path: '/car-insurance/types/gap' }),
+      article('sr22', '2026-03-01T00:00:00Z', { path: '/car-insurance/types/sr22/how-to' }),
+      article('cost', '2026-04-01T00:00:00Z', { path: '/car-insurance/cost/average' }),
+      // Same start, another folder: not inside.
+      article('typesx', '2026-05-01T00:00:00Z', { path: '/car-insurance/types-explained' }),
+      // The root page itself.
+      article('root', '2026-06-01T00:00:00Z', { path: '/car-insurance/types' }),
+    ];
+    expect(keys(selectListing(inFolder, { under: '/car-insurance/types', perPage: 10 }))).toEqual([
+      'sr22',
+      'gap',
+    ]);
+    // A trailing slash on the root's address changes nothing.
+    expect(keys(selectListing(inFolder, { under: '/car-insurance/types/', perPage: 10 }))).toEqual([
+      'sr22',
+      'gap',
+    ]);
+  });
+
+  it('never treats the site root as a folder', () => {
+    expect(isUnder('/car-insurance/x', '/')).toBe(false);
+    expect(isUnder('/car-insurance/x', '')).toBe(false);
+    expect(isUnder('/car-insurance/types/x', '/car-insurance/types')).toBe(true);
+    expect(isUnder('/car-insurance/types', '/car-insurance/types')).toBe(false);
   });
 });
 

@@ -50,6 +50,12 @@ export const visibleTags = (articles: ListingSource[]): string[] =>
     .filter((tag) => tag && !isExcludedTag(tag))
     .sort((a, b) => a.localeCompare(b));
 
+/** Whether `path` is inside `base` (/car-insurance/types/sr22 is inside /car-insurance/types). */
+export const isUnder = (path: string, base: string): boolean => {
+  const root = base.replace(/\/+$/, '');
+  return root !== '' && path.startsWith(`${root}/`) && path.length > root.length + 1;
+};
+
 export type ListingQuery = {
   tag?: string;
   /** Only these collections (Storyblok's component filter). */
@@ -58,6 +64,8 @@ export type ListingQuery = {
   authorId?: number | string;
   /** Leave out articles with an internal ("exclude…") tag. */
   skipExcluded?: boolean;
+  /** Only articles whose address is inside this one (a folder's root page: /car-insurance/types). */
+  under?: string;
   /** The page doing the listing, which never lists itself. */
   excludePath?: string;
   /** 1-based page number. */
@@ -77,6 +85,7 @@ export const selectListing = (articles: ListingSource[], query: ListingQuery): L
         (!query.collections || query.collections.includes(article.collection)) &&
         (query.authorId === undefined || article.authorIds.includes(query.authorId)) &&
         (!query.skipExcluded || !article.tags.some(isExcludedTag)) &&
+        (!query.under || isUnder(article.path, query.under)) &&
         article.path !== query.excludePath,
     )
     .sort((a, b) => time(b.firstPublishedAt) - time(a.firstPublishedAt))

@@ -10,7 +10,7 @@ import KnowledgeView from '@/components/pages/KnowledgeView';
 import { RichText } from '@/components/rich-text/RichText';
 import { mediaUrl } from '@/lib/content/media';
 import { pagePath } from '@/lib/content/paths';
-import { selectListing, visibleTags } from '@/lib/content/listings';
+import { isUnder, selectListing, visibleTags } from '@/lib/content/listings';
 import { hasRichText } from '@/lib/content/richText';
 
 import { heroBreadcrumbs } from './article';
@@ -173,13 +173,17 @@ export async function archiveBodyProps({
   params,
   types,
   perPage,
+  onlyUnder = false,
 }: {
   basePath: string;
   params: ListingParams;
   types?: string[];
   perPage: number;
+  /** Only the articles inside this page's address (a folder's root page). */
+  onlyUnder?: boolean;
 }) {
-  const sources = await getListingSources();
+  const all = await getListingSources();
+  const sources = onlyUnder ? all.filter((article) => isUnder(article.path, basePath)) : all;
   return {
     basePath,
     activeTag: params.tag,
