@@ -169,6 +169,7 @@ Each phase is its own branch, and the site looks the same after each.
 - **`typeFeatures`** is virtual: the type's switches, read with the page. Show rules test it with the new `includes` and `not` rules, so the studio, its AI helpers and Payload's admin all work the same way, live.
 - **`template`** is hidden and kept in step by `syncPageType`: a page saved with a type gets the template of the same key, and one saved with only a template (older code, imports, tests) gets the type of that key. A custom type has no template.
 - **Structured data** (`structuredData`) is a new page setting: Article (with its research Dataset), Web page, About page, Collection page or None. It reproduces each old template's JSON-LD exactly.
+  - *Changed 2026-12-21 (fix/site-structured-data), no longer the legacy JSON-LD:* no Dataset next to an Article (it described no dataset); an Article's image is its share image, else its Hero image, and is left out when there is none (not `[]`); a breadcrumb without a link is the page itself (it was the site root); relative breadcrumb links use the site's origin; the home page gets a WebSite (name, URL, publisher → the Organization); carrier cards' Product is named "GEICO Auto Insurance" (was "Auto Insurance"), with a Brand, no Offer (an average premium is not a price on sale) and no made-up `@id` on its rating. The parity check reports these as JSON-LD differences against the old site.
 
 **Website:**
 

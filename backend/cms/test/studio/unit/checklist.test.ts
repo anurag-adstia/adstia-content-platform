@@ -261,3 +261,73 @@ describe('where to go', () => {
     expect(selectPathOf('body.1.content#abc.title')).toBe('body.1.content#abc');
   });
 });
+
+describe('structured data', () => {
+  const articleFields: StudioField[] = [
+    { type: 'text', name: 'name' },
+    { type: 'upload', name: 'seoImage', relationTo: 'media' },
+    { type: 'relationship', name: 'author', relationTo: 'authors', hasMany: true },
+    { type: 'blocks', name: 'body', blocks: ['hero', 'faq'] },
+  ];
+  const articleSchema: StudioSchema = {
+    ...schema,
+    pages: articleFields,
+    blocks: {
+      hero: {
+        slug: 'hero',
+        labels: { singular: 'Hero', plural: 'Heroes' },
+        fields: [
+          { type: 'text', name: 'heading' },
+          { type: 'upload', name: 'image', relationTo: 'media' },
+        ],
+      },
+      faq: {
+        slug: 'faq',
+        labels: { singular: 'FAQ', plural: 'FAQs' },
+        fields: [{ type: 'array', name: 'faqItem', fields: [{ type: 'text', name: 'question' }] }],
+      },
+    },
+  };
+  const faq = (id: string) => ({ id, blockType: 'faq', faqItem: [] });
+  const checksOf = (doc: Data, structuredData?: { kind: string; organization: boolean | null }) =>
+    pageChecks(articleSchema, articleFields, doc, scanPage(articleSchema, articleFields, doc), {
+      ...EMPTY_FACTS,
+      structuredData,
+    }).filter((check) => check.group === 'structuredData');
+
+  it('asks an article for an image (SEO or Hero) and an author', () => {
+    const hero = { id: 'h', blockType: 'hero', heading: 'Gap', image: null };
+    const bare = checksOf({ body: [hero] }, { kind: 'article', organization: true });
+    expect(bare.map((check) => [check.level, check.path])).toEqual([
+      ['warning', 'seoImage'],
+      ['tip', 'author'],
+    ]);
+    // A Hero image or an SEO image will do; an author is enough.
+    expect(
+      checksOf(
+        { body: [{ ...hero, image: 4 }], author: [3] },
+        { kind: 'article', organization: true },
+      ),
+    ).toEqual([]);
+    expect(checksOf({ seoImage: 5, author: [3] }, { kind: 'article', organization: true })).toEqual(
+      [],
+    );
+    // Not an article: neither is needed.
+    expect(checksOf({ body: [hero] }, { kind: 'webPage', organization: true })).toEqual([]);
+    // Without the server's answer, nothing is said.
+    expect(checksOf({ body: [hero] })).toEqual([]);
+  });
+
+  it('reports a site without an organization name, with nowhere on the page to go', () => {
+    const [check] = checksOf({}, { kind: 'none', organization: false });
+    expect(check).toMatchObject({ level: 'tip', path: '', select: null, where: 'Site settings' });
+    expect(checksOf({}, { kind: 'none', organization: null })).toEqual([]);
+  });
+
+  it('warns once about a second FAQ, at the second', () => {
+    const checks = checksOf({ body: [faq('a'), faq('b'), faq('c')] });
+    expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({ level: 'warning', path: 'body.1', select: 'body.1' });
+    expect(checksOf({ body: [faq('a')] })).toEqual([]);
+  });
+});

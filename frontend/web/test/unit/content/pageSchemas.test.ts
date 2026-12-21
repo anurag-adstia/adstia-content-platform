@@ -39,7 +39,7 @@ const schemasOf = (value: PageMatch) => buildPageSchemas(value, site);
 const types = (schemas: Record<string, unknown>[]) => schemas.map((s) => s['@type']);
 
 describe('buildPageSchemas', () => {
-  it('gives insurance articles Article, Dataset and breadcrumbs', () => {
+  it('gives insurance articles an Article and breadcrumbs', () => {
     const schemas = schemasOf(
       page('insurance', {
         name: 'Gap',
@@ -61,18 +61,17 @@ describe('buildPageSchemas', () => {
               },
             },
             { label: 'Gap', link: { type: 'custom', url: '/car-insurance/types/gap' } },
-            // No link: the site root.
-            { label: 'Types' },
+            // No link: the page itself.
+            { label: 'Gap insurance' },
           ],
         },
       }),
     );
-    expect(types(schemas)).toEqual(['Article', 'Dataset', 'BreadcrumbList']);
+    expect(types(schemas)).toEqual(['Article', 'BreadcrumbList']);
     expect(schemas[0]).toMatchObject({
       headline: 'Gap Insurance Cost',
       datePublished: '2026-08-04T19:49:26.638Z',
       dateModified: '2026-08-05T10:00:00.000Z',
-      image: [],
       author: [
         {
           '@type': 'Person',
@@ -89,18 +88,63 @@ describe('buildPageSchemas', () => {
         reviewedBy: [{ name: 'John Marshall', jobTitle: 'Reviewer' }],
       },
     });
+    // No SEO or Hero image: no image field (not an empty list).
+    expect(schemas[0]).not.toHaveProperty('image');
     expect(schemas[1]).toMatchObject({
-      name: 'Gap Insurance Cost Research Data',
-      keywords: ['insurance', 'comparison', 'rates', 'quotes', 'research'],
-    });
-    expect(schemas[2]).toMatchObject({
       itemListElement: [
         // The known label mix-up is corrected, as before.
         { position: 1, name: 'Car Insurance', item: 'https://affordableplans.net/car-insurance' },
         { position: 2, name: 'Gap', item: 'https://affordableplans.net/car-insurance/types/gap' },
-        { position: 3, name: 'Types', item: 'https://affordableplans.net/' },
+        {
+          position: 3,
+          name: 'Gap insurance',
+          item: 'https://affordableplans.net/car-insurance/types/gap',
+        },
       ],
     });
+  });
+
+  it('gives articles their SEO image, else their Hero image', () => {
+    const media = (url: string) => ({ id: 1, url, alt: '' });
+    const imageOf = (doc: Record<string, unknown>) =>
+      schemasOf(page('insurance', { path: '/x', ...doc }))[0]?.image;
+    const hero = { blockType: 'hero', image: media('https://cdn.test/hero.webp') };
+    expect(imageOf({ seoImage: media('https://cdn.test/seo.webp'), body: [hero] })).toEqual([
+      'https://cdn.test/seo.webp',
+    ]);
+    // Built from sections: the first Hero block's image.
+    expect(imageOf({ body: [{ blockType: 'faq' }, hero] })).toEqual(['https://cdn.test/hero.webp']);
+    // Built from its template: the hero group's image.
+    expect(imageOf({ heroSection: { image: media('//cdn.test/group.webp') } })).toEqual([
+      'https://cdn.test/group.webp',
+    ]);
+  });
+
+  it('names the site on the home page only', () => {
+    expect(schemasOf(page('home', { path: '/' }))).toEqual([
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        '@id': 'https://affordableplans.net/#website',
+        name: 'Affordable Plans',
+        url: 'https://affordableplans.net/',
+        publisher: { '@id': 'https://affordableplans.net/#organization' },
+      },
+    ]);
+    expect(types(schemasOf(page('about', { path: '/about' })))).toEqual(['AboutPage']);
+  });
+
+  it('makes relative breadcrumb links absolute on the site origin', () => {
+    const schemas = buildPageSchemas(
+      page('legal', {
+        path: '/terms',
+        breadcrumbs: { items: [{ label: 'Home', link: { type: 'custom', url: '/' } }] },
+      }),
+      { name: 'Volt', origin: 'https://volt.test' },
+    );
+    expect(schemas.at(-1)?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://volt.test/' },
+    ]);
   });
 
   it('credits the organization when an article has no author', () => {
@@ -136,7 +180,6 @@ describe('buildPageSchemas', () => {
         url: 'https://affordableplans.net/knowledge',
       }),
     ]);
-    expect(schemasOf(page('home', { path: '/' }))).toEqual([]);
     expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual([]);
   });
 

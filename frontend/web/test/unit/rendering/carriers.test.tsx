@@ -179,11 +179,12 @@ describe('carrier card blocks', () => {
     const jsonLd = JSON.parse(markup.match(/<script[^>]*>(.*?)<\/script>/)?.[1] ?? 'null');
     expect(jsonLd).toMatchObject({
       '@type': 'Product',
-      name: 'Auto Insurance',
+      name: 'Geico Auto Insurance',
       description: 'Geico review',
-      brand: 'Geico',
-      offers: { price: 102 },
+      brand: { '@type': 'Brand', name: 'Geico' },
     });
+    // No Offer: an average premium is not a price on sale.
+    expect(jsonLd).not.toHaveProperty('offers');
     expect(jsonLd.review.map((r: { [k: string]: unknown }) => Object.keys(r)[1])).toEqual([
       'reviewRating',
       'negativeNotes',
