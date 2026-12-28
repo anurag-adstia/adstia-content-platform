@@ -702,6 +702,14 @@ export interface Page {
    */
   seoImage?: (number | null) | Media;
   preventIndex?: boolean | null;
+  /**
+   * schema.org JSON-LD for this page only, e.g. a HowTo or a VideoObject: a JSON object or a list of them, with or without its <script type="application/ld+json"> tag. Added next to the automatic structured data; to replace that, set Structured data to None in Layout & SEO. Check it with Google’s Rich Results Test.
+   */
+  extraSchema?: string | null;
+  /**
+   * HTML added to the <head> of this page only, after the site’s own head code, e.g. a conversion pixel. Only <script>, <meta>, <link>, <style> and <noscript>. It runs on the live page, so add only code you trust. Not run in the studio preview.
+   */
+  headCode?: string | null;
   firstPublishedAt?: string | null;
   publishedAt?: string | null;
   legacyId?: string | null;
@@ -1198,6 +1206,11 @@ export interface Author {
   jobTitle?: string | null;
   profileImage?: (number | null) | Media;
   /**
+   * Only for someone who does not work for this site, e.g. an outside expert. Empty: the site’s organization.
+   */
+  worksForName?: string | null;
+  worksForUrl?: string | null;
+  /**
    * One or two sentences, shown in author boxes on articles.
    */
   shortBio?: {
@@ -1592,6 +1605,10 @@ export interface ArticleArchiveBlock {
    */
   onlyType?: (number | null) | PageType;
   onlyTemplate?: ('insurance' | 'carrier') | null;
+  /**
+   * For a folder’s main page: on /car-insurance/types it lists /car-insurance/types/… only (subfolders too). New articles there appear by themselves.
+   */
+  onlyUnder?: boolean | null;
   /**
    * Default: as the block always looks.
    */
@@ -3399,6 +3416,8 @@ export interface PagesSelect<T extends boolean = true> {
   metaDescription?: T;
   seoImage?: T;
   preventIndex?: T;
+  extraSchema?: T;
+  headCode?: T;
   firstPublishedAt?: T;
   publishedAt?: T;
   legacyId?: T;
@@ -3459,6 +3478,8 @@ export interface AuthorsSelect<T extends boolean = true> {
   source?: T;
   jobTitle?: T;
   profileImage?: T;
+  worksForName?: T;
+  worksForUrl?: T;
   shortBio?: T;
   fullBio?: T;
   credentials?: T;

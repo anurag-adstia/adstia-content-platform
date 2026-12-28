@@ -14,6 +14,43 @@ type Data = Record<string, unknown>;
 type As = { user: PayloadRequest['user']; overrideAccess: false };
 
 const unique = <T>(values: T[]) => [...new Set(values)];
+const idOf = (value: unknown): number | null => {
+  const id = typeof value === 'object' && value !== null ? (value as Data).id : value;
+  return typeof id === 'number' ? id : null;
+};
+
+/**
+ * Pages saved before page types: their template's structured data. The website's own rule
+ * (frontend/web/src/lib/content/pageSchemas.ts, `structuredDataOf`): keep the two the same.
+ */
+const TEMPLATE_STRUCTURED_DATA: Record<string, string> = {
+  insurance: 'article',
+  carrier: 'article',
+  legal: 'webPage',
+  about: 'aboutPage',
+  blog: 'collectionPage',
+  archive: 'collectionPage',
+};
+
+/** The page's structured data kind, as the site works it out: its own, its type's, its template's. */
+async function structuredDataKind(payload: Payload, as: As, doc: Data): Promise<string> {
+  if (typeof doc.structuredData === 'string' && doc.structuredData) return doc.structuredData;
+  const typeId = idOf(doc.pageType);
+  if (typeId) {
+    const type = (await payload
+      .findByID({
+        collection: 'page-types',
+        id: typeId,
+        select: { defaults: true },
+        depth: 0,
+        ...as,
+      })
+      .catch(() => null)) as { defaults?: { structuredData?: string | null } } | null;
+    const own = type?.defaults?.structuredData;
+    if (own) return own;
+  }
+  return TEMPLATE_STRUCTURED_DATA[String(doc.template ?? '')] ?? 'none';
+}
 const LIMIT = 500;
 
 /**
@@ -186,6 +223,36 @@ export async function checkFacts(
     tasks.push(
       Promise.all([same('metaTitle'), same('metaDescription')]).then(([title, description]) => {
         facts.duplicates = { title, description };
+      }),
+    );
+  }
+
+  // Structured data: the page's kind, and whether the site (its live settings) names its
+  // Organization, which the site's JSON-LD needs.
+  if (page.collection === 'pages') {
+    const site = page.site;
+    tasks.push(
+      Promise.all([
+        structuredDataKind(payload, as, page.doc),
+        site
+          ? payload
+              .find({
+                collection: 'site-settings',
+                where: { site: { equals: site } },
+                select: { organization: true },
+                depth: 0,
+                draft: false,
+                limit: 1,
+                ...as,
+              })
+              .then(({ docs }) => {
+                const name = (docs[0] as Data | undefined)?.organization as Data | undefined;
+                return typeof name?.name === 'string' && name.name.trim() !== '';
+              })
+              .catch(() => null)
+          : null,
+      ]).then(([kind, organization]) => {
+        facts.structuredData = { kind, organization };
       }),
     );
   }

@@ -121,6 +121,7 @@ function serializeField(
   if (description) out.description = description;
   if (f.required) out.required = true;
   if (admin.readOnly) out.readOnly = true;
+  if (f.custom?.studio?.adminOnly === true) out.adminOnly = true;
   if (admin.hidden || f.hidden) out.hidden = true;
   if (admin.position === 'sidebar') out.position = 'sidebar';
   if (admin.width) out.width = String(admin.width);
@@ -141,6 +142,7 @@ function serializeField(
     case 'textarea':
       if (f.hasMany) out.hasMany = true;
       if (f.type === 'text' && f.custom?.studio?.appearance === 'color') out.appearance = 'color';
+      if (f.type === 'textarea' && f.custom?.studio?.appearance === 'code') out.appearance = 'code';
       if (f.minLength !== undefined) out.minLength = f.minLength;
       if (f.maxLength !== undefined) out.maxLength = f.maxLength;
       break;

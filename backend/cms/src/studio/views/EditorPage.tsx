@@ -14,6 +14,8 @@ import { lookupReferences } from '@/studio/lib/references-server';
 import { getSchema } from '@/studio/lib/schema-server';
 import { sitePageTypes, typeById, withAllowedSections } from '@/studio/lib/pageTypes';
 import { requireSite } from '@/studio/lib/site-server';
+import { lockAdminOnly } from '@/studio/lib/adminOnly';
+import { mayOpenSettings } from '@/studio/lib/settings';
 import { attachmentsEnabled } from '@/studio/lib/ai/attachments-server';
 import { aiEnabled } from '@/studio/lib/ai/provider';
 import { STUDIO, studioSegments } from '@/studio/lib/route';
@@ -79,9 +81,11 @@ export async function EditorInContent({
   const values = doc as unknown as Record<string, unknown>;
   const pageType = pageTypes ? typeById(pageTypes, values.pageType) : undefined;
   const rootSchema = schemaFor(fullSchema, collection);
+  const pages = withAllowedSections(rootSchema.pages, pageType, values.body);
   const schema = {
     ...rootSchema,
-    pages: withAllowedSections(rootSchema.pages, pageType, values.body),
+    // Fields only site admins may change (a page's head code): read-only for everyone else.
+    pages: mayOpenSettings(site.role) ? pages : lockAdminOnly(pages),
   };
   const references = await lookupReferences(cms, schema, collectReferences(schema, values));
   return (

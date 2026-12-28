@@ -13,7 +13,7 @@ const formatDate = (value: string | null | undefined) =>
 /** Legal pages (terms, privacy, editorial policy...). "Last updated" falls back to the last save. */
 export function LegalTemplate({ doc }: { doc: Page }) {
   return (
-    <article className="legalPage" itemScope itemType="https://schema.org/WebPage">
+    <article className="legalPage">
       <LegalTextPart
         title={doc.title}
         subtitle={doc.subtitle}

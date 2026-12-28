@@ -39,7 +39,7 @@ const schemasOf = (value: PageMatch) => buildPageSchemas(value, site);
 const types = (schemas: Record<string, unknown>[]) => schemas.map((s) => s['@type']);
 
 describe('buildPageSchemas', () => {
-  it('gives insurance articles Article, Dataset and breadcrumbs', () => {
+  it('gives insurance articles an Article and breadcrumbs', () => {
     const schemas = schemasOf(
       page('insurance', {
         name: 'Gap',
@@ -61,18 +61,17 @@ describe('buildPageSchemas', () => {
               },
             },
             { label: 'Gap', link: { type: 'custom', url: '/car-insurance/types/gap' } },
-            // No link: the site root.
-            { label: 'Types' },
+            // No link: the page itself.
+            { label: 'Gap insurance' },
           ],
         },
       }),
     );
-    expect(types(schemas)).toEqual(['Article', 'Dataset', 'BreadcrumbList']);
+    expect(types(schemas)).toEqual(['Article', 'BreadcrumbList']);
     expect(schemas[0]).toMatchObject({
       headline: 'Gap Insurance Cost',
       datePublished: '2026-08-04T19:49:26.638Z',
       dateModified: '2026-08-05T10:00:00.000Z',
-      image: [],
       author: [
         {
           '@type': 'Person',
@@ -89,18 +88,65 @@ describe('buildPageSchemas', () => {
         reviewedBy: [{ name: 'John Marshall', jobTitle: 'Reviewer' }],
       },
     });
+    // No SEO or Hero image: no image field (not an empty list).
+    expect(schemas[0]).not.toHaveProperty('image');
     expect(schemas[1]).toMatchObject({
-      name: 'Gap Insurance Cost Research Data',
-      keywords: ['insurance', 'comparison', 'rates', 'quotes', 'research'],
-    });
-    expect(schemas[2]).toMatchObject({
       itemListElement: [
+        // "Home" first, as the page's breadcrumbs show it.
+        { position: 1, name: 'Home', item: 'https://affordableplans.net/' },
         // The known label mix-up is corrected, as before.
-        { position: 1, name: 'Car Insurance', item: 'https://affordableplans.net/car-insurance' },
-        { position: 2, name: 'Gap', item: 'https://affordableplans.net/car-insurance/types/gap' },
-        { position: 3, name: 'Types', item: 'https://affordableplans.net/' },
+        { position: 2, name: 'Car Insurance', item: 'https://affordableplans.net/car-insurance' },
+        { position: 3, name: 'Gap', item: 'https://affordableplans.net/car-insurance/types/gap' },
+        {
+          position: 4,
+          name: 'Gap insurance',
+          item: 'https://affordableplans.net/car-insurance/types/gap',
+        },
       ],
     });
+  });
+
+  it('gives articles their SEO image, else their Hero image', () => {
+    const media = (url: string) => ({ id: 1, url, alt: '' });
+    const imageOf = (doc: Record<string, unknown>) =>
+      schemasOf(page('insurance', { path: '/x', ...doc }))[0]?.image;
+    const hero = { blockType: 'hero', image: media('https://cdn.test/hero.webp') };
+    expect(imageOf({ seoImage: media('https://cdn.test/seo.webp'), body: [hero] })).toEqual([
+      'https://cdn.test/seo.webp',
+    ]);
+    // Built from sections: the first Hero block's image.
+    expect(imageOf({ body: [{ blockType: 'faq' }, hero] })).toEqual(['https://cdn.test/hero.webp']);
+    // Built from its template: the hero group's image.
+    expect(imageOf({ heroSection: { image: media('//cdn.test/group.webp') } })).toEqual([
+      'https://cdn.test/group.webp',
+    ]);
+  });
+
+  it('names the site on the home page only', () => {
+    expect(schemasOf(page('home', { path: '/' }))).toEqual([
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        '@id': 'https://affordableplans.net/#website',
+        name: 'Affordable Plans',
+        url: 'https://affordableplans.net/',
+        publisher: { '@id': 'https://affordableplans.net/#organization' },
+      },
+    ]);
+    expect(types(schemasOf(page('about', { path: '/about' })))).toEqual(['AboutPage']);
+  });
+
+  it('makes relative breadcrumb links absolute on the site origin', () => {
+    const schemas = buildPageSchemas(
+      page('legal', {
+        path: '/terms',
+        breadcrumbs: { items: [{ label: 'Home', link: { type: 'custom', url: '/' } }] },
+      }),
+      { name: 'Volt', origin: 'https://volt.test' },
+    );
+    expect(schemas.at(-1)?.itemListElement).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://volt.test/' },
+    ]);
   });
 
   it('credits the organization when an article has no author', () => {
@@ -136,8 +182,103 @@ describe('buildPageSchemas', () => {
         url: 'https://affordableplans.net/knowledge',
       }),
     ]);
-    expect(schemasOf(page('home', { path: '/' }))).toEqual([]);
-    expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual([]);
+    // A carrier review is an article (its Product: lib/carriers/pageProduct).
+    expect(types(schemasOf(page('carrier', { path: '/c' })))).toEqual(['Article']);
+  });
+
+  it("names an outside expert's own employer, else the site's organization", () => {
+    const expert = {
+      ...author,
+      worksForName: ' Insurance Information Institute ',
+      worksForUrl: 'https://www.iii.org',
+    };
+    const [article] = schemasOf(
+      page('insurance', { path: '/x', author: [expert], reviewer: [author] }),
+    );
+    expect((article?.author as Record<string, unknown>[])[0]?.worksFor).toEqual({
+      '@type': 'Organization',
+      name: 'Insurance Information Institute',
+      url: 'https://www.iii.org',
+    });
+    const reviewer = (article?.mainEntityOfPage as { reviewedBy: Record<string, unknown>[] })
+      .reviewedBy[0];
+    expect(reviewer?.worksFor).toEqual({ '@id': 'https://affordableplans.net/#organization' });
+    // A name alone is enough; a web address that is not one is left out.
+    const [page2] = schemasOf(
+      page('insurance', {
+        path: '/x',
+        author: [{ ...author, worksForName: 'Triple-I', worksForUrl: 'iii.org' }],
+      }),
+    );
+    expect((page2?.author as Record<string, unknown>[])[0]?.worksFor).toEqual({
+      '@type': 'Organization',
+      name: 'Triple-I',
+    });
+  });
+
+  it('gives people their own job title, profiles and one @id, else their role', () => {
+    const titled = {
+      ...author,
+      jobTitle: ' Licensed agent ',
+      linkedInURL: { type: 'custom', url: 'https://www.linkedin.com/in/john' },
+      // Not a full web address: left out.
+      twitterURL: { type: 'custom', url: '/twitter' },
+    };
+    const [article] = schemasOf(
+      page('insurance', { path: '/x', author: [titled], reviewer: [author] }),
+    );
+    expect(article?.author).toEqual([
+      expect.objectContaining({
+        '@id': 'https://affordableplans.net/authors/john-marshall#person',
+        jobTitle: 'Licensed agent',
+        sameAs: ['https://www.linkedin.com/in/john'],
+      }),
+    ]);
+    const reviewer = (article?.mainEntityOfPage as { reviewedBy: Record<string, unknown>[] })
+      .reviewedBy[0];
+    expect(reviewer).toMatchObject({ jobTitle: 'Reviewer' });
+    expect(reviewer).not.toHaveProperty('sameAs');
+    // The author page names the same person.
+    expect(schemasOf(match('authors', titled))[0]?.['@id']).toBe(
+      'https://affordableplans.net/authors/john-marshall#person',
+    );
+  });
+
+  it('matches the page’s breadcrumb labels, and does not repeat a Home it was given', () => {
+    const crumbs = (items: Record<string, unknown>[]) =>
+      schemasOf(page('legal', { path: '/p', breadcrumbs: { items } })).at(-1)?.itemListElement;
+    expect(
+      crumbs([
+        { label: 'Car Insurance', link: { type: 'custom', url: '/homeowners-insurance' } },
+        { label: 'Policy' },
+      ]),
+    ).toEqual([
+      expect.objectContaining({ name: 'Home' }),
+      expect.objectContaining({ name: 'Homeowners Insurance' }),
+      expect.objectContaining({ name: 'Policy', item: 'https://affordableplans.net/p' }),
+    ]);
+    expect(crumbs([{ label: 'Start', link: { type: 'custom', url: '/' } }])).toEqual([
+      { '@type': 'ListItem', position: 1, name: 'Start', item: 'https://affordableplans.net/' },
+    ]);
+    // No breadcrumbs: no list.
+    expect(types(schemasOf(page('legal', { path: '/p' })))).toEqual(['WebPage']);
+  });
+
+  it('adds the page’s extra JSON-LD last, and leaves out what cannot be read', () => {
+    const extra = JSON.stringify([{ '@type': 'HowTo', name: 'File a claim' }]);
+    const schemas = schemasOf(page('legal', { path: '/p', extraSchema: extra }));
+    expect(schemas.at(-1)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'HowTo',
+      name: 'File a claim',
+    });
+    expect(types(schemasOf(page('legal', { path: '/p', extraSchema: '{ broken' })))).toEqual([
+      'WebPage',
+    ]);
+    // With the automatic data turned off, it is all the page has.
+    expect(
+      types(schemasOf(page('legal', { path: '/p', structuredData: 'none', extraSchema: extra }))),
+    ).toEqual(['HowTo']);
   });
 
   it('reads short bios as plain text', () => {

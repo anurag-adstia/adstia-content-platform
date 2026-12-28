@@ -1,0 +1,74 @@
+# Deployment on Coolify (or any Docker host): the CMS and the website.
+# In Coolify: Build Pack "Docker Compose", Docker Compose Location "/docker-compose.coolify.yml".
+# Give each service its domain in Coolify (e.g. https://cms.example.com:3001 for cms and
+# https://www.example.com:3000 for web: the port is the container port Coolify routes to).
+#
+# No ports are published on the host: Coolify's proxy routes the domains. The database is
+# outside this file (Prisma Postgres, or a Coolify PostgreSQL resource), so redeploys never
+# touch it. (docker-compose.yml is only the local development database and Redis.)
+#
+# ${NAME:?} values are required: Coolify lists them under Environment Variables.
+
+services:
+  cms:
+    build:
+      context: .
+      dockerfile: backend/cms/Dockerfile
+    restart: unless-stopped
+    expose:
+      - '3001'
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      PAYLOAD_SECRET: ${PAYLOAD_SECRET:?}
+      # This CMS's public address, e.g. https://cms.example.com (media URLs, admin links).
+      CMS_PUBLIC_URL: ${CMS_PUBLIC_URL:?}
+      # The website's public address: the studio's preview, and browser calls from the site.
+      STUDIO_WEB_URL: ${WEB_PUBLIC_URL:?}
+      CORS_ORIGINS: ${WEB_PUBLIC_URL:?}
+      # Publishes clear the website's cache over the internal network.
+      WEB_REVALIDATE_URL: http://web:3000/api/revalidate
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      PREVIEW_SECRET: ${PREVIEW_SECRET:?}
+      # A container runs all the time, so the outbox and scheduled publishes run here.
+      BACKGROUND_JOBS: 'on'
+      STUDIO_AI: ${STUDIO_AI:-off}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AI_MODELS: ${AI_MODELS:-}
+      REDIS_URL: ${REDIS_URL:-}
+      # Media: S3/R2 when S3_BUCKET is set, else the cms-media volume below.
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    volumes:
+      - cms-media:/app/backend/cms/media
+      - cms-ai-documents:/app/backend/cms/ai-documents
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/web/Dockerfile
+      # Compiled into the browser code: a change needs a rebuild (redeploy), not just a restart.
+      args:
+        NEXT_PUBLIC_CARRIERS_API_URL: ${NEXT_PUBLIC_CARRIERS_API_URL:-}
+        NEXT_PUBLIC_IP_ADDRESS_API_KEY: ${NEXT_PUBLIC_IP_ADDRESS_API_KEY:-}
+    restart: unless-stopped
+    expose:
+      - '3000'
+    depends_on:
+      - cms
+    environment:
+      # The CMS's public address: media URLs in the content use it too.
+      CMS_URL: ${CMS_PUBLIC_URL:?}
+      # The studio (the CMS) frames the preview from this origin.
+      STUDIO_ORIGIN: ${CMS_PUBLIC_URL:?}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:?}
+      PREVIEW_SECRET: ${PREVIEW_SECRET:?}
+      NEXT_PUBLIC_CARRIERS_API_URL: ${NEXT_PUBLIC_CARRIERS_API_URL:-}
+      NEXT_PUBLIC_IP_ADDRESS_API_KEY: ${NEXT_PUBLIC_IP_ADDRESS_API_KEY:-}
+      IMAGE_PROXY_HOSTS: ${IMAGE_PROXY_HOSTS:-}
+
+volumes:
+  cms-media:
+  cms-ai-documents:

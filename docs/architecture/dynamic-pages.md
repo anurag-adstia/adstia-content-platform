@@ -100,7 +100,7 @@ Each phase is its own branch, and the site looks the same after each.
   - Pages without sections keep their template.
 - **Settings** ("Layout & SEO (advanced)" in the editor's Config tab, shown once the body has sections):
   - **Page style** (`pageStyle`): the wrapper. It sets the element, the class (`.legalPage` carries styles; the others are markers) and how the Hero block is wrapped, each as its old template rendered it.
-  - **Schema type** (`schemaType`): the wrapper's microdata type.
+  - **Schema type** (`schemaType`): the wrapper's microdata type. *Retired 2026-12-21 (feature/page-schema-and-code):* hidden, and the site renders no microdata; the page's JSON-LD describes it instead (two descriptions of one page disagreed).
   - **Blocks get** (`blockContext`): nothing, product and state, or product as a carrier page.
   - Empty settings follow the page's template (`bodySettings`). This is transitional: page types bring defaults in Phase 4.
 - **Proven equal:** for every page style, a page built from its body gives exactly its template's HTML (`test/unit/rendering/pageBody.test.tsx`), the hero wrappers included.
@@ -169,6 +169,14 @@ Each phase is its own branch, and the site looks the same after each.
 - **`typeFeatures`** is virtual: the type's switches, read with the page. Show rules test it with the new `includes` and `not` rules, so the studio, its AI helpers and Payload's admin all work the same way, live.
 - **`template`** is hidden and kept in step by `syncPageType`: a page saved with a type gets the template of the same key, and one saved with only a template (older code, imports, tests) gets the type of that key. A custom type has no template.
 - **Structured data** (`structuredData`) is a new page setting: Article (with its research Dataset), Web page, About page, Collection page or None. It reproduces each old template's JSON-LD exactly.
+  - *Changed 2026-12-21 (fix/site-structured-data), no longer the legacy JSON-LD:* no Dataset next to an Article (it described no dataset); an Article's image is its share image, else its Hero image, and is left out when there is none (not `[]`); a breadcrumb without a link is the page itself (it was the site root); relative breadcrumb links use the site's origin; the home page gets a WebSite (name, URL, publisher → the Organization); carrier cards' Product is named "GEICO Auto Insurance" (was "Auto Insurance"), with a Brand, no Offer (an average premium is not a price on sale) and no made-up `@id` on its rating. The parity check reports these as JSON-LD differences against the old site.
+  - *Changed 2026-12-21 (feature/page-schema-and-code):*
+    - Breadcrumbs start with **Home** (the site root), unless the first crumb already is the home page.
+    - A carrier review page is an **Article** (the carrier type's default; migration `20261221_185452` moves existing carrier types from None). It gets **one Product**, built from the carrier API for the carrier the page is about (`lib/carriers/pageProduct.ts`: its rating and reviews, pros and cons from the page, its logo from its own card). Carrier cards render no JSON-LD: a page listing ten carriers no longer has ten Products.
+    - People (authors, reviewers) carry their own job title (else their role on the page), `sameAs` (LinkedIn, X) and an `@id` (`<author page>#person`).
+    - *Added 2026-12-22 (feature/author-works-for):* an author's **Works for** (name, website) on their Profile tab: set for an outside expert (e.g. John Marshall, Triple-I), it is their `worksFor` instead of the site's Organization.
+    - **Extra JSON-LD** (`extraSchema`, SEO → "Structured data & code"): any editor may add JSON-LD (plain JSON or `<script type="application/ld+json">` blocks), e.g. a HowTo or VideoObject. It is checked on save (`parseJsonLd`, `@adstia/sdk/json-ld`) and added after the page's own. To replace the page's own, set Structured data to None.
+    - **Page head code** (`headCode`): `<script>`, `<meta>`, `<link>`, `<style>`, `<noscript>` added to this page's `<head>`, after the site's head code (Site settings → Head). Only the site's admins may set it: field access `siteAdminField`, enforced by Payload (an editor's value is dropped; the studio shows it read-only). Not run in a preview. A page an editor duplicates starts without it.
 
 **Website:**
 

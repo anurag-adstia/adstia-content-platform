@@ -168,3 +168,14 @@ export const superAdminOrSelf: Access = ({ req: { user } }) => {
 };
 
 export const superAdminField: FieldAccess = ({ req: { user } }) => isSuperAdminUser(user);
+
+/**
+ * A field only site-admins (of the document's site) and super-admins may set, such as a page's
+ * head code, which runs on the live site. Others may read it; a value they send is ignored.
+ */
+export const siteAdminField: FieldAccess = ({ req: { user }, doc, data }) => {
+  if (isSuperAdminUser(user)) return true;
+  const site = idOf((doc as { site?: unknown } | undefined)?.site ?? data?.site);
+  if (site === null) return false;
+  return sitesWithRole(user, ADMIN_ROLES).some((id) => String(id) === String(site));
+};

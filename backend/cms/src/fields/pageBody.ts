@@ -43,7 +43,7 @@ export const bodyField: Field = {
 };
 
 const STRUCTURED_DATA_LABELS: Record<(typeof STRUCTURED_DATA)[number], string> = {
-  article: 'Article (with research data)',
+  article: 'Article',
   webPage: 'Web page',
   aboutPage: 'About page',
   collectionPage: 'Collection page',
@@ -76,7 +76,12 @@ export const pageSettingFields = (onPage: boolean): SelectField[] =>
         label: 'Schema type',
         type: 'select',
         options: PAGE_SCHEMA_TYPES.map((value) => ({ label: value, value })),
-        admin: { description: 'What kind of page this is, in the code search engines read.' },
+        // Retired: it wrote half-filled microdata next to the page's JSON-LD (Structured data
+        // below says the same, fully). Kept, hidden, so stored values are not lost.
+        admin: {
+          hidden: true,
+          description: 'What kind of page this is, in the code search engines read.',
+        },
       },
       {
         name: 'blockContext',

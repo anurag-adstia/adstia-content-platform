@@ -2,8 +2,9 @@ import type { CarrierStats, Review } from '@/lib/db_queries';
 import getVerticalName from '@/utils/getVerticalName';
 
 /**
- * Schema.org Product data (JSON-LD) for the carrier cards, so search engines can show the
- * carrier's rating. Built on the server from the carrier API data and the card content.
+ * Schema.org Product data (JSON-LD) of a carrier, so search engines can show its rating. Built on
+ * the server from the carrier API data and the carrier page's content, for the carrier's own
+ * review page only (lib/carriers/pageProduct.ts).
  */
 
 /**
@@ -30,6 +31,10 @@ const reviewData = (review: Review) => ({
   dateCreated: review.submitted_at,
 });
 
+/** "GEICO Auto Insurance": the carrier's product, not the bare vertical. */
+const productName = (vertical: string, carrier: string) =>
+  `${carrier} ${getVerticalName(vertical)}`;
+
 const notesReview = (key: 'negativeNotes' | 'positiveNotes', items: Notes, author: string) => ({
   '@type': 'Review',
   [key]: {
@@ -46,8 +51,8 @@ const notesReview = (key: 'negativeNotes' | 'positiveNotes', items: Notes, autho
   },
 });
 
-/** Detailed card: rating, the first five reviews, and the editorial pros and cons. */
-export function detailedCardSchema({
+/** The full Product: rating, the first five reviews, and the editorial pros and cons. */
+export function carrierProductSchema({
   reviews,
   vertical,
   stats,
@@ -74,53 +79,40 @@ export function detailedCardSchema({
   if (pros.length > 0) review.push(notesReview('positiveNotes', pros, editorName));
 
   const logo = logoUrl || stats.logo_url || undefined;
-  const price = stats.avg_liability_price
-    ? Math.round(Number(stats.avg_liability_price))
-    : undefined;
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: getVerticalName(vertical),
+    name: productName(vertical, stats.name),
     description: description ?? undefined,
-    brand: stats.name,
+    brand: { '@type': 'Brand', name: stats.name },
     ...(logo ? { image: absoluteImageUrl(logo) } : {}),
     aggregateRating:
       (stats.total_reviews ?? 0) > 0
         ? {
             '@type': 'AggregateRating',
-            '@id': stats.page_slug,
             ratingValue: Number(stats.avg_experience_rating || 0).toFixed(1),
             bestRating: 5,
             ratingCount: stats.total_reviews,
             reviewCount: stats.total_reviews,
           }
         : undefined,
+    // No Offer: an average liability premium is not a price anyone can buy at ("InStock").
     review,
-    ...(price
-      ? {
-          offers: {
-            '@type': 'Offer',
-            price,
-            priceCurrency: 'USD',
-            availability: 'https://schema.org/InStock',
-          },
-        }
-      : {}),
   };
 }
 
 /**
- * Short card: the rating only. Emitted only with at least one review, since Google requires an
- * aggregateRating for Product rich results.
+ * The rating only, when there are no reviews to show. Only with at least one review counted,
+ * since Google requires an aggregateRating for Product rich results.
  */
-export function shortCardSchema(vertical: string, stats: CarrierStats | null) {
+export function carrierRatingSchema(vertical: string, stats: CarrierStats | null) {
   if (!stats || !stats.name || (stats.total_reviews ?? 0) === 0) return null;
 
   return {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: getVerticalName(vertical),
+    name: productName(vertical, stats.name),
     brand: {
       '@type': 'Brand',
       name: stats.name,
@@ -131,32 +123,5 @@ export function shortCardSchema(vertical: string, stats: CarrierStats | null) {
       bestRating: 5,
       reviewCount: stats.total_reviews,
     },
-  };
-}
-
-/** Reviews card: rating and the first ten reviews. */
-export function reviewsCardSchema(reviews: Review[], vertical: string, stats: CarrierStats | null) {
-  if (!reviews || reviews.length === 0 || !stats?.name) return null;
-
-  return {
-    '@context': 'https://schema.org',
-    '@type': 'Product',
-    name: getVerticalName(vertical),
-    brand: {
-      '@type': 'Brand',
-      name: stats.name,
-    },
-    aggregateRating:
-      (stats.total_reviews ?? 0) > 0
-        ? {
-            '@type': 'AggregateRating',
-            '@id': stats.name,
-            ratingValue: Number(stats.avg_experience_rating || 0).toFixed(1),
-            bestRating: 5,
-            ratingCount: stats.total_reviews,
-            reviewCount: stats.total_reviews,
-          }
-        : undefined,
-    review: reviews.slice(0, 10).map(reviewData),
   };
 }

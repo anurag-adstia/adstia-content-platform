@@ -25,7 +25,7 @@ export default function DateInfo({
       >
         <span className={`text-sm font-medium ${paragraphTextClass}`}>
           Created at{' '}
-          <time dateTime={isoDate} itemProp="datePublished" data-date-type="published">
+          <time dateTime={isoDate} data-date-type="published">
             {formattedCreated}
           </time>
         </span>
@@ -42,7 +42,7 @@ export default function DateInfo({
     >
       <span className={`text-sm font-medium ${paragraphTextClass}`}>
         Updated at{' '}
-        <time dateTime={isoDate} itemProp="dateModified" data-date-type="last-updated">
+        <time dateTime={isoDate} data-date-type="last-updated">
           {formattedUpdated}
         </time>
       </span>

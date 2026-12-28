@@ -441,6 +441,7 @@ Three levels: **To fix** (broken on the live page), **Worth a look** (hurts sear
 | Group | To fix | Worth a look | Tip |
 |---|---|---|---|
 | SEO | | title over ~60 characters (the name when there is no SEO title); description missing or over ~160; same title or description as another live page of the site; "Hide from search engines" on | no SEO title; short title or description; no share image |
+| Structured data | | an article (its structured data, as the site works it out: the page's own, its type's, its template's) with neither a share image nor a Hero image; a second FAQ on the page (two FAQPage lists: an error in Google) | an article with no author; a site with no organization name in Site settings (no **Go to**: it is not on the page) |
 | Headings | an H1 in the text (the Hero heading is the page's H1); a Hero with no heading | an empty heading; a skipped level (H2 → H4) | a section ticked for the table of contents with no H2 (the site leaves it out) |
 | Images | an image deleted from Assets | no alt text, where the site shows the media's alt (images in text, a Hero's image); logos and icons take theirs from the block | |
 | Links | an empty address; a not-allowed one (javascript:…); "www.…" without https://; a link to a site path with no page or redirect; a link to a deleted page; a Button with text and nowhere to go | a link to an unpublished page or author; `#` alone; http:// | |
@@ -448,5 +449,20 @@ Three levels: **To fix** (broken on the live page), **Worth a look** (hurts sear
 
 A link with only an anchor (a jump within the page) counts as set. An image or page the editor cannot read (another site's) is left unchecked, not reported as gone. Link fields: only those the site renders are checked (`SITE_LINKS`: a Button's, an Insurance calculator's call to action, breadcrumbs); a carrier card's "Button URL" and a table row's "Link" are not used by the site. Outside websites are not fetched (no slow or flaky checks); links inside the site are looked up.
 
-- **How:** `scanPage` (pure) walks the page by the form schema and lists what must be looked up; the server (`checkFacts`, as the editor) looks up media alt text, linked pages' live state, site paths (published pages and authors, redirects) and duplicate titles; `pageChecks` adds those and says where each is (`resolveSelection` crumbs plus the block's summary). About 25 ms a page on the dev data.
+- **How:** `scanPage` (pure) walks the page by the form schema and lists what must be looked up; the server (`checkFacts`, as the editor) looks up media alt text, linked pages' live state, site paths (published pages and authors, redirects), duplicate titles, the page's structured data kind and the site's live organization name; `pageChecks` adds those and says where each is (`resolveSelection` crumbs plus the block's summary). About 25 ms a page on the dev data.
 - **Code:** `studio/lib/checklist.ts`, `studio/lib/checkFacts.ts`, `pageChecks` in `studio/lib/local.ts`, the `pageChecklist` action, `ChecklistDialog`, `revealField` (panel) with the tabs' reveal listener. Tests: `test/studio/unit/checklist.test.ts`, `src/studio/checklist.int.test.ts` (real schema and database).
+
+## 33. Page structured data and head code (built 2026-12-21)
+
+- **Where:** SEO tab → "Structured data & code (advanced)", collapsed.
+- **Extra JSON-LD:** every editor. Plain JSON or `<script type="application/ld+json">` blocks; invalid JSON, other tags or items without `@type` are refused on save. Added to the page's own structured data.
+- **Page head code:** site admins only. Editors see it read-only with "Only site admins can change this." (`lockAdminOnly`, from the schema's `adminOnly`); the server ignores their value either way (`siteAdminField`).
+- Both are code fields (monospace, no spell check, no AI ✨).
+- **Site-wide** code stays in Site settings → Head → Custom head code; the Organization in Site settings → Organization.
+
+
+## 34. Folder root pages (built 2026-12-22)
+
+- A folder's own address (/car-insurance/types) gets a page: Archive type, a Hero with breadcrumbs, and an Article archive with **"Only articles inside this page's address"** ticked (`onlyUnder`). It lists the published articles under that address, subfolders included (`isUnder` in `lib/content/listings.ts`), so new articles appear by themselves.
+- The archive list has no page links yet, so root pages use 50 per page (the most) and show the whole folder at once. /archive itself still shows only its first page; page links are a follow-up.
+- A folder with nothing published gets its root page as a draft (an empty list is a thin page).

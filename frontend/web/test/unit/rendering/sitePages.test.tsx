@@ -52,7 +52,7 @@ describe('HomeTemplate', () => {
     );
 
     expect(markup).toMatch(/^<div class="homePage"><section/);
-    expect(markup).toContain('<h1 itemProp="headline"');
+    expect(markup).toContain('>Compare insurance</h1>');
     expect(markup).toContain('Compare insurance');
     expect(markup).toContain('Save today');
     expect(markup.indexOf('Compare insurance')).toBeLessThan(markup.indexOf('Why us'));
@@ -94,9 +94,7 @@ describe('AboutTemplate', () => {
 
   it('renders the hero with breadcrumbs but no bylines or dates', () => {
     const markup = html(<AboutTemplate doc={about} />);
-    expect(markup).toMatch(
-      /^<article itemScope="" itemType="https:\/\/schema.org\/AboutPage" class="aboutPage"><header class="heroSection">/,
-    );
+    expect(markup).toMatch(/^<article class="aboutPage"><header class="heroSection">/);
     expect(markup).toContain('About us');
     expect(markup).toContain('<span class="text-neutrals-50">About</span>');
     expect(markup).not.toContain('Written By');
@@ -116,7 +114,7 @@ describe('AboutTemplate', () => {
 
   it('omits the hero when the page has none', () => {
     expect(html(<AboutTemplate doc={page({ template: 'about' })} />)).toBe(
-      '<article itemScope="" itemType="https://schema.org/AboutPage" class="aboutPage"></article>',
+      '<article class="aboutPage"></article>',
     );
   });
 });

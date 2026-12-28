@@ -52,8 +52,8 @@ export const PAGE_SCHEMA_TYPES = ['Article', 'AboutPage', 'WebPage'] as const;
 /** What the page passes to its blocks: nothing, its product and state, or "carrier page". */
 export const BLOCK_CONTEXTS = ['none', 'product', 'carrier'] as const;
 /**
- * The page's JSON-LD (dynamic-pages.md §7): `article` is an Article and its research Dataset,
- * the others one schema.org object of that type.
+ * The page's JSON-LD (dynamic-pages.md §7): one schema.org object of that type (`article`: an
+ * Article with its people, dates and image).
  */
 export const STRUCTURED_DATA = [
   'article',

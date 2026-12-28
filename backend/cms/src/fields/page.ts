@@ -1,4 +1,8 @@
+import { validateHeadCode } from '@adstia/sdk/head-code';
+import { validateJsonLd } from '@adstia/sdk/json-ld';
 import type { Field, Tab, TextField } from 'payload';
+
+import { siteAdminField } from '../access/roles';
 
 import { validateSlug } from '../lib/paths';
 import { showWhen } from '../lib/showWhen';
@@ -114,6 +118,55 @@ export const seoTab: Tab = {
       admin: { description: 'Used when the page is shared. 1200 × 630 px works best.' },
     },
     { name: 'preventIndex', type: 'checkbox', label: 'Hide from search engines (noindex)' },
+  ],
+};
+
+/**
+ * A page's SEO tab: the shared fields, then structured data and code of its own. The site's
+ * automatic JSON-LD (Organization, the page's type, breadcrumbs) needs nothing here; these are for
+ * what it does not cover on this one page.
+ */
+export const pageSeoTab: Tab = {
+  ...seoTab,
+  fields: [
+    ...seoTab.fields,
+    {
+      type: 'collapsible',
+      label: 'Structured data & code (advanced)',
+      admin: {
+        initCollapsed: true,
+        description:
+          'The site already describes every page to search engines (its organization, the page type’s structured data, breadcrumbs). Add here only what this page needs on top.',
+      },
+      fields: [
+        {
+          name: 'extraSchema',
+          label: 'Extra structured data (JSON-LD)',
+          type: 'textarea',
+          validate: validateJsonLd,
+          custom: { studio: { appearance: 'code' } },
+          admin: {
+            placeholder: '{\n  "@type": "HowTo",\n  "name": "How to file a claim"\n}',
+            description:
+              'schema.org JSON-LD for this page only, e.g. a HowTo or a VideoObject: a JSON object or a list of them, with or without its <script type="application/ld+json"> tag. Added next to the automatic structured data; to replace that, set Structured data to None in Layout & SEO. Check it with Google’s Rich Results Test.',
+          },
+        },
+        {
+          name: 'headCode',
+          label: 'Page head code',
+          type: 'textarea',
+          validate: validateHeadCode,
+          // It runs on the live site: only site admins may set it (Payload ignores others).
+          access: { create: siteAdminField, update: siteAdminField },
+          custom: { studio: { appearance: 'code', adminOnly: true } },
+          admin: {
+            placeholder: '<script async src="https://widget.example.com/loader.js"></script>',
+            description:
+              'HTML added to the <head> of this page only, after the site’s own head code, e.g. a conversion pixel. Only <script>, <meta>, <link>, <style> and <noscript>. It runs on the live page, so add only code you trust. Not run in the studio preview.',
+          },
+        },
+      ],
+    },
   ],
 };
 

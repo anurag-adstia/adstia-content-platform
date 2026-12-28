@@ -20,6 +20,18 @@ import { pageChangeEvents, pageDeleteEvent, snapshotLiveRow } from '../hooks/out
 
 const activity = activityHooks('authors');
 
+/** Empty, or a full http(s) web address (it goes into the site's structured data). */
+export const validateWebAddress = (value: unknown): true | string => {
+  if (typeof value !== 'string' || !value.trim()) return true;
+  try {
+    const { protocol } = new URL(value.trim());
+    if (protocol === 'http:' || protocol === 'https:') return true;
+  } catch {
+    // not a URL
+  }
+  return 'Enter a full web address, starting with https://';
+};
+
 /** Writers, editors and reviewers. Each has a public profile at /authors/<slug>. */
 export const Authors: CollectionConfig = {
   slug: 'authors',
@@ -77,6 +89,29 @@ export const Authors: CollectionConfig = {
                   type: 'upload',
                   relationTo: 'media',
                   admin: { width: '50%' },
+                },
+              ],
+            },
+            {
+              // An outside expert's own employer; empty means this site's organization.
+              type: 'row',
+              fields: [
+                {
+                  name: 'worksForName',
+                  label: 'Works for',
+                  type: 'text',
+                  admin: {
+                    width: '50%',
+                    description:
+                      'Only for someone who does not work for this site, e.g. an outside expert. Empty: the site’s organization.',
+                  },
+                },
+                {
+                  name: 'worksForUrl',
+                  label: 'Works for website',
+                  type: 'text',
+                  validate: validateWebAddress,
+                  admin: { width: '50%', placeholder: 'https://www.iii.org' },
                 },
               ],
             },

@@ -9,6 +9,8 @@ import {
 } from '@/components/blocks/carriers';
 import { nestedContext, type BlockData } from '@/components/blocks/types';
 import { compareHref, linesOf, prosConsOf } from '@/lib/carriers/cards';
+import { carrierPageProduct } from '@/lib/carriers/pageProduct';
+import type { Page } from '@adstia/types';
 
 /** Carrier blocks: helpers, and the native blocks against a fake carrier API. */
 
@@ -140,7 +142,7 @@ describe('carrier card blocks', () => {
     expect(markup).toContain('Find Similar');
   });
 
-  it('detailed card: advice and JSON-LD come from the referenced carrier page', async () => {
+  it('detailed card: advice comes from the referenced carrier page; no JSON-LD', async () => {
     const block = {
       blockType: 'DetailedCarrierCardItem',
       id: 'card-1',
@@ -176,19 +178,8 @@ describe('carrier card blocks', () => {
     expect(markup).toContain('id="reviews-card-1"');
     expect(markup).toContain(`href="${GEICO}"`); // not a carrier page: the carrier's page
 
-    const jsonLd = JSON.parse(markup.match(/<script[^>]*>(.*?)<\/script>/)?.[1] ?? 'null');
-    expect(jsonLd).toMatchObject({
-      '@type': 'Product',
-      name: 'Auto Insurance',
-      description: 'Geico review',
-      brand: 'Geico',
-      offers: { price: 102 },
-    });
-    expect(jsonLd.review.map((r: { [k: string]: unknown }) => Object.keys(r)[1])).toEqual([
-      'reviewRating',
-      'negativeNotes',
-      'positiveNotes',
-    ]);
+    // A guide listing carriers marks up none of them: the carrier's own page has its Product.
+    expect(markup).not.toContain('application/ld+json');
   });
 
   it('cards without a carrier render nothing and fetch nothing', async () => {
@@ -211,5 +202,91 @@ describe('carrier card blocks', () => {
     const markup = await html(ReviewsCarrierCardBlock({ block, context: {} }));
     expect(markup).toContain('Reviews (0)');
     expect(markup).not.toContain('application/ld+json');
+  });
+});
+
+describe('the carrier review page’s Product', () => {
+  const widgetContent = {
+    prosCons: [{ blockType: 'prosconsBlok', pros: [{ item: 'Cheap' }], cons: [{ item: 'Few' }] }],
+  };
+  const carrierType = { id: 5, key: 'carrier', name: 'Carrier review', carrierReview: true };
+  const geicoPage = (data: Record<string, unknown> = {}) =>
+    ({
+      id: 7,
+      name: 'Geico',
+      path: GEICO,
+      pageType: carrierType,
+      productType: 'car',
+      metaDescription: 'Geico review',
+      widgetContent,
+      body: [
+        {
+          blockType: 'articleBody',
+          groups: [
+            {
+              contentSection: [
+                {
+                  blockType: 'shortCarrierCardItem',
+                  carrier_config: { carrier: GEICO, vertical: 'auto' },
+                  carrierLogo: { id: 3, url: 'https://cms.test/geico.svg' },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      ...data,
+    }) as unknown as Page;
+
+  it('is one Product of the page’s own carrier, with its reviews, pros and cons', async () => {
+    const product = await carrierPageProduct(geicoPage());
+    expect(query('/api/carriers/stats')).toEqual({ page_slug: GEICO });
+    // The whole carrier's reviews, of its card's vertical, not one state's.
+    expect(query('/api/reviews')).toEqual({ page_url: GEICO, vertical: 'auto' });
+    expect(product).toMatchObject({
+      '@type': 'Product',
+      name: 'Geico Auto Insurance',
+      description: 'Geico review',
+      brand: { '@type': 'Brand', name: 'Geico' },
+      image: 'https://cms.test/geico.svg',
+      aggregateRating: { ratingValue: '4.2', reviewCount: 62 },
+    });
+    expect(product).not.toHaveProperty('offers');
+    expect((product?.review as Record<string, unknown>[]).map((r) => Object.keys(r)[1])).toEqual([
+      'reviewRating',
+      'negativeNotes',
+      'positiveNotes',
+    ]);
+  });
+
+  it('is only on a carrier review page', async () => {
+    expect(
+      await carrierPageProduct(geicoPage({ pageType: { ...carrierType, carrierReview: false } })),
+    ).toBeNull();
+    expect(await carrierPageProduct(geicoPage({ pageType: 3, template: 'insurance' }))).toBeNull();
+    expect(requested).toEqual([]);
+    // Saved before page types: its template says so.
+    expect(
+      await carrierPageProduct(geicoPage({ pageType: 3, template: 'carrier' })),
+    ).not.toBeNull();
+  });
+
+  it('asks the API in its words without a card, and keeps the rating without reviews', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        requested.push(url);
+        const body = url.pathname === '/api/reviews' ? { reviews: [], total: 0 } : { stats };
+        return new Response(JSON.stringify(body));
+      }),
+    );
+    const product = await carrierPageProduct(geicoPage({ body: [] }));
+    expect(query('/api/reviews')).toEqual({ page_url: GEICO, vertical: 'auto' });
+    expect(product).toMatchObject({
+      name: 'Geico Auto Insurance',
+      aggregateRating: { reviewCount: 62 },
+    });
+    expect(product).not.toHaveProperty('review');
   });
 });
